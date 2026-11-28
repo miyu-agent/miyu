@@ -1845,6 +1845,7 @@ flowchart LR
 | PERF-5 | 核心停下时不读回收着的会话，预演新会话不重读给模型看的字 | 优化报告第 4、8 项（2026-11-28 core1 派，项目主人点头）。停下时每个收成了槽的会话收到「要重启了」都先把整份历史读回来，可是没有回合时 `restart` 不碰历史：`needs_history` 改成有回合才要。终端界面打开一次核心预演新会话的上下文 6 遍（`preset.list` 4 遍、`session.context` 2 遍），每一遍把一百多份给模型看的字和你那一层的覆盖从头读一遍，占开文件的一半多：照文件放一阵，`stat` 看长短、修改时刻没变的不再读，改了下一次就是新的，核心安静下来放掉。施工单见 `PERF-5-停下和预演少读.md` |
 | FP-1 | 全部功能和无功能定死、置顶 | 2026-11-28 项目主人定：这两个预设不许修改，列表里置顶。名单写在出厂的预设文件里（`[preset] fixed = true`，别的层写不得）；`preset.list` 定死的排最前面、带 `fixed: true`，`preset.get` 也带；`preset.set`、`preset.delete`、装包时在预设里打开都拒 `preset_fixed`；你那一层以前的改动不读、不删，起来时记一行 WARN。施工单 `FP-1-全部功能和无功能定死.md`。 |
 | UP-5 | 安装脚本读发行版订阅，不再问 GitHub API | UP-4 只改了 `miyu upgrade`，项目主人 2026-11-28 定安装脚本也不走 API（core1 派）。`install.sh`、`install.ps1` 照 UP-4 的认法读 `releases.atom`：每个 entry 只认第一个 `releases/tag/` 链接，带 `-` 的是预发布、`--prerelease` 才算，照 semver 从新到旧试，`SHA256SUMS` 回 404 的跳过；订阅读不了的说清楚。sh 用 awk，不用 jq；ps1 照旧只有 ASCII。`GITHUB_TOKEN`、`MIYU_INSTALL_API` 和限流那句撤掉，测试换 `MIYU_INSTALL_FEED`。签名、校验和不变。施工单见 `UP-5-安装脚本不走API.md` |
+| RL-7 | Homebrew 配方放进共用的 tap，AUR 的 `miyu-voice` 提删除请求 | 项目主人 2026-11-28 定的两件，只改文档和打包模板。Homebrew 的 tap 用组织里已有的 `miyu-agent/homebrew-tap`，和 LiteMiyu 共用，装法 `brew tap miyu-agent/tap`、`brew install miyu-agent/tap/<配方名>`：打包模板、安装文档（中英）、设计 59、设计 60、发版手册、RL-5 里写 `miyu-agent/homebrew-miyu` 的地方改过来。AUR 的旧版语音包 `miyu-voice` 在正式版以后用 AUR 网页提删除请求（SSH 接口没有提请求的命令，查过 aurweb 源码），旧用户先自己卸掉它，写进正式版的发版说明；手册第十一节加了这一步，待核实第 1、3 条改成已定。快速上手是主人手写的页，没有改。施工单见 `RL-7-Homebrew共用tap和AUR删miyu-voice.md` |
 
 ### 四、施工单的格式
 
