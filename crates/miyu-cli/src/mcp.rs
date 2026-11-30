@@ -58,7 +58,7 @@ pub enum McpCommand {
 }
 
 /// 跑一次 `miyu mcp`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn mcp(args: Mcp, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn mcp(args: Mcp, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -70,7 +70,7 @@ pub fn mcp(args: Mcp, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：找数据根、连上核心、登录或者登出。
-async fn run(args: Mcp, start: impl FnOnce() -> Command) -> u8 {
+async fn run(args: Mcp, start: impl Fn() -> Command) -> u8 {
     let language = language::current();
     let env = Env::current();
     let root = match DataRoot::locate(&env) {

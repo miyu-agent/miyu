@@ -55,17 +55,19 @@ pub(crate) fn spoken(error: &dyn Early) -> String {
 
 /// 连核心、没在跑就拉起来（施工 CS-6）：命令行的命令都照它连。慢了（过了 3 秒还没连上）在标准错误上说一句「核心还在启动…」
 /// （[`notice`]），照握手以前的界面语言；接着等，最多 10 分钟（`miyu_ipc::Patience`）。标准输出不碰：`miyu ask --format jsonl`、
-/// `miyu acp` 的标准输出是给程序读的。
+/// `miyu acp` 的标准输出是给程序读的。连之前先看在跑的核心是不是比自己旧，旧的换掉（施工 HO-1，`takeover.rs`）。
 ///
 /// # Errors
 ///
-/// 同 `miyu_ipc::connect_or_start`。
+/// 同 `miyu_ipc::connect_or_start`；换旧核心没换成（同 `miyu_ipc::hand_over`）。
 pub(crate) async fn connect_or_start(
     root: &DataRoot,
-    start: impl FnOnce() -> Command,
+    start: impl Fn() -> Command,
 ) -> Result<(Connection, String), StartError> {
     let language = language::current();
-    miyu_ipc::connect_or_start_waiting(root, start, &move || notice(language, Slow::Starting)).await
+    let slow = move || notice(language, Slow::Starting);
+    crate::takeover::older_away(root, &start, &slow).await?;
+    miyu_ipc::connect_or_start_waiting(root, start, &slow).await
 }
 
 /// 同 [`connect_or_start`]，只是断线以后自己重连用（`miyu acp`，施工 ACP-9）：人停的不拉。

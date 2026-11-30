@@ -176,11 +176,13 @@ pub fn old_layout(language: Language, err: &mut dyn Write) -> Option<u8> {
 }
 
 /// 该转交的交回退出码，不该的（第一个词是内置的、是选项、清单里没有）交回没有，照常解析。`args` 是整个命令行（第 0 个是
-/// 主程序），主程序在 `main`；没装程序、跑不起来的照 `language` 在 `err` 上说。
+/// 主程序），主程序在 `main`，`start` 是拉起核心的命令；没装程序、跑不起来的照 `language` 在 `err` 上说。
+///
+/// 跑包的程序以前先换掉比自己旧的核心（施工 HO-1，`takeover.rs`）：只接管、不拉起，`miyu help <名字>` 不换。
 pub fn forward(
     args: &[OsString],
     added: &[Added],
-    main: &Path,
+    (main, start): (&Path, &impl Fn() -> std::process::Command),
     language: Language,
     err: &mut dyn Write,
 ) -> Option<u8> {
@@ -209,6 +211,9 @@ pub fn forward(
     }
     // 它的几处跑之前建好、清掉上一回的暂存，交真实的位置（施工 F-15、FH-3下）；建不成的不跑。
     let root = DataRoot::at(one.home.clone());
+    if args[1] != "help" {
+        crate::takeover::before_forward(&root, start, language, err);
+    }
     let dirs = match PackageDirs::ready(&root, &one.package, dir.to_path_buf()) {
         Ok(dirs) => dirs,
         Err(error) => {

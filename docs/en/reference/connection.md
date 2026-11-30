@@ -210,9 +210,11 @@ Asks the core to stop: the "Quit" item in the desktop app's tray uses it to clos
 
 | Method | Params | Result |
 |---|---|---|
-| `core.stop` | none | `{}`: once the reply is out, the core stops the same way as on a stop signal: a turn halfway through is recorded as restarted and carries on the next time the session loads, running background commands are recorded `restarted` and then killed, extensions exit, and the socket is let go. The run log says `stopped reason=request` |
+| `core.stop` | optional `handover`: `true` means a newer head is taking over from an older core | `{}`: once the reply is out, the core stops the same way as on a stop signal: a turn halfway through is recorded as restarted and carries on the next time the session loads, running background commands are recorded `restarted` and then killed, extensions exit, and the socket is let go. The run log says `stopped reason=request` |
 
 When the core stops, every connection closes. Before replying, the core leaves a mark `stopped` in the data root's `run/`, which means a person stopped the core, so it is not started again when a head reconnects on its own.
+
+With `handover` set to `true` the core stops the same way, but the run log says `stopped reason=handover` and no `stopped` mark is left: a newer `miyu` found that the running core is older than itself and wants the new program on disk to take over, so other heads reconnect as usual and start the new core. Each time the core starts accepting connections it first writes its version to `run/version` in the data root, so a head can tell which version is running.
 
 **How a head starts the core** (Rust heads do it through `miyu-client`):
 

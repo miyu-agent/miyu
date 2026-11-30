@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use miyu_endpoint::Core;
+use miyu_endpoint::{Core, Stop};
 use miyu_ipc::Listener;
 
 use crate::TARGET;
@@ -55,6 +55,8 @@ pub enum Stopped {
     Gone,
     /// 头叫停的（施工 DT-4 下，`core.stop`）：在跑的会话先有计划地停下了，同收到停的信号。
     Request,
+    /// 新版的头来接管（施工 HO-1，`core.stop {"handover": true}`）：同 [`Stopped::Request`]，只是没留「人停的」记号。
+    Handover,
 }
 
 impl Stopped {
@@ -65,6 +67,7 @@ impl Stopped {
             Stopped::Signal => "signal",
             Stopped::Gone => "gone",
             Stopped::Request => "request",
+            Stopped::Handover => "handover",
         }
     }
 }
@@ -122,7 +125,7 @@ pub(crate) async fn serve_watched(
         closed,
     ));
     let activity = core.activity();
-    // 头叫停（施工 DT-4 下，`core.stop`）：同收到停的信号，只是原因不一样。
+    // 头叫停（施工 DT-4 下，`core.stop`；HO-1 起分人停的、接管的）：同收到停的信号，只是原因不一样。
     let asked = activity.stop_requested();
     tokio::pin!(stop, asked);
     let mut changes = activity.subscribe();
@@ -139,7 +142,10 @@ pub(crate) async fn serve_watched(
         tokio::select! {
             never = &mut running => match never {},
             () = &mut stop => break Stopped::Signal,
-            () = &mut asked => break Stopped::Request,
+            why = &mut asked => break match why {
+                Stop::Asked => Stopped::Request,
+                Stop::Handover => Stopped::Handover,
+            },
             // 有动静了（连上、断开、来请求）：回到上面重新看。信号断不了（核心在它就在），断了也当没动静。
             Ok(()) = changes.changed() => continue,
             () = tokio::time::sleep_until(next), if !connected => {

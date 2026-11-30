@@ -20,6 +20,11 @@ fn added(name: &str, program: &str) -> Added {
     }
 }
 
+/// 拉起核心的命令：这几条走不到接管那一步，叫到了就是错。
+fn never() -> std::process::Command {
+    panic!("不该拉起核心")
+}
+
 fn args(words: &[&str]) -> Vec<OsString> {
     std::iter::once("miyu")
         .chain(words.iter().copied())
@@ -42,7 +47,13 @@ fn only_a_package_command_is_forwarded() {
         &["nope"],
     ] {
         assert_eq!(
-            forward(&args(words), &list, main, Language::English, &mut err),
+            forward(
+                &args(words),
+                &list,
+                (main, &never),
+                Language::English,
+                &mut err
+            ),
             None,
             "{words:?}"
         );
@@ -68,7 +79,7 @@ fn a_missing_program_is_named_with_its_manifest() {
     ] {
         let mut err = Vec::new();
         assert_eq!(
-            forward(&args(words), &list, main, language, &mut err),
+            forward(&args(words), &list, (main, &never), language, &mut err),
             Some(1)
         );
         let text = String::from_utf8(err).unwrap();

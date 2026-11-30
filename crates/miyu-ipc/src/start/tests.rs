@@ -7,20 +7,7 @@ use super::spawn::{hear, launch};
 use super::*;
 use crate::heard::first_line;
 use crate::lock::Lock;
-use crate::test_support::Scratch;
-
-/// 一段小程序：Unix 上照 `sh -c`，Windows 上照 `cmd /C`。
-fn script(unix: &str, windows: &str) -> Command {
-    if cfg!(windows) {
-        let mut command = Command::new("cmd");
-        command.args(["/C", windows]);
-        command
-    } else {
-        let mut command = Command::new("sh");
-        command.args(["-c", unix]);
-        command
-    }
-}
+use crate::test_support::{Scratch, script};
 
 /// 一直不说话、过 `seconds` 秒才退的小程序。
 fn silent_for(seconds: u32) -> Command {

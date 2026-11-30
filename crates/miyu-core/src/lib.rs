@@ -100,7 +100,7 @@ pub fn main(options: Options) -> ExitCode {
     };
     tracing::info!(
         target: TARGET,
-        version = env!("CARGO_PKG_VERSION"),
+        version = %miyu_ipc::core_version(),
         pid = std::process::id(),
         root = %root.path().display(),
         tz = %miyu_log::utc_offset(),

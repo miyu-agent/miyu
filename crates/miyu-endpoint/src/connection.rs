@@ -32,6 +32,7 @@ mod handing;
 mod outbox;
 mod reach;
 mod rights;
+mod stop;
 mod streams;
 
 use reach::Reach;
@@ -262,7 +263,7 @@ async fn read_all<R: AsyncRead + Unpin>(
         }
         let id = || Value::String(request.id.as_str().to_string());
         // 头叫核心停下（施工 DT-4 下）：回应写出去以后才叫，头先收到 `{}`。
-        let mut stopping = false;
+        let mut stopping = None;
         let (answer, target, close) = match (request.method.as_str(), peer) {
             ("hello", _) => {
                 match hello(&core, request.params.clone(), (from_core, reach.source())).await {
@@ -320,20 +321,14 @@ async fn read_all<R: AsyncRead + Unpin>(
                     changed.close,
                 )
             }
-            // 同 `account.setup_code`：只给出示本机令牌的，设备令牌、密码、交接票连上的回 `local_only`；远程的在前面就挡了。
             ("core.stop", Some(_)) => {
-                let result = match via.as_ref().unwrap_or(&Via::Token) {
-                    Via::Token => {
-                        stopping = true;
-                        // 人停的（施工 CS-5）：回应以前留下记号，别的头断线以后自己重连见到它不再拉起。写不进的照停，只是会被拉起。
-                        if let Err(error) = miyu_ipc::mark_stopped(&core.root) {
-                            tracing::warn!(target: "miyu::endpoint", error = %error, "stop mark not written");
-                        }
-                        Ok(json!({}))
-                    }
-                    _ => Err(Refusal::LOCAL_ONLY),
-                };
-                (answer(&request, result, locale), None, false)
+                let asked = stop::asked(&core, via.as_ref(), &request.params);
+                stopping = asked.as_ref().ok().copied();
+                (
+                    answer(&request, asked.map(|_| json!({})), locale),
+                    None,
+                    false,
+                )
             }
             ("session.viewing", Some(_)) => {
                 let result = crate::viewing::requested(&core, request.params.clone())
@@ -383,8 +378,8 @@ async fn read_all<R: AsyncRead + Unpin>(
         };
         // 握手的回应写出去了，才起推包自己的配置的任务（施工 9-4 下下）：推送不会跑到回应前面。
         let replied = subscriptions.reply(target.as_ref(), answer, &out).await;
-        if replied && stopping {
-            core.activity.ask_to_stop();
+        if replied && let Some(why) = stopping {
+            core.activity.ask_to_stop(why);
         }
         if let Some(given) = handing.take() {
             subscriptions.add_extension_config(

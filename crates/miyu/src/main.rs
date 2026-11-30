@@ -190,9 +190,13 @@ fn dispatch(args: Vec<OsString>) -> ExitCode {
         }
     };
     let main = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("miyu"));
-    if let Some(code) =
-        miyu_cli::packages::forward(&args, &added, &main, language, &mut std::io::stderr())
-    {
+    if let Some(code) = miyu_cli::packages::forward(
+        &args,
+        &added,
+        (&main, &core),
+        language,
+        &mut std::io::stderr(),
+    ) {
         return ExitCode::from(code);
     }
     let section = miyu_cli::packages::help_section(language, &added);

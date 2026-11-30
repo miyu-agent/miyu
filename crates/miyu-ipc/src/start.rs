@@ -22,7 +22,9 @@ use crate::patience::{Clock, Patience, Slow};
 use crate::ready::Ready;
 use crate::{connect, connect_bare, lock};
 
+mod handover;
 mod spawn;
+pub use handover::hand_over;
 pub use spawn::{spawn_detached, spawn_detached_waiting};
 
 /// 拉起锁的名字，在 `run/` 里。
@@ -219,12 +221,7 @@ where
     F: Fn(&'a DataRoot) -> Fut,
     Fut: Future<Output = Result<T, ConnectError>>,
 {
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(root.run().join(SPAWN_LOCK))?;
+    let file = spawn_lock_file(root)?;
     loop {
         match file.try_lock() {
             Ok(()) => return Ok(Locked::Mine(file)),
@@ -240,6 +237,16 @@ where
             Err(TryLockError::Error(error)) => return Err(StartError::Io(error)),
         }
     }
+}
+
+/// 打开拉起锁的文件（还没拿锁）：没有就建。
+fn spawn_lock_file(root: &DataRoot) -> std::io::Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(root.run().join(SPAWN_LOCK))
 }
 
 /// 核心的锁被拿着、却连不上：它正在起来（套接字绑好了、还没开始接连接，`run/socket` 还没写）或者正在收尾（不再接连接了）。

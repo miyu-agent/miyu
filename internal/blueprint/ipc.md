@@ -11,7 +11,9 @@
 | `crates/miyu-ipc/src/lib.rs` | `open`、`open_locked`：核心起来；`connect`：头连核心 |
 | `crates/miyu-ipc/src/place.rs` | 套接字放哪：`Dirs`、数据根的指纹、路径的上限 |
 | `crates/miyu-ipc/src/lock.rs` | 单实例锁 `run/core.lock` |
-| `crates/miyu-ipc/src/files.rs` | `run/token`、`run/socket` |
+| `crates/miyu-ipc/src/files.rs` | `run/token`、`run/socket`、`run/version`（施工 HO-1） |
+| `crates/miyu-ipc/src/version.rs`（施工 HO-1） | `core_version`：核心报的版本（测试口子 `MIYU_TEST_CORE_VERSION`）；`published`：照 `run/` 看在接连接的核心是哪一版 |
+| `crates/miyu-ipc/src/start/handover.rs`（施工 HO-1） | `hand_over`：拿着拉起锁叫旧核心退下、等它走、拉起新的 |
 | `crates/miyu-ipc/src/listener.rs` | 等连接的一头 `Listener`、连上的一个连接 `Connection` |
 | `crates/miyu-ipc/src/unix.rs` | Unix 域套接字：只有自己能进的目录、旧套接字、跟终端脱开（开新会话，施工 CS-10） |
 | `crates/miyu-ipc/src/windows.rs` | 命名管道：等连接、连过去、核对另一头、跟终端脱开 |
@@ -34,10 +36,11 @@
 | `run/core.lock` | 空文件，锁在它上面 | 核心 |
 | `run/token` | 本机令牌：64 位小写十六进制，加 `\n`；Unix 上权限 0600 | 核心，每次起来 |
 | `run/socket` | 一行：套接字的实际位置，路径的原样字节，加 `\n`；Unix 上权限 0600 | 核心，每次起来、开始接连接的前一刻（施工 CS-6） |
-| `run/token.tmp`、`run/socket.tmp` | 写的时候先写它们，再改名 | 核心 |
+| `run/version` | 一行：核心的版本（同握手回应的 `core.version`），加 `\n`；Unix 上权限 0600 | 核心，写 `run/socket` 之前（施工 HO-1） |
+| `run/token.tmp`、`run/socket.tmp`、`run/version.tmp` | 写的时候先写它们，再改名 | 核心 |
 | `run/spawn.lock` | 拉起锁，空文件 | 头 |
 
-核心走了，`run/token` 留着，下一个核心起来重写。`run/socket` 在核心不再接连接时删掉（施工 CS-6：定下要停的那一刻、丢掉监听器时）；崩了留下的，下一个核心拿到锁就先删，开始接连接时再写。所以 `run/socket` 在，就是有一个核心在接连接（崩了的那一刻到下一个起来之间除外：那时照它连是被拒绝，`NotRunning`）。
+核心走了，`run/token` 留着，下一个核心起来重写。`run/socket` 和 `run/version` 一起删、一起写（先删位置、后写位置：读到位置的头总能读到版本，施工 HO-1）；`run/socket` 在核心不再接连接时删掉（施工 CS-6：定下要停的那一刻、丢掉监听器时）；崩了留下的，下一个核心拿到锁就先删，开始接连接时再写。所以 `run/socket` 在，就是有一个核心在接连接（崩了的那一刻到下一个起来之间除外：那时照它连是被拒绝，`NotRunning`）。
 
 **套接字放哪**
 
@@ -154,6 +157,14 @@
 3. 拉起分两种：人要用的（命令行的命令、头刚打开、头上的「启动」）照上面「连不上就拉起」（`connect_or_start`、`connect_or_start_bare`）；头断线以后自己重连的照 `reconnect_or_start`、`reconnect_or_start_bare`：第 1 步没在跑的，看一眼记号，在就交回 `StoppedByUser`（说法 `core/start/stopped_by_user`「核心已停止」），不拿拉起锁、不拉；拿到拉起锁、再连还是没在跑的再看一眼（等锁的时候别的头可能刚停了它）。
 4. 记号读不了的当没有：照旧拉起，和以前一样。
 
+**新版换下旧核心**（`hand_over`，施工 HO-1，2026-11-30 项目主人定 D-1「直接打断、重启」）：升级以后磁盘上是新程序，旧核心却还开着，协议 1 只加不改，新头照样连得上它。认不认、什么时候认由头定（`core.md` 第 10 条，命令行在 `miyu-cli` 的 `takeover.rs`）；这里只管换：
+
+1. 拿拉起锁 `run/spawn.lock`，同「连不上就拉起」第 2 步，只是等的时候不连核心。整段拿着：别的头这时断线重连、或者也来接管，都等在拉起锁上。
+2. 调头给的 `retire`：它连上、握手、确认核心比自己旧，发 `core.stop {"handover": true}`，交回真。交回假的（核心不在了、已经不旧了：两个头同时接管时后拿到锁的那一个）放锁，什么都不做。
+3. 等 `run/core.lock` 放开（`released`），最多 60 秒（同 `miyu core stop`）；到了：`Timeout`，不拉第二个。
+4. 删掉 `run/stopped`：这一版以前的核心不认 `handover`，照人停的留下了它。
+5. 同「连不上就拉起」第 5、6 步拉起新的、等那一行：`ready`、`running` 都算换成了；起不来的照那一行说。运行日志记不下来（头不装），核心那边记 `stopped reason=handover`。
+
 **那一行**
 
 | 核心写的 | 读成 |
@@ -199,6 +210,8 @@
 | `crates/miyu-ipc/src/place/tests.rs` | 指纹是前 8 位十六进制；Linux 放 `$XDG_RUNTIME_DIR` 下；没有的放 `run/`；macOS 不看它；太长的放临时目录；上限按字节、不算结尾的零；哪里都放不下；Windows 是命名管道 |
 | `crates/miyu-ipc/src/lock/tests.rs` | 第二把锁等第一把放开；两个数据根不共用锁；锁文件删了的、删了又建了的不是拿着的那一个（只在 Unix 上，施工 TMP-2）；`held` 分得清拿着的和留下的锁文件（施工 CS-3） |
 | `crates/miyu-ipc/src/unreachable/tests.rs`（施工 CS-3） | 锁拿着、令牌和位置删了的算在跑；锁文件也删了、算出来的位置还在听的算在跑；从没起过的、走了只留下文件的不算 |
+| `crates/miyu-ipc/src/version/tests.rs`（施工 HO-1） | 报编译时的版本；开始接连接时 `run/version` 和 `run/socket` 一起出现、一起删；没有、空的 `run/version` 是要握手才知道 |
+| `crates/miyu-ipc/src/start/handover/tests.rs`（施工 HO-1） | 不用换的不拉、放回拉起锁；叫退时拿着拉起锁、等旧核心放锁、删掉它留下的人停的记号以后才拉；新核心起不来的照它说；旧核心一直不走是 `Timeout`、不拉 |
 | `crates/miyu-ipc/src/files/tests.rs` | 令牌是 64 位小写十六进制、读回来一样、每次换新的、只有自己能读（上次留下的临时文件不沿用）；位置是一行、读回来一样、相对路径不认、不是 UTF-8 的照原样 |
 | `crates/miyu-ipc/src/ready/tests.rs` | 三种写了读回来一样；原因只有一行；认不出的是起不来 |
 | `crates/miyu-ipc/src/start/tests.rs` | 听得到每一种；没说话就退了的；等太久的；等过了上限放下运行时不用等那个一直不说话的程序（施工 CS-6，原来要等它说话）；起得慢的叫一次「慢了」、接着等到好了；说了起不来的当场结束；拉起的进程退了、子进程还拿着管道的不等子进程（Unix）；别的头一直拿着拉起锁是 `Busy`、叫一次；核心的锁在别人手里又连不上的等它放了再拉、一直不放的是 `Timeout` |
@@ -212,6 +225,7 @@
 | `crates/miyu-pipe/src/parent/tests.rs`（施工 XG-1 下，Windows、macOS） | 起一个子进程，问出来的父进程是测试进程自己；macOS 上测试进程的父进程和标准库说的一样，没有的进程问不出 |
 | `crates/miyu-pipe/src/windows/tests.rs` | Windows：管道只对本人开放；一个名字只有一个第一个实例；头看到另一头是自己；当前用户是一个 SID |
 | `crates/miyu/tests/core.rs` | 真的主程序：拉起、再连不拉起、两个头同时只拉起一个、起不来的说原因、没说话就退了的、已经在跑还没开始等连接的等着连上它、核心的工作目录是数据根 |
+| `crates/miyu/tests/takeover.rs`（施工 HO-1） | 真的主程序、测试口子报假版本：旧核心被换掉（`stopped reason=handover`、不留人停的记号、`run/version` 换成自己的）；比自己新的、同版的不动；不写 `run/version` 的照握手认；两个头同时接管只拉起一个；包加的子命令转交以前也接管 |
 | `crates/miyu/tests/terminal.rs`（施工 CS-10，Unix） | 真的伪终端，`python3` 当头、拿它当控制终端敲 `miyu core start`：核心的会话是它自己开的（会话号是它的进程号）、不是头的、没有控制终端；人用 `!` 跑的抢终端的小程序、`sh -c 'exec </dev/tty'`、`bash --norc -i`、`bash -lic`、`zsh -i`、`zsh -i -c 'echo hi'`、`zsh -lic`（几条在 `support/grab.rs`，施工 CS-11 起和 `terminal_front.rs` 共用；没有 bash、zsh 的跳过那几条）30 秒内都跑完、打不开 `/dev/tty`、印出 hi，终端的前台一直是头的组 |
 | `crates/miyu/tests/waiting.rs`（施工 CS-6，Unix） | 真的主程序、真的核心，照测试口子缩短时限：核心卡在读配置（系统配置换成命名管道）时 `miyu core start` 过了一会儿说「核心还在启动」、到了上限说超时当场退；等的时候核心被杀当场说没起来；按 Ctrl+C 当场退；绑好套接字、还没开始接连接的连是 `NotRunning`；核心被 `SIGSTOP` 时 `miyu config get` 说「核心还没有回应」、到了上限说没回应当场退 |
 

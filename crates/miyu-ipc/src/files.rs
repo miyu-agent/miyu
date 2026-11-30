@@ -1,5 +1,5 @@
-//! `run/` 下的两个小文件（`internal/designs/07-存储.md` 第二节）：本机令牌 `run/token`，套接字的实际
-//! 位置 `run/socket`。
+//! `run/` 下的几个小文件（`internal/designs/07-存储.md` 第二节）：本机令牌 `run/token`，套接字的实际
+//! 位置 `run/socket`，核心的版本 `run/version`（施工 HO-1：新版的头照它认出旧核心，见 `start/handover.rs`）。
 //!
 //! 核心每次起来都重写：先写临时文件再改名，读的人读不到半个。不同步：断电丢了也不要紧，下次起来
 //! 再写一遍。Unix 上权限 0600，只有自己能读。
@@ -17,6 +17,9 @@ const TOKEN: &str = "token";
 
 /// 套接字的实际位置，在 `run/` 里。
 const LOCATION: &str = "socket";
+
+/// 核心的版本，在 `run/` 里（施工 HO-1）。
+const VERSION: &str = "version";
 
 /// 换一个本机令牌：32 个随机字节，写成 64 位十六进制。旧的就作废了。
 ///
@@ -52,17 +55,42 @@ pub(crate) fn write_location(root: &DataRoot, socket: &Path) -> io::Result<()> {
     replace(&root.run().join(LOCATION), &line)
 }
 
-/// 删掉记下的位置（施工 CS-6）：核心起来时先删（上一个崩了留下的，开始接连接以前不让头照它连上），不再接连接时再删。没有的
-/// 不算错。
+/// 记下核心的版本（施工 HO-1）：一行，[`crate::core_version`]。在 `run/socket` 之前写：头读到位置时，版本一定已经在了。
+///
+/// # Errors
+///
+/// 写不进。
+pub(crate) fn write_version(root: &DataRoot) -> io::Result<()> {
+    let line = format!("{}\n", crate::core_version());
+    replace(&root.run().join(VERSION), line.as_bytes())
+}
+
+/// 读记下的核心版本（施工 HO-1）：没有、读不出、空的都是没有。
+pub(crate) fn read_version(root: &DataRoot) -> Option<String> {
+    let text = fs::read_to_string(root.run().join(VERSION)).ok()?;
+    let version = text.trim();
+    (!version.is_empty()).then(|| version.to_string())
+}
+
+/// 删掉记下的位置和版本（施工 CS-6、HO-1）：核心起来时先删（上一个崩了留下的，开始接连接以前不让头照它连上），不再接连接时
+/// 再删。先删位置：读到位置的头总能读到版本（老核心的除外）。没有的不算错。
 ///
 /// # Errors
 ///
 /// 删不掉。
 pub(crate) fn forget_location(root: &DataRoot) -> io::Result<()> {
-    match fs::remove_file(root.run().join(LOCATION)) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
+    for name in [LOCATION, VERSION] {
+        match fs::remove_file(root.run().join(name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
     }
+    Ok(())
+}
+
+/// 有没有记下的位置（施工 HO-1）：不读内容，只看在不在。
+pub(crate) fn has_location(root: &DataRoot) -> bool {
+    root.run().join(LOCATION).is_file()
 }
 
 /// 读套接字的实际位置。

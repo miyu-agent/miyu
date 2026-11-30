@@ -36,7 +36,7 @@ pub enum Opened {
 }
 
 /// 打开 `ui.head` 指的界面，要的是 `page` 那一页（没有的是它的默认页）。拉起核心用 `start`。
-pub fn open(page: Option<&str>, start: impl FnOnce() -> Command) -> Opened {
+pub fn open(page: Option<&str>, start: impl Fn() -> Command) -> Opened {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -101,7 +101,7 @@ pub fn open(page: Option<&str>, start: impl FnOnce() -> Command) -> Opened {
 /// 已经印过了）。
 async fn head(
     env: &Env,
-    start: impl FnOnce() -> Command,
+    start: impl Fn() -> Command,
 ) -> Result<(String, Language), Option<Problem>> {
     let failed = |error: &dyn std::fmt::Display| Some(Problem::new(error.to_string()));
     let early =

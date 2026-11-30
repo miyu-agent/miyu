@@ -200,7 +200,7 @@ pub struct PkgPlan {
 }
 
 /// 跑一次 `miyu pkg`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn pkg(args: Pkg, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn pkg(args: Pkg, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -212,7 +212,7 @@ pub fn pkg(args: Pkg, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：找数据根、连上核心、照子命令做。`pack` 不连核心，也不碰数据根（作者的 CI 上没有，施工 G-7）。
-async fn run(args: Pkg, start: impl FnOnce() -> Command) -> u8 {
+async fn run(args: Pkg, start: impl Fn() -> Command) -> u8 {
     let cwd = match std::env::current_dir() {
         Ok(cwd) => cwd,
         Err(error) => return diagnostic::fail(error.to_string()),

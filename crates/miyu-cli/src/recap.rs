@@ -40,7 +40,7 @@ pub struct RecapPlan {
 }
 
 /// 跑一次 `miyu recap`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn recap(args: Recap, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn recap(args: Recap, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -52,7 +52,7 @@ pub fn recap(args: Recap, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：找数据根、连上核心、要一句回顾。
-async fn run(args: Recap, start: impl FnOnce() -> Command) -> u8 {
+async fn run(args: Recap, start: impl Fn() -> Command) -> u8 {
     let language = language::current();
     let env = Env::current();
     let root = match DataRoot::locate(&env) {

@@ -1,7 +1,8 @@
-//! 测试用的：临时目录、数据根。
+//! 测试用的：临时目录、数据根、一段小程序。
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use miyu_store::env::{Env, Platform};
@@ -55,4 +56,17 @@ pub(crate) fn root_at(path: &Path) -> DataRoot {
         exe: None,
     })
     .expect("MIYU_HOME 是绝对路径")
+}
+
+/// 一段小程序：Unix 上照 `sh -c`，Windows 上照 `cmd /C`。
+pub(crate) fn script(unix: &str, windows: &str) -> Command {
+    if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/C", windows]);
+        command
+    } else {
+        let mut command = Command::new("sh");
+        command.args(["-c", unix]);
+        command
+    }
 }

@@ -1691,6 +1691,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sAUD7"><span class="n">AUD-7</span>判高危换变量有上限、项目指令有界地读<span class="st">…</span></a></li>
         <li><a class="step review" href="#sWB2"><span class="n">WB-2</span>任何软件包都能带网页部分<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL8"><span class="n">RL-8</span>托盘进头表、打包出三种体验<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sHO1"><span class="n">HO-1</span>新版接管旧核心<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67551,6 +67552,63 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/RL-8-托盘进头表.md</code>；<code>packaging/README.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sHO1" aria-labelledby="h-sHO1">
+  <div class="sheet-head"><h2 id="h-sHO1"><span class="no">HO-1</span>新版的 miyu 发现旧核心还在跑，叫它退下、换上自己</h2><span class="pill review">待合</span></div>
+  <p class="purpose">升级以后磁盘上是新程序，旧核心却还开着；协议 1 只加不改，新头连旧核心照样握得上手，旧核心就一直被用下去。项目主人 2026-11-30 定 D-1：直接打断、重启。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-ipc/src/version.rs、start/handover.rs</span><span class="dir-note">HO-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>核心写 run/socket 之前先写 run/version，走的时候一起删</li>
+              <li>hand_over：拿着拉起锁叫旧核心退、等它放锁（最多 60 秒）、删掉人停的记号、拉起新的</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-cli/src/takeover.rs、crates/miyu-endpoint/src/connection/stop.rs</span><span class="dir-note">HO-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>命令行连核心以前读 run/version；没有、读不懂、比自己旧的握手确认 core.version</li>
+              <li>确实旧的发 core.stop {"handover": true}：不留人停的记号，日志记 reason=handover</li>
+              <li>只做新换旧，一次最多换两次；包加的子命令转交以前也接管、不拉起</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">run/version</span><span class="rl">internal/blueprint/ipc.md「run/ 下的文件」「新版换下旧核心」</span></div>
+          <div class="tile new"><span class="nm">core.stop 的 handover 参数</span><span class="rl">internal/blueprint/protocol.md 方法表；core.md「停下」第 10 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">HO-1</dd></div>
+        <div><dt>名称</dt><dd>新版接管旧核心</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">HO-1</dd></div>
+        <div><dt>验收</dt><dd>真的主程序：旧核心被换掉、同版和更新的不动、两个头同时只拉起一个</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>ipc：版本和位置一起写一起删；hand_over 不用换的不拉、等旧核心走、删记号、旧核心不走是 Timeout</span></li>
+        <li><span class="ok">✓</span><span>核心：handover 停下在跑的回合记成重启了、不留记号</span></li>
+        <li><span class="ok">✓</span><span>真的主程序五种情形；不接管时测试是红的</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/HO-1-新版接管旧核心.md</code>；蓝图 <code>ipc.md</code>、<code>core.md</code>、<code>protocol.md</code>；参考 <code>docs/{zh,en}/reference/connection.md</code>。</li>
       </ul>
     </div>
   </div>

@@ -262,7 +262,7 @@ pub struct Screen<'a> {
 }
 
 /// 跑一次 `miyu ask`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn ask(args: Ask, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn ask(args: Ask, start: impl Fn() -> Command) -> ExitCode {
     let language = language::current();
     let jsonl = args.format == Output::Jsonl;
     // 要说的话先凑好（施工 AP-2）：凑不出的照参数写错报，不连核心。
@@ -283,7 +283,7 @@ pub fn ask(args: Ask, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：找数据根、连上核心、说 `text`。
-async fn run(args: Ask, text: String, start: impl FnOnce() -> Command, language: Language) -> u8 {
+async fn run(args: Ask, text: String, start: impl Fn() -> Command, language: Language) -> u8 {
     let jsonl = args.format == Output::Jsonl;
     let env = Env::current();
     let root = match DataRoot::locate(&env) {

@@ -53,6 +53,7 @@ mod stopping;
 mod stopping_create;
 #[cfg(unix)]
 mod stopping_early;
+mod takeover;
 #[cfg(unix)]
 mod terminal;
 #[cfg(unix)]

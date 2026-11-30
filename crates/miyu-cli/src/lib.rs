@@ -62,6 +62,7 @@ mod session;
 mod setup;
 mod shown;
 mod startup;
+mod takeover;
 #[cfg(test)]
 mod text_rules;
 mod undo;

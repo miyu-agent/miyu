@@ -131,7 +131,7 @@ pub struct LoginPlan {
 }
 
 /// 跑一次 `miyu provider` 下面的一个命令，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn login(args: KeyArgs, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn login(args: KeyArgs, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -143,7 +143,7 @@ pub fn login(args: KeyArgs, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：先查参数，找数据根、连上核心，照命令办。
-async fn run(KeyArgs { command }: KeyArgs, start: impl FnOnce() -> Command) -> u8 {
+async fn run(KeyArgs { command }: KeyArgs, start: impl Fn() -> Command) -> u8 {
     let language = language::current();
     let mut console = crate::config::Terminal::current();
     if let Some(code) = early(&command, language, &console, &mut io::stderr()) {

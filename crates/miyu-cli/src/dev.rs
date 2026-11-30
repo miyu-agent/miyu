@@ -41,7 +41,7 @@ pub enum DevCommand {
 }
 
 /// 跑一次 `miyu dev`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn dev(args: Dev, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn dev(args: Dev, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -53,7 +53,7 @@ pub fn dev(args: Dev, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：找数据根、连上核心、查。
-async fn run(args: Dev, start: impl FnOnce() -> Command) -> u8 {
+async fn run(args: Dev, start: impl Fn() -> Command) -> u8 {
     let language = language::current();
     let env = Env::current();
     let root = match DataRoot::locate(&env) {

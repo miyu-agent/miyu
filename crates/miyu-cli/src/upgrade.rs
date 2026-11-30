@@ -25,7 +25,7 @@ use crate::ask::exit;
 use crate::language::{self, Language};
 
 pub(crate) use net::NetError;
-pub(crate) use plan::Channel;
+pub(crate) use plan::{Channel, Version};
 
 /// `miyu upgrade` 的参数。给人看的说明在帮助页里（[`crate::help`]）。
 #[derive(Debug, Clone, Args)]

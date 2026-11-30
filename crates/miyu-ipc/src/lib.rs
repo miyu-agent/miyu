@@ -18,6 +18,9 @@
 //! 照 `run/socket` 连不上的，[`running_unreachable`] 再看一眼锁和算出来的位置：核心跑着时 `run/` 被删了，它还在、只是
 //! 连不上（施工 CS-3）。
 //!
+//! 核心写 `run/socket` 之前先写自己的版本 `run/version`（[`published`]，施工 HO-1）；新版的头认出在跑的核心比自己旧，照
+//! [`hand_over`] 叫它退下、拉起自己。
+//!
 //! Unix 上是 Unix 域套接字；Windows 上是命名管道 `\\.\pipe\miyu-<指纹>`，只对本人开放，头连上以后核对
 //! 另一头的进程是自己的（施工 3-8 补）。
 
@@ -35,6 +38,7 @@ mod stopped;
 #[cfg(test)]
 mod test_support;
 mod unreachable;
+mod version;
 
 #[cfg(unix)]
 mod unix;
@@ -53,12 +57,13 @@ pub use place::{Dirs, fingerprint};
 pub use ready::Ready;
 pub use start::{
     connect_or_start, connect_or_start_bare, connect_or_start_bare_waiting,
-    connect_or_start_waiting, reconnect_or_start, reconnect_or_start_bare,
+    connect_or_start_waiting, hand_over, reconnect_or_start, reconnect_or_start_bare,
     reconnect_or_start_bare_waiting, reconnect_or_start_waiting, spawn_detached,
     spawn_detached_waiting,
 };
 pub use stopped::mark_stopped;
 pub use unreachable::running_unreachable;
+pub use version::{Published, core_version, published};
 
 use std::fmt;
 use std::io;

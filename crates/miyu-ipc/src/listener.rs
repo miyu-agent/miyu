@@ -14,7 +14,7 @@ use miyu_store::root::DataRoot;
 use crate::lock::{Held, Lock};
 use crate::{files, sys};
 
-/// 核心在套接字上等连接（Windows 上是命名管道）。丢掉它：套接字文件、`run/socket` 删掉，放在这个数据根专用的目录里的
+/// 核心在套接字上等连接（Windows 上是命名管道）。丢掉它：套接字文件、`run/socket`、`run/version` 删掉，放在这个数据根专用的目录里的
 /// 连目录一起删，锁放开。先删再放锁：放了锁，下一个核心马上就可能在同一个位置上绑。
 ///
 /// 绑好了还不让头找到（施工 CS-6）：`run/socket` 到 [`Listener::publish`] 才写，核心在开始接连接的前一刻调；原来绑好就写，
@@ -53,12 +53,14 @@ impl Listener {
         }
     }
 
-    /// 让头找到它（施工 CS-6）：把实际位置写进 `run/socket`，记一行 `INFO listening`。核心在开始接连接的前一刻调：头照它连上就有人回。
+    /// 让头找到它（施工 CS-6）：先把版本写进 `run/version`（施工 HO-1），再把实际位置写进 `run/socket`，记一行 `INFO listening`。
+    /// 核心在开始接连接的前一刻调：头照它连上就有人回。
     ///
     /// # Errors
     ///
     /// 写不进。
     pub fn publish(&self) -> io::Result<()> {
+        files::write_version(&self.root)?;
         files::write_location(&self.root, &self.path)?;
         tracing::info!(target: "miyu::ipc", socket = %self.path.display(), "listening");
         Ok(())

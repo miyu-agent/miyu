@@ -96,8 +96,8 @@ mod widgets;
 mod wire;
 mod workspace;
 
-pub use activity::Activity;
 pub(crate) use activity::Connected;
+pub use activity::{Activity, Stop};
 pub use connection::serve;
 pub use listen::{run, run_until};
 

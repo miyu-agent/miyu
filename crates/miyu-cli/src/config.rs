@@ -149,7 +149,7 @@ pub struct Check {
 }
 
 /// 跑一次 `miyu check`（施工 8-30），交回退出码：借 `miyu config` 的那一套连核心。
-pub fn check(args: Check, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn check(args: Check, start: impl Fn() -> Command) -> ExitCode {
     let file = args.file.map(|file| match file.is_absolute() {
         true => file,
         false => std::env::current_dir()
@@ -187,7 +187,7 @@ pub struct ConfigPlan {
 }
 
 /// 跑一次 `miyu config`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn config(args: Config, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn config(args: Config, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -199,7 +199,7 @@ pub fn config(args: Config, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：找数据根、连上核心、照子命令办。
-async fn run(args: Config, start: impl FnOnce() -> Command) -> u8 {
+async fn run(args: Config, start: impl Fn() -> Command) -> u8 {
     let language = language::current();
     let mut console = Terminal::current();
     // 没写子命令的走到这里：不在终端里、或者界面不认设置页（施工 9-3），照旧印帮助。

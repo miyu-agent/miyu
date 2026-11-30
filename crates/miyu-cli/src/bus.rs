@@ -43,7 +43,7 @@ pub enum BusCommand {
 }
 
 /// 跑一次 `miyu bus`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn bus(args: Bus, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn bus(args: Bus, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -54,7 +54,7 @@ pub fn bus(args: Bus, start: impl FnOnce() -> Command) -> ExitCode {
     ExitCode::from(runtime.block_on(run(args, start)))
 }
 
-async fn run(args: Bus, start: impl FnOnce() -> Command) -> u8 {
+async fn run(args: Bus, start: impl Fn() -> Command) -> u8 {
     let root = match DataRoot::locate(&Env::current()) {
         Ok(root) => root,
         Err(error) => return diagnostic::fail(crate::startup::spoken(&error)),

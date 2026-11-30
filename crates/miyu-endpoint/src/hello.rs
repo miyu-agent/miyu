@@ -208,7 +208,7 @@ pub(crate) async fn hello(
     let language = shaken.now(core).language;
     let mut result = json!({
         "protocol": PROTOCOL,
-        "core": {"version": env!("CARGO_PKG_VERSION")},
+        "core": {"version": miyu_ipc::core_version()},
         "host": host(core),
         "sandbox": sandbox(&core.sandbox),
         "language": language,

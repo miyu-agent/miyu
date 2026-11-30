@@ -17,7 +17,7 @@ use crate::language::{self, Language};
 use crate::startup::connect_or_start;
 
 /// 跑一次 `miyu core start`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn core_start(start: impl FnOnce() -> Command) -> ExitCode {
+pub fn core_start(start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -41,7 +41,7 @@ pub fn core_start(start: impl FnOnce() -> Command) -> ExitCode {
 /// 同 [`core_start`]：数据根 `root`，出错照 `language` 说在 `err` 上。
 pub async fn core_start_on(
     root: &DataRoot,
-    start: impl FnOnce() -> Command,
+    start: impl Fn() -> Command,
     language: Language,
     err: &mut dyn Write,
 ) -> u8 {

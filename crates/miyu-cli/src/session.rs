@@ -69,7 +69,7 @@ pub enum SessionCommand {
 }
 
 /// 跑一次 `miyu session`，交回退出码。`start` 给出拉起核心的命令：主程序自己加上 `core`。
-pub fn session(args: Session, start: impl FnOnce() -> Command) -> ExitCode {
+pub fn session(args: Session, start: impl Fn() -> Command) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -81,7 +81,7 @@ pub fn session(args: Session, start: impl FnOnce() -> Command) -> ExitCode {
 }
 
 /// 在运行时里：找数据根、连上核心、照子命令办。
-async fn run(args: Session, start: impl FnOnce() -> Command) -> u8 {
+async fn run(args: Session, start: impl Fn() -> Command) -> u8 {
     let language = language::current();
     let here = match std::env::current_dir() {
         Ok(here) => here,
