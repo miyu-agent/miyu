@@ -102,7 +102,7 @@ fn chinese_words_do_not_say_the_ambiguous_yao_gengxin_de() {
     assert_eq!(wrong, Vec::<String>::new());
 }
 
-/// 施工时随手写的口语、内部说法和文言字眼（施工 WD-4，`AGENTS.md`「文档的规矩」的词表）：中文字表里不出现，写成后面括号里的说法。
+/// 施工时随手写的口语、内部说法和文言字眼（施工 WD-4，`internal/文档规范.md` 的词表）：中文字表里不出现，写成后面括号里的说法。
 /// 只拦一眼看得出的词，句子是否完整仍然由人审。
 const SLANG: [&str; 18] = [
     "不认识",   // 未知的
