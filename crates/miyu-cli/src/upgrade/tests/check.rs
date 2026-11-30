@@ -14,6 +14,7 @@ fn check(json: bool) -> Upgrade {
             crate::Format::Text
         },
         reopen: false,
+        rollback: false,
     }
 }
 

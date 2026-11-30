@@ -16,7 +16,9 @@ mod found;
 mod marker;
 mod net;
 mod plan;
+mod releases;
 mod reopen;
+mod script;
 mod swap;
 mod system;
 #[cfg(test)]
@@ -53,6 +55,9 @@ pub struct Upgrade {
     /// `--check` 的输出：给人看的字，或者一行 JSON（托盘照它办）。
     #[arg(long, value_enum, default_value_t = Format::Text)]
     pub format: Format,
+    /// 安装脚本装的：`current` 指回上一版（施工 UP-8）。
+    #[arg(long, conflicts_with = "check")]
+    pub rollback: bool,
     /// 托盘发起的（施工 UP-6、托盘 AP-26）：托盘先退出，装完（升成了、没成都算）重新打开它。帮助页不写。
     #[arg(long, hide = true)]
     pub reopen: bool,
@@ -166,10 +171,21 @@ pub(crate) enum Said {
         from: String,
         /// 新的版本。
         to: String,
-        /// 留着的旧版目录。
+        /// 删不掉、留着的旧版目录（施工 UP-8：下一次升级时再删）。
         left: Option<PathBuf>,
-        /// 安装目录第一层原样留着的、不是 Miyu 的（施工 RL-4补3）。
-        kept: Vec<String>,
+    },
+    /// 安装脚本装的，可是程序不在版本目录里（rc.5 的安装脚本平铺在安装目录下，施工 UP-8）：请重跑安装脚本。
+    FlatLayout,
+    /// `--rollback` 只给安装脚本装的（施工 UP-8）。
+    NoRollback,
+    /// `--rollback`：没有比现在（这一版）旧的版本可以回退。
+    NoPrevious(String),
+    /// `--rollback` 回退好了：从哪一版到哪一版。
+    RolledBack {
+        /// 回退之前的版本。
+        from: String,
+        /// 回退到的版本。
+        to: String,
     },
 }
 
@@ -180,6 +196,7 @@ impl Said {
             Said::Upgraded { .. }
             | Said::Installed { .. }
             | Said::MsiStarted(_)
+            | Said::RolledBack { .. }
             | Said::AppReplaced { .. }
             | Said::Checked(_)
             | Said::UpToDate(_)
@@ -227,6 +244,7 @@ fn real(args: &Upgrade, language: Language) -> Said {
         }
     };
     let mut rename = |from: &Path, to: &Path| std::fs::rename(from, to);
+    let mut point = |top: &Path, version: &str| releases::point(top, version);
     let host = system::Real;
     let mut world = flow::World {
         exe,
@@ -239,6 +257,7 @@ fn real(args: &Upgrade, language: Language) -> Said {
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        point: &mut point,
         host: &host,
         temp: std::env::temp_dir(),
         language,

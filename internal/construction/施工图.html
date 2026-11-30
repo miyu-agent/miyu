@@ -1699,6 +1699,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sRL10"><span class="n">RL-10</span>桌面版的 msi、dmg 进核心发版<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL11"><span class="n">RL-11</span>安装脚本走系统包<span class="st">…</span></a></li>
         <li><a class="step review" href="#sUP7"><span class="n">UP-7</span>桌面版软件内升级<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sUP8"><span class="n">UP-8</span>一版一个目录、能回退<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67989,6 +67990,53 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/UP-7-桌面版软件内升级.md</code>；蓝图 <code>cli/upgrade.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sUP8" aria-labelledby="h-sUP8">
+  <div class="sheet-head"><h2 id="h-sUP8"><span class="no">UP-8</span>安装脚本装的一版一个目录，升级换 current，能回退到上一版</h2><span class="pill review">待合</span></div>
+  <p class="purpose">项目主人 2026-11-30 定，照 Codex standalone：原来逐样对换进同一个目录，出错要一样样挪回去，也回不到上一版。安装脚本那一半归 RL-11。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-cli/src/upgrade/script.rs、releases.rs；miyu-store/src/releases.rs</span><span class="dir-note">UP-8</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>新版解进 releases/&lt;版本&gt;/，核对完换 current（Unix 临时链接改名，Windows 拆联接再建）</li>
+              <li>只留新版和上一版，跑着的不删；--rollback 指回上一版</li>
+              <li>服务文件、MIYU_PROGRAM 写 current/miyu；install.toml 在顶层</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">安装脚本的版本目录</span><span class="rl">internal/blueprint/cli/upgrade.md「安装脚本的目录」「回退」</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">UP-8</dd></div>
+        <div><dt>名称</dt><dd>一版一个目录、能回退</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">UP-8</dd></div>
+        <div><dt>验收</dt><dd>升级换 current、只留两版、回退、换不过去的不动；服务文件写 current</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>版本目录、回退、服务入口的测试；门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/UP-8-版本目录.md</code>；蓝图 <code>cli/upgrade.md</code>、<code>cli/service.md</code>。</li>
       </ul>
     </div>
   </div>

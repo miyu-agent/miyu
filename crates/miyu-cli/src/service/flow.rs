@@ -19,8 +19,9 @@ pub(crate) fn run(machine: &dyn Machine, action: ServiceAction) -> Said {
 
 /// 写好、交给服务管理器。已经装过的照现在的 `miyu` 位置、数据根重写一遍（换了位置的跟着换）。
 fn enable(machine: &dyn Machine, manager: Manager, place: &Place) -> Said {
+    // 安装脚本的版本目录里的写稳定的入口 `current/miyu`（施工 UP-8）：升级、回退以后服务跟着新的走。
     let exe = match machine.exe() {
-        Ok(exe) => exe,
+        Ok(exe) => miyu_store::releases::stable(&exe),
         Err(error) => return Said::Failed("current_exe".to_string(), error.to_string()),
     };
     let data_root = machine.data_root();
@@ -94,6 +95,7 @@ fn file_of(
 ) -> Result<std::path::PathBuf, Said> {
     let exe = machine
         .exe()
+        .map(|exe| miyu_store::releases::stable(&exe))
         .map_err(|error| Said::Failed("current_exe".to_string(), error.to_string()))?;
     plan::unit(manager, &exe, None, place)
         .map(|unit| unit.file)

@@ -94,7 +94,10 @@ pub(super) fn feed(tags: &[&str]) -> Vec<u8> {
 /// 一套：装着 0.9.0 的目录、一把钥匙、发布了 `version`（带全了文件）和 0.8.0（没带文件）的网络。
 struct Setup {
     scratch: Scratch,
+    /// 安装的顶层（施工 UP-8：`releases/<版本>/`、`current`、`install.toml` 在它下面）。
     dir: PathBuf,
+    /// 跑着的 `miyu` 的真实位置：`releases/0.9.0/miyu`。
+    exe: PathBuf,
     keys: Vec<sign::PublicKey>,
     net: Fake,
 }
@@ -102,10 +105,11 @@ struct Setup {
 impl Setup {
     fn new(name: &str, version: &str) -> Setup {
         let scratch = Scratch::new(&format!("flow-{name}"));
-        scratch.put("install/miyu", "old");
-        scratch.put("install/resources/core/a.md", "old resource");
+        let exe = scratch.put("install/releases/0.9.0/miyu", "old");
+        scratch.put("install/releases/0.9.0/resources/core/a.md", "old resource");
         scratch.put("install/install.toml", "channel = \"script\"\n");
         let dir = scratch.0.join("install");
+        super::releases::point(&dir, "0.9.0").unwrap();
         let made = sign::generate().unwrap();
         let keys = vec![sign::PublicKey::from_base64(&made.public).unwrap()];
         let archive = format!("miyu-{version}-{TARGET}.tar.gz");
@@ -133,6 +137,7 @@ impl Setup {
         ]);
         Setup {
             scratch,
+            exe,
             dir,
             keys,
             net: Fake {
@@ -192,8 +197,9 @@ fn run(
     };
     let mut step = |step: Step| steps.push(step);
     let mut rename = |from: &Path, to: &Path| fs::rename(from, to);
+    let mut point = |top: &Path, version: &str| crate::upgrade::releases::point(top, version);
     let mut world = World {
-        exe: setup.dir.join("miyu"),
+        exe: setup.exe.clone(),
         net: &setup.net,
         keys: setup.keys.clone(),
         target: Some(TARGET),
@@ -203,6 +209,7 @@ fn run(
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        point: &mut point,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
         language: crate::language::Language::English,
@@ -219,23 +226,33 @@ fn plain() -> Upgrade {
         check: false,
         format: crate::Format::Text,
         reopen: false,
+        rollback: false,
     }
 }
 
-/// 装着的那一份没动。
+/// 装着的那一份没动：`current` 还指着 0.9.0，没有多出新版的目录，暂存删了。
 fn untouched(setup: &Setup) {
-    assert_eq!(fs::read_to_string(setup.dir.join("miyu")).unwrap(), "old");
-    assert!(!setup.dir.join("miyu-tui").exists());
-    assert!(!setup.dir.join(".miyu-upgrade").exists(), "暂存删了");
+    assert_eq!(fs::read_to_string(&setup.exe).unwrap(), "old");
+    assert_eq!(
+        super::releases::current(&setup.dir).as_deref(),
+        Some("0.9.0")
+    );
+    assert!(!setup.dir.join("releases/1.0.0").exists(), "没换成的不留");
+    assert!(
+        !setup.dir.join("releases/.miyu-upgrade").exists(),
+        "暂存删了"
+    );
 }
 
+/// 施工 UP-8：新版整份解进 `releases/1.0.0/`，`current` 换过去；留新版和换之前的 0.9.0，更旧的 0.8.0 删掉；上一次留下的暂存先删；
+/// 标记、顶层别的东西不动。
 #[test]
-fn a_script_install_upgrades_itself() {
+fn a_script_install_upgrades_into_a_new_release_folder() {
     let setup = Setup::new("ok", "1.0.0");
-    // 上一次删不掉、留下来的：这一次开头删（不删的话这一次的 .miyu-old-0.9.0 建不了）。
-    setup.scratch.put("install/.miyu-old-0.9.0/miyu", "older");
-    setup.scratch.put("install/.miyu-old-0.8.0/miyu", "oldest");
-    // 人自己放进安装目录的：原样留着、说出来（施工 RL-4补3）。
+    setup.scratch.put("install/releases/0.8.0/miyu", "oldest");
+    setup
+        .scratch
+        .put("install/releases/.miyu-upgrade/x", "left over");
     setup.scratch.put("install/notes.txt", "mine");
     let (said, steps, asked) = run(&setup, plain(), "0.9.0", "miyu 1.0.0\n", Answer::Yes);
     assert_eq!(
@@ -244,12 +261,7 @@ fn a_script_install_upgrades_itself() {
             from: "0.9.0".to_string(),
             to: "1.0.0".to_string(),
             left: None,
-            kept: vec!["notes.txt".to_string()],
         }
-    );
-    assert_eq!(
-        fs::read_to_string(setup.dir.join("notes.txt")).unwrap(),
-        "mine"
     );
     assert_eq!(asked, 1);
     assert_eq!(
@@ -260,28 +272,49 @@ fn a_script_install_upgrades_itself() {
             Step::Replacing
         ]
     );
-    assert_eq!(fs::read_to_string(setup.dir.join("miyu")).unwrap(), "new");
     assert_eq!(
-        fs::read_to_string(setup.dir.join("miyu-tui")).unwrap(),
-        "new"
+        super::releases::current(&setup.dir).as_deref(),
+        Some("1.0.0")
     );
+    let current = setup.dir.join("current");
+    assert_eq!(fs::read_to_string(current.join("miyu")).unwrap(), "new");
+    assert_eq!(fs::read_to_string(current.join("miyu-tui")).unwrap(), "new");
     assert_eq!(
-        fs::read_to_string(setup.dir.join("resources/core/a.md")).unwrap(),
+        fs::read_to_string(current.join("resources/core/a.md")).unwrap(),
         "new resource"
     );
+    assert_eq!(fs::read_to_string(&setup.exe).unwrap(), "old", "上一版留着");
+    assert!(!setup.dir.join("releases/0.8.0").exists(), "更旧的删了");
+    assert!(!setup.dir.join("releases/.miyu-upgrade").exists());
     assert_eq!(
         fs::read_to_string(setup.dir.join("install.toml")).unwrap(),
         "channel = \"script\"\n",
         "标记留着"
     );
-    assert!(
-        !setup.dir.join(".miyu-upgrade").exists() && !setup.dir.join(".miyu-old-0.9.0").exists()
-    );
-    assert!(
-        !setup.dir.join(".miyu-old-0.8.0").exists(),
-        "上次留下的删了"
+    assert_eq!(
+        fs::read_to_string(setup.dir.join("notes.txt")).unwrap(),
+        "mine"
     );
     assert!(setup.scratch.0.join("build").is_dir(), "只动安装目录");
+
+    // 回退（`--rollback`）：current 指回 0.9.0；再回退就没有更早的了。
+    let rollback = Upgrade {
+        rollback: true,
+        ..plain()
+    };
+    let (said, _, _) = run(&setup, rollback.clone(), "1.0.0", "", Answer::No);
+    assert_eq!(
+        said,
+        Said::RolledBack {
+            from: "1.0.0".to_string(),
+            to: "0.9.0".to_string()
+        }
+    );
+    assert_eq!(said.code(), 0);
+    assert_eq!(fs::read_to_string(current.join("miyu")).unwrap(), "old");
+    let (said, _, _) = run(&setup, rollback, "0.9.0", "", Answer::No);
+    assert_eq!(said, Said::NoPrevious("0.9.0".to_string()));
+    assert!(setup.net.asked.borrow().len() <= 4, "回退不上网");
 }
 
 #[test]
@@ -378,6 +411,7 @@ fn nothing_newer_means_up_to_date_and_prereleases_need_pre() {
             check: false,
             format: crate::Format::Text,
             reopen: false,
+            rollback: false,
         },
         "0.9.0",
         "miyu 1.0.0-rc.1",
@@ -405,6 +439,7 @@ fn the_answer_decides_and_yes_skips_the_question() {
             check: false,
             format: crate::Format::Text,
             reopen: false,
+            rollback: false,
         },
         "0.9.0",
         "miyu 1.0.0",

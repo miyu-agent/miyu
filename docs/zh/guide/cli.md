@@ -641,7 +641,7 @@ miyu service enable
 ## miyu upgrade
 
 ```text
-miyu upgrade [--check] [--format <text|json>] [--prerelease] [--yes]
+miyu upgrade [--check] [--format <text|json>] [--prerelease] [--rollback] [--yes]
 ```
 
 `miyu upgrade` 用来升级 Miyu：
@@ -650,12 +650,13 @@ miyu upgrade [--check] [--format <text|json>] [--prerelease] [--yes]
 |---|---|
 | `--check` | 只检查有没有新版，不升级 |
 | `--format` | `--check` 的输出格式：`text`（默认）或 `json` |
+| `--rollback` | 回到上一版，只对安装脚本安装的 Miyu 有效 |
 | `--prerelease` | 把预发布版（标签带 `-` 的版本，例如 `-rc.5`）也算进来 |
 | `--yes` | 不询问，直接升级 |
 
 如果是用安装脚本安装的，命令会下载新版，核对签名和校验和之后替换旧版；如果是用发行页里的 deb、rpm、pacman 软件包安装的，命令会下载同名软件包的新版，核对之后交给包管理器安装，需要管理员权限时会通过 `pkexec` 请求授权（没有 `pkexec` 的系统上，命令会输出一条完整的 `sudo` 命令让你自己运行）；如果是用桌面版的安装包安装的，Windows 上命令会下载新的 `.msi` 交给 Windows 安装程序，安装程序会停下正在运行的 Miyu，装好以后重新打开托盘，macOS 上命令会下载新的 `.dmg`，核对以后替换 `Miyu.app`（`Miyu.app` 所在的目录没有写权限时，需要你自己下载 `.dmg` 安装）；如果是从 AUR、Homebrew 安装的，命令会告诉你应该使用的包管理器命令；如果是手动解压压缩包安装的，命令会告诉你下载地址。升级不会停止正在运行的核心和网页服务，它们仍然是旧版：运行 `miyu core stop` 和 `miyu web stop` 以后，下次打开时就是新版。
 
-加上 `--check` 时，命令只告诉你有没有新版、应该用哪条命令升级。加上 `--format json` 时输出一行 JSON：`current` 是当前版本，`latest` 是比当前版本新的最新版本（没有时是 `null`），`channel` 是安装方式（`script`、`deb`、`rpm`、`pacman`、`msi`、`dmg`、`aur`、`brew`、`cask`，手动解压的是 `null`），`self` 表示 `miyu upgrade` 能不能自己完成升级，`command` 是升级要运行的命令。在 Windows 上，正在运行的 `miyu.exe` 删不掉，会留在安装目录的 `.miyu-old-<旧版本>/` 里，在下一次运行 `miyu upgrade` 的开头删除。如果你的系统没有发行包（例如 Intel 芯片的 Mac、ARM 的 Windows），会报错 `无法升级：没有这种系统的发行包`，并提示有哪几种系统的发行包，以及其他系统需要到发行页下载源码自己编译。
+加上 `--check` 时，命令只告诉你有没有新版、应该用哪条命令升级。加上 `--format json` 时输出一行 JSON：`current` 是当前版本，`latest` 是比当前版本新的最新版本（没有时是 `null`），`channel` 是安装方式（`script`、`deb`、`rpm`、`pacman`、`msi`、`dmg`、`aur`、`brew`、`cask`，手动解压的是 `null`），`self` 表示 `miyu upgrade` 能不能自己完成升级，`command` 是升级要运行的命令。用安装脚本安装的 Miyu，每一个版本放在安装目录的 `releases/<版本>/` 里，`current` 指向正在使用的那一版（Linux、macOS 上是链接，Windows 上是目录联接）。升级时，新版放进新的目录，核对以后把 `current` 换过去，保留当前和上一版两份，更旧的删掉；在 Windows 上，正在运行的那一版删不掉，会在下一次升级时删除。如果新版有问题，运行 `miyu upgrade --rollback` 可以回到上一版。用旧版安装脚本安装、程序不在 `releases/` 里的，`miyu upgrade` 会提示重新运行一次安装脚本。如果你的系统没有发行包（例如 Intel 芯片的 Mac、ARM 的 Windows），会报错 `无法升级：没有这种系统的发行包`，并提示有哪几种系统的发行包，以及其他系统需要到发行页下载源码自己编译。
 
 例如：
 

@@ -17,6 +17,8 @@ struct Fake {
     files: RefCell<BTreeMap<PathBuf, String>>,
     ran: RefCell<Vec<String>>,
     fails: Vec<&'static str>,
+    /// `miyu` 的真实位置。
+    exe: PathBuf,
 }
 
 impl Fake {
@@ -28,6 +30,7 @@ impl Fake {
             files: RefCell::new(BTreeMap::new()),
             ran: RefCell::new(Vec::new()),
             fails: Vec::new(),
+            exe: PathBuf::from("/opt/miyu/miyu"),
         }
     }
 
@@ -51,7 +54,7 @@ impl Machine for Fake {
     }
 
     fn exe(&self) -> io::Result<PathBuf> {
-        Ok(PathBuf::from("/opt/miyu/miyu"))
+        Ok(self.exe.clone())
     }
 
     fn data_root(&self) -> Option<PathBuf> {
@@ -116,6 +119,27 @@ fn enabling_writes_the_unit_then_hands_it_to_systemd() {
             on: Some(true)
         }
     );
+}
+
+/// 安装脚本装在版本目录里的（施工 UP-8）：服务文件写稳定的入口 `current/miyu`，不写真实位置里的版本号，升级以后服务照样起新的。
+#[test]
+fn a_release_folder_install_writes_the_current_entry() {
+    let fake = Fake {
+        exe: PathBuf::from("/home/alice/.local/lib/miyu/releases/2026.11.1/miyu"),
+        ..Fake::new(Manager::Systemd)
+    };
+    flow::run(&fake, ServiceAction::Enable);
+    let unit = &fake.files.borrow()[Path::new(UNIT)];
+    // 照 `Path::join` 拼：Windows 上跑测试时后两节的分隔符是 `\`，systemd 的词里再写成 `\\`、加双引号。
+    let unit = unit
+        .replace("\\\\", "/")
+        .replace('\\', "/")
+        .replace('"', "");
+    assert!(
+        unit.contains("ExecStart=/home/alice/.local/lib/miyu/current/miyu core"),
+        "{unit}"
+    );
+    assert!(!unit.contains("releases"), "{unit}");
 }
 
 #[test]

@@ -10,6 +10,7 @@ fn pre() -> Upgrade {
         check: false,
         format: crate::Format::Text,
         reopen: false,
+        rollback: false,
     }
 }
 

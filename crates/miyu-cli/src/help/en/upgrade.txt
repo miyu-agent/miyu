@@ -9,15 +9,17 @@ desktop MSI or dmg, download the new installer and replace it. When it came from
 AUR or Homebrew, print the package manager command to use. When it was unpacked
 by hand, print where to download it. Your data is not touched.
 
-Miyu's own files in the folder the program lives in are replaced and anything
-else is left alone, but resources/ is replaced as a whole each time, so keep
-your own files out of the install folder. An upgrade does not stop a core or
-web service that is already running, so they stay on the old version until
-'miyu core stop' and 'miyu web stop'; the next start uses the new one.
+An install from the install script keeps each version in releases/<version>/
+under the install folder, and current points at the one in use. An upgrade puts
+the new version in a new folder and then switches current, keeping the current
+and the previous version and removing older ones. An upgrade does not stop a
+core or web service that is already running, so they stay on the old version
+until 'miyu core stop' and 'miyu web stop'; the next start uses the new one.
 
 Options:
       --check               Only check for a new version, do not upgrade
       --format <text|json>  Output of --check (default text)
       --prerelease          Include pre-releases
+      --rollback            Go back to the previous version (install script)
       --yes                 Upgrade without asking
   -h, --help                Print help

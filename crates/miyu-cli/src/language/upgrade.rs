@@ -14,35 +14,15 @@ impl Language {
         let shown = |path: &std::path::Path| clean(&path.display().to_string());
         let pick = |chinese: String, english: String| if zh { chinese } else { english };
         let problem = match said {
-            Said::Upgraded {
-                from,
-                to,
-                left,
-                kept,
-            } => {
+            Said::Upgraded { from, to, left } => {
                 let mut lines = vec![
                     pick(format!("已升级 Miyu {from} → {to}"), format!("upgraded Miyu {from} → {to}")),
                     restart(zh, false),
+                    pick(
+                        "提示：运行 'miyu upgrade --rollback' 可以回到上一版".to_string(),
+                        "hint: run 'miyu upgrade --rollback' to go back to the previous version".to_string(),
+                    ),
                 ];
-                // 不是 Miyu 的原样留着（施工 RL-4补3）：说几样、列最多 5 样。
-                if !kept.is_empty() {
-                    let shown: Vec<String> = kept.iter().take(5).map(|name| clean(name)).collect();
-                    let more = kept.len() > 5;
-                    lines.push(pick(
-                        format!(
-                            "提示：安装目录里还有 {} 项不属于 Miyu 的内容，已原样保留：{}{}",
-                            kept.len(),
-                            shown.join("、"),
-                            if more { "……" } else { "" }
-                        ),
-                        format!(
-                            "hint: {} item(s) in the install folder are not Miyu's and were left as they were: {}{}",
-                            kept.len(),
-                            shown.join(", "),
-                            if more { ", …" } else { "" }
-                        ),
-                    ));
-                }
                 if let Some(left) = left {
                     lines.push(pick(
                         format!("提示：旧版目录 {} 仍在使用，下次运行 'miyu upgrade' 时删除", shown(left)),
@@ -50,6 +30,12 @@ impl Language {
                     ));
                 }
                 return lines;
+            }
+            Said::RolledBack { from, to } => {
+                return vec![
+                    pick(format!("已回退 Miyu {from} → {to}"), format!("rolled Miyu back {from} → {to}")),
+                    restart(zh, false),
+                ];
             }
             Said::Installed { from, to, packages } => {
                 // 装完不停核心、不停网页服务（2026-11-30 项目主人定 D-2）：说怎么重启。装了网页的连网页服务一起说。
@@ -185,6 +171,28 @@ impl Language {
             .hint(pick(
                 "Miyu 不会提权；如果安装在系统目录里，请用安装时的方式升级".to_string(),
                 "Miyu does not raise its privileges; upgrade a system-wide install the way it was installed".to_string(),
+            )),
+            Said::FlatLayout => pick_problem(
+                zh,
+                (
+                    "无法升级：这是旧版安装脚本装的（程序不在 releases/ 下的版本目录里）",
+                    "cannot upgrade: this was installed by an older install script (the program is not in a releases/ version folder)",
+                ),
+            )
+            .hint(pick(
+                "重新运行一次安装脚本，它会换成新的目录布局".to_string(),
+                "run the install script again; it switches to the new folder layout".to_string(),
+            )),
+            Said::NoRollback => pick_problem(
+                zh,
+                (
+                    "无法回退：只有用安装脚本安装的 Miyu 能用 '--rollback'",
+                    "cannot roll back: only a Miyu installed by the install script can use '--rollback'",
+                ),
+            ),
+            Said::NoPrevious(version) => Problem::new(pick(
+                format!("无法回退：没有比当前版本 {version} 更早的版本"),
+                format!("cannot roll back: there is no version older than {version}"),
             )),
             Said::NoPackages => pick_problem(
                 zh,

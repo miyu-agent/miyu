@@ -112,6 +112,7 @@ fn upgrade(setup: &Setup, host: &Packages, temp: &Path, args: Upgrade, answer: A
     let mut step = |_: Step| {};
     let mut rename =
         |_: &Path, _: &Path| -> io::Result<()> { panic!("系统包不自己换文件") };
+    let mut point = |top: &Path, version: &str| crate::upgrade::releases::point(top, version);
     let mut world = World {
         exe: setup.dir.join("miyu"),
         net: &setup.net,
@@ -123,6 +124,7 @@ fn upgrade(setup: &Setup, host: &Packages, temp: &Path, args: Upgrade, answer: A
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        point: &mut point,
         host,
         temp: temp.to_path_buf(),
         language: crate::language::Language::English,

@@ -1,7 +1,7 @@
-//! `miyu upgrade` 怎么走（`internal/blueprint/cli/upgrade.md`「怎么走」）：认谁装的，照它分路。安装脚本装的自己升：找到要升到的
-//! 发布、核对过（`found.rs`），下载压缩包、对 SHA-256，解开、查一遍、跑新的 `miyu --version`，再和装着的对换；发行版里的系统包
-//! 照包管理器装同名的新版（`system.rs`，施工 UP-6）；`--check` 只看不升（`check.rs`）。哪一步不对都停下，暂存删掉，装着的不动。
-//! 数据根一个字节都不碰。
+//! `miyu upgrade` 怎么走（`internal/blueprint/cli/upgrade.md`「怎么走」）：认谁装的，照它分路。安装脚本装的自己升（`script.rs`：
+//! 找到要升到的发布、核对过，新版整份解进 `releases/<版本>/`、换 `current`，施工 UP-8）；发行版里的系统包照包管理器装同名的新版
+//! （`system.rs`，施工 UP-6）；桌面版的 MSI、dmg 在 `desktop.rs`（施工 UP-7）；`--check` 只看不升（`check.rs`）；`--rollback` 把安装
+//! 脚本的 `current` 指回上一版（`script.rs`，施工 UP-8）。哪一步不对都停下，暂存删掉，装着的不动。数据根一个字节都不碰。
 
 use std::fs;
 use std::io;
@@ -9,13 +9,12 @@ use std::path::{Path, PathBuf};
 
 use miyu_source::sign::PublicKey;
 
-use super::found::{self, Verified};
+use super::found;
 use super::marker::{self, Bundle, Channel, MARKER, Marker};
 use super::net::Net;
-use super::plan::{self, Version};
-use super::swap::{self, OLD, STAGE};
+use super::plan::Version;
 use super::system::Host;
-use super::{Answer, Said, Step, Upgrade, check, desktop, system};
+use super::{Answer, Said, Step, Upgrade, check, desktop, script, system};
 use crate::language::Language;
 
 /// 压缩包最多多大。
@@ -43,6 +42,8 @@ pub(crate) struct World<'a> {
     pub(crate) step: &'a mut dyn FnMut(Step),
     /// 挪一样东西（真跑的是 `fs::rename`）。
     pub(crate) rename: &'a mut dyn FnMut(&Path, &Path) -> io::Result<()>,
+    /// 让安装脚本的 `current` 指向 `releases/<版本>`（施工 UP-8；真跑的是 `releases::point`）：顶层、版本。
+    pub(crate) point: &'a mut dyn FnMut(&Path, &str) -> io::Result<()>,
     /// 系统包那一路问包管理器、装包（施工 UP-6）。
     pub(crate) host: &'a dyn Host,
     /// 系统包下载到哪个目录下（真跑的是系统的临时目录）。
@@ -60,6 +61,9 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>) -> Said {
         Ok(marked) => marked,
         Err(said) => return said,
     };
+    if args.rollback {
+        return script::rollback(world, marked.map(|marker| marker.channel));
+    }
     if args.check {
         return check::run(args, world, marked.map(|marker| marker.channel));
     }
@@ -71,14 +75,19 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>) -> Said {
         Channel::Msi => desktop::windows::run(args, world),
         Channel::Dmg => desktop::macos::run(args, world),
         Channel::Deb | Channel::Rpm | Channel::Pacman => system::run(args, world, marker.channel),
-        Channel::Script => script(args, world, &dir, marker.bundle),
+        Channel::Script => script::run(args, world, &dir, marker.bundle),
     }
 }
 
-/// 读安装标记：没有标记的，在桌面版的 `.app` 里的照位置认（施工 UP-7，`marker::bundled`），别的（手工解开的压缩包）是 `None`；
-/// 读不了、读不懂的交回要说的那一句。
+/// 读安装标记：先看程序旁边；程序在安装脚本的 `releases/<版本>/` 里的看顶层（施工 UP-8，`miyu_store::releases`）。没有标记的，
+/// 在桌面版的 `.app` 里的照位置认（施工 UP-7，`marker::bundled`），别的（手工解开的压缩包）是 `None`；读不了、读不懂的交回要说的
+/// 那一句。
 fn marked(dir: &Path, exe: &Path, host: &dyn Host) -> Result<Option<Marker>, Said> {
-    let file = dir.join(MARKER);
+    let beside = dir.join(MARKER);
+    let file = match (beside.exists(), miyu_store::releases::top_of(exe)) {
+        (false, Some(top)) => top.join(MARKER),
+        _ => beside,
+    };
     match fs::read_to_string(&file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             Ok(
@@ -104,92 +113,5 @@ pub(crate) fn confirmed(args: &Upgrade, world: &mut World<'_>, to: &Version) -> 
         Answer::Yes => None,
         Answer::No => Some(Said::Cancelled),
         Answer::Closed => Some(Said::Unconfirmed),
-    }
-}
-
-/// 安装脚本装在家目录的：照 `bundle` 挑终端版、只有核心的压缩包，自己换。
-fn script(args: &Upgrade, world: &mut World<'_>, dir: &Path, bundle: Bundle) -> Said {
-    swap::tidy(dir);
-    let verified = match found::verified(args, world) {
-        Ok(Some(verified)) => verified,
-        Ok(None) => return Said::UpToDate(world.current.to_string()),
-        Err(said) => return said,
-    };
-    let Some(target) = world.target else {
-        return Said::UnknownSystem(found::download_page());
-    };
-    let name = plan::archive_name(&verified.release.version, target, bundle);
-    if plan::hash_of(&verified.sums, &name).is_none() {
-        return Said::MissingAsset(format!("SHA256SUMS: {name}"));
-    }
-    // 清单、签名核对过了才问（施工 UP-4）：问的是一个真能升的版本；压缩包几十 MB，答了升再下。
-    if let Some(said) = confirmed(args, world, &verified.release.version) {
-        return said;
-    }
-    let stage = dir.join(STAGE);
-    match fs::create_dir(&stage) {
-        Ok(()) => {}
-        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-            return Said::NotWritable(dir.to_path_buf());
-        }
-        Err(error) => return Said::Failed("stage".to_string(), error.to_string()),
-    }
-    let top = plan::archive_top(&verified.release.version, target, bundle);
-    let said = staged(world, (dir, &stage), &verified, (&name, &top), bundle);
-    if fs::remove_dir_all(&stage).is_err() {
-        // 删不掉的下一次开头再删（`swap::tidy`）。
-    }
-    said
-}
-
-/// 有了暂存目录以后的几步：下载、对哈希、解开、查、对换。暂存由调用的一方删。
-fn staged(
-    world: &mut World<'_>,
-    (dir, stage): (&Path, &Path),
-    verified: &Verified,
-    (name, top): (&str, &str),
-    bundle: Bundle,
-) -> Said {
-    let version = &verified.release.version;
-    (world.step)(Step::Downloading(name.to_string()));
-    let bytes = match found::fetch_checked(world, verified, name, ARCHIVE_LIMIT) {
-        Ok(bytes) => bytes,
-        Err(said) => return said,
-    };
-    (world.step)(Step::Checking);
-    let file = stage.join(name);
-    if let Err(error) = fs::write(&file, &bytes) {
-        return Said::Failed("write".to_string(), error.to_string());
-    }
-    let unpacked = stage.join("unpacked");
-    if let Err(why) = swap::unpack(&file, &unpacked) {
-        return Said::Failed("unpack".to_string(), why);
-    }
-    let top = unpacked.join(top);
-    let missing = swap::missing(&top, world.exe_suffix, bundle);
-    if !missing.is_empty() {
-        return Said::BadPackage(missing);
-    }
-    let expected = format!("miyu {version}");
-    match (world.version_of)(&top.join(format!("miyu{}", world.exe_suffix))) {
-        Ok(said) if said.trim() == expected => {}
-        Ok(said) => {
-            return Said::WrongVersion {
-                expected,
-                said: said.trim().to_string(),
-            };
-        }
-        Err(why) => return Said::Failed("run".to_string(), why),
-    }
-    (world.step)(Step::Replacing);
-    let old = dir.join(format!("{OLD}{}", world.current));
-    match swap::swap(dir, &top, &old, world.exe_suffix, world.rename) {
-        Ok(swapped) => Said::Upgraded {
-            from: world.current.to_string(),
-            to: version.to_string(),
-            left: swapped.left,
-            kept: swapped.kept,
-        },
-        Err((step, why)) => Said::Failed(step, why),
     }
 }

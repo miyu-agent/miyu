@@ -21,7 +21,7 @@ pub(crate) trait Machine {
     fn manager(&self) -> Manager;
     /// 这个人的几个目录和身份；不知道家目录的没有。
     fn place(&self) -> Option<Place>;
-    /// `miyu` 的真实位置。
+    /// `miyu` 的真实位置（安装脚本的版本目录里的，`flow.rs` 换成稳定的入口，施工 UP-8）。
     fn exe(&self) -> io::Result<PathBuf>;
     /// `MIYU_HOME`（写成绝对路径的）；没设的没有。
     fn data_root(&self) -> Option<PathBuf>;

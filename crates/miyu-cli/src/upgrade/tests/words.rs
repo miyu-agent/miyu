@@ -35,8 +35,14 @@ fn every_outcome_reads_in_both_languages() {
         Said::Upgraded {
             from: "0.9.0".to_string(),
             to: "1.0.0".to_string(),
-            left: Some(PathBuf::from("/x/.miyu-old-0.9.0")),
-            kept: vec!["notes.txt".to_string()],
+            left: Some(PathBuf::from("/x/releases/0.8.0")),
+        },
+        Said::FlatLayout,
+        Said::NoRollback,
+        Said::NoPrevious("0.9.0".to_string()),
+        Said::RolledBack {
+            from: "1.0.0".to_string(),
+            to: "0.9.0".to_string(),
         },
         Said::NoPackages,
         Said::NeedsRoot("sudo /usr/bin/apt-get install -y /tmp/x.deb".to_string()),
@@ -95,7 +101,6 @@ fn every_outcome_reads_in_both_languages() {
                     from: "0.9.0".into(),
                     to: "1.0.0".into(),
                     left: None,
-                    kept: Vec::new(),
                 })
                 .iter()
                 .any(|l| l.contains("miyu core stop"))
@@ -115,45 +120,31 @@ fn every_outcome_reads_in_both_languages() {
     }
 }
 
+/// 施工 UP-8：升好了提示能回退；回退好了说从哪到哪、怎么重启；删不掉的旧版说一句。
 #[test]
-fn what_was_left_in_the_install_folder_is_said_with_at_most_five_names() {
+fn upgrades_and_rollbacks_say_how_to_go_on() {
     use crate::language::Language;
-    let kept: Vec<String> = ["a", "b", "c", "d", "e", "f", "g"]
-        .iter()
-        .map(|n| n.to_string())
-        .collect();
-    let said = |kept: Vec<String>, language: Language| {
-        language.upgrade(&Said::Upgraded {
-            from: "0.9.0".into(),
-            to: "1.0.0".into(),
-            left: None,
-            kept,
-        })
-    };
-    let zh = said(kept.clone(), Language::Chinese);
-    let line = zh
-        .iter()
-        .find(|l| l.contains("不属于 Miyu 的内容"))
-        .expect("说了");
-    assert!(
-        line.contains("还有 7 项")
-            && line.contains("a、b、c、d、e")
-            && !line.contains("f")
-            && line.ends_with("……"),
-        "{line}"
-    );
-    let en = said(vec!["notes.txt".into()], Language::English);
-    let line = en.iter().find(|l| l.contains("not Miyu's")).expect("said");
-    assert!(
-        line.contains("1 item(s)") && line.ends_with("notes.txt"),
-        "{line}"
-    );
-    assert!(
-        !said(Vec::new(), Language::Chinese)
-            .iter()
-            .any(|l| l.contains("不属于 Miyu 的内容")),
-        "没有的不说"
-    );
+    for language in [Language::Chinese, Language::English] {
+        let upgraded = language
+            .upgrade(&Said::Upgraded {
+                from: "0.9.0".into(),
+                to: "1.0.0".into(),
+                left: Some(PathBuf::from("/x/releases/0.8.0")),
+            })
+            .join("\n");
+        assert!(upgraded.contains("miyu upgrade --rollback"), "{upgraded}");
+        assert!(upgraded.contains("/x/releases/0.8.0"), "{upgraded}");
+        let back = language
+            .upgrade(&Said::RolledBack {
+                from: "1.0.0".into(),
+                to: "0.9.0".into(),
+            })
+            .join("\n");
+        assert!(
+            back.contains("1.0.0 → 0.9.0") && back.contains("miyu core stop"),
+            "{back}"
+        );
+    }
 }
 
 /// 没有这种系统的发行包时说该怎么办（施工 WN-1）：发行包有哪几种，别的系统去发行页拿源码。

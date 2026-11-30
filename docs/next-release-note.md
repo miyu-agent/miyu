@@ -4,6 +4,7 @@
 
 ## 改动
 
+- 用安装脚本安装的 Miyu 每一个版本放在单独的目录里（`~/.local/lib/miyu/releases/<版本>/`，Windows 是 `%LOCALAPPDATA%\Programs\Miyu\releases\<版本>\`），`current` 指向正在使用的那一版。`miyu upgrade` 把新版放进新目录、核对以后再切换，保留当前和上一版；新加 `miyu upgrade --rollback` 回到上一版。用旧版安装脚本安装的，请重新运行一次安装脚本。（UP-8）
 - 桌面版可以在软件里升级：托盘菜单里点「检查更新…」，有新版时确认升级。Windows 上会下载新的 `.msi` 交给 Windows 安装程序，装好以后托盘自动重新打开；macOS 上会下载新的 `.dmg`，核对以后替换 `Miyu.app`。用 Homebrew 的 cask 安装的，`miyu upgrade` 会提示运行 `brew upgrade --cask miyu-agent-desktop`。（UP-7）
 - `miyu upgrade` 认得发行页里的 deb、rpm、pacman 软件包：会下载同名软件包的新版，核对以后交给包管理器安装，需要时通过 `pkexec` 请求授权（没有 `pkexec` 时输出一条 `sudo` 命令让你运行）。新加 `miyu upgrade --check`（`--format json` 输出一行 JSON），只检查有没有新版、不升级。升级不会停止正在运行的核心和网页服务，命令会提示怎么重启。（UP-6）
 - 升级以后，新版的 `miyu` 发现同一个数据根上还在运行旧版的核心，会让它停下并启动新版；旧核心上执行到一半的回合会记成「重启了」。比当前版本新的核心、同一版本的核心不受影响。（HO-1）

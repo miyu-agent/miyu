@@ -131,6 +131,7 @@ fn upgrade(setup: &Setup, exe: &Path, host: &Desktop, reported: &str, language: 
     let mut rename = |from: &Path, to: &Path| fs::rename(from, to);
     let temp = setup.scratch.0.join("tmp");
     fs::create_dir_all(&temp).unwrap();
+    let mut point = |top: &Path, version: &str| crate::upgrade::releases::point(top, version);
     let mut world = World {
         exe: exe.to_path_buf(),
         net: &setup.net,
@@ -142,6 +143,7 @@ fn upgrade(setup: &Setup, exe: &Path, host: &Desktop, reported: &str, language: 
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        point: &mut point,
         host,
         temp,
         language,
@@ -302,6 +304,7 @@ fn a_cask_install_is_told_its_brew_command() {
     let mut ask = |_: &Version, _: &Version| Answer::Yes;
     let mut step = |_: Step| {};
     let mut rename = |_: &Path, _: &Path| -> io::Result<()> { unreachable!() };
+    let mut point = |top: &Path, version: &str| crate::upgrade::releases::point(top, version);
     let mut world = World {
         exe,
         net: &setup.net,
@@ -313,6 +316,7 @@ fn a_cask_install_is_told_its_brew_command() {
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        point: &mut point,
         host: &Cask,
         temp: setup.scratch.0.clone(),
         language: Language::English,

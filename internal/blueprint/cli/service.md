@@ -31,7 +31,9 @@
 | macOS | `~/Library/LaunchAgents/io.github.miyu-agent.core.plist` | 先 `launchctl bootout` 旧的（没有的不算错），再 `bootstrap gui/<uid>`；卸 `bootout`；看 `launchctl print` |
 | Windows | `%USERPROFILE%\AppData\Local\Miyu\miyu-task.xml` | `schtasks /Create /TN Miyu /XML … /F`（登录触发带 `UserId`，只在这个人登录时起，不要管理员）；卸 `/Delete`；看 `/Query` |
 
-- 跑的是这一个 `miyu` 的真实位置（`current_exe` 解开链接），参数 `core`。路径照各自的写法转义：systemd 单元里有空白、引号的加双引号，`%` 写两个；`.desktop` 的 `Exec` 照 XDG 桌面条目规范；plist、任务的 XML 照 XML。
+- 跑的是这一个 `miyu` 的真实位置（`current_exe` 解开链接），参数 `core`；在安装脚本的版本目录 `releases/<版本>/` 里的换成稳定的入口
+  `<顶层>/current/miyu`（Windows `…\Miyu\current\miyu.exe`，施工 UP-8，`miyu_store::releases::stable`）：升级、回退只换 `current`，服务跟着
+  新的走。路径照各自的写法转义：systemd 单元里有空白、引号的加双引号，`%` 写两个；`.desktop` 的 `Exec` 照 XDG 桌面条目规范；plist、任务的 XML 照 XML。
 - 设了 `MIYU_HOME` 的一并写上（写成绝对路径）：systemd 是 `Environment=`，自启动是 `env MIYU_HOME=…`，launchd 是 `EnvironmentVariables`。Windows 的任务计划带不了环境变量：设了的装不了，说一句，退出码 1。
 - 没人登录也要开着的（Linux）：提示一句 `sudo loginctl enable-linger $USER`，不替人跑（要 root）。
 - 头先拉起了一个核心的，服务管理器起的那一个照握手说 `running`、退出码 0 就走（Z-1 上）。
@@ -86,4 +88,4 @@ $ miyu service status
 |---|---|
 | `service/plan/tests.rs` | 四种管理器写在哪、写什么（位置换上、转义、数据根）、跑哪几条命令；Windows 设了数据根的装不了 |
 | `service/shape/tests.rs` | 机读格式：成了的都是那四格、自启动的 `on` 是 `null`、没装的是没开；没成的带代码、哪一步、原话 |
-| `service/tests.rs` | 经替身机器：装是先写再跑、跑错了说哪一步；卸是先停再删、没装的不跑命令；launchd 先拿掉旧的；自启动不跑命令；不知道家目录的不装；每一种结果两种语言的字（CL-2 下） |
+| `service/tests.rs` | 经替身机器：装是先写再跑、跑错了说哪一步；卸是先停再删、没装的不跑命令；launchd 先拿掉旧的；自启动不跑命令；不知道家目录的不装；每一种结果两种语言的字（CL-2 下）；安装脚本的版本目录里的写 `current/miyu`、不写版本号（施工 UP-8） |

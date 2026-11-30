@@ -119,30 +119,26 @@ fn a_new_version_that_is_incomplete_or_says_another_version_is_not_put_in() {
 fn an_install_it_cannot_write_is_said_and_not_forced() {
     use std::os::unix::fs::PermissionsExt;
     let setup = Setup::new("readonly", "1.0.0");
-    fs::set_permissions(&setup.dir, fs::Permissions::from_mode(0o555)).unwrap();
+    let shelf = setup.dir.join("releases");
+    fs::set_permissions(&shelf, fs::Permissions::from_mode(0o555)).unwrap();
     let (said, _, _) = run(&setup, plain(), "0.9.0", "miyu 1.0.0", Answer::Yes);
-    fs::set_permissions(&setup.dir, fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(said, Said::NotWritable(setup.dir.clone()));
+    fs::set_permissions(&shelf, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(said, Said::NotWritable(shelf));
     untouched(&setup);
 }
 
+/// 施工 UP-8：`current` 换不过去的，什么都不动：还指着 0.9.0，新放的 1.0.0 删掉。
 #[test]
-fn a_failed_swap_keeps_the_installed_version() {
-    let setup = Setup::new("swapfail", "1.0.0");
+fn a_current_that_cannot_be_switched_keeps_the_installed_version() {
+    let setup = Setup::new("pointfail", "1.0.0");
     let reported = "miyu 1.0.0".to_string();
     let version_of = move |_: &Path| Ok(reported.clone());
     let mut ask = |_: &Version, _: &Version| Answer::Yes;
     let mut step = |_: Step| {};
-    let mut moved = 0;
-    let mut rename = |from: &Path, to: &Path| {
-        moved += 1;
-        match moved {
-            2 => Err(io::Error::other("busy")),
-            _ => fs::rename(from, to),
-        }
-    };
+    let mut rename = |from: &Path, to: &Path| fs::rename(from, to);
+    let mut point = |_: &Path, _: &str| -> io::Result<()> { Err(io::Error::other("busy")) };
     let mut world = World {
-        exe: setup.dir.join("miyu"),
+        exe: setup.exe.clone(),
         net: &setup.net,
         keys: setup.keys.clone(),
         target: Some(TARGET),
@@ -152,6 +148,7 @@ fn a_failed_swap_keeps_the_installed_version() {
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        point: &mut point,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
         language: crate::language::Language::English,
@@ -159,10 +156,33 @@ fn a_failed_swap_keeps_the_installed_version() {
     let said = flow::run(&plain(), &mut world);
     assert_eq!(
         said,
-        Said::Failed("move-old".to_string(), "busy".to_string())
+        Said::Failed("current".to_string(), "busy".to_string())
     );
     untouched(&setup);
-    assert!(!setup.dir.join(".miyu-old-0.9.0").exists());
+}
+
+/// 施工 UP-8：rc.5 的安装脚本平铺在顶层（程序不在 `releases/<版本>/` 里）的不升、不回退，请重跑安装脚本；`--rollback` 只给安装脚本装的。
+#[test]
+fn a_flat_install_and_other_channels_are_told_what_to_do() {
+    let setup = Setup::new("flat", "1.0.0");
+    let flat = setup.scratch.put("install/miyu", "old flat");
+    let mut setup = setup;
+    setup.exe = flat;
+    let (said, _, _) = run(&setup, plain(), "0.9.0", "miyu 1.0.0", Answer::Yes);
+    assert_eq!(said, Said::FlatLayout);
+    assert!(setup.net.asked.borrow().is_empty(), "上网之前停");
+    let rollback = Upgrade {
+        rollback: true,
+        ..plain()
+    };
+    let (said, _, _) = run(&setup, rollback.clone(), "0.9.0", "", Answer::No);
+    assert_eq!(said, Said::FlatLayout);
+    setup
+        .scratch
+        .put("install/install.toml", "channel = \"aur\"\n");
+    let (said, _, _) = run(&setup, rollback, "0.9.0", "", Answer::No);
+    assert_eq!(said, Said::NoRollback);
+    assert_eq!(said.code(), 1);
 }
 
 #[test]
@@ -172,8 +192,9 @@ fn an_unknown_system_stops_before_the_network() {
     let mut ask = |_: &Version, _: &Version| Answer::Yes;
     let mut step = |_: Step| {};
     let mut rename = |from: &Path, to: &Path| fs::rename(from, to);
+    let mut point = |top: &Path, version: &str| crate::upgrade::releases::point(top, version);
     let mut world = World {
-        exe: setup.dir.join("miyu"),
+        exe: setup.exe.clone(),
         net: &setup.net,
         keys: setup.keys.clone(),
         target: None,
@@ -183,6 +204,7 @@ fn an_unknown_system_stops_before_the_network() {
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        point: &mut point,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
         language: crate::language::Language::English,
