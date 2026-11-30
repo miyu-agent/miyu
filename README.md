@@ -49,7 +49,7 @@ If you only use the TUI and want the most extreme lightweight design, I recommen
 
 </details>
 
-## Extreme performance
+## High performance
 
 Miyu beats mainstream harnesses in interaction speed, CPU usage, memory usage, disk overhead and more. `litemiyu`, distilled from it, takes lightness to the extreme without giving up any of the experience.
 
