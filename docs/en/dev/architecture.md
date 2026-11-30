@@ -170,7 +170,7 @@ miyu (the core)
  │    miyu-embed ────────────────────────────── miyu-recall
  │    miyu-render ───────────────────────────── third_party/mermaid-rs-renderer
  │    packages (miyu-rev) ───────────────────── miyu-index, miyu
- └─ heads.toml pins the miyu-tui and miyu-web commits ──── built into the bundle at release
+ └─ heads.toml pins the miyu-tui, miyu-web and miyu-applet commits ── built into the editions at release
 miyu-sdk ──── miyu-ocr
 Protocol only: miyu-memes, script packages, skill packages
 Each package's release ──── packages/.github/workflows/pack.yml
@@ -178,7 +178,7 @@ Each package's release ──── packages/.github/workflows/pack.yml
 
 - Heads and components use the core's code only through the facade `miyu-client`: what the facade offers is what you can use, and changing or removing anything on it follows the rules for changing the protocol. The `http`, `tool`, `wallpaper` and `view` features of `miyu-client` are off by default; turn on only the ones you use.
 - Each repository pins a different core commit, and upgrading means changing the `rev` in `Cargo.toml`.
-- When the core is released, it takes the commits that `heads.toml` pins for the terminal and web repositories, puts the built programs next to `miyu`, and puts the package folders in `packages/tui/` and `packages/webui/` in the resources directory.
+- When the core is released, it takes the commits that `heads.toml` pins for the terminal, web and system tray repositories. The terminal edition puts the terminal interface's program next to `miyu` and its package folder in `packages/tui/` in the resources directory; the desktop edition brings the web interface and the system tray, with the web interface's package folder in `packages/webui/`.
 - Package repositories all release by calling `miyu-agent/packages/.github/workflows/pack.yml@main` in `release.yml`: after you push a `v<version>` tag, the template checks the manifest by the same rules as installing a package, packs it as a `.miyu` file, and uploads it to the Release.
 
 ## Licenses

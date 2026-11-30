@@ -343,7 +343,7 @@ These groups are folded into one row on the Packages page and the preset page. T
 
 `base-authoring` and `base-persona-engineer` have no switch; to take them away, you need to run `miyu pkg remove`. Deleting the persona "Software Engineer" also removes `base-persona-engineer`.
 
-The Miyu archive downloaded from GitHub Releases also brings two interface packages, `tui` (the terminal interface) and `webui` (the web interface), and they also belong to the shipped layer. If you install through the system package manager, they are two system packages, `miyu-tui` and `miyu-webui`, and they belong to the system package manager's layer.
+The terminal edition's archive downloaded from GitHub Releases also brings the terminal interface's package `tui`, and the desktop edition brings the web interface's package `webui`; they also belong to the shipped layer. If you install through the system package manager, they come in system packages such as `miyu-tui` (or `miyu-agent-desktop` for the desktop edition), and they belong to the system package manager's layer.
 
 ## Package sources
 

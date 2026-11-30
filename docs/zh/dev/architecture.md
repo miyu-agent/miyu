@@ -170,7 +170,7 @@ miyu（核心）
  │    miyu-embed ────────────────────────────── miyu-recall
  │    miyu-render ───────────────────────────── third_party/mermaid-rs-renderer
  │    packages（miyu-rev）────────────────────── miyu-index、miyu
- └─ heads.toml 钉 miyu-tui、miyu-web 的提交 ──── 发版时编进一体包
+ └─ heads.toml 钉 miyu-tui、miyu-web、miyu-applet 的提交 ── 发版时编进终端版、桌面版
 miyu-sdk ──── miyu-ocr
 只说协议：miyu-memes、脚本包、技能包
 各包发版 ──── packages/.github/workflows/pack.yml
@@ -178,7 +178,7 @@ miyu-sdk ──── miyu-ocr
 
 - 头和组件只通过门面 `miyu-client` 使用核心的东西；门面上有的就是可以用的，如果要修改或删除，就按照修改协议的规矩来办。`miyu-client` 的 `http`、`tool`、`wallpaper`、`view` 几个开关默认是关闭的，用到哪个才打开哪个。
 - 各个仓库钉住的核心提交各不相同，升级的方法就是修改 `Cargo.toml` 里的 `rev`。
-- 核心发版时，会按照 `heads.toml` 取终端、网页两个仓库钉住的那个提交，把编译好的程序放在 `miyu` 旁边，把包文件夹放进资源目录的 `packages/tui/`、`packages/webui/`。
+- 核心发版时，会按照 `heads.toml` 取终端、网页、系统托盘三个仓库钉住的那个提交。终端版把终端界面的程序放在 `miyu` 旁边，包文件夹放进资源目录的 `packages/tui/`；桌面版带网页界面和系统托盘，网页界面的包文件夹放进 `packages/webui/`。
 - 软件包仓库发版时，都在 `release.yml` 里调用 `miyu-agent/packages/.github/workflows/pack.yml@main`：推送 `v<版本>` 标签以后，模板会按照安装软件包的规矩检查清单，打包成 `.miyu`，再上传到 Release。
 
 ## 许可证

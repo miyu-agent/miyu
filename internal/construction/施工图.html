@@ -1701,6 +1701,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sUP7"><span class="n">UP-7</span>桌面版软件内升级<span class="st">…</span></a></li>
         <li><a class="step review" href="#sUP8"><span class="n">UP-8</span>一版一个目录、能回退<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL12"><span class="n">RL-12</span>AUR、Homebrew 的模板<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sRL14"><span class="n">RL-14</span>安装文档、发版手册照三种体验改写<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -68094,6 +68095,61 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/RL-12-AUR和Homebrew模板.md</code>；<code>packaging/README.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sRL14" aria-labelledby="h-sRL14">
+  <div class="sheet-head"><h2 id="h-sRL14"><span class="no">RL-14</span>安装文档、发版手册照三种体验改写</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">给用户看的安装文档和发版的人看的手册，都照 RL-8 到 RL-12 做出来的样子写：终端版、只有核心、桌面版，以及没签名的安装包第一次打开怎么放行。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">docs/{zh,en}/guide/install.md · heads/applet.md · quickstart.md</span><span class="dir-note">RL-14</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>选择版本、安装终端版、安装桌面版、第一次打开时放行</li>
+              <li>安装脚本在 Linux 上走系统包，<code>--core</code>、<code>--home</code></li>
+              <li>快速上手只删 litemiyu 那一句</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">internal/发版手册.md · designs/59、60、12</span><span class="dir-note">RL-14</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>资产 55 个，托盘不再单独发版，AUR 四个、Homebrew 三个 formula 加一个 cask</li>
+              <li>设计加 2026-11-30 那一段</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">签名不做，文档写放行</span><span class="rl">主人 2026-11-30 定</span></div>
+          <div class="tile"><span class="nm">快速上手别的几处留给主人</span><span class="rl">D-10</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">RL-14</dd></div>
+        <div><dt>名称</dt><dd>安装文档、发版手册照三种体验改写</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">RL-14</dd></div>
+        <div><dt>验收</dt><dd>门禁</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>中英两份逐节对得上，提示原文和两份安装脚本一致</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/RL-14-安装文档.md</code>。</li>
       </ul>
     </div>
   </div>

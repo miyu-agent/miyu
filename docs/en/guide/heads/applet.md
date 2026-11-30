@@ -6,14 +6,13 @@ The system tray is a Miyu icon shown in your system's tray area (in the menu bar
 
 ## Installing and opening
 
-The system tray comes in two kinds of package: the full installer bundles the core, the web interface and the system tray (without the terminal interface) and works as soon as it is installed; the tray-only package needs the core and the web interface installed separately. The packages available on each system are:
+The system tray comes with Miyu's desktop edition. The desktop edition puts the core, the web interface and the system tray together (without the terminal interface) and works as soon as it is installed. The desktop edition on each system is:
 
-| System | Full installer | Tray only |
-|---|---|---|
-| Linux x86_64 | `.deb`, `.rpm` | `miyu-applet` on the AUR; `miyu-applet-<version>-linux-x86_64.tar.gz` on the system tray's releases page |
-| Linux aarch64 | None | `miyu-applet` on the AUR; `miyu-applet-<version>-linux-aarch64.tar.gz` |
-| macOS Apple silicon | `.dmg` | The Homebrew cask `miyu-applet` |
-| Windows x86_64 | `.msi` | None |
+| System | Desktop edition |
+|---|---|
+| Linux x86_64, aarch64 | The `.deb`, `.rpm` and `.pkg.tar.zst` of `miyu-agent-desktop`; on Arch Linux you can also install `miyu-agent-desktop` from the AUR |
+| macOS Apple silicon | The `.dmg`, or the Homebrew cask `miyu-agent-desktop` |
+| Windows x86_64 | The `.msi` |
 
 For how to install, see [Installing, upgrading and uninstalling](../install.md).
 

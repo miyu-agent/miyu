@@ -125,7 +125,7 @@ AI 能用的工具有下面几种来源：
   |---|---|---|---|
   | Linux | bash | 使用 `PATH` 里的 `bash`，找不到时使用 `/bin/bash`。 | `bash` |
   | macOS | zsh | 固定使用 `/bin/zsh`，不从 `PATH` 里查找。 | `zsh` |
-  | Windows | PowerShell 7，没有时使用 Windows PowerShell 5.1 | 先使用托盘安装包（`.msi`）带的那一份，再查找 `PATH` 里的 `pwsh.exe`，都没有时使用 `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`。 | `PowerShell 7` 或 `Windows PowerShell 5.1` |
+  | Windows | PowerShell 7，没有时使用 Windows PowerShell 5.1 | 先使用桌面版安装包（`.msi`）带的那一份，再查找 `PATH` 里的 `pwsh.exe`，都没有时使用 `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`。 | `PowerShell 7` 或 `Windows PowerShell 5.1` |
 - 在哪里运行：在这个会话的工作目录里运行。每次调用都会从工作目录启动一个新的 shell，上一次的 `cd` 和变量不会带过来。如果工作目录被删除或者移走了，任何命令都无法运行，工具会回答 `工作目录已不存在`，换一个工作目录就可以了（见 [会话](sessions.md)）。
 - 环境变量：把核心的环境变量整份传过去，但会去掉名字里含有 `KEY`、`SECRET`、`TOKEN`、`PASSWORD`、`PASSWD`、`CREDENTIAL` 的变量（不区分大小写），以及以 `MIYU_` 开头的变量。另外还会设置 `GIT_TERMINAL_PROMPT=0`、`PAGER=cat`、`GIT_PAGER=cat`、`NO_COLOR=1`、`TERM=dumb`：这样 git 需要密码时会直接失败，输出也不会分页、不会带颜色。
 - 超时：AI 没有指定时等待 120 秒，最多可以指定 600 秒。到时间还没运行完的命令，如果预设开启了 `后台运行`，就会挪到后台继续运行，时间线上会记录 `超时，已转到后台运行：…`；如果没有开启，或者命令开头就是 `sleep`（Windows 上是 `Start-Sleep`），整组进程都会被停掉，时间线上会记录 `超过 … 秒，已停止`。

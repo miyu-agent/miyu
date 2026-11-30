@@ -6,14 +6,13 @@
 
 ## 安装和打开
 
-系统托盘有两种安装包：完整的安装包把核心、网页界面和系统托盘打包在一起（不包含终端界面），安装以后就能使用；只包含系统托盘的安装包，需要另外安装好核心和网页界面。各个系统可用的安装包如下：
+系统托盘在 Miyu 的桌面版里。桌面版把核心、网页界面和系统托盘装在一起（不包含终端界面），安装以后就能使用。各个系统的桌面版如下：
 
-| 系统 | 完整的安装包 | 只装系统托盘 |
-|---|---|---|
-| Linux x86_64 | `.deb`、`.rpm` | AUR 的 `miyu-applet`；系统托盘发行版页面上的 `miyu-applet-<版本>-linux-x86_64.tar.gz` |
-| Linux aarch64 | 没有 | AUR 的 `miyu-applet`；`miyu-applet-<版本>-linux-aarch64.tar.gz` |
-| macOS Apple 芯片 | `.dmg` | Homebrew 的 cask `miyu-applet` |
-| Windows x86_64 | `.msi` | 没有 |
+| 系统 | 桌面版 |
+|---|---|
+| Linux x86_64、aarch64 | `miyu-agent-desktop` 的 `.deb`、`.rpm`、`.pkg.tar.zst`；Arch Linux 也可以从 AUR 安装 `miyu-agent-desktop` |
+| macOS Apple 芯片 | `.dmg`；或者 Homebrew 的 cask `miyu-agent-desktop` |
+| Windows x86_64 | `.msi` |
 
 安装方法见 [安装、升级、卸载](../install.md)。
 

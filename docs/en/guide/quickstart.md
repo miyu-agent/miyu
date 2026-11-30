@@ -2,7 +2,7 @@
 
 ## Quick install
 
-A quick install gives you the Miyu bundle: the core, the basic features, the terminal interface (`tui`), the web interface (`webui`) and the system tray (`applet`). On Mac and Linux it also installs the extremely light [`litemiyu`](https://github.com/miyu-agent/litemiyu) as a spare and for emergencies.
+A quick install gives you the Miyu bundle: the core, the basic features, the terminal interface (`tui`), the web interface (`webui`) and the system tray (`applet`).
 
 > It is best to have two agents: when one breaks, there is still the other.
 

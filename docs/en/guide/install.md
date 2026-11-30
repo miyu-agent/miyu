@@ -4,36 +4,37 @@
 
 This page explains how to install, upgrade and uninstall Miyu, and what ends up on your computer after you install it. If you want the core to keep running, or want to deploy it on a server, see [Keeping it running, and servers](service.md).
 
-## Choosing how to install
+## Choosing an edition
 
-The ways you can install Miyu depend on your system:
+Miyu comes in two editions, and you can pick the one that fits how you work:
 
-| System | Architecture | Install script | AUR | Homebrew | Tray installer |
-|---|---|---|---|---|---|
-| Linux | x86_64 | `install.sh` | Yes | No | deb, rpm |
-| Linux | aarch64 | `install.sh` | Yes | No | None |
-| macOS | Apple silicon | `install.sh` | No | Yes | dmg |
-| Windows | x86_64 | `install.ps1` | No | No | msi |
+| Edition | What it contains | Who it suits |
+|---|---|---|
+| Terminal edition | Core and command line, terminal UI | People who work in a terminal, or who use Miyu on a server |
+| Desktop edition | Core and command line, web UI, system tray; on macOS and Windows it also has the terminal UI | People who would rather not open a terminal: open `Miyu` from the application menu and use it in the browser |
 
-There is currently no release archive for Intel Macs, or for 32-bit Windows and Windows on ARM.
+If you only need the core (for example, you run only the core on a server and connect to it from another computer), you can also install just the core.
 
-macOS needs version 12 or later. If you run the install script on an older macOS, it prints `needs macOS 12 or later; …` and installs nothing.
+These are the ways to install on each system:
 
-Each way of installing also installs different things:
+| System | Terminal edition | Core only | Desktop edition |
+|---|---|---|---|
+| Linux (apt, dnf, zypper, pacman) | Install script, which installs system packages | Install script with `--core` | Download the `.deb`, `.rpm` or `.pkg.tar.zst` |
+| Other Linux | Install script, into your home folder | Install script with `--core` | None |
+| Arch Linux (AUR) | `miyu-agent` | `miyu-core` | `miyu-agent-desktop` |
+| macOS (Apple silicon) | Install script, or `miyu-agent` from Homebrew | Install script with `--core`, or `miyu-core` from Homebrew | Download the `.dmg`, or the `miyu-agent-desktop` cask from Homebrew |
+| Windows (x86_64) | Install script | Install script with `-Core` | Download the `.msi` |
 
-| Way of installing | Core and command line | Terminal UI | Web UI | System tray |
-|---|---|---|---|---|
-| Install script | Yes | Yes | Yes | No |
-| `miyu-agent` on the AUR, `miyu-agent` plus the cask on Homebrew | Yes | Yes | Yes | Yes |
-| Tray installer | Yes | No | Yes | Yes |
+All the files are on the releases page <https://github.com/miyu-agent/miyu/releases>. Linux has release files for both x86_64 and aarch64; there are currently none for Intel Macs, or for 32-bit Windows and Windows on ARM. macOS needs version 12 or later; if you run the install script on an older macOS, it prints `needs macOS 12 or later; …` and installs nothing. The Linux release files need glibc 2.39 or later, for example Ubuntu 24.04, Debian 13, Fedora 40 and newer.
 
-Use only one way of installing on a computer; mixing them makes them conflict with each other.
+Installing one of them is usually enough. On macOS and Windows the desktop edition already has the terminal UI, so once you have it you do not need the terminal edition. If you install both:
 
-## Using the install script
+- On Linux, the two share one core, and they must be the same version. You can install either one first; the package manager swaps the core for the one that comes with the desktop edition.
+- On macOS and Windows, each brings its own core. When you run `miyu` in a terminal, the copy that comes first on `PATH` is used; when the two copies are different versions, the newer core takes over from the older one. Uninstalling one does not affect the other.
 
-The install script downloads the archive for your system from the GitHub releases page, and installs it only after it passes verification. You do not need administrator rights, and you do not need `sudo`.
+## Installing the terminal edition
 
-### Linux, macOS
+### Using the install script (Linux, macOS)
 
 Run:
 
@@ -49,28 +50,45 @@ You can add arguments after `sh -s --`:
 |---|---|
 | `--version <version>` | Installs the given version, for example `--version 2026.11.0` |
 | `--prerelease` | Counts pre-releases too, and installs the latest of them |
+| `--core` | Installs only the core, without the terminal UI |
+| `--home` | Installs Miyu into your home folder instead of installing system packages, with no `sudo` |
 | `--uninstall` | Uninstalls |
+
+For example, to install only the core of version 2026.11.0:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh | sh -s -- --version 2026.11.0 --core
+```
 
 Without `--version` or `--prerelease`, the script installs the latest stable release. If there is no stable release yet, the script stops and says `no stable release yet; add --prerelease to install a pre-release`, and installs nothing.
 
-Like `miyu upgrade`, the script reads the feed of the GitHub release page, `https://github.com/miyu-agent/miyu/releases.atom`, to pick a version. The feed is an ordinary web page, so it does not count against the GitHub API limit of 60 anonymous requests an hour, and installing works even when several people share one network exit. A version whose tag contains `-` (for example `v2026.11.0-rc.5`) is a pre-release, and it counts only when you add `--prerelease`. If a release has no archives uploaded, the script skips it and looks at the next older one. If what comes back is not a feed (for example, a captive portal or a proxy replaced it with a web page), the script says `can't read the release list: … isn't an Atom feed; check your network or proxy and try again`. With `--version`, the script does not read the feed and downloads that version directly.
+Like `miyu upgrade`, the script reads the feed of the GitHub release page, `https://github.com/miyu-agent/miyu/releases.atom`, to pick a version. The feed is an ordinary web page, so it does not count against the GitHub API limit of 60 anonymous requests an hour, and installing works even when several people share one network exit. A version whose tag contains `-` (for example `v2026.11.0-rc.6`) is a pre-release, and it counts only when you add `--prerelease`. If a release has no files uploaded, the script skips it and looks at the next older one. If what comes back is not a feed (for example, a captive portal or a proxy replaced it with a web page), the script says `can't read the release list: … isn't an Atom feed; check your network or proxy and try again`. With `--version`, the script does not read the feed and downloads that version directly.
 
-For example, to install version 2026.11.0:
+#### Installing system packages on Linux
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh | sh -s -- --version 2026.11.0
-```
+If your Linux has `apt-get`, `dnf`, `zypper` or `pacman` and you did not add `--home`, the script uses `sudo` to install the system packages from the releases page:
 
-After installing:
+- The terminal edition is the three packages `miyu-core`, `miyu-tui` and `miyu-agent`; with `--core`, only `miyu-core` is installed.
+- The core goes into `/usr/lib/miyu/`, with `/usr/bin/miyu` as a link to it, and the terminal UI goes into `/usr/share/miyu/packages/tui/`.
+- Before installing, the script always verifies the signature. If this machine has no `openssl` that supports Ed25519 (OpenSSL 3 is needed), the script stops and asks you to install `openssl` first, because anything installed with `sudo` must have its source confirmed first.
+- If the desktop edition is already installed, the script installs only `miyu-tui` and `miyu-agent`, and the core comes from the desktop edition; if the desktop edition is a different version, the script switches it to this version too.
+- If you installed Miyu into your home folder with this script before, the script stops and tells you what to do: uninstall the home-folder copy with `--uninstall` first and then install the system packages, or add `--home` to keep using the home-folder copy.
 
-- The whole directory from the archive is placed in `~/.local/lib/miyu/`, and the `install.toml` next to it records how Miyu was installed; it contains `channel = "script"`.
-- `~/.local/bin/miyu` is a link to `~/.local/lib/miyu/miyu`.
+#### Installing into your home folder
+
+On macOS, on Linux without one of these package managers, or when you add `--home`, the script installs Miyu into your home folder. You do not need administrator rights, and you do not need `sudo`. After installing:
+
+- Each version goes into its own directory, `~/.local/lib/miyu/releases/<version>/`, which holds the whole directory from the archive. `~/.local/lib/miyu/current` points to the version in use.
+- `~/.local/lib/miyu/install.toml` records how Miyu was installed: `channel = "script"`, and whether it is the terminal edition (`bundle = "agent"`) or only the core (`bundle = "core"`).
+- `~/.local/bin/miyu` is a link to `~/.local/lib/miyu/current/miyu`.
+- When you run the script again to install another version, it puts the new version into `releases/` and points `current` at it, keeping only the current version and the one before. If that version is already in `releases/`, the script does not download it again and only switches `current`.
+- If an earlier version sits directly in `~/.local/lib/miyu/` (installed by the install script of 2026.11.0-rc.5 or earlier), the script stops it, deletes the old files, and then installs as described above.
 - On Linux, the script also writes `~/.local/share/mime/packages/miyu.xml` (under `XDG_DATA_HOME` if you have set it), so that the system recognizes `.miyu` package files.
 - The script does not change your shell config. If `~/.local/bin` is not in `PATH`, the script ends with the note `Note: … isn't on PATH; add this line to your shell's config: …`; add `export PATH="$HOME/.local/bin:$PATH"` to your shell's config file and you are done. If the first `miyu` found on `PATH` is one somewhere else, the script tells you that too.
 
-If Miyu is already installed, the script says `… is already installed (…); use miyu upgrade to upgrade` and changes nothing.
+If the version to install is already in use, the script says `… is already installed (…); use miyu upgrade to upgrade` and changes nothing.
 
-### Windows
+### Using the install script (Windows)
 
 Run this in PowerShell (both Windows PowerShell 5.1 and PowerShell 7 work):
 
@@ -78,7 +96,7 @@ Run this in PowerShell (both Windows PowerShell 5.1 and PowerShell 7 work):
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1)))
 ```
 
-Arguments go at the end of the command: `-Version <version>`, `-Prerelease`, `-Uninstall`, with the same meanings as in the table above. For example:
+Arguments go at the end of the command: `-Version <version>`, `-Prerelease`, `-Core`, `-Uninstall`, with the same meanings as in the table above. You can also write `-Home`, but on Windows it changes nothing, because the script always installs into your user folder. For example:
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1))) -Version 2026.11.0
@@ -86,18 +104,19 @@ Arguments go at the end of the command: `-Version <version>`, `-Prerelease`, `-U
 
 After installing:
 
-- The whole directory from the archive is placed in `%LOCALAPPDATA%\Programs\Miyu\`, and the `install.toml` next to it contains `channel = "script"`.
-- The script adds this directory to the current user's `PATH`, changing only your own environment variables. Terminals you open afterwards can run `miyu` directly, and so can the window you ran the install script in, right away.
+- Each version goes into `%LOCALAPPDATA%\Programs\Miyu\releases\<version>\`, `%LOCALAPPDATA%\Programs\Miyu\current` points to the version in use, and `install.toml` sits in `%LOCALAPPDATA%\Programs\Miyu\` with `channel = "script"` and `bundle`. As on Linux and macOS, only the current version and the one before are kept.
+- The script adds `%LOCALAPPDATA%\Programs\Miyu\current` to the current user's `PATH`, only once, changing only your own environment variables. Terminals you open afterwards can run `miyu` directly, and so can the window you ran the install script in, right away.
+- If you also installed the desktop edition's `.msi` (in `%LOCALAPPDATA%\Programs\Miyu Desktop\`), the script leaves it alone and only notes that each copy brings its own core.
 
 ### What the script verifies
 
 Before installing, the install script runs three checks in order:
 
 1. It downloads this version's `SHA256SUMS` and its signature `SHA256SUMS.sig`, and verifies the signature with the release public key written into the script.
-2. It downloads the archive and checks its SHA-256.
-3. It unpacks the archive and runs the new `miyu --version` once to confirm the version is right.
+2. It downloads the archive or the system packages and checks their SHA-256.
+3. When installing into your home folder, it unpacks the archive and runs the new `miyu --version` once to confirm the version is right; when installing system packages, it runs `/usr/bin/miyu --version` once after installing.
 
-If any step fails, the script stops and installs nothing. Verifying the signature needs an `openssl` that supports Ed25519 (OpenSSL 3 or later; on Windows, the one that comes with Git for Windows works). The one that comes with macOS is LibreSSL, which cannot verify it, and the tools that come with Windows do not support Ed25519 either. When the signature cannot be verified, the script checks only the SHA-256, carries on installing, and tells you so:
+If any step fails, the script stops and installs nothing. Verifying the signature needs an `openssl` that supports Ed25519 (OpenSSL 3 or later; on Windows, the one that comes with Git for Windows works). The one that comes with macOS is LibreSSL, which cannot verify it, and the tools that come with Windows do not support Ed25519 either. When installing system packages, the script stops if it cannot verify the signature; when installing into your home folder, it checks only the SHA-256, carries on installing, and tells you so:
 
 | Situation | What the script says |
 |---|---|
@@ -107,9 +126,9 @@ If any step fails, the script stops and installs nothing. Verifying the signatur
 
 If you want to verify the signature yourself, use the `gh attestation verify <file> -R miyu-agent/miyu` that the note suggests.
 
-## Installing from the AUR (Arch Linux)
+### Installing from the AUR (Arch Linux)
 
-On Arch Linux you can install Miyu from the AUR. Use the AUR helper you are used to (for example `paru`) and run:
+Use the AUR helper you are used to (for example `paru`) and run:
 
 ```sh
 paru -S miyu-agent
@@ -119,56 +138,71 @@ These are the packages on the AUR:
 
 | Package | Contents | Install location |
 |---|---|---|
-| `miyu-agent` | The bundle; it has no files of its own and depends on the four packages below | |
+| `miyu-agent` | The terminal edition; it has no files of its own and depends on `miyu-core` and `miyu-tui` of the same version | |
 | `miyu-core` | Core and command line | `/usr/lib/miyu/`, with `/usr/bin/miyu` as a link to it, plus `/usr/share/mime/packages/miyu.xml` |
 | `miyu-tui` | Terminal UI | `/usr/share/miyu/packages/tui/` |
-| `miyu-webui` | Web UI | `/usr/share/miyu/packages/webui/` |
-| `miyu-applet` | System tray; needs system libraries such as `gtk3` | `/usr/bin/miyu-applet`, plus the application menu entry and icons |
-| `miyu-agent-git` | Core, terminal UI and web UI built from the latest source, in one package, without the system tray | Same as `miyu-core`, `miyu-tui`, `miyu-webui` |
-| `miyu` | A transition package for users of the old 0.7 version; it has no files of its own and depends on `miyu-agent` | |
+| `miyu-agent-desktop` | The desktop edition: core, web UI and system tray in one package; needs system libraries such as `gtk3` | The core goes where `miyu-core` puts it; the web UI goes into `/usr/share/miyu/packages/webui/`; the system tray is `/usr/bin/miyu-applet`, plus the application menu entry and icons |
 
-- If you do not need the system tray, you can install the three packages `miyu-core miyu-tui miyu-webui`, or only the ones you need. The terminal UI and the web UI both depend on `miyu-core`.
-- `miyu-agent-git` conflicts with `miyu-core`, `miyu-tui`, `miyu-webui` and `miyu-agent`. Building it needs `git`, `rustup` and `python`, and the build goes online to fetch dependencies. If you want the system tray, install `miyu-applet` separately.
+- `miyu-agent-desktop` provides `miyu-core` and conflicts with it. If you install the desktop edition after the terminal edition, pacman asks whether to remove `miyu-core`; answer yes, and the terminal UI then uses the core that comes with the desktop edition.
 - `miyu-core` conflicts with `miyu`, the old package from the 0.7 generation; when you install, pacman asks you to confirm replacing the old package.
 - `install.toml` is written in `/usr/lib/miyu/` and contains `channel = "aur"`.
 
-## Installing with Homebrew (macOS)
+### Installing with Homebrew (macOS)
 
-On macOS you can install Miyu with Homebrew. Miyu's tap (a third-party Homebrew repository) is `miyu-agent/tap`, the same one LiteMiyu uses. Run these in order:
+Miyu's tap (a third-party Homebrew repository) is `miyu-agent/tap`, the same one LiteMiyu uses. Run these in order:
 
 ```sh
 brew tap miyu-agent/tap
 brew install miyu-agent/tap/miyu-agent
-brew install --cask miyu-agent/tap/miyu-applet
 ```
-
-What these commands install:
 
 | Name | Kind | Contents |
 |---|---|---|
-| `miyu-agent` | formula | The bundle; it depends on the three formulae below; the system tray is a cask that you install separately |
+| `miyu-agent` | formula | The terminal edition; it depends on the two formulae below |
 | `miyu-core` | formula | Core and command line, placed in the formula's `libexec/`, with `miyu` linked into Homebrew's `bin/`; `install.toml` contains `channel = "brew"` |
 | `miyu-tui` | formula | Terminal UI, installed into `share/miyu/packages/tui/` under the Homebrew prefix |
-| `miyu-webui` | formula | Web UI, installed into `share/miyu/packages/webui/` |
-| `miyu-applet` | cask | The system tray `Miyu.app`; depends on `miyu-core` and `miyu-webui` |
+| `miyu-agent-desktop` | cask | The desktop edition; see the next section |
 
 All of these packages install only on Macs with Apple silicon.
 
-## System tray installers
+## Installing the desktop edition
 
-The system tray installer bundles the core, the web UI and the system tray together. After installing, open `Miyu` from the application menu and it is ready to use, with no terminal needed; the terminal UI is not included. Download it from the system tray's releases page <https://github.com/miyu-agent/miyu-applet/releases>:
+The desktop edition puts the core, the web UI and the system tray together. After installing, open `Miyu` from the application menu and it is ready to use, with no terminal needed. Download it from the releases page <https://github.com/miyu-agent/miyu/releases>:
 
 | System | File |
 |---|---|
-| Linux x86_64 | `.deb`, `.rpm`; needs GTK 3 |
-| macOS Apple silicon | `.dmg`; drag `Miyu.app` into `Applications` |
-| Windows x86_64 | `.msi`; comes with a copy of PowerShell 7 |
+| Linux | `miyu-agent-desktop-<version>-linux-<architecture>.deb`, `.rpm` or `.pkg.tar.zst`; needs GTK 3 |
+| macOS Apple silicon | `miyu-agent-desktop-<version>-macos-aarch64.dmg`; open it and drag `Miyu.app` into `Applications`; includes the terminal UI |
+| Windows x86_64 | `miyu-agent-desktop-<version>-windows-x86_64-<language>.msi`, in Simplified Chinese, English and Japanese; all three install the same things and only the installer's text differs; includes the terminal UI and comes with a copy of PowerShell 7 |
 
-> These installers are not signed, and their releases are all marked as pre-releases.
+On macOS you can also install it with Homebrew:
 
-`miyu-core` from the system repositories conflicts with the core these installers put in place, so do not mix them with the AUR or Homebrew ways of installing.
+```sh
+brew tap miyu-agent/tap
+brew install --cask miyu-agent/tap/miyu-agent-desktop
+```
+
+If you want to use the desktop edition's `miyu` in a terminal:
+
+- **macOS**: choose "Install Command Line Tool…" in the system tray's menu, and the tray links the `miyu` inside `Miyu.app` into `/usr/local/bin`. If a `miyu` installed by Homebrew is already on `PATH`, the tray only tells you so and does not link it.
+- **Windows**: the `.msi` installs for the current user only, into `%LOCALAPPDATA%\Programs\Miyu Desktop\`, with no administrator rights needed. The installer has an "Add to PATH" checkbox, ticked by default; after installing, terminals you open can run `miyu` directly.
+
+> If you installed an `.msi` from before rc.6 (it went into `Program Files`), the new `.msi` does not replace it. Uninstall the old copy in "Settings → Apps" first, then install the new one.
 
 For how to use the system tray, see [System tray](heads/applet.md).
+
+### Allowing it the first time you open it
+
+The desktop installers are not signed, so the system stops them the first time:
+
+- **Windows**: if "Windows protected your PC" appears while installing, click "More info", then "Run anyway".
+- **macOS**: the first time you open `Miyu.app`, the system says it cannot verify the developer. Open "System Settings → Privacy & Security", find the entry for `Miyu` near the bottom, and click "Open Anyway". You can also run this in a terminal:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/Miyu.app
+  ```
+
+Once you have allowed it, it opens without being stopped again.
 
 ## Confirming the installation
 
@@ -180,18 +214,23 @@ miyu --version
 
 If it prints a line like `miyu 2026.11.0`, the installation succeeded. The version number has the form "year.month.release number within that month".
 
-Run `miyu` in a terminal to open the interface. The first time you open it, an onboarding guide walks you through setting up a model provider and choosing a theme and a persona; for details, see [Quick start](quickstart.md).
+Run `miyu` in a terminal to open the terminal UI. The first time you open it, an onboarding guide walks you through setting up a model provider and choosing a theme and a persona; for details, see [Quick start](quickstart.md).
 
 ## What gets installed
 
-The install script installs a one-piece bundle, a single directory that contains:
+The terminal edition's archive is a single directory that contains:
 
-- Five programs: `miyu` (core and command line; the core is simply `miyu` running in the background), `miyu-sandbox`, `miyu-extract`, `miyu-tui` (the terminal UI) and `miyu-web` (the web UI). Linux and macOS have a sixth program, `miyu-watchdog`: if the core exits unexpectedly, it ends the commands and extensions that the core started; Windows does this with the system's job objects, so it has no such program. On Windows these programs all have the `.exe` suffix, for example `miyu.exe` and `miyu-sandbox.exe`.
-- `resources/`: the core's shipped resources, plus the two packages for the terminal UI and the web UI (`resources/packages/tui/`, `resources/packages/webui/`).
+- The core's programs: `miyu` (core and command line; the core is simply `miyu` running in the background), `miyu-sandbox` and `miyu-extract`. Linux and macOS also have `miyu-watchdog`: if the core exits unexpectedly, it ends the commands and extensions that the core started; Windows does this with the system's job objects, so it has no such program. On Windows these programs all have the `.exe` suffix, for example `miyu.exe`.
+- The terminal UI's program, `miyu-tui`.
+- `resources/`: the core's shipped resources, plus the terminal UI's package `resources/packages/tui/`.
 - `LICENSE`, `THIRD-PARTY-LICENSES.txt`, `README.txt`. `README.txt` explains how to use the archive if you unpack it yourself: on Linux and macOS it says `Add this folder to PATH, or link miyu into ~/.local/bin`, and on Windows `Add this folder to PATH (or call miyu.exe by its full path)`.
 - The `install.toml` written by the install script.
 
-The terminal UI and the web UI are two packages, each with its own version number, and every version of Miyu comes with the copy that matches it. You can see them in `miyu pkg list`, with the ids `tui` and `webui`. The AUR and Homebrew split them into separate packages and install them into `share/miyu/packages/` under the system directory, and the core finds them there as well. The core looks in these places:
+The core-only archive has everything except the terminal UI. The terminal edition has no web UI: if you want the web UI, run `miyu pkg install webui`, or install the desktop edition.
+
+Besides the core, the desktop edition has the web UI's program `miyu-web`, its package `packages/webui/`, and the system tray `miyu-applet`; on macOS and Windows it also has the terminal UI `miyu-tui` and its package `packages/tui/`.
+
+The terminal UI and the web UI are two packages, and you can see them in `miyu pkg list` with the ids `tui` and `webui`. System packages, the AUR and Homebrew install them into `share/miyu/packages/` under the system directory, and the core looks in these places:
 
 | System | Where packages installed by the system package manager are looked for |
 |---|---|
@@ -205,48 +244,57 @@ Your sessions, settings and keys are not in the install directory but in the dat
 
 ## Upgrading
 
-To upgrade Miyu, run:
+If you installed Miyu into your home folder with the install script, from the deb, rpm or pacman system packages on the releases page, or with the desktop edition's `.msi` or `.dmg`, run:
 
 ```sh
 miyu upgrade
 ```
 
+With the desktop edition you can also click `Check for Updates…` in the system tray's menu and confirm the upgrade when there is a new version.
+
 Arguments you can add:
 
 | Argument | What it does |
 |---|---|
-| `--prerelease` | Counts pre-releases too (versions whose tag contains `-`, such as `-rc.5`) |
+| `--check` | Only checks for a new version, without upgrading |
+| `--format` | Output of `--check`: `text` (default) or `json`; for what each field of the JSON means, see [Command line](cli.md#miyu-upgrade) |
+| `--rollback` | Goes back to the previous version; works only for a Miyu the install script installed into your home folder |
+| `--prerelease` | Counts pre-releases too (versions whose tag contains `-`, such as `-rc.6`) |
 | `--yes` | Upgrades directly, without asking `Upgrade Miyu … → …? [Y/n]` |
 | `-h`, `--help` | Shows help |
 
-`miyu upgrade` reads the `install.toml` next to the `miyu` program to tell how Miyu was installed:
+`miyu upgrade` reads the install marker `install.toml` to tell how Miyu was installed. For a copy the install script put into your home folder, it is at the top of the install folder (`~/.local/lib/miyu/install.toml`, or `%LOCALAPPDATA%\Programs\Miyu\install.toml` on Windows); the system packages put it in `/usr/lib/miyu/`; the `.msi` puts it next to `miyu.exe`. The `Miyu.app` from the `.dmg` or the Homebrew cask has no such file, so `miyu upgrade` tells from where the program is.
 
 | `channel` | How it was installed | What `miyu upgrade` does |
 |---|---|---|
-| `script` | Install script | Upgrades itself; the steps are below |
+| `script` | Install script, into your home folder | Upgrades itself; the steps are below |
+| `deb`, `rpm`, `pacman` | The system packages on the releases page (these are what the install script installs on Linux) | Downloads the new version of the same system packages, verifies them and hands them to the package manager; when administrator rights are needed it asks for authorization through `pkexec`, and on systems without `pkexec` it prints a complete `sudo` command for you to run |
+| `msi` | The Windows desktop edition | Downloads the new `.msi`, verifies it and hands it to Windows Installer, saying `started installing Miyu …: the Windows installer stops the running Miyu and opens the tray again when it is done`. Because the `.msi` installs for the current user only, no administrator prompt appears |
+| `dmg` | The macOS desktop edition | Downloads the new `.dmg`, verifies it and replaces the whole `Miyu.app`. If the folder `Miyu.app` is in is not writable, it says `cannot upgrade: no write permission for …`; in that case download the `.dmg` and install it yourself |
 | `aur` | AUR | Says `this Miyu was installed with AUR; upgrade it with the package manager`, and the next line is `paru -Syu` |
-| `brew` | Homebrew | Says `this Miyu was installed with Homebrew; upgrade it with the package manager`, and the next line is `brew upgrade` |
-| No `install.toml` | Tray installer, or an archive unpacked by hand | Says `this Miyu was not installed by the install script or a package manager, so it does not upgrade itself`, and gives the download address |
+| `brew` | A Homebrew formula | Says `this Miyu was installed with Homebrew; upgrade it with the package manager`, and the next line is `brew upgrade` |
+| `cask` | The Homebrew cask (desktop edition) | Says `this Miyu was installed with Homebrew; upgrade it with the package manager`, and the next line is `brew upgrade --cask miyu-agent-desktop` |
 
-If Miyu was installed with the install script, `miyu upgrade` upgrades it like this:
+If you installed Miyu into your home folder with the install script, `miyu upgrade` upgrades it like this:
 
-1. It reads the feed of the GitHub release page, `https://github.com/miyu-agent/miyu/releases.atom`, and picks the newest release that is newer than the current version. The feed is an ordinary web page, so it does not count against the GitHub API limit of 60 anonymous requests an hour, and an upgrade does not fail because several people share one network exit. A version whose tag contains `-` (for example `v2026.11.0-rc.5`) is a pre-release, and it counts only when you add `--prerelease`. If a release has no archives uploaded, `miyu upgrade` skips it and looks at the next older one, but it never picks a version older than the current one. If there is no newer version to upgrade to, it says `already up to date (…)`.
+1. It reads the feed of the GitHub release page, `https://github.com/miyu-agent/miyu/releases.atom`, and picks the newest release that is newer than the current version. The feed is an ordinary web page, so it does not count against the GitHub API limit of 60 anonymous requests an hour, and an upgrade does not fail because several people share one network exit. A version whose tag contains `-` is a pre-release, and it counts only when you add `--prerelease`. If a release has no files uploaded, `miyu upgrade` skips it and looks at the next older one, but it never picks a version older than the current one. If there is no newer version to upgrade to, it says `already up to date (…)`.
 2. It downloads this version's `SHA256SUMS` and `SHA256SUMS.sig`, verifies the signature with the release public key built into the program, and then asks whether you want to upgrade. Pressing Enter or typing `y` means yes. If it is not running in a terminal and cannot read an answer, it says `cancelled: no confirmation`; in that case you need to add `--yes`.
 3. It downloads this version's archive, checks the SHA-256, unpacks the archive and runs the new `miyu --version` once.
-4. It replaces the files in the install directory that belong to Miyu and does not change `install.toml`. Anything that is not Miyu's is left as it was, with the note `… item(s) in the install folder are not Miyu's and were left as they were`. The old files are first moved into `.miyu-old-<old version>/` in the install directory and deleted once the replacement is done; on Windows, the running `miyu.exe` cannot be deleted, so it is left until the start of the next `miyu upgrade`.
-5. It says `upgraded Miyu … → …`.
+4. It puts the new version into `releases/<version>/` in the install folder and, once it is verified, switches `current` to it. Only the current version and the one before are kept in `releases/`, and older ones are deleted; on Windows the version that is running cannot be deleted, and it says `hint: the old version in … is still in use and is removed by the next 'miyu upgrade'`.
+5. It says `upgraded Miyu … → …`, and the next line is `hint: run 'miyu upgrade --rollback' to go back to the previous version`.
 
-The terminal UI and the web UI are in the same archive, so they are upgraded along with it. If any step fails, the upgrade stops and the installed version stays as it is.
+If any step fails, the upgrade stops and the installed version stays as it is. If the new version has a problem, run `miyu upgrade --rollback`: it switches `current` back to the previous version and says `rolled Miyu back … → …`.
 
-After the upgrade, the core that is already running is still the old version. Run:
+If the program is not in a `releases/` version folder (it was installed by the install script of 2026.11.0-rc.5 or earlier), `miyu upgrade` says `cannot upgrade: this was installed by an older install script (the program is not in a releases/ version folder)` with the hint `run the install script again; it switches to the new folder layout`. On Linux, the install script you run again says there is already a copy in your home folder; follow its note to uninstall it with `--uninstall` first and then install the system packages, or add `--home`.
+
+The upgrade does not stop the core and the web server that are running, so they are still the old version. The next time you run `miyu`, the new version finds the old core that is still running, stops it and starts the new one; a turn that the old core was in the middle of is recorded as restarted. To switch to the new version right away, run:
 
 ```sh
 miyu core stop
+miyu web stop
 ```
 
 The next time you open the terminal UI or the web UI, the version that starts is the new one. If you have the start-at-boot service installed and want the service to keep managing the core, also run `miyu service enable`: with Linux's systemd user service and on macOS the new version starts right away; with Linux's desktop autostart and on Windows it starts at your next login. For details, see [Keeping it running, and servers](service.md#making-the-service-take-over-now).
-
-If you installed with the tray installer, download the new installer and install it over the old one.
 
 ### Switching installation methods
 
@@ -257,8 +305,6 @@ If you installed with the tray installer, download the new installer and install
 
 The data root is not affected, so your sessions and settings are still there after the switch.
 
-If you want to use pre-releases: when you installed with the install script, add `--prerelease` when upgrading; when you installed from the system repositories, follow the package manager's own way.
-
 ## Uninstalling
 
 Every way of installing removes only the programs when you uninstall, and keeps the data root.
@@ -267,11 +313,13 @@ Every way of installing removes only the programs when you uninstall, and keeps 
 |---|---|
 | Install script (Linux, macOS) | `curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh \| sh -s -- --uninstall` |
 | Install script (Windows) | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1))) -Uninstall` |
-| AUR | `sudo pacman -Rns miyu-agent miyu-core miyu-tui miyu-webui miyu-applet`; if you installed the transition package, add `miyu` as well |
-| Homebrew | `brew uninstall --cask miyu-applet`, then run `brew uninstall miyu-agent miyu-tui miyu-webui miyu-core` |
-| Tray installer | Use the system's way of removing software: `apt remove`, `dnf remove`; on Windows, uninstall it in `Settings → Apps`; on macOS, drag `Miyu.app` into the Trash |
+| AUR | `sudo pacman -Rns miyu-agent miyu-tui miyu-core`; for the desktop edition, `sudo pacman -Rns miyu-agent-desktop` |
+| Homebrew | `brew uninstall miyu-agent miyu-tui miyu-core`; for the desktop edition, `brew uninstall --cask miyu-agent-desktop` |
+| Desktop edition | On Linux, remove `miyu-agent-desktop` with the package manager, for example `sudo apt remove miyu-agent-desktop`; on Windows, uninstall it in `Settings → Apps`; on macOS, drag `Miyu.app` into the Trash |
 
-The uninstall script first stops the start-at-boot service (`miyu service disable`) and the core (`miyu core stop`), then deletes the install directory, the `~/.local/bin/miyu` link and the `.miyu` file type; on Windows it also removes the install directory from your `PATH`. If a directory was not installed by the install script, the uninstall script leaves it alone. At the end the script says `Miyu is uninstalled. Your data is still in …; delete it yourself if you don't need it.`
+On Linux, if the install script installed the terminal edition as system packages, the script with `--uninstall` removes `miyu-agent`, `miyu-tui` and `miyu-core` with the package manager and leaves the desktop edition alone.
+
+When it uninstalls a copy in your home folder, the script first stops the start-at-boot service (`miyu service disable`) and the core (`miyu core stop`), then deletes the whole install directory (including every version in `releases/`), the `~/.local/bin/miyu` link and the `.miyu` file type; on Windows it also removes the install directory from your `PATH`. If a directory was not installed by the install script, the uninstall script leaves it alone. At the end the script says `Miyu is uninstalled. Your data is still in …; delete it yourself if you don't need it.`
 
 On Windows, if a Miyu program is still open, the install directory cannot be deleted; the script then reports `can't remove … (…): close any running Miyu program and try again` and stops, and `PATH` is not changed either. Close Miyu programs such as the terminal UI and the web UI, then uninstall again.
 
@@ -307,7 +355,7 @@ On Windows, run this in PowerShell:
 Rename-Item $HOME\.miyu .miyu-0.7
 ```
 
-If you upgraded from the old `miyu` package on the AUR, pacman prints `Run "miyu migrate" to bring your data over from the old Miyu`. `miyu migrate` is a command that comes with the migration package, so you need to install that package first:
+`miyu migrate`, the command for migrating, comes with the migration package, so you need to install that package first:
 
 ```sh
 miyu pkg install migrate

@@ -343,7 +343,7 @@ Miyu 出厂带 31 个软件包，编号都以 `base-` 开头。出厂的软件�
 
 `base-authoring`、`base-persona-engineer` 没有开关，要去掉它们需要运行 `miyu pkg remove`；删除「软件工程师」这个人格，也会同时卸载 `base-persona-engineer`。
 
-从 GitHub Releases 下载的 Miyu 压缩包里另外带了两个界面包：`tui`（终端界面）和 `webui`（网页界面），它们也属于出厂这一层。如果通过系统的包管理器安装，它们是 `miyu-tui`、`miyu-webui` 两个系统包，属于系统包管理器那一层。
+从 GitHub Releases 下载的终端版压缩包里另外带了终端界面的包 `tui`，桌面版带了网页界面的包 `webui`，它们也属于出厂这一层。如果通过系统的包管理器安装，它们是 `miyu-tui` 这样的系统包（桌面版是 `miyu-agent-desktop`），属于系统包管理器那一层。
 
 ## 软件源
 
