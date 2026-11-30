@@ -61,8 +61,8 @@ pub struct Row {
     pub last_active: Timestamp,
     /// 照到日志的哪里。
     pub mark: Mark,
-    /// 第一句话的第一行（施工 9-5）：第一条 `message.user` 的文字，去掉前后空白，最多 50 个字（`PREVIEW_CHARS`）；还没人说过话、
-    /// 第一句没有字的是空的。没有标题的会话，头照它显示。
+    /// 第一句话的第一行（施工 9-5）：第一条 `message.user` 的文字，去掉前后空白，最多 50 个字（`PREVIEW_CHARS`），截过的末尾是
+    /// 「…」（施工 PV-5，`clipped`）；还没人说过话、第一句没有字的是空的。没有标题的会话，头照它显示。
     pub preview: String,
     /// 场所（施工 O-3）：`session.created` 的 `venue`。本机的是 `local`；通讯平台的场所会话照它找回，列会话时跳过。
     pub venue: String,
@@ -94,7 +94,7 @@ pub struct Row {
     pub last_spoken: Option<Timestamp>,
 }
 
-/// `preview` 最多几个字（按 Unicode 的字数）。
+/// `preview` 最多几个字（按 Unicode 的字数），截过的连末尾的「…」在内（施工 PV-5）。
 const PREVIEW_CHARS: usize = 50;
 
 impl Row {
@@ -158,12 +158,12 @@ impl Row {
         if let Body::GoalSet(set) = &event.body
             && self.preview.is_empty()
         {
-            self.preview = first_line(&set.text, PREVIEW_CHARS);
+            self.preview = clipped(first_line(&set.text, PREVIEW_CHARS + 1));
         }
         if let Body::MessageUser(message) = &event.body
             && self.preview.is_empty()
         {
-            self.preview = said(message, PREVIEW_CHARS);
+            self.preview = clipped(said(message, PREVIEW_CHARS + 1));
         }
         // 人最后一次发话（施工 SX-1）：只认人说的，场所里旁听的也算；撤掉的回合里说的照样算，人说过就是说过。
         if let Body::MessageUser(_) = &event.body
@@ -340,6 +340,16 @@ pub fn said(message: &MessageUser, most: usize) -> String {
             })
             .unwrap_or_default(),
     }
+}
+
+/// `preview` 的收尾（施工 PV-5）：调的一方多取一个字，超过 [`PREVIEW_CHARS`] 个字的就是截过的，留 49 个字、去掉末尾空白、
+/// 加「…」，总数仍不超过 [`PREVIEW_CHARS`]；没截的原样。以前不加，网页照写整句，看着像话说了一半。
+fn clipped(line: String) -> String {
+    if line.chars().count() <= PREVIEW_CHARS {
+        return line;
+    }
+    let kept: String = line.chars().take(PREVIEW_CHARS - 1).collect();
+    format!("{}…", kept.trim_end())
 }
 
 /// `text` 第一行不是空白的，截到 `most` 个字；都是空白的是空的。

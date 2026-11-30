@@ -253,7 +253,8 @@ fn said(seq: u64, blocks: &str) -> Event {
     ))
 }
 
-/// 第一句话的第一行（施工 9-5）：跳过开头的空行、去掉前后空白、截到 50 个字；没有文字的不算，第二句盖不过第一句。
+/// 第一句话的第一行（施工 9-5）：跳过开头的空行、去掉前后空白，超过 50 个字的截到 49 个字加「…」（施工 PV-5）；没有文字的
+/// 不算，第二句盖不过第一句。
 #[test]
 fn the_preview_is_the_first_line_of_the_first_words() {
     let mut row = Row::new(id(), &created()).unwrap();
@@ -265,9 +266,10 @@ fn the_preview_is_the_first_line_of_the_first_words() {
         3,
         &format!(r#"[{{"type":"text","text":"\n  {long}  \n第二行"}}]"#),
     ));
-    assert_eq!(row.preview, "长".repeat(50));
+    let clipped = format!("{}…", "长".repeat(49));
+    assert_eq!(row.preview, clipped);
     row.see(&said(4, r#"[{"type":"text","text":"后来的"}]"#));
-    assert_eq!(row.preview, "长".repeat(50), "第二句盖不过第一句");
+    assert_eq!(row.preview, clipped, "第二句盖不过第一句");
 }
 
 /// 只在空会话里 `/goal` 开的（施工 X-8 补修）：照目标原文的第一行，后面的续轮消息盖不过它（以前露出 `<goal_round>`）。
@@ -487,6 +489,8 @@ fn nested_calls_are_not_activity() {
 mod dream;
 /// fork 子代理那一行（施工 A-F 补）：拆出去守 500 行上限。
 mod forked;
+/// 截过的第一句话加省略号（施工 PV-5）。
+mod preview;
 /// 只读一截、只读认父子的两格（施工 YC-13）。
 mod slices;
 /// 人最后一次发话（施工 SX-1）。

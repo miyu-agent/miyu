@@ -1694,6 +1694,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sRL8"><span class="n">RL-8</span>托盘进头表、打包出三种体验<span class="st">…</span></a></li>
         <li><a class="step review" href="#sHO1"><span class="n">HO-1</span>新版接管旧核心<span class="st">…</span></a></li>
         <li><a class="step review" href="#sUP6"><span class="n">UP-6</span>升级认系统包、只看不升<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sPV5"><span class="n">PV-5</span>截过的第一句话加省略号<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67701,6 +67702,53 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/UP-6-升级认系统包.md</code>；蓝图 <code>cli/upgrade.md</code>；手册 <code>docs/{zh,en}/guide/cli.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sPV5" aria-labelledby="h-sPV5">
+  <div class="sheet-head"><h2 id="h-sPV5"><span class="no">PV-5</span>第一句话截过的末尾加省略号</h2><span class="pill review">待合</span></div>
+  <p class="purpose">没起标题的会话，头用第一句话当标题；核心的 preview 截到 50 个字却不加省略号，网页照写，看着像话说了一半。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-store/src/index/row.rs、index.rs</span><span class="dir-note">PV-5</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>多取一个字看截没截；截过的留 49 个字、去掉末尾空白、加「…」，总数不超过 50</li>
+              <li>人说的第一句、/goal 的目标原文一个取法；session.prompts 不变</li>
+              <li>会话索引版本 18 → 19，旧的照日志重建</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">preview 截过的加「…」</span><span class="rl">internal/blueprint/store/index.md「一行记什么」；protocol.md「session.list」</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">PV-5</dd></div>
+        <div><dt>名称</dt><dd>截过的第一句话加省略号</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">PV-5</dd></div>
+        <div><dt>验收</dt><dd>没截的、正好 50 个字的不加，51 个字的截到 49 个加「…」</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>store：第一句、目标原文两条路；只看第一行、末尾空白先去掉；不修时红</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/PV-5-标题省略号.md</code>；蓝图 <code>store/index.md</code>、<code>protocol.md</code>；参考 <code>docs/{zh,en}/reference/sessions.md</code>。</li>
       </ul>
     </div>
   </div>

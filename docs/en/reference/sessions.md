@@ -119,7 +119,7 @@ If you send the same `id` again, the core returns the session it created the fir
 | `parent` | A child session's parent; for main sessions this field is `null` |
 | `title` | The title; omitted when there is none |
 | `named` | `true` means a person gave the title |
-| `preview` | Given when there is no title: the first line of the first message, at most 50 characters |
+| `preview` | Given when there is no title: the first line of the first message, at most 50 characters; a clipped line ends with "…", which counts toward the 50 |
 | `pinned` | `true` means the session is pinned |
 | `busy` | `true` means a turn is running |
 | `viewed` | `true` means at least one head is showing it ([`session.viewing`](#sessionviewing)), and that head is the one that shows its background notices |

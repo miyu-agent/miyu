@@ -1851,6 +1851,7 @@ flowchart LR
 | RL-8 | 托盘进 `heads.toml`，`dist` 改出三种体验要的几份 | 打包重做第一路的头一步（2026-11-30 打包施工单 v2）。托盘由核心统一编、不再自己发版：`heads.toml` 加 `[applet]`，演练号也盖到托盘。`cargo xtask dist` 的终端版只剩核心和终端（不带 `miyu-web`、`packages/webui`）；只有核心的那一份四种系统都出，Windows 是 `.zip`；Linux 出托盘零件包 `miyu-applet-V-linux-<架构>.tar.gz`，照 `/usr` 摆；每种系统另搭桌面版暂存目录 `stage/desktop-<系统>/`（核心、网页、托盘，三份许可证），`release.yml` 打成 tar 传成构建产物，给打 msi、dmg 的任务用。查包跟着认这几样；`release.yml` 加手动试打，只打包、查包。`dist.rs` 先拆成 `heads_build.rs`、`applet.rs`。rc.5 用脚本装的升不到这一版（主人定不做兼容）。施工单 `RL-8-托盘进头表.md`。 |
 | HO-1 | 新版的 miyu 发现旧核心还在跑，叫它退下、换上自己 | 升级以后旧核心一直被用下去：头连上就用，不看版本。项目主人 2026-11-30 定 D-1「直接打断、重启」。核心写 `run/socket` 之前先写 `run/version`；命令行连核心以前读它，没有、读不懂、比自己旧的拿着拉起锁握手确认，确实旧的发 `core.stop {"handover": true}`（不留人停的记号，日志记 `reason=handover`），等它走（最多 60 秒）、拉起磁盘上的自己。只做新换旧，一次最多换两次；包加的子命令转交以前也接管、不拉起。施工单 [HO-1](HO-1-新版接管旧核心.md)。 |
 | UP-6 | `miyu upgrade` 认发行版里的系统包，加上只看不升的 `--check` | 打包施工单 v2 定了 Linux 出 deb、rpm、pacman 包，只要核心的另有压缩包，托盘要「检查更新」。标记多认 `deb`、`rpm`、`pacman` 和 `bundle`；系统包照 `dpkg-query`、`rpm -q`、`pacman -Q` 查装了哪几个，下载同名的新版、对 SHA-256，root 直接、有 `pkexec` 经它交给包管理器，都没有的说整条 `sudo`；`--check [--format json]` 只看不升；藏起来的 `--reopen` 给托盘用。装完不停核心、不停网页服务，提示怎么重启（项目主人 2026-11-30 定 D-2）。终端版不再要求 `miyu-web`。施工单 [UP-6](UP-6-升级认系统包.md)。 |
+| PV-5 | 第一句话截过的末尾加省略号 | 没起标题的会话头用第一句话当标题，核心的 `preview` 截到 50 个字却不加省略号，网页照写，看着像话说了一半。`preview` 截过的留 49 个字、去掉末尾空白、加「…」，总数仍不超过 50；没截的、正好 50 个字的不加；人说的第一句、`/goal` 的目标原文一个取法。`session.prompts` 不变。会话索引版本 18 → 19，旧的照日志重建。施工单 [PV-5](PV-5-标题省略号.md)。 |
 
 ### 四、施工单的格式
 
