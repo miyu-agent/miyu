@@ -1,29 +1,9 @@
-//! 标记、版本、订阅里的标签哪几个能算、压缩包名、清单里的那一行。
+//! 版本、订阅里的标签哪几个能算、压缩包名、清单里的那一行。
 
 use super::*;
 
 fn v(text: &str) -> Version {
     Version::parse(text).expect(text)
-}
-
-#[test]
-fn the_marker_names_who_installed_it() {
-    assert_eq!(channel("channel = \"script\"\n"), Ok(Channel::Script));
-    assert_eq!(
-        channel("# 安装脚本写的\nchannel = \"aur\"  # 包管理器\n"),
-        Ok(Channel::Aur)
-    );
-    assert_eq!(channel("version = 1\nchannel=\"brew\""), Ok(Channel::Brew));
-    for (text, said) in [
-        ("", "no channel"),
-        ("other = \"x\"\n", "no channel"),
-        ("channel = \"apt\"\n", "unknown channel `apt`"),
-        ("channel = script\n", "not a quoted string"),
-        ("channel\n", "not `key = \"value\"`"),
-    ] {
-        let error = channel(text).expect_err(text);
-        assert!(error.contains(said), "{text:?} → {error}");
-    }
 }
 
 #[test]
@@ -134,17 +114,26 @@ fn candidates_are_newest_first_and_prereleases_only_with_pre() {
 #[test]
 fn the_archive_name_matches_dist() {
     assert_eq!(
-        archive_name(&v("1.0.0"), "linux-x86_64"),
+        archive_name(&v("1.0.0"), "linux-x86_64", Bundle::Agent),
         "miyu-1.0.0-linux-x86_64.tar.gz"
     );
     assert_eq!(
-        archive_name(&v("1.0.0-rc.1"), "windows-x86_64"),
+        archive_name(&v("1.0.0-rc.1"), "windows-x86_64", Bundle::Agent),
         "miyu-1.0.0-rc.1-windows-x86_64.zip"
     );
     // 年.月.序号（施工 VR-2）：照版本原样拼，和 `cargo xtask dist` 打出来的同名。
     assert_eq!(
-        archive_name(&v("2026.11.0-rc.1"), "linux-x86_64"),
+        archive_name(&v("2026.11.0-rc.1"), "linux-x86_64", Bundle::Agent),
         "miyu-2026.11.0-rc.1-linux-x86_64.tar.gz"
+    );
+    // 只有核心的那一份（施工 UP-6）：Windows 也有 zip 了（核心 RL-8）。
+    assert_eq!(
+        archive_name(&v("2026.11.0"), "windows-x86_64", Bundle::Core),
+        "miyu-core-2026.11.0-windows-x86_64.zip"
+    );
+    assert_eq!(
+        archive_top(&v("2026.11.0"), "macos-aarch64", Bundle::Core),
+        "miyu-core-2026.11.0-macos-aarch64"
     );
 }
 

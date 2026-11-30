@@ -1,0 +1,261 @@
+//! 发行版里的 deb、rpm、pacman 包怎么升（施工 UP-6，打包施工单 v2 第三节「Linux 的 deb、rpm、pacman」）：查装了哪几个 Miyu 的
+//! 包，下载同名的新版、照清单对 SHA-256，放进别人也能读的临时目录，交给包管理器一起装。终端版、桌面版同一个版本，一起装正好满足
+//! 两边写死版本的依赖（施工单 v2 第四节「版本必须完全一样」）。
+//!
+//! 提权：已经是 root 的直接调包管理器（容器里测就走这条）；有 `pkexec` 的经它调，图形界面里弹认证框，终端里它自己注册一个文字的
+//! 认证代理；都没有的不自己 `sudo`，说出整条 `sudo …` 让人敲，下载的包留着。`pkexec` 退出码 126 是人取消了，127 是没授权或者出错。
+//!
+//! 装完不停核心、不停网页服务（2026-11-30 项目主人定 D-2）：提示一句怎么重启。
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use super::flow::{ARCHIVE_LIMIT, World, confirmed};
+use super::found::{self, Verified};
+use super::marker::Channel;
+use super::{Said, Step, Upgrade};
+
+/// Miyu 发在 Release 里的包（打包施工单 v2 第一节第 2 条）：照这个名单查装了哪几个。
+pub(crate) const PACKAGES: [&str; 6] = [
+    "miyu-core",
+    "miyu-tui",
+    "miyu-webui",
+    "miyu-applet",
+    "miyu-agent",
+    "miyu-agent-desktop",
+];
+
+/// 不分架构的包：终端版是只有依赖的虚包（`linux-any`）。
+const ANY_ARCH: &str = "miyu-agent";
+
+/// 提权的程序。
+const PKEXEC: &str = "/usr/bin/pkexec";
+
+/// 问包管理器、装包：真跑的是 [`Real`]，测试换替身。
+pub(crate) trait Host {
+    /// 跑一条查询（绝对路径的程序加参数），交回标准输出；退出码不看（查不到的包也算查过）。跑不起来的交回原因。
+    fn query(&self, program: &str, args: &[&str]) -> Result<String, String>;
+    /// 跑装包的命令（第一个是程序），等它跑完，交回退出码；被信号杀掉的没有。跑不起来的交回原因。
+    fn install(&self, argv: &[String]) -> Result<Option<i32>, String>;
+    /// 这个程序在不在。
+    fn has(&self, program: &str) -> bool;
+    /// 是不是 root。
+    fn root(&self) -> bool;
+}
+
+/// 系统包那一路：查、下、装。
+pub(crate) fn run(args: &Upgrade, world: &mut World<'_>, channel: Channel) -> Said {
+    let installed = match installed(world.host, channel) {
+        Ok(installed) if installed.is_empty() => return Said::NoPackages,
+        Ok(installed) => installed,
+        Err(why) => return Said::Failed("query".to_string(), why),
+    };
+    let verified = match found::verified(args, world) {
+        Ok(Some(verified)) => verified,
+        Ok(None) => return Said::UpToDate(world.current.to_string()),
+        Err(said) => return said,
+    };
+    let Some(arch) = world
+        .target
+        .and_then(|target| target.strip_prefix("linux-"))
+    else {
+        return Said::UnknownSystem(found::download_page());
+    };
+    let version = verified.release.version.to_string();
+    let names: Vec<String> = installed
+        .iter()
+        .map(|package| file_name(package, &version, arch, channel))
+        .collect();
+    if let Some(name) = names
+        .iter()
+        .find(|name| super::plan::hash_of(&verified.sums, name).is_none())
+    {
+        return Said::MissingAsset(format!("SHA256SUMS: {name}"));
+    }
+    if let Some(said) = confirmed(args, world, &verified.release.version) {
+        return said;
+    }
+    let stage = world
+        .temp
+        .join(format!("miyu-upgrade-{version}-{}", std::process::id()));
+    let files = match downloaded(world, &verified, &names, &stage) {
+        Ok(files) => files,
+        Err(said) => {
+            remove(&stage);
+            return said;
+        }
+    };
+    (world.step)(Step::Installing);
+    let argv = command(world.host, channel, &files);
+    let ran = if world.host.root() {
+        world.host.install(&argv)
+    } else if world.host.has(PKEXEC) {
+        let mut elevated = vec![PKEXEC.to_string()];
+        elevated.extend(argv);
+        world.host.install(&elevated)
+    } else {
+        // 下载的包留着：人照着这一条敲。
+        return Said::NeedsRoot(format!("sudo {}", argv.join(" ")));
+    };
+    remove(&stage);
+    match ran {
+        Ok(Some(0)) => Said::Installed {
+            from: world.current.to_string(),
+            to: version,
+            packages: installed.iter().map(|one| (*one).to_string()).collect(),
+        },
+        Ok(Some(126)) => Said::AuthCancelled,
+        Ok(Some(127)) => Said::AuthFailed,
+        Ok(Some(code)) => Said::Failed("install".to_string(), format!("exit status {code}")),
+        Ok(None) => Said::Failed("install".to_string(), "killed by a signal".to_string()),
+        Err(why) => Said::Failed("install".to_string(), why),
+    }
+}
+
+/// 查询的输出里一行认成哪个包名：认不出的没有。
+type Field = fn(&str) -> Option<&str>;
+
+/// 装了名单里的哪几个，照名单的先后。查法：`dpkg-query` 的状态要是 `installed`；`rpm -q` 查不到的印「没装」，只认正好是包名的
+/// 那一行；`pacman -Q` 查不到的说在标准错误上，认第一个词。别的包「提供」的名字不算（桌面版提供 `miyu-core`，装的还是桌面版）。
+///
+/// # Errors
+///
+/// 查询的程序跑不起来。
+fn installed(host: &dyn Host, channel: Channel) -> Result<Vec<&'static str>, String> {
+    let (program, mut args, field): (&str, Vec<&str>, Field) = match channel {
+        Channel::Deb => (
+            "/usr/bin/dpkg-query",
+            vec!["-W", "-f=${Package}\t${db:Status-Status}\n"],
+            |line| line.strip_suffix("\tinstalled"),
+        ),
+        Channel::Rpm => ("/usr/bin/rpm", vec!["-q", "--qf", "%{NAME}\n"], |line| {
+            (!line.is_empty()).then_some(line)
+        }),
+        _ => ("/usr/bin/pacman", vec!["-Q"], |line| {
+            line.split_whitespace().next()
+        }),
+    };
+    args.extend(PACKAGES);
+    let out = host.query(program, &args)?;
+    let found: Vec<&str> = out
+        .lines()
+        .filter_map(|line| field(line.trim_end()))
+        .collect();
+    Ok(PACKAGES
+        .into_iter()
+        .filter(|package| found.contains(package))
+        .collect())
+}
+
+/// Release 里这个包的文件名（打包施工单 v2 第一节第 2 条）：`<包>-<版本>-linux-<架构>.<后缀>`，终端版的虚包是 `linux-any`。版本照
+/// 原样（`2026.11.0-rc.6`），不用各家的写法：`miyu upgrade` 照名字拼地址。
+pub(crate) fn file_name(package: &str, version: &str, arch: &str, channel: Channel) -> String {
+    let arch = if package == ANY_ARCH { "any" } else { arch };
+    let suffix = match channel {
+        Channel::Deb => "deb",
+        Channel::Rpm => "rpm",
+        _ => "pkg.tar.zst",
+    };
+    format!("{package}-{version}-linux-{arch}.{suffix}")
+}
+
+/// 下载每一个、对 SHA-256，写进 `stage`（建成别人也能进的目录：apt 照 `_apt` 用户读本地的包）。交回写下的文件。
+fn downloaded(
+    world: &mut World<'_>,
+    verified: &Verified,
+    names: &[String],
+    stage: &Path,
+) -> Result<Vec<PathBuf>, Said> {
+    let failed = |error: io::Error| Said::Failed("stage".to_string(), error.to_string());
+    fs::create_dir_all(stage).map_err(failed)?;
+    open_to_all(stage).map_err(failed)?;
+    let mut files = Vec::new();
+    for name in names {
+        (world.step)(Step::Downloading(name.clone()));
+        let bytes = found::fetch_checked(world, verified, name, ARCHIVE_LIMIT)?;
+        let file = stage.join(name);
+        fs::write(&file, bytes).map_err(failed)?;
+        files.push(file);
+    }
+    Ok(files)
+}
+
+/// 装包的命令（绝对路径，`pkexec` 只认绝对路径）：apt 用 `apt-get install -y`；rpm 系有 `dnf` 用 `dnf`，有 `zypper` 用 `zypper`
+/// （本地的包没签名），都没有的 `rpm -U`；pacman 用 `pacman -U --noconfirm`。
+fn command(host: &dyn Host, channel: Channel, files: &[PathBuf]) -> Vec<String> {
+    let head: &[&str] = match channel {
+        Channel::Deb => &["/usr/bin/apt-get", "install", "-y"],
+        Channel::Rpm if host.has("/usr/bin/dnf") => &["/usr/bin/dnf", "install", "-y"],
+        Channel::Rpm if host.has("/usr/bin/zypper") => &[
+            "/usr/bin/zypper",
+            "--non-interactive",
+            "install",
+            "--allow-unsigned-rpm",
+        ],
+        Channel::Rpm => &["/usr/bin/rpm", "-U"],
+        _ => &["/usr/bin/pacman", "-U", "--noconfirm"],
+    };
+    head.iter()
+        .map(|word| (*word).to_string())
+        .chain(files.iter().map(|file| file.display().to_string()))
+        .collect()
+}
+
+/// 目录建成别人也能进、能读（`0755`）。
+#[cfg(unix)]
+fn open_to_all(dir: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o755))
+}
+
+/// 同上：只有 Unix 有这一说，别处什么都不做。
+#[cfg(not(unix))]
+fn open_to_all(_dir: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+/// 删掉下载的包：删不掉的留在临时目录里，系统会清。
+fn remove(stage: &Path) {
+    if fs::remove_dir_all(stage).is_err() {
+        // 留在系统的临时目录里，不碍事。
+    }
+}
+
+/// 真的：照绝对路径跑程序。
+pub(crate) struct Real;
+
+impl Host for Real {
+    fn query(&self, program: &str, args: &[&str]) -> Result<String, String> {
+        let out = std::process::Command::new(program)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .map_err(|error| format!("{program}: {error}"))?;
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    fn install(&self, argv: &[String]) -> Result<Option<i32>, String> {
+        let (program, rest) = argv.split_first().ok_or("empty command")?;
+        let status = std::process::Command::new(program)
+            .args(rest)
+            .status()
+            .map_err(|error| format!("{program}: {error}"))?;
+        Ok(status.code())
+    }
+
+    fn has(&self, program: &str) -> bool {
+        Path::new(program).is_file()
+    }
+
+    fn root(&self) -> bool {
+        #[cfg(unix)]
+        {
+            rustix::process::geteuid().is_root()
+        }
+        #[cfg(not(unix))]
+        {
+            false
+        }
+    }
+}

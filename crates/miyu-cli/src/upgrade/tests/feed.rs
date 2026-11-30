@@ -7,6 +7,9 @@ fn pre() -> Upgrade {
     Upgrade {
         prerelease: true,
         yes: true,
+        check: false,
+        format: crate::Format::Text,
+        reopen: false,
     }
 }
 

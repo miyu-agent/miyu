@@ -1,50 +1,9 @@
-//! 只算不做的几样：安装标记（`install.toml`）认的是谁装的、版本号怎么比、订阅里的标签哪几个能算、压缩包叫什么、校验和清单里
-//! 它的那一行。
+//! 只算不做的几样：版本号怎么比、订阅里的标签哪几个能算、压缩包叫什么、校验和清单里它的那一行。安装标记在 `marker.rs`（施工
+//! UP-6 挪出去）。
 
 use std::cmp::Ordering;
 
-/// 谁装的（程序真实位置旁边的 `install.toml` 写的 `channel`）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Channel {
-    /// 安装脚本装的：`miyu upgrade` 自己下载、核对、换。
-    Script,
-    /// AUR 的包装的：照包管理器升。
-    Aur,
-    /// Homebrew 的配方装的：照包管理器升。
-    Brew,
-}
-
-/// 标记文件的名字：在程序真实位置的旁边。
-pub(crate) const MARKER: &str = "install.toml";
-
-/// 照标记文件的内容认谁装的：`channel = "script" | "aur" | "brew"`，`#` 起的是注释。读不懂、没写、写的不认识的交回原因。
-pub(crate) fn channel(text: &str) -> Result<Channel, String> {
-    let mut found = None;
-    for line in text.lines() {
-        let line = line.split('#').next().unwrap_or_default().trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            return Err(format!("not `key = \"value\"`: {line}"));
-        };
-        if key.trim() != "channel" {
-            continue;
-        }
-        let value = value.trim();
-        let quoted = value.len() >= 2 && value.starts_with('"') && value.ends_with('"');
-        if !quoted {
-            return Err(format!("channel is not a quoted string: {value}"));
-        }
-        found = Some(match &value[1..value.len() - 1] {
-            "script" => Channel::Script,
-            "aur" => Channel::Aur,
-            "brew" => Channel::Brew,
-            other => return Err(format!("unknown channel `{other}`")),
-        });
-    }
-    found.ok_or_else(|| "no channel".to_string())
-}
+use super::marker::Bundle;
 
 /// 版本号：`<主>.<次>.<补丁>`，可以接 `-<预发布>`（`1.0.0-rc.2`）。比法照 semver：数字逐段比，带预发布的排在同号正式版前面，
 /// 预发布逐段比（都是数字的照数字，不然照字）。
@@ -181,14 +140,23 @@ pub(crate) fn has_pre(tags: &[String]) -> bool {
     })
 }
 
-/// 这一版、这一种系统的压缩包名（同 `cargo xtask dist`）：Windows 是 `.zip`，别的 `.tar.gz`。
-pub(crate) fn archive_name(version: &Version, target: &str) -> String {
+/// 这一版、这一种系统、这一份（施工 UP-6：终端版、只有核心）的压缩包里那一层目录的名字（同 `cargo xtask dist`）：
+/// `miyu-<版本>-<系统>`、`miyu-core-<版本>-<系统>`。
+pub(crate) fn archive_top(version: &Version, target: &str, bundle: Bundle) -> String {
+    match bundle {
+        Bundle::Agent => format!("miyu-{version}-{target}"),
+        Bundle::Core => format!("miyu-core-{version}-{target}"),
+    }
+}
+
+/// 压缩包名：[`archive_top`] 加后缀，Windows 是 `.zip`，别的 `.tar.gz`。
+pub(crate) fn archive_name(version: &Version, target: &str, bundle: Bundle) -> String {
     let suffix = if target.starts_with("windows") {
         "zip"
     } else {
         "tar.gz"
     };
-    format!("miyu-{version}-{target}.{suffix}")
+    format!("{}.{suffix}", archive_top(version, target, bundle))
 }
 
 /// 校验和清单里 `name` 那一行的 SHA-256（小写十六进制）；没有这一行的没有。清单先照 `miyu_source::sums::check` 查过。

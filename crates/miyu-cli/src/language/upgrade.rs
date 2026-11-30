@@ -5,7 +5,7 @@ use miyu_store::human::clean;
 
 use super::Language;
 use crate::diagnostic::{Level, Problem};
-use crate::upgrade::{Channel, NetError, Said, Step};
+use crate::upgrade::{Channel, Checked, NetError, Said, Step};
 
 impl Language {
     /// 走完了要说的几行。
@@ -22,10 +22,7 @@ impl Language {
             } => {
                 let mut lines = vec![
                     pick(format!("已升级 Miyu {from} → {to}"), format!("upgraded Miyu {from} → {to}")),
-                    pick(
-                        "提示：正在运行的核心仍然是旧版：运行 'miyu core stop'，下次打开就是新版".to_string(),
-                        "hint: a core that is already running is still the old version: run 'miyu core stop' and the next start uses the new one".to_string(),
-                    ),
+                    restart(zh, false),
                 ];
                 // 不是 Miyu 的原样留着（施工 RL-4补3）：说几样、列最多 5 样。
                 if !kept.is_empty() {
@@ -54,6 +51,18 @@ impl Language {
                 }
                 return lines;
             }
+            Said::Installed { from, to, packages } => {
+                // 装完不停核心、不停网页服务（2026-11-30 项目主人定 D-2）：说怎么重启。装了网页的连网页服务一起说。
+                let web = packages.iter().any(|one| one == "miyu-webui" || one == "miyu-agent-desktop");
+                return vec![
+                    pick(
+                        format!("已升级 Miyu {from} → {to}（{}）", packages.join("、")),
+                        format!("upgraded Miyu {from} → {to} ({})", packages.join(", ")),
+                    ),
+                    restart(zh, web),
+                ];
+            }
+            Said::Checked(checked) => return self.upgrade_checked(checked),
             Said::UpToDate(version) => {
                 return vec![pick(
                     format!("已是最新版本 {version}"),
@@ -64,7 +73,7 @@ impl Language {
                 let (manager, command) = match channel {
                     Channel::Aur => ("AUR", "paru -Syu"),
                     Channel::Brew => ("Homebrew", "brew upgrade"),
-                    Channel::Script => ("", ""),
+                    _ => ("", ""),
                 };
                 return vec![
                     pick(
@@ -160,6 +169,29 @@ impl Language {
                 "Miyu 不会提权；如果安装在系统目录里，请用安装时的方式升级".to_string(),
                 "Miyu does not raise its privileges; upgrade a system-wide install the way it was installed".to_string(),
             )),
+            Said::NoPackages => pick_problem(
+                zh,
+                (
+                    "无法升级：安装标记写的是系统软件包，但没有找到已安装的 Miyu 软件包",
+                    "cannot upgrade: the install marker says system packages, but no Miyu package is installed",
+                ),
+            ),
+            Said::NeedsRoot(command) => pick_problem(
+                zh,
+                (
+                    "无法升级：没有 pkexec，Miyu 不会自己用 sudo 提权",
+                    "cannot upgrade: pkexec is not available and Miyu does not run sudo by itself",
+                ),
+            )
+            .hint(pick(
+                format!("新版已经下载好，运行：{}", clean(command)),
+                format!("the new packages are downloaded; run: {}", clean(command)),
+            )),
+            Said::AuthCancelled => pick_problem(zh, ("已取消：没有授权", "cancelled: not authorized")),
+            Said::AuthFailed => pick_problem(
+                zh,
+                ("无法升级：授权失败", "cannot upgrade: authorization failed"),
+            ),
             Said::Failed(step, why) => Problem::new(pick(
                 format!("升级失败（{}）：{}，已保留原来的版本", clean(step), clean(why)),
                 format!("upgrade failed ({}): {}; the installed version is kept", clean(step), clean(why)),
@@ -185,7 +217,49 @@ impl Language {
             (Language::English, Step::Checking) => "checking the new version".to_string(),
             (Language::Chinese, Step::Replacing) => "正在替换".to_string(),
             (Language::English, Step::Replacing) => "replacing".to_string(),
+            (Language::Chinese, Step::Installing) => "正在安装".to_string(),
+            (Language::English, Step::Installing) => "installing".to_string(),
         }
+    }
+}
+
+impl Language {
+    /// `--check` 给人看的（施工 UP-6）：有新版的说哪一版、怎么升；没有标记的说去哪下；没有新版的说已是最新。
+    fn upgrade_checked(&self, checked: &Checked) -> Vec<String> {
+        let zh = *self == Language::Chinese;
+        let current = &checked.current;
+        let Some(latest) = &checked.latest else {
+            return vec![match zh {
+                true => format!("已是最新版本 {current}"),
+                false => format!("already up to date ({current})"),
+            }];
+        };
+        let how = match (checked.command(), zh) {
+            (Some(command), true) => format!("提示：运行 '{command}' 升级"),
+            (Some(command), false) => format!("hint: run '{command}' to upgrade"),
+            (None, true) => format!("提示：从 {} 获取新版", crate::upgrade::download_page()),
+            (None, false) => format!(
+                "hint: get the new version from {}",
+                crate::upgrade::download_page()
+            ),
+        };
+        vec![
+            match zh {
+                true => format!("有新版本 Miyu {latest}（当前 {current}）"),
+                false => format!("Miyu {latest} is available (this is {current})"),
+            },
+            how,
+        ]
+    }
+}
+
+/// 装完以后怎么用上新版（2026-11-30 项目主人定 D-2：`miyu upgrade` 不停核心、不停网页服务）：`web` 是装了网页的。
+fn restart(chinese: bool, web: bool) -> String {
+    match (chinese, web) {
+        (true, false) => "提示：正在运行的核心仍然是旧版：运行 'miyu core stop' 重启，下次打开就是新版".to_string(),
+        (true, true) => "提示：正在运行的核心和网页服务仍然是旧版：运行 'miyu core stop' 和 'miyu web stop' 重启，下次打开就是新版".to_string(),
+        (false, false) => "hint: a core that is already running is still the old version: run 'miyu core stop' to restart it and the next start uses the new one".to_string(),
+        (false, true) => "hint: a core or web service that is already running is still the old version: run 'miyu core stop' and 'miyu web stop' to restart them and the next start uses the new one".to_string(),
     }
 }
 

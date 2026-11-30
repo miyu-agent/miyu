@@ -3,18 +3,24 @@
 ### 是什么
 
 升级 Miyu 本身（施工 RL-4，设计 `12-进程形态与分发.md` 第五节 R10「谁装的谁升级」、`59-发版.md` 第三节第 2 条、第四节）：安装脚本
-装的，自己下载、核对、替换；AUR、Homebrew 装的，说用哪条包管理器的命令；手工解开压缩包的，只说去哪下。不连核心，数据根一个字节
-都不碰。
+装的，自己下载、核对、替换；发行版里的 deb、rpm、pacman 包装的，下载同名的新版、核对，经 `pkexec` 交给包管理器（施工 UP-6）；
+AUR、Homebrew 装的，说用哪条包管理器的命令；手工解开压缩包的，只说去哪下。`--check` 只看不升（施工 UP-6，托盘的「检查更新」用）。
+不连核心，数据根一个字节都不碰；装完不停核心、不停网页服务（2026-11-30 项目主人定 D-2），说怎么重启。
 
 ### 在哪
 
 | 代码 | 管什么 |
 |---|---|
 | `crates/miyu/src/main.rs` | 子命令 `upgrade`；换上帮助页 |
-| `crates/miyu-cli/src/upgrade.rs` | 参数（`--prerelease`、`--yes`）、入口、要说的那一句（`Said`）和退出码；真跑时的程序位置、网络、问一句、跑新版的 `--version` |
-| `crates/miyu-cli/src/upgrade/plan.rs` | 只算不做：安装标记认谁装的、版本号怎么比、订阅里的标签哪几个能算、压缩包叫什么、校验和清单里它那一行 |
+| `crates/miyu-cli/src/upgrade.rs` | 参数（`--prerelease`、`--yes`、`--check`、`--format`，藏起来的 `--reopen`）、入口、要说的那一句（`Said`）和退出码；真跑时的程序位置、网络、包管理器、问一句、跑新版的 `--version` |
+| `crates/miyu-cli/src/upgrade/marker.rs`（施工 UP-6） | 安装标记：`channel`、`bundle` 怎么读，哪种能自己升、要人敲哪条命令 |
+| `crates/miyu-cli/src/upgrade/plan.rs` | 只算不做：版本号怎么比、订阅里的标签哪几个能算、压缩包和里面那一层叫什么、校验和清单里它那一行 |
+| `crates/miyu-cli/src/upgrade/found.rs`（施工 UP-6 从 `flow.rs` 挪出） | 找要升到的发布：读订阅、跳过没带文件的、下签名验、查清单；下载一个文件对 SHA-256 |
+| `crates/miyu-cli/src/upgrade/system.rs`（施工 UP-6） | 发行版里的系统包：查装了哪几个、文件名、下载到别人也能读的临时目录、拼包管理器的命令、提权 |
+| `crates/miyu-cli/src/upgrade/check.rs`（施工 UP-6） | `--check`：只看不升，给人看的字和一行 JSON |
+| `crates/miyu-cli/src/upgrade/reopen.rs`（施工 UP-6） | `--reopen`：托盘发起的，做完再打开托盘 |
 | `crates/miyu-cli/src/upgrade/feed.rs` | 发行版订阅（`releases.atom`）里每个 entry 的标签（施工 UP-4），不加 XML 依赖 |
-| `crates/miyu-cli/src/upgrade/flow.rs` | 怎么走（下面「怎么走」），经 `World` 拿网络、程序位置、公钥，测试换替身 |
+| `crates/miyu-cli/src/upgrade/flow.rs` | 怎么走（下面「怎么走」），照标记分路；经 `World` 拿网络、程序位置、公钥、包管理器，测试换替身 |
 | `crates/miyu-cli/src/upgrade/net.rs` | 下载：`miyu-http` 的一次 GET，照环境变量走代理；连不上、别的状态码分开 |
 | `crates/miyu-cli/src/upgrade/swap.rs` | 解开 tar.gz、zip，查新版缺什么，和装着的逐样对换、出错照原样退回，收拾上次留下的 |
 | `crates/miyu-cli/src/language/upgrade.rs` | 给人看的字，中英文 |
@@ -26,16 +32,20 @@
 程序真实位置（解开链接）的旁边放 `install.toml`，写谁装的：
 
 ```toml
-channel = "script"   # script：安装脚本；aur：AUR 的包；brew：Homebrew 的配方
+channel = "script"   # script：安装脚本；deb、rpm、pacman：发行版里的系统包；aur：AUR 的包；brew：Homebrew 的配方
+bundle = "agent"     # 只对 script 有意义：agent 是终端版（核心加终端），core 是只有核心；没写的是 agent
 ```
 
-安装脚本（施工 RL-3）写 `script`；AUR、Homebrew 的 `miyu-core` 包（施工 RL-5，设计 60）写 `aur`、`brew`。没有这个文件的（手工
-解开的压缩包）当没标记。`#` 起的是注释，别的键不看；`channel` 写的不是这三个、不是带引号的字的，报读不懂。
+安装脚本（施工 RL-3）写 `script`，另写 `bundle`（施工 UP-6）；发行版里的 deb、rpm、pacman 包在 `/usr/lib/miyu/install.toml` 写
+`deb`、`rpm`、`pacman`（打包施工单 v2 第一节第 3 条，模板里的 `@CHANNEL@` 由核心的 xtask 填）；AUR、Homebrew 的 `miyu-core` 包
+（施工 RL-5，设计 60）写 `aur`、`brew`。没有这个文件的（手工解开的压缩包）当没标记。`#` 起的是注释，别的键不看；`channel`、`bundle`
+写的不认识、不是带引号的字的，报读不懂。
 
 ### 怎么走
 
 1. **认谁装的**：读标记。没有的说「不自动升级」、提示下载地址 `https://github.com/miyu-agent/miyu/releases/latest`，退出码 0；
-   `aur` 说用 `paru -Syu`、`brew` 说用 `brew upgrade`（升整套，不猜装了哪几个包），退出码 0；读不懂的报错。只有 `script` 往下走。
+   `aur` 说用 `paru -Syu`、`brew` 说用 `brew upgrade`（升整套，不猜装了哪几个包），退出码 0；读不懂的报错。`deb`、`rpm`、`pacman`
+   走下面「系统包」；`script` 往下走。带 `--check` 的不管哪一种都走下面「只看不升」。
 2. **收拾上次的**：删掉安装目录里上次留下的 `.miyu-old-<版本>/`、`.miyu-upgrade/`（Windows 上跑着的程序删不掉，留到这一次）。
 3. **公钥**：编进来的发版公钥表（`sign::RELEASE`，施工 RL-4补 填上主人的第一把 `ca6918041857843c`）是空的时候，报「这一版没有内置
    发版公钥」，不升级、不跳过签名。系统不在发的四种里的
@@ -53,13 +63,16 @@ channel = "script"   # script：安装脚本；aur：AUR 的包；brew：Homebre
 5. **问一句**「升级 Miyu <旧> → <新>？[Y/n]」，`--yes` 不问（施工 UP-4 起问在第 6 条的清单、签名核对以后，问的是一个真能升的版本；压缩包在问以后才下）；答不升的「已取消」，标准输入关着的报没有收到确认、提示加 `--yes`，
    都是退出码 1。
 6. **核对**：文件地址按标签拼：`https://github.com/miyu-agent/miyu/releases/download/<标签>/<文件名>`，要有 `SHA256SUMS`（第 4 条已经
-   下了）、`SHA256SUMS.sig`、`miyu-<版本>-<系统>.tar.gz`（Windows `.zip`，同 `cargo xtask dist`），后两个回 404 的报发行版里缺少它。
+   下了）、`SHA256SUMS.sig`、`miyu-<版本>-<系统>.tar.gz`（Windows `.zip`，同 `cargo xtask dist`；标记写 `bundle = "core"` 的是
+   `miyu-core-<版本>-<系统>.tar.gz`，施工 UP-6），后两个回 404 的报发行版里缺少它。
    签名照发版公钥验（签法同软件源的索引，`sign::verify`），清单照 `sums::check` 查写法，里面要有这个压缩包那一行。哪一样不对都停。
    安全靠的是编进程序里的发版公钥，不靠版本列表从哪来。
 7. **暂存**：在安装目录里建 `.miyu-upgrade/`（和装着的同一块盘，对换只是改名）。没有写权限的说清楚、提示不提权，退出码 1：
    不 `sudo`、不提权；装进系统目录又没写标记的也停在这里。
-8. **下载、查新版**：下载压缩包，SHA-256 要和清单一致；解开（不许写到目录外面），`miyu-<版本>-<系统>/` 里要有五个程序（Unix 上六个，多一个看门的 `miyu-watchdog`，施工 LW-28）和
-   `resources/`；跑新的 `miyu --version` 要报 `miyu <新版本>`。
+8. **下载、查新版**：下载压缩包，SHA-256 要和清单一致；解开（不许写到目录外面），`miyu-<版本>-<系统>/`（只有核心的是
+   `miyu-core-<版本>-<系统>/`）里要有核心的三个程序（Unix 上四个，多一个看门的 `miyu-watchdog`，施工 LW-28）、终端版另要 `miyu-tui`，
+   和 `resources/`；终端版不再带网页（核心 RL-8），不要求 `miyu-web`，装着的旧版里那一份照第 9 条的名单清掉（施工 UP-6）。跑新的
+   `miyu --version` 要报 `miyu <新版本>`。
 9. **对换**：照安装目录的第一层分（施工 RL-4补3，core1 11-05 定）。Miyu 自己的整样换：新压缩包第一层有的每一样，加上一张固定的名单
    （`miyu`、`miyu-tui`、`miyu-web`、`miyu-sandbox`、`miyu-extract`、`miyu-watchdog`，Windows 带 `.exe`；`resources`、`LICENSE`、`README.txt`、
    `THIRD-PARTY-LICENSES.txt`：以后新版拿掉某个程序，旧的那份也清得掉）；`install.toml`、暂存、`.miyu-old-…` 不动；第一层别的东西
@@ -67,10 +80,41 @@ channel = "script"   # script：安装脚本；aur：AUR 的包；brew：Homebre
    写着安装目录别放自己的东西）。要换的每一样挪进 `.miyu-old-<旧版本>/`，新版的每一样挪进来，删掉 `.miyu-old-…`。逐样挪、不整个
    目录改名：Windows 上跑着的 `miyu.exe` 改得了名、删不掉，目录却改不了名。中途哪一步出错，照反方向挪回去，留着旧的，报哪一步、
    系统的原话，退出码 1。删不掉的旧版目录说一句，下一次 `miyu upgrade` 开头删。
-10. **说**：「已升级 Miyu <旧> → <新>」，提示已经在跑的核心还是旧版、`miyu core stop` 以后下次打开就是新版。头请求核心空闲时重启
-    （设计 04 第八节 `kernel.restart_when_idle`）还没有，有了以后照它走。
+10. **说**：「已升级 Miyu <旧> → <新>」，提示已经在跑的核心还是旧版、`miyu core stop` 重启以后下次打开就是新版。装完不停核心
+    （2026-11-30 项目主人定 D-2）；新版的头下一次连核心时会认出旧核心、换掉它（施工 HO-1，`core.md`「停下」第 10 条）。
 
 停下的地方（第 1 到 8 步）都删掉暂存，装着的那一份不动。
+
+**系统包**（`deb`、`rpm`、`pacman`，施工 UP-6，打包施工单 v2 第三节）：
+
+1. 查装了哪几个：名单是 `miyu-core`、`miyu-tui`、`miyu-webui`、`miyu-applet`、`miyu-agent`、`miyu-agent-desktop`。deb 照
+   `/usr/bin/dpkg-query -W -f='${Package}\t${db:Status-Status}\n' <名单>`，状态是 `installed` 的才算；rpm 照
+   `/usr/bin/rpm -q --qf '%{NAME}\n' <名单>`，只认正好是包名的那一行；pacman 照 `/usr/bin/pacman -Q <名单>`，认每行第一个词。别的包
+   「提供」的名字不算。一个都没有的报「标记写的是系统软件包，但没有找到已安装的 Miyu 软件包」，退出码 1，不上网。
+2. 同上第 3、4、6 条找到要升到的发布、核对签名和清单（公钥、系统、订阅、签名）。
+3. 文件名（打包施工单 v2 第一节第 2 条）：`<包>-<版本>-linux-<架构>.<后缀>`，版本照原样（`2026.11.0-rc.6`），架构是 `x86_64`、
+   `aarch64`，终端版的虚包 `miyu-agent` 是 `linux-any`；后缀 `deb`、`rpm`、`pkg.tar.zst`。清单里少了哪一个，问之前报缺少它。
+4. 问一句（同第 5 条）。
+5. 下载每一个、对 SHA-256，放进系统临时目录下的 `miyu-upgrade-<版本>-<进程号>/`，目录 `0755`（apt 照 `_apt` 用户读本地的包）。
+6. 装，命令一律绝对路径：deb `/usr/bin/apt-get install -y <文件…>`；rpm 有 `/usr/bin/dnf` 的 `dnf install -y`，有 `/usr/bin/zypper` 的
+   `zypper --non-interactive install --allow-unsigned-rpm`，都没有的 `/usr/bin/rpm -U`；pacman `/usr/bin/pacman -U --noconfirm`。
+   已经是 root 的直接跑；有 `/usr/bin/pkexec` 的经它跑（图形界面里弹认证框，终端里它自己注册文字的认证代理）；都没有的不自己
+   `sudo`，报「没有 pkexec」，提示整条 `sudo …`，下载的包留着，退出码 1。
+7. 包管理器的退出码：0 是装好了；`pkexec` 的 126 是人取消了（「已取消：没有授权」），127 是没授权或者出错（「授权失败」）；别的报
+   安装失败和退出码。装完（成没成）删掉下载的包。
+8. 说「已升级 Miyu <旧> → <新>（<包…>）」，提示怎么重启：装了网页的（`miyu-webui`、`miyu-agent-desktop`）说 `miyu core stop` 和
+   `miyu web stop`，别的只说 `miyu core stop`。不停核心、不停网页服务（D-2）。
+
+**只看不升**（`--check`，施工 UP-6）：读标记（读不懂的照样报错）、读订阅，照第 4 条找比现在新、带了 `SHA256SUMS` 的最新一版；
+不要公钥、不认系统、不下签名和包、不问。订阅里一个能算的发布都没有（还没有正式版、一个都没有）的当没有新版。给人看的说「有新版本
+Miyu <新>（当前 <旧>）」加怎么升（能自己升的「运行 'miyu upgrade' 升级」，包管理器的照它的命令，没标记的给下载地址），没有的说
+「已是最新版本 <版本>」；`--format json` 印一行 `{"current","latest","channel","self","command"}`：`latest` 是比现在新的最新一版、
+没有的是 `null`，`channel` 是标记写的、没标记的是 `null`，`self` 是 `miyu upgrade` 能不能自己升（`script`、系统包能），`command` 是
+要人敲的命令（能自己升的是 `miyu upgrade`，没标记的是 `null`）。退出码 0；订阅没拿到的照第 4 条报错、退出码 1。
+
+**托盘发起的**（`--reopen`，施工 UP-6，托盘 AP-26，帮助页不写）：托盘退出以后起 `miyu upgrade --yes --reopen`。做完（成没成都算）
+再打开托盘：先找 `miyu` 真实位置旁边的 `miyu-applet`，没有的照名字在 `PATH` 里找（Linux 的系统包装在 `/usr/bin`）；标准输入输出接空、
+不等它，打不开的在标准错误上说一句。
 
 ### 对外的样子
 
@@ -81,7 +125,21 @@ $ miyu upgrade
 正在核对新版
 正在替换
 已升级 Miyu 2026.11.0 → 2026.11.1
-提示：正在运行的核心仍然是旧版：运行 'miyu core stop'，下次打开就是新版
+提示：正在运行的核心仍然是旧版：运行 'miyu core stop' 重启，下次打开就是新版
+```
+
+```text
+$ miyu upgrade
+升级 Miyu 2026.11.0 → 2026.11.1？[Y/n]
+正在下载 miyu-agent-desktop-2026.11.1-linux-x86_64.deb
+正在安装
+已升级 Miyu 2026.11.0 → 2026.11.1（miyu-agent-desktop）
+提示：正在运行的核心和网页服务仍然是旧版：运行 'miyu core stop' 和 'miyu web stop' 重启，下次打开就是新版
+```
+
+```text
+$ miyu upgrade --check --format json
+{"channel":"deb","command":"miyu upgrade","current":"2026.11.0","latest":"2026.11.1","self":true}
 ```
 
 ```text
@@ -90,14 +148,17 @@ $ miyu upgrade
   paru -Syu
 ```
 
-成了（升好了、已是最新、包管理器的、没标记的）印在标准输出上，退出码 0；别的照报错写（`miyu: <事>`、`提示：<怎么办>`），印在
+成了（升好了、装好了、已是最新、看过了、包管理器的、没标记的）印在标准输出上，退出码 0；别的照报错写（`miyu: <事>`、`提示：<怎么办>`），印在
 标准错误上，退出码 1。
 
 ### 测试
 
 | 测试 | 守着什么 |
 |---|---|
-| `upgrade/plan/tests.rs` | 标记的几种写法和写错；版本号读法、照 semver 比（预发布排在正式版前、`rc.10` 在 `rc.9` 后）；标签带 `-` 的是预发布，`--prerelease` 才算，新的在前；压缩包名同 `dist`；清单照文件名找那一行 |
+| `upgrade/marker/tests.rs`（施工 UP-6） | 标记的几种写法和写错，`bundle` 没写的是终端版、写错的报；系统包三种能自己升、命令是 `miyu upgrade`，包管理器的只说命令 |
+| `upgrade/tests/system.rs`（施工 UP-6） | 假的包管理器：deb 装着的几个一起交给 `apt-get`、只剩配置文件的不算、终端版虚包是 `linux-any`、装完删掉下载的；不是 root 经 `pkexec`，126、127、别的退出码分开说；没有 `pkexec` 的说整条 `sudo`、包留着；rpm 照 `dnf`、`zypper`、`rpm -U` 的先后，pacman 照 `pacman -U`；一个都没装的不上网、发布里少一个的问之前停、包被改过的不装、答不升的不下、已是最新的不装 |
+| `upgrade/tests/check.rs`（施工 UP-6） | `--check` 的 JSON 五格；不要公钥、不下签名和包、不问；已是最新、AUR、没标记、只有预发布的几种；订阅没拿到报错；给人看的两行 |
+| `upgrade/plan/tests.rs` | 版本号读法、照 semver 比（预发布排在正式版前、`rc.10` 在 `rc.9` 后）；标签带 `-` 的是预发布，`--prerelease` 才算，新的在前；压缩包名同 `dist`（只有核心的那一份另起名，施工 UP-6）；清单照文件名找那一行 |
 | `upgrade/feed/tests.rs` | 照真的订阅认标签，正文里转义过的链接、订阅头上的链接不算；空的订阅没有标签；空的、网页、读到一半的、不是 UTF-8 的不是订阅 |
 | `upgrade/swap/tests.rs` | tar.gz、zip 都解成一层目录，解不开的报错；新版缺的程序、`resources/`；对换后新的在、标记留着、旧的删了；挪到第几步出错都退回原样；收拾只删上次留下的 |
 | `upgrade/tests.rs`、`upgrade/tests/refused.rs`、`upgrade/tests/words.rs` | 假网络、真钥匙、真压缩包走一趟：升好；包管理器、没标记的不上网；标记写错、没有公钥、没有这种系统在上网之前停；连不上、状态码（含 429）、不是 Atom 订阅；已是最新、不降级、预发布要 `--prerelease`；挑最新的正式版、加 `--prerelease` 挑 rc、没带文件的跳到下一个、跳到不比现在新的就停、`SHA256SUMS` 别的错不跳（`tests/feed.rs`）；文件地址按标签拼、不碰 API；答不升、没得答、`--yes` 不问；没有签名文件、没有压缩包、别的钥匙签的、清单被改过、压缩包被改过、清单里没有这一行、清单写坏；新版缺东西、报的版本不对；没有写权限；对换中途出错。每一种停下的都查装着的没动、暂存删了。两种语言每一句都说得出 |

@@ -152,6 +152,8 @@ fn a_failed_swap_keeps_the_installed_version() {
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        host: &NoHost,
+        temp: setup.scratch.0.clone(),
     };
     let said = flow::run(&plain(), &mut world);
     assert_eq!(
@@ -180,10 +182,12 @@ fn an_unknown_system_stops_before_the_network() {
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        host: &NoHost,
+        temp: setup.scratch.0.clone(),
     };
     assert_eq!(
         flow::run(&plain(), &mut world),
-        Said::UnknownSystem(flow::download_page())
+        Said::UnknownSystem(crate::upgrade::download_page())
     );
     assert!(setup.net.asked.borrow().is_empty());
 }

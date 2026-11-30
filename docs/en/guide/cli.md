@@ -641,17 +641,21 @@ Exit codes: `0` on success, and also `0` when the service was not installed to b
 ## miyu upgrade
 
 ```text
-miyu upgrade [--prerelease] [--yes]
+miyu upgrade [--check] [--format <text|json>] [--prerelease] [--yes]
 ```
 
 `miyu upgrade` upgrades Miyu:
 
 | Argument | What it does |
 |---|---|
+| `--check` | Only checks for a new version, without upgrading |
+| `--format` | Output of `--check`: `text` (default) or `json` |
 | `--prerelease` | Counts pre-releases too (versions whose tag contains `-`, such as `-rc.5`) |
 | `--yes` | Upgrades directly, without asking |
 
-If Miyu was installed by the install script, the command downloads the new version, verifies the signature and checksum, and then replaces the old version; if it was installed from the AUR or Homebrew, the command tells you which package manager command to use; if the archive was unpacked by hand, the command tells you the download address. After the upgrade, the core that is already running is still the old version; you need to run `miyu core stop`, and the next time it is opened it is the new version. On Windows, a running `miyu.exe` cannot be deleted, so it stays in `.miyu-old-<old version>/` in the install directory and is deleted at the start of the next `miyu upgrade`. If your system has no release archive (for example a Mac with an Intel chip, or Windows on ARM), it reports `cannot upgrade: no release is built for this system`, with a hint saying which systems have release archives and that on other systems you need to download the source from the release page and build it yourself.
+If Miyu was installed by the install script, the command downloads the new version, verifies the signature and checksum, and then replaces the old version; if it was installed from the deb, rpm or pacman packages on the release page, the command downloads the new version of the same packages, verifies them and hands them to the package manager, asking for authorization through `pkexec` when administrator rights are needed (on a system without `pkexec`, it prints a complete `sudo` command for you to run); if it was installed from the AUR or Homebrew, the command tells you which package manager command to use; if the archive was unpacked by hand, the command tells you the download address. The upgrade does not stop a core or web service that is already running, so they are still the old version; after you run `miyu core stop` and `miyu web stop`, the next time they are opened they are the new version.
+
+With `--check`, the command only tells you whether there is a new version and which command upgrades it. With `--format json` it prints one line of JSON: `current` is the current version, `latest` is the newest version newer than the current one (`null` when there is none), `channel` is how Miyu was installed (`script`, `deb`, `rpm`, `pacman`, `aur` or `brew`, and `null` for an archive unpacked by hand), `self` says whether `miyu upgrade` can finish the upgrade by itself, and `command` is the command to run for the upgrade. On Windows, a running `miyu.exe` cannot be deleted, so it stays in `.miyu-old-<old version>/` in the install directory and is deleted at the start of the next `miyu upgrade`. If your system has no release archive (for example a Mac with an Intel chip, or Windows on ARM), it reports `cannot upgrade: no release is built for this system`, with a hint saying which systems have release archives and that on other systems you need to download the source from the release page and build it yourself.
 
 For example:
 
@@ -659,7 +663,7 @@ For example:
 miyu upgrade --yes
 ```
 
-Exit codes: `0` when the upgrade finished, when Miyu is already the latest version, when you should upgrade with the package manager, or when it only gave the download address; anything else is `1`. See [Installing, upgrading and uninstalling](install.md#upgrading).
+Exit codes: `0` when the upgrade finished, when Miyu is already the latest version, when the check finished, when you should upgrade with the package manager, or when it only gave the download address; anything else is `1`. See [Installing, upgrading and uninstalling](install.md#upgrading).
 
 ## miyu core
 

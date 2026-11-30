@@ -8,10 +8,10 @@ fn every_outcome_reads_in_both_languages() {
     let all = [
         Said::PackageManager(Channel::Aur),
         Said::PackageManager(Channel::Brew),
-        Said::Unmarked(flow::download_page()),
+        Said::Unmarked(crate::upgrade::download_page()),
         Said::BadMarker(PathBuf::from("/x/install.toml"), "no channel".to_string()),
         Said::NoKeys,
-        Said::UnknownSystem(flow::download_page()),
+        Said::UnknownSystem(crate::upgrade::download_page()),
         Said::Net(NetError::Offline("dns".to_string())),
         Said::Net(NetError::Status(429)),
         Said::Net(NetError::Status(500)),
@@ -38,6 +38,27 @@ fn every_outcome_reads_in_both_languages() {
             left: Some(PathBuf::from("/x/.miyu-old-0.9.0")),
             kept: vec!["notes.txt".to_string()],
         },
+        Said::NoPackages,
+        Said::NeedsRoot("sudo /usr/bin/apt-get install -y /tmp/x.deb".to_string()),
+        Said::AuthCancelled,
+        Said::AuthFailed,
+        Said::Installed {
+            from: "0.9.0".to_string(),
+            to: "1.0.0".to_string(),
+            packages: vec!["miyu-agent-desktop".to_string()],
+        },
+        Said::Checked(Checked {
+            current: "0.9.0".to_string(),
+            latest: Some("1.0.0".to_string()),
+            channel: None,
+            json: false,
+        }),
+        Said::Checked(Checked {
+            current: "1.0.0".to_string(),
+            latest: None,
+            channel: Some(Channel::Deb),
+            json: false,
+        }),
     ];
     for language in [Language::Chinese, Language::English] {
         for said in &all {
@@ -139,13 +160,49 @@ fn what_was_left_in_the_install_folder_is_said_with_at_most_five_names() {
 #[test]
 fn an_unknown_system_is_told_what_to_do() {
     use crate::language::Language;
-    let page = flow::download_page();
+    let page = crate::upgrade::download_page();
     for (language, hint) in [(Language::Chinese, "提示："), (Language::English, "hint: ")] {
         let lines = language.upgrade(&Said::UnknownSystem(page.clone()));
         assert_eq!(lines.len(), 2, "{lines:?}");
         assert!(
             lines[1].starts_with(hint) && lines[1].contains(&page),
             "{lines:?}"
+        );
+    }
+}
+
+/// 系统包装完（施工 UP-6，2026-11-30 项目主人定 D-2）：不停核心、不停网页服务，说怎么重启；装了网页的连网页服务一起说。
+#[test]
+fn after_installing_it_says_how_to_restart() {
+    use crate::language::Language;
+    let installed = |packages: &[&str]| Said::Installed {
+        from: "0.9.0".to_string(),
+        to: "1.0.0".to_string(),
+        packages: packages.iter().map(|one| (*one).to_string()).collect(),
+    };
+    for language in [Language::Chinese, Language::English] {
+        let desktop = language
+            .upgrade(&installed(&["miyu-agent-desktop"]))
+            .join("\n");
+        assert!(
+            desktop.contains("miyu core stop") && desktop.contains("miyu web stop"),
+            "{desktop}"
+        );
+        let terminal = language
+            .upgrade(&installed(&["miyu-core", "miyu-tui", "miyu-agent"]))
+            .join("\n");
+        assert!(
+            terminal.contains("miyu core stop") && !terminal.contains("miyu web stop"),
+            "{terminal}"
+        );
+        let sudo = language
+            .upgrade(&Said::NeedsRoot(
+                "sudo /usr/bin/pacman -U --noconfirm /tmp/a".to_string(),
+            ))
+            .join("\n");
+        assert!(
+            sudo.contains("sudo /usr/bin/pacman -U --noconfirm /tmp/a"),
+            "{sudo}"
         );
     }
 }

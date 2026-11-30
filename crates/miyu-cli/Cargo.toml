@@ -34,8 +34,9 @@ miyu-tool = { path = "../miyu-tool" }
 # `miyu ask` 说沙盒用不上时照平台说怎么办（`ask/steps.rs`）。
 miyu-sandbox = { path = "../miyu-sandbox" }
 # `miyu provider login`、`miyu setup` 贴 key 时自己管终端的设置（施工 8-5 补，`config.md` 第十一条第 4 条）：Unix 上关
-# ECHO、ISIG、ICANON 读 termios；工作区里本来就有（`miyu-basesystem`、`miyu-fs`、`miyu-ipc` 用过别的功能）。
-rustix = { version = "1", features = ["termios"] }
+# ECHO、ISIG、ICANON 读 termios；工作区里本来就有（`miyu-basesystem`、`miyu-fs`、`miyu-ipc` 用过别的功能）。`miyu upgrade` 装系统包前
+# 看是不是 root（施工 UP-6，`process` 的 `geteuid`）。
+rustix = { version = "1", features = ["process", "termios"] }
 # 协议是 JSON-RPC 2.0，一行一条（04-核心协议.md P1）。
 serde_json = "1.0"
 # `miyu acp`（施工 ACP-6）：编辑器交来的图片、嵌入的资源是 base64，照块解开再分块传给核心；工作区里本来就有的那一版。

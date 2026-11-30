@@ -32,7 +32,7 @@ impl Drop for Scratch {
 
 /// 一个新版的目录 `<root>/miyu-<版本>-t/`：要有的程序（写着 `new`）、一份资源。
 pub(crate) fn new_version(scratch: &Scratch, top: &str) -> PathBuf {
-    for program in PROGRAMS {
+    for program in wanted(Bundle::Agent) {
         scratch.put(&format!("{top}/{program}"), "new");
     }
     scratch.put(&format!("{top}/resources/core/a.md"), "new resource");
@@ -82,16 +82,25 @@ fn both_kinds_unpack_into_one_folder() {
 fn what_the_new_version_lacks_is_listed() {
     let scratch = Scratch::new("missing");
     let top = new_version(&scratch, "miyu-1.0.0-t");
-    assert_eq!(missing(&top, ""), Vec::<String>::new());
-    fs::remove_file(top.join("miyu-web")).unwrap();
+    assert_eq!(missing(&top, "", Bundle::Agent), Vec::<String>::new());
+    assert!(
+        !top.join("miyu-web").exists(),
+        "终端版不带网页也不缺（施工 UP-6）"
+    );
+    fs::remove_file(top.join("miyu-tui")).unwrap();
+    assert_eq!(
+        missing(&top, "", Bundle::Core),
+        Vec::<String>::new(),
+        "只有核心的那一份不要终端界面"
+    );
     miyu_store::testkit::remove_tree(&top.join("resources"));
     assert_eq!(
-        missing(&top, ""),
-        vec!["miyu-web".to_string(), "resources/".to_string()]
+        missing(&top, "", Bundle::Agent),
+        vec!["miyu-tui".to_string(), "resources/".to_string()]
     );
     assert_eq!(
-        missing(&top, ".exe").len(),
-        PROGRAMS.len() + 1,
+        missing(&top, ".exe", Bundle::Agent).len(),
+        wanted(Bundle::Agent).len() + 1,
         "Windows 上找带 .exe 的"
     );
 }
@@ -100,6 +109,8 @@ fn what_the_new_version_lacks_is_listed() {
 fn installed(scratch: &Scratch) -> PathBuf {
     scratch.put("install/miyu", "old");
     scratch.put("install/miyu-tui", "old");
+    // 这一版以前的终端版带着网页（施工 UP-6 起不带了）。
+    scratch.put("install/miyu-web", "old");
     scratch.put("install/resources/core/a.md", "old resource");
     scratch.put("install/install.toml", "channel = \"script\"\n");
     scratch.0.join("install")
@@ -124,7 +135,8 @@ fn swapping_puts_the_new_files_in_keeps_the_marker_and_removes_the_old() {
         fs::read_to_string(dir.join("resources/core/a.md")).unwrap(),
         "new resource"
     );
-    assert_eq!(fs::read_to_string(dir.join("miyu-web")).unwrap(), "new");
+    assert_eq!(fs::read_to_string(dir.join("miyu-tui")).unwrap(), "new");
+    assert!(!dir.join("miyu-web").exists(), "新版不带的旧网页清掉了");
     assert_eq!(
         fs::read_to_string(dir.join("install.toml")).unwrap(),
         "channel = \"script\"\n"
@@ -163,11 +175,15 @@ fn a_failure_halfway_puts_everything_back() {
             fs::read_to_string(dir.join("resources/core/a.md")).unwrap(),
             "old resource"
         );
-        assert!(!dir.join("miyu-web").exists(), "新的退回暂存");
-        assert_eq!(fs::read_to_string(top.join("miyu-web")).unwrap(), "new");
+        assert_eq!(
+            fs::read_to_string(dir.join("miyu-tui")).unwrap(),
+            "old",
+            "旧的终端界面放回去了"
+        );
+        assert_eq!(fs::read_to_string(top.join("miyu-tui")).unwrap(), "new");
         assert_eq!(
             fs::read_dir(&top).unwrap().count(),
-            PROGRAMS.len() + 1,
+            wanted(Bundle::Agent).len() + 1,
             "挪进来的也退回暂存：新版的程序和 resources/ 都在"
         );
         assert!(!old.exists(), "挪回去以后空的旧版目录删了");
@@ -240,7 +256,7 @@ fn on_windows_the_owned_programs_carry_exe() {
     assert!(!dir.join("miyu-extract.exe").exists());
     assert_eq!(
         swapped.kept,
-        vec!["miyu-extract".to_string()],
+        vec!["miyu-extract".to_string(), "miyu-web".to_string()],
         "Windows 上名单照 .exe 认"
     );
 }

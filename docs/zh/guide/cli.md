@@ -641,17 +641,21 @@ miyu service enable
 ## miyu upgrade
 
 ```text
-miyu upgrade [--prerelease] [--yes]
+miyu upgrade [--check] [--format <text|json>] [--prerelease] [--yes]
 ```
 
 `miyu upgrade` 用来升级 Miyu：
 
 | 参数 | 做什么 |
 |---|---|
+| `--check` | 只检查有没有新版，不升级 |
+| `--format` | `--check` 的输出格式：`text`（默认）或 `json` |
 | `--prerelease` | 把预发布版（标签带 `-` 的版本，例如 `-rc.5`）也算进来 |
 | `--yes` | 不询问，直接升级 |
 
-如果是用安装脚本安装的，命令会下载新版，核对签名和校验和之后替换旧版；如果是从 AUR、Homebrew 安装的，命令会告诉你应该使用的包管理器命令；如果是手动解压压缩包安装的，命令会告诉你下载地址。升级完成以后，已经在运行的核心仍然是旧版，需要运行 `miyu core stop`，下次打开时就是新版。在 Windows 上，正在运行的 `miyu.exe` 删不掉，会留在安装目录的 `.miyu-old-<旧版本>/` 里，在下一次运行 `miyu upgrade` 的开头删除。如果你的系统没有发行包（例如 Intel 芯片的 Mac、ARM 的 Windows），会报错 `无法升级：没有这种系统的发行包`，并提示有哪几种系统的发行包，以及其他系统需要到发行页下载源码自己编译。
+如果是用安装脚本安装的，命令会下载新版，核对签名和校验和之后替换旧版；如果是用发行页里的 deb、rpm、pacman 软件包安装的，命令会下载同名软件包的新版，核对之后交给包管理器安装，需要管理员权限时会通过 `pkexec` 请求授权（没有 `pkexec` 的系统上，命令会输出一条完整的 `sudo` 命令让你自己运行）；如果是从 AUR、Homebrew 安装的，命令会告诉你应该使用的包管理器命令；如果是手动解压压缩包安装的，命令会告诉你下载地址。升级不会停止正在运行的核心和网页服务，它们仍然是旧版：运行 `miyu core stop` 和 `miyu web stop` 以后，下次打开时就是新版。
+
+加上 `--check` 时，命令只告诉你有没有新版、应该用哪条命令升级。加上 `--format json` 时输出一行 JSON：`current` 是当前版本，`latest` 是比当前版本新的最新版本（没有时是 `null`），`channel` 是安装方式（`script`、`deb`、`rpm`、`pacman`、`aur`、`brew`，手动解压的是 `null`），`self` 表示 `miyu upgrade` 能不能自己完成升级，`command` 是升级要运行的命令。在 Windows 上，正在运行的 `miyu.exe` 删不掉，会留在安装目录的 `.miyu-old-<旧版本>/` 里，在下一次运行 `miyu upgrade` 的开头删除。如果你的系统没有发行包（例如 Intel 芯片的 Mac、ARM 的 Windows），会报错 `无法升级：没有这种系统的发行包`，并提示有哪几种系统的发行包，以及其他系统需要到发行页下载源码自己编译。
 
 例如：
 
@@ -659,7 +663,7 @@ miyu upgrade [--prerelease] [--yes]
 miyu upgrade --yes
 ```
 
-退出码：升级完成、已经是最新版、需要使用包管理器升级、只给出了下载地址，这几种情况都是 `0`；其他情况是 `1`。见 [安装、升级、卸载](install.md#升级)。
+退出码：升级完成、已经是最新版、检查完成、需要使用包管理器升级、只给出了下载地址，这几种情况都是 `0`；其他情况是 `1`。见 [安装、升级、卸载](install.md#升级)。
 
 ## miyu core
 

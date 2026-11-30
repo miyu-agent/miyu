@@ -1693,6 +1693,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sWB2"><span class="n">WB-2</span>任何软件包都能带网页部分<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL8"><span class="n">RL-8</span>托盘进头表、打包出三种体验<span class="st">…</span></a></li>
         <li><a class="step review" href="#sHO1"><span class="n">HO-1</span>新版接管旧核心<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sUP6"><span class="n">UP-6</span>升级认系统包、只看不升<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67643,6 +67644,63 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/HO-1-新版接管旧核心.md</code>；蓝图 <code>ipc.md</code>、<code>core.md</code>、<code>protocol.md</code>；参考 <code>docs/{zh,en}/reference/connection.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sUP6" aria-labelledby="h-sUP6">
+  <div class="sheet-head"><h2 id="h-sUP6"><span class="no">UP-6</span>miyu upgrade 认发行版里的系统包，加上只看不升的 --check</h2><span class="pill review">待合</span></div>
+  <p class="purpose">Linux 上终端版、桌面版都出 deb、rpm、pacman 包，只要核心的另有压缩包；托盘要一个只看不升、程序读得懂的口子。装完不停核心、不停网页服务（项目主人 2026-11-30 定 D-2）。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-cli/src/upgrade/marker.rs、found.rs、flow.rs</span><span class="dir-note">UP-6</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>标记多认 deb、rpm、pacman 和 bundle（终端版、只有核心）</li>
+              <li>找发布挪成一处：安装脚本、系统包、--check 共用</li>
+              <li>终端版不再要求 miyu-web，旧的那一份清掉</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-cli/src/upgrade/system.rs、check.rs、reopen.rs</span><span class="dir-note">UP-6</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>查装了哪几个包，下载同名的新版、对 SHA-256</li>
+              <li>root 直接、有 pkexec 经它交给 apt-get、dnf、zypper、rpm、pacman；都没有的说整条 sudo</li>
+              <li>--check [--format json]：current、latest、channel、self、command</li>
+              <li>--reopen：托盘发起的，做完再打开托盘</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">系统包的升级、--check、--reopen</span><span class="rl">internal/blueprint/cli/upgrade.md「系统包」「只看不升」「托盘发起的」</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">UP-6</dd></div>
+        <div><dt>名称</dt><dd>升级认系统包、只看不升</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">UP-6</dd></div>
+        <div><dt>验收</dt><dd>假的包管理器、假的网络、真的钥匙：三种包管理器、提权的几种结果、--check 的 JSON</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>标记、系统包、--check、只有核心的压缩包、终端版不要网页的测试</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/UP-6-升级认系统包.md</code>；蓝图 <code>cli/upgrade.md</code>；手册 <code>docs/{zh,en}/guide/cli.md</code>。</li>
       </ul>
     </div>
   </div>

@@ -11,10 +11,11 @@ use miyu_source::sign;
 use sha2::{Digest, Sha256};
 
 use super::flow::{self, World};
+use super::marker::Channel;
 use super::net::{Net, NetError};
-use super::plan::{Channel, Version};
+use super::plan::Version;
 use super::swap::tests::{Scratch, new_version, tar_gz};
-use super::{Answer, Said, Step, Upgrade};
+use super::{Answer, Checked, Said, Step, Upgrade};
 
 const TARGET: &str = "linux-x86_64";
 
@@ -24,6 +25,24 @@ const FEED: &str = "https://github.com/miyu-agent/miyu/releases.atom";
 /// 一个标签的文件从哪下（按标签拼）。
 fn download(tag: &str) -> String {
     format!("https://github.com/miyu-agent/miyu/releases/download/{tag}")
+}
+
+/// 安装脚本那一路用不到包管理器：问到了就是错（施工 UP-6）。
+pub(super) struct NoHost;
+
+impl super::system::Host for NoHost {
+    fn query(&self, program: &str, _: &[&str]) -> Result<String, String> {
+        panic!("不该问包管理器：{program}")
+    }
+    fn install(&self, argv: &[String]) -> Result<Option<i32>, String> {
+        panic!("不该装包：{argv:?}")
+    }
+    fn has(&self, program: &str) -> bool {
+        panic!("不该找程序：{program}")
+    }
+    fn root(&self) -> bool {
+        panic!("不该问是不是 root")
+    }
 }
 
 /// 照地址交回准备好的东西，没准备的是 404；记下问过哪些。
@@ -181,6 +200,8 @@ fn run(
         ask: &mut ask,
         step: &mut step,
         rename: &mut rename,
+        host: &NoHost,
+        temp: setup.scratch.0.clone(),
     };
     let said = flow::run(&args, &mut world);
     drop(world);
@@ -191,13 +212,16 @@ fn plain() -> Upgrade {
     Upgrade {
         prerelease: false,
         yes: false,
+        check: false,
+        format: crate::Format::Text,
+        reopen: false,
     }
 }
 
 /// 装着的那一份没动。
 fn untouched(setup: &Setup) {
     assert_eq!(fs::read_to_string(setup.dir.join("miyu")).unwrap(), "old");
-    assert!(!setup.dir.join("miyu-web").exists());
+    assert!(!setup.dir.join("miyu-tui").exists());
     assert!(!setup.dir.join(".miyu-upgrade").exists(), "暂存删了");
 }
 
@@ -234,7 +258,7 @@ fn a_script_install_upgrades_itself() {
     );
     assert_eq!(fs::read_to_string(setup.dir.join("miyu")).unwrap(), "new");
     assert_eq!(
-        fs::read_to_string(setup.dir.join("miyu-web")).unwrap(),
+        fs::read_to_string(setup.dir.join("miyu-tui")).unwrap(),
         "new"
     );
     assert_eq!(
@@ -267,7 +291,7 @@ fn package_managers_and_unmarked_installs_are_only_told_what_to_do() {
             Some("channel = \"brew\"\n"),
             Said::PackageManager(Channel::Brew),
         ),
-        (None, Said::Unmarked(flow::download_page())),
+        (None, Said::Unmarked(super::download_page())),
     ] {
         let setup = Setup::new("manager", "1.0.0");
         match marker {
@@ -347,6 +371,9 @@ fn nothing_newer_means_up_to_date_and_prereleases_need_pre() {
         Upgrade {
             prerelease: true,
             yes: true,
+            check: false,
+            format: crate::Format::Text,
+            reopen: false,
         },
         "0.9.0",
         "miyu 1.0.0-rc.1",
@@ -371,6 +398,9 @@ fn the_answer_decides_and_yes_skips_the_question() {
         Upgrade {
             prerelease: false,
             yes: true,
+            check: false,
+            format: crate::Format::Text,
+            reopen: false,
         },
         "0.9.0",
         "miyu 1.0.0",
@@ -380,6 +410,8 @@ fn the_answer_decides_and_yes_skips_the_question() {
     assert_eq!(asked, 0);
 }
 
+mod check;
 mod feed;
 mod refused;
+mod system;
 mod words;
