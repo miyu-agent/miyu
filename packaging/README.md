@@ -51,6 +51,8 @@
 参数：`--prerelease`、`--version <版本>`、`--core`（只装核心）、`--home`、`--uninstall`（Windows 是 `-Prerelease`、`-Version`、`-Core`、`-Home`、`-Uninstall`）。
 `test-install.sh`（加 `--home`）、`test-install.ps1` 照公开的预发布在干净的机器上装、核、卸一遍（`.github/workflows/install-test.yml`），
 `linux/test-install-system.sh` 在容器里用这一趟打的包测系统包那条路，别在自己的机器上跑。
+桌面版的 dmg、msi 由 `test-desktop/` 下几份在 CI 的 macOS、Windows 机器上真装真卸（`.github/workflows/desktop-install-test.yml`，施工 RL-15）：
+msi 以新建的普通用户 `/qn` 装两轮（默认加 PATH、`ADDTOPATH=0`），dmg 拷进 `~/Applications` 再起一次托盘，同样别在自己的机器上跑。
 
 系统源：`aur/` 下六份 `PKGBUILD.in`：`miyu-core`、`miyu-tui`、`miyu-webui`、`miyu-applet`、`miyu-agent`（终端版，不带文件，
 依赖同一版的核心和终端）、`miyu-agent-desktop`（桌面版，核心、网页、托盘一个包，「提供」三个零件、和它们互斥并替换它们）；

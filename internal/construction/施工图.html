@@ -1702,6 +1702,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sUP8"><span class="n">UP-8</span>一版一个目录、能回退<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL12"><span class="n">RL-12</span>AUR、Homebrew 的模板<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL14"><span class="n">RL-14</span>安装文档、发版手册照三种体验改写<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sRL15"><span class="n">RL-15</span>桌面安装包真装真卸<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -68150,6 +68151,72 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/RL-14-安装文档.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sRL15" aria-labelledby="h-sRL15">
+  <div class="sheet-head"><h2 id="h-sRL15"><span class="no">RL-15</span>桌面安装包在 Windows、macOS 上真装真卸一遍</h2><span class="pill review">待验收</span></div>
+  <p class="purpose"><code>installers.yml</code> 只把 dmg、msi 拆开核对。新的 <code>desktop-install-test.yml</code> 照用户的做法装、核、卸：msi 要不要提权、PATH、快捷方式的应用身份、卸干净没有；dmg 拷进 <code>~/Applications</code> 以后的程序、升级的认法、托盘。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">.github/workflows/desktop-install-test.yml · packaging/test-desktop/fetch.sh</span><span class="dir-note">RL-15</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>tag</code>：公开的 Release，核签名、SHA-256；<code>run_id</code>：<code>release.yml</code> 的试打</li>
+              <li>推送触发的用最近一趟还有安装包的 <code>release.yml</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">packaging/test-desktop/windows.ps1</span><span class="dir-note">RL-15</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>新建普通用户，以它的身份 <code>msiexec /i /qn</code>：要提权的地方直接失败</li>
+              <li>zh-CN 默认：目录、PATH、新开进程里三个程序的版本、<code>channel = msi</code>、快捷方式的应用身份，<code>/x</code> 卸干净</li>
+              <li>en-US <code>ADDTOPATH=0</code>：不加 PATH</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">packaging/test-desktop/macos.sh · table.sh</span><span class="dir-note">RL-15</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>Miyu.app</code> 拷进 <code>~/Applications</code>，<code>spctl</code> 去隔离前后各记一次</li>
+              <li>三个程序的版本、<code>channel = dmg</code>，<code>open -g -a</code> 起托盘再停掉</li>
+              <li>每台一张结果表，一项 ✗ 整趟红</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">提权照普通用户装卸来判</span><span class="rl">CI 的账号是管理员</span></div>
+          <div class="tile"><span class="nm">DisableMSI 照桌面系统写成 0</span><span class="rl">Windows Server 默认不许普通用户装</span></div>
+          <div class="tile"><span class="nm">spctl 只记不判</span><span class="rl">签名、公证不做</span></div>
+          <div class="tile"><span class="nm">「安装命令行工具」留给单测</span><span class="rl">托盘 cli_link</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">RL-15</dd></div>
+        <div><dt>名称</dt><dd>桌面安装包在 Windows、macOS 上真装真卸一遍</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-01</dd></div>
+        <div><dt>提交</dt><dd class="mono">RL-15</dd></div>
+        <div><dt>验收</dt><dd>用试打的安装包真跑一趟、门禁</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>rc.5 没有桌面版安装包：两台在「找到桌面版安装包」红，说清楚</span></li>
+        <li><span class="ok">✓</span><span>试打的安装包：两台的结果表没有 ✗</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/RL-15-桌面安装包真装.md</code>；<code>packaging/README.md</code>、<code>internal/发版手册.md</code> 第七步。</li>
       </ul>
     </div>
   </div>
