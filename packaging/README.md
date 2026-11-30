@@ -43,11 +43,20 @@ Ed25519 的才核得了，不认的说一句）、核 SHA-256、跑一次新的 
 `--prerelease`、`--version <版本>`、`--uninstall`（Windows 是 `-Prerelease`、`-Version`、`-Uninstall`）。`test-install.sh`、`test-install.ps1`
 在干净的机器上装、核、卸一遍（`.github/workflows/install-test.yml`），别在自己的家目录跑。
 
-系统源：`aur/` 下 `miyu-core`、`miyu-tui`、`miyu-webui`、`miyu-agent`（合集）的 `PKGBUILD.in` 和
-`miyu-agent-git` 的 `PKGBUILD`，`homebrew/` 下四个 formula 模板。发版那天照这一次发布的 `SHA256SUMS` 填好再推：
-`cargo xtask packaging v<版本> --sums <SHA256SUMS> --out <目录>`；托盘 `miyu-applet` 的 PKGBUILD、cask 照托盘仓库自己的发布填，加
-`--applet v<托盘版本> --applet-sums <托盘的 SHA256SUMS>`。核心进 `/usr/lib/miyu/`（Homebrew 的 `libexec/`），终端、网页进
-`share/miyu/packages/`。`test-aur.sh`、`test-brew.sh` 是实测（`.github/workflows/packaging-test.yml`）。步骤见 `internal/construction/RL-5-系统源打包.md`「发版那天」。
+系统源：`aur/` 下六份 `PKGBUILD.in`：`miyu-core`、`miyu-tui`、`miyu-webui`、`miyu-applet`、`miyu-agent`（终端版，不带文件，
+依赖同一版的核心和终端）、`miyu-agent-desktop`（桌面版，核心、网页、托盘一个包，「提供」三个零件、和它们互斥并替换它们）；
+`homebrew/` 下四个 formula 模板。AUR 只发 `miyu-core`、`miyu-tui`、`miyu-agent`、`miyu-agent-desktop`，网页、托盘那两份只给
+Release 里的 pacman 包用。发版那天照这一次发布的 `SHA256SUMS` 填好再推：`cargo xtask packaging v<版本> --sums <SHA256SUMS> --out <目录>`
+（`install.toml` 写 `channel = "aur"`）。核心进 `/usr/lib/miyu/`（Homebrew 的 `libexec/`），终端、网页进 `share/miyu/packages/`，
+托盘照 `/usr` 摆。`test-aur.sh`、`test-brew.sh` 是实测（`.github/workflows/packaging-test.yml`）。
+
+Linux 的系统包（施工 RL-9，Release 里 deb、rpm、pacman 各 11 个：上面六个包，除了终端版虚包都分 x86_64、aarch64）：
+`cargo xtask linux-packages v<版本> --dist <零件目录> --out <目录>` 解开零件，照 `linux/nfpm/<包>.yaml` 用 nfpm 打 deb、rpm，
+照 `aur/<包>/PKGBUILD.in`（`channel = "pacman"`）摆好目录，`linux/makepkg.sh` 在 Arch 的容器里用 makepkg 打 pacman 包。
+文件名 `<包>-<版本>-linux-<架构>.<格式>`（虚包的架构写 `any`）。包里的版本：deb、rpm 写 `2026.11.0~rc.6`，pacman 写 `2026.11.0rc6`，
+都排在正式版前面。终端和桌面必须同一版：零件依赖带版本的核心，桌面版带版本地「提供」它。`linux/test-packages.sh` 在干净的容器里
+装一遍（先终端后桌面、先桌面后终端、只装核心、升级、卸载），`linux-packages.yml` 的 test 在 Ubuntu 24.04、Debian 13、
+Fedora、openSUSE Tumbleweed、Arch 上跑。
 
 每个安装包的根目录都放仓库根上的 `LICENSE`（AGPL-3.0 全文）和 `THIRD-PARTY-LICENSES.txt`（编进程序的第三方包的许可证原文，`cargo xtask notices` 生成，蓝图 `licenses.md`「第三方许可证清单」）。带了头的，头的那一份也放进去。
 

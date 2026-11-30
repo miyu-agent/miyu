@@ -1,0 +1,122 @@
+# Linux 的系统包（施工 RL-9，打包施工单 v2 第四节）：release.yml 在 dist 之后调它，同一趟运行里拿 dist-linux-* 的零件。
+# build 打 deb、rpm、pacman 包；test 在干净的容器里装一遍。只打、只测，不发东西。
+name: linux-packages
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 发版标签（v<版本>，试打的是 v<工作区版本>-rc.N）
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Linux 的系统包（施工 RL-9，打包施工单 v2 第四节）：deb、rpm 用 nfpm 照 packaging/linux/nfpm/ 的模板打，pacman 包在 Arch 的容器里用
+  # makepkg 照 packaging/aur/ 的模板打（和 AUR 共用一份，channel 填 pacman）。六个包（核心、终端、网页、托盘、终端版虚包、桌面版）
+  # 两种架构，每种格式 11 个。另打一份「下一版」（同一批文件、包的版本后面加 .1）给下面的装包测试测升级，不进 Release。
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      TAG: ${{ inputs.tag }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: 装上 rust-toolchain.toml 钉住的工具链
+        run: rustup toolchain install
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-linux-*
+          path: dist
+          merge-multiple: true
+      # nfpm 钉版本、核哈希（goreleaser/nfpm 的 Release 里 checksums.txt 写的那一行）。
+      - name: 装 nfpm
+        run: |
+          set -euo pipefail
+          version=2.49.0
+          sum=2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7
+          curl -fsSL -o nfpm.tar.gz "https://github.com/goreleaser/nfpm/releases/download/v${version}/nfpm_${version}_Linux_x86_64.tar.gz"
+          echo "${sum}  nfpm.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/nfpm"
+          tar -xzf nfpm.tar.gz -C "$RUNNER_TEMP/nfpm" nfpm
+          rm nfpm.tar.gz
+          "$RUNNER_TEMP/nfpm/nfpm" --version
+      - name: 打 deb、rpm，填 pacman 包的模板
+        run: |
+          set -euo pipefail
+          cargo xtask linux-packages "${TAG}" --dist dist --out pkgs/main --nfpm "$RUNNER_TEMP/nfpm/nfpm"
+          cargo xtask linux-packages "${TAG}" --dist dist --out pkgs/next --nfpm "$RUNNER_TEMP/nfpm/nfpm" --next
+      - name: 打 pacman 包（Arch 的容器）
+        run: |
+          set -euo pipefail
+          for kind in main next; do
+            docker run --rm -v "$PWD:/w" archlinux:latest sh /w/packaging/linux/makepkg.sh "/w/pkgs/${kind}/pacman" /w/dist "/w/pkgs/${kind}" "${TAG#v}"
+          done
+          sudo chown -R "$(id -u):$(id -g)" pkgs
+      - name: 拆开看关系
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q && sudo apt-get install -y -q rpm
+          version="${TAG#v}"
+          cd pkgs/main
+          for deb in *.deb; do echo "== ${deb}"; dpkg-deb -f "${deb}" Package Version Architecture Depends Provides Conflicts Replaces; done
+          for rpm in *.rpm; do echo "== ${rpm}"; rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' "${rpm}"; rpm -qp --requires --provides --conflicts --obsoletes "${rpm}"; done
+          want=$(( 11 ))
+          for ext in deb rpm pkg.tar.zst; do
+            n=$(ls *."${ext}" | wc -l)
+            [ "${n}" -eq "${want}" ] || { echo "::error::${ext} 该有 ${want} 个，有 ${n} 个"; exit 1; }
+          done
+          [ "$(dpkg-deb -f "miyu-tui-${version}-linux-x86_64.deb" Version)" = "${version/-/\~}" ] || { echo "::error::deb 的版本不对"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: |
+            pkgs/main/*.deb
+            pkgs/main/*.rpm
+            pkgs/main/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages-next
+          path: |
+            pkgs/next/*.deb
+            pkgs/next/*.rpm
+            pkgs/next/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  # 在干净的容器里装一遍（packaging/linux/test-packages.sh）：先终端后桌面、先桌面后终端、只装核心、升级、卸载，每一步核心只归一个包。
+  # arm64 的 deb 在 arm 的机器上测；pacman 的 aarch64 只打不测（没有官方的 Arch ARM 容器）。
+  test:
+    needs: build
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, image: "ubuntu:24.04", kind: apt }
+          - { os: ubuntu-24.04, image: "debian:13", kind: apt }
+          - { os: ubuntu-24.04, image: "fedora:latest", kind: dnf }
+          - { os: ubuntu-24.04, image: "opensuse/tumbleweed", kind: zypper }
+          - { os: ubuntu-24.04, image: "archlinux:latest", kind: pacman }
+          - { os: ubuntu-24.04-arm, image: "ubuntu:24.04", kind: apt }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: pkgs/main
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages-next
+          path: pkgs/next
+      - name: 装一遍
+        run: docker run --rm -v "$PWD:/w:ro" "${{ matrix.image }}" sh /w/packaging/linux/test-packages.sh "${{ matrix.kind }}" /w/pkgs/main /w/pkgs/next "${TAG#v}"

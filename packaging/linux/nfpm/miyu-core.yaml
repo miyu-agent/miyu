@@ -1,0 +1,38 @@
+# Miyu 的核心和命令行：整层放进 /usr/lib/miyu/，/usr/bin/miyu 链过去，旁边写 install.toml（channel 是 deb、rpm）。
+# 这个文件是模板（施工 RL-9，打包施工单 v2 第四节），由 `cargo xtask linux-packages` 填好 @…@ 再交给 nfpm 打 deb、rpm；别手改填出来的那份。
+# @PARTS@ 是 xtask 解开零件压缩包的目录（core/、tui/、webui/、applet/、install-<格式>.toml），@CHANNEL@ 是 deb 或者 rpm，@REPO@ 是仓库根。版本照 version_schema: none 原样写：
+# 预发布写成 2026.11.0~rc.6，deb、rpm 都把 ~ 排在正式版前面。依赖照 glibc 2.39 的基线（设计 12：Ubuntu 24.04 起）。
+name: miyu-core
+arch: "@ARCH@"
+platform: linux
+version: "@VERSION@"
+version_schema: none
+section: utils
+priority: optional
+maintainer: SHORiN <shorin@users.noreply.github.com>
+vendor: miyu-agent
+homepage: https://github.com/miyu-agent/miyu
+license: AGPL-3.0-or-later
+description: "Miyu, an AI assistant that runs on your own computer: the core and the command line"
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.39)
+      - libgcc-s1
+  rpm:
+    depends:
+      - libc.so.6(GLIBC_2.39)(64bit)
+      - libgcc_s.so.1()(64bit)
+contents:
+  - src: "@PARTS@/core/"
+    dst: /usr/lib/miyu
+    type: tree
+  - src: "@PARTS@/install-@CHANNEL@.toml"
+    dst: /usr/lib/miyu/install.toml
+  - src: /usr/lib/miyu/miyu
+    dst: /usr/bin/miyu
+    type: symlink
+  - src: "@PARTS@/core/LICENSE"
+    dst: /usr/share/licenses/miyu-core/LICENSE
+  - src: "@REPO@/packaging/mime/miyu.xml"
+    dst: /usr/share/mime/packages/miyu.xml

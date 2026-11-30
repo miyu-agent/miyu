@@ -1852,6 +1852,7 @@ flowchart LR
 | HO-1 | 新版的 miyu 发现旧核心还在跑，叫它退下、换上自己 | 升级以后旧核心一直被用下去：头连上就用，不看版本。项目主人 2026-11-30 定 D-1「直接打断、重启」。核心写 `run/socket` 之前先写 `run/version`；命令行连核心以前读它，没有、读不懂、比自己旧的拿着拉起锁握手确认，确实旧的发 `core.stop {"handover": true}`（不留人停的记号，日志记 `reason=handover`），等它走（最多 60 秒）、拉起磁盘上的自己。只做新换旧，一次最多换两次；包加的子命令转交以前也接管、不拉起。施工单 [HO-1](HO-1-新版接管旧核心.md)。 |
 | UP-6 | `miyu upgrade` 认发行版里的系统包，加上只看不升的 `--check` | 打包施工单 v2 定了 Linux 出 deb、rpm、pacman 包，只要核心的另有压缩包，托盘要「检查更新」。标记多认 `deb`、`rpm`、`pacman` 和 `bundle`；系统包照 `dpkg-query`、`rpm -q`、`pacman -Q` 查装了哪几个，下载同名的新版、对 SHA-256，root 直接、有 `pkexec` 经它交给包管理器，都没有的说整条 `sudo`；`--check [--format json]` 只看不升；藏起来的 `--reopen` 给托盘用。装完不停核心、不停网页服务，提示怎么重启（项目主人 2026-11-30 定 D-2）。终端版不再要求 `miyu-web`。施工单 [UP-6](UP-6-升级认系统包.md)。 |
 | PV-5 | 第一句话截过的末尾加省略号 | 没起标题的会话头用第一句话当标题，核心的 `preview` 截到 50 个字却不加省略号，网页照写，看着像话说了一半。`preview` 截过的留 49 个字、去掉末尾空白、加「…」，总数仍不超过 50；没截的、正好 50 个字的不加；人说的第一句、`/goal` 的目标原文一个取法。`session.prompts` 不变。会话索引版本 18 → 19，旧的照日志重建。施工单 [PV-5](PV-5-标题省略号.md)。 |
+| RL-9 | Linux 的 deb、rpm、pacman 包和装包测试 | 打包重做第一路第二步（2026-11-30 打包施工单 v2 第四节）。Release 里多出六个包（核心、终端、网页、托盘、终端版虚包 `miyu-agent`、桌面版 `miyu-agent-desktop`）两种架构的 deb、rpm、pacman 包，各 11 个：deb、rpm 由 `cargo xtask linux-packages` 照 `packaging/linux/nfpm/` 的模板调 nfpm 打，pacman 包在 Arch 容器里用 makepkg 照和 AUR 共用的 PKGBUILD 打（`channel` 填 pacman）。零件依赖同一版的核心，桌面版带版本地提供、互斥并替换三个零件，先装哪个最后都只有一份核心；`linux-packages.yml`（`release.yml` 调它）在 Ubuntu、Debian、Fedora、openSUSE、Arch 容器里装一遍。AUR 只填四份（D-5），删掉过渡包 `miyu` 和 `miyu-agent-git`，撤掉 `--applet`。施工单 `RL-9-Linux系统包.md`。 |
 
 ### 四、施工单的格式
 

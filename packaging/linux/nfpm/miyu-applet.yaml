@@ -1,0 +1,47 @@
+# Miyu 的托盘：照 /usr 摆好的几样逐个放进 /usr。桌面文件必须叫 miyu-applet.desktop，系统通知认它。核心、网页要同一版。
+# 这个文件是模板（施工 RL-9，打包施工单 v2 第四节），由 `cargo xtask linux-packages` 填好 @…@ 再交给 nfpm 打 deb、rpm；别手改填出来的那份。
+# @PARTS@ 是 xtask 解开零件压缩包的目录（core/、tui/、webui/、applet/、install-<格式>.toml），@CHANNEL@ 是 deb 或者 rpm，@REPO@ 是仓库根。版本照 version_schema: none 原样写：
+# 预发布写成 2026.11.0~rc.6，deb、rpm 都把 ~ 排在正式版前面。依赖照 glibc 2.39 的基线（设计 12：Ubuntu 24.04 起）。
+name: miyu-applet
+arch: "@ARCH@"
+platform: linux
+version: "@VERSION@"
+version_schema: none
+section: utils
+priority: optional
+maintainer: SHORiN <shorin@users.noreply.github.com>
+vendor: miyu-agent
+homepage: https://github.com/miyu-agent/miyu
+license: AGPL-3.0-or-later
+description: "Miyu, an AI assistant that runs on your own computer: the tray app"
+overrides:
+  deb:
+    depends:
+      - miyu-core (= @VERSION@)
+      - miyu-webui (= @VERSION@)
+      - libc6 (>= 2.39)
+      - libgcc-s1
+      - libgtk-3-0
+  rpm:
+    depends:
+      - miyu-core = @VERSION@
+      - miyu-webui = @VERSION@
+      - libc.so.6(GLIBC_2.39)(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libgtk-3.so.0()(64bit)
+contents:
+  # 托盘照 /usr 摆的那几样逐个列（不整层放进 /usr：rpm 会认成这个包也拥有 /usr、/usr/bin，和 Fedora 的 filesystem 包权限不同就冲突）。
+  - src: "@PARTS@/applet/bin/miyu-applet"
+    dst: /usr/bin/miyu-applet
+  - src: "@PARTS@/applet/share/applications/miyu-applet.desktop"
+    dst: /usr/share/applications/miyu-applet.desktop
+  - src: "@PARTS@/applet/share/icons/hicolor/32x32/apps/miyu-applet.png"
+    dst: /usr/share/icons/hicolor/32x32/apps/miyu-applet.png
+  - src: "@PARTS@/applet/share/icons/hicolor/128x128/apps/miyu-applet.png"
+    dst: /usr/share/icons/hicolor/128x128/apps/miyu-applet.png
+  - src: "@PARTS@/applet/share/icons/hicolor/256x256/apps/miyu-applet.png"
+    dst: /usr/share/icons/hicolor/256x256/apps/miyu-applet.png
+  - src: "@PARTS@/applet/share/licenses/miyu-applet/LICENSE"
+    dst: /usr/share/licenses/miyu-applet/LICENSE
+  - src: "@PARTS@/applet/share/licenses/miyu-applet/THIRD-PARTY-LICENSES.txt"
+    dst: /usr/share/licenses/miyu-applet/THIRD-PARTY-LICENSES.txt

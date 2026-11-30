@@ -7,4 +7,5 @@
 - `miyu upgrade` 认得发行页里的 deb、rpm、pacman 软件包：会下载同名软件包的新版，核对以后交给包管理器安装，需要时通过 `pkexec` 请求授权（没有 `pkexec` 时输出一条 `sudo` 命令让你运行）。新加 `miyu upgrade --check`（`--format json` 输出一行 JSON），只检查有没有新版、不升级。升级不会停止正在运行的核心和网页服务，命令会提示怎么重启。（UP-6）
 - 升级以后，新版的 `miyu` 发现同一个数据根上还在运行旧版的核心，会让它停下并启动新版；旧核心上执行到一半的回合会记成「重启了」。比当前版本新的核心、同一版本的核心不受影响。（HO-1）
 - 还没起标题的会话用第一句话当标题时，太长截过的末尾会加「…」，不再像话说了一半。（PV-5）
+- Linux 另有 deb、rpm、pacman 包：`miyu-agent` 是终端版，`miyu-agent-desktop` 是桌面版（核心、网页界面、托盘）。两个装在同一台机器上时只留一份核心，但要同一版。AUR 上的 `miyu-agent` 改成终端版，桌面版是 `miyu-agent-desktop`；`miyu-agent-git` 不再发。（RL-9）
 - 终端版的压缩包只带核心和终端界面，不再带网页界面；要网页界面的，运行 `miyu pkg install webui`，或者装桌面版。只要核心的，Windows 上也有 `miyu-core-<版本>-windows-x86_64.zip` 了。托盘改由核心仓库统一打包，不再单独发版。用 rc.5 的安装脚本装的，`miyu upgrade` 升不到这一版，请重跑一次安装脚本。（RL-8）

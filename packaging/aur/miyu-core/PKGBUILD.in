@@ -1,10 +1,11 @@
 # Maintainer: SHORiN <shorin@users.noreply.github.com>
 #
 # Miyu 的核心和命令行（施工 RL-5，设计 60 第二节）：装 GitHub Release 上的 miyu-core-<版本>-<系统>.tar.gz。
-# 这个文件是模板，由 `cargo xtask packaging <标签> --sums <SHA256SUMS>` 填好版本、哈希再发；别手改填出来的那份。
+# 这个文件是模板（施工 RL-9：AUR 和 Release 里的 pacman 包共用一份），由 `cargo xtask packaging`（AUR，channel 填 aur）或者
+# `cargo xtask linux-packages`（Release，填 pacman）填好版本、哈希再用；别手改填出来的那份。
 #
 # 整层放进 /usr/lib/miyu/（程序照自己真实位置的旁边找 resources/），/usr/bin/miyu 链过去；旁边写 install.toml
-# （channel = "aur"，`miyu upgrade` 照它说用包管理器升级）。终端、网页是另外的包，装在 /usr/share/miyu/packages/。
+# （channel 是 aur 或者 pacman，`miyu upgrade` 照它认装法）。终端、网页是另外的包，装在 /usr/share/miyu/packages/。
 # 旧的 miyu（0.7.x 那一代）是另一套程序：这里只写 conflicts、不写 replaces，装的人要明白自己在换掉它（评审 11-05 定）。
 # 只挡 0.7.x 那一代（`miyu<2026`），不挡 AUR 上新的过渡包 `miyu`（2026 起，依赖合集），也不再 provides miyu：真有一个叫
 # miyu 的包了，不冒充它（施工 RL-5补2，评审 2026-11-06 定）。
@@ -29,7 +30,7 @@ package() {
   local dir="miyu-core-${_version}-linux-${CARCH}"
   install -d "${pkgdir}/usr/lib/miyu" "${pkgdir}/usr/bin"
   cp -a "${dir}/." "${pkgdir}/usr/lib/miyu/"
-  printf '# AUR 的 miyu-core 装的：miyu upgrade 说用包管理器升级。\nchannel = "aur"\n' > "${pkgdir}/usr/lib/miyu/install.toml"
+  printf '# miyu-core 的 pacman 包装的：miyu upgrade 照 channel 认装法。\nchannel = "@CHANNEL@"\n' > "${pkgdir}/usr/lib/miyu/install.toml"
   ln -s /usr/lib/miyu/miyu "${pkgdir}/usr/bin/miyu"
   install -Dm644 "${dir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   # .miyu 包文件的类型，同 packaging/mime/miyu.xml（测试守着两边一样）；pacman 的钩子会更新类型库。

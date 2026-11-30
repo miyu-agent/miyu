@@ -4,7 +4,8 @@
 #   - 终端版 miyu-<版本>-<系统>（核心加终端，Windows 是 .zip）；
 #   - 零件：核心 miyu-core-…（四种都有，Windows 是 .zip）；终端 tui-…、网页 webui-…（Windows 没有）；托盘 miyu-applet-…（只 Linux）；
 #   - 桌面版暂存目录 target/dist/stage/desktop-<系统>/：不进 Release，打成 tar 传成构建产物 stage-desktop-<系统>，给打安装包的任务用。
-# 十六个压缩包都过了，写 SHA256SUMS、用发版钥匙签、验，加构建出处证明，建一个**草稿** Release 把这些传上去。
+# Linux 另打 deb、rpm、pacman 包并在容器里装一遍（施工 RL-9，linux-packages.yml）。
+# 十六个压缩包、三十三个系统包都过了，写 SHA256SUMS、用发版钥匙签、验，加构建出处证明，建一个**草稿** Release 把这些传上去。
 # 发不发由项目主人看过草稿以后自己点（公开发布要主人当面同意），这里不发布。
 #
 # 要主人自己配的两样（施工单 RL-2「要什么」）：
@@ -155,8 +156,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  release:
+  # Linux 的系统包（施工 RL-9）在自己的文件里，同一趟运行里跑，构建产物互相拿得到。
+  linux-packages:
     needs: dist
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      tag: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
+
+  release:
+    needs: [dist, linux-packages]
     # 试打不签名、不建 Release。
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -172,12 +180,20 @@ jobs:
           pattern: dist-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: dist
       - name: SHA256SUMS
         working-directory: dist
         run: |
           set -euo pipefail
-          ls -1 miyu-*.tar.gz tui-*.tar.gz webui-*.tar.gz miyu-*.zip | sort > files
+          ls -1 miyu-*.tar.gz tui-*.tar.gz webui-*.tar.gz miyu-*.zip > files
           [ "$(wc -l < files)" -eq 16 ] || { echo "::error::要十六个压缩包（四个终端版、四个核心，三种系统的终端和网页，两个 Linux 的托盘），拿到的是：$(tr '\n' ' ' < files)"; exit 1; }
+          # Linux 的系统包（施工 RL-9）：deb、rpm、pacman 各 11 个。
+          ls -1 *.deb *.rpm *.pkg.tar.zst >> files
+          [ "$(wc -l < files)" -eq 49 ] || { echo "::error::要四十九个文件（十六个压缩包、三十三个系统包），拿到的是：$(tr '\n' ' ' < files)"; exit 1; }
+          sort -o files files
           xargs sha256sum < files > SHA256SUMS
           rm files
           cat SHA256SUMS
@@ -208,6 +224,9 @@ jobs:
             dist/tui-*.tar.gz
             dist/webui-*.tar.gz
             dist/miyu-*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
             dist/SHA256SUMS
       - name: 草稿 Release
         env:
@@ -215,7 +234,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
-          files=(dist/miyu-*.tar.gz dist/tui-*.tar.gz dist/webui-*.tar.gz dist/miyu-*.zip dist/SHA256SUMS dist/SHA256SUMS.sig)
+          files=(dist/miyu-*.tar.gz dist/tui-*.tar.gz dist/webui-*.tar.gz dist/miyu-*.zip dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/SHA256SUMS dist/SHA256SUMS.sig)
           prerelease=()
           case "$tag" in *-rc.*) prerelease=(--prerelease);; esac
           {
@@ -223,7 +242,7 @@ jobs:
             echo
             echo "核对：\`sha256sum -c SHA256SUMS\`；SHA256SUMS 的签名在 SHA256SUMS.sig（Ed25519，发版钥匙）；"
             echo "构建出处：\`gh attestation verify <文件> -R $GITHUB_REPOSITORY\`。"
-            echo "终端版是 \`miyu-<版本>-<系统>\`（核心加终端）；\`miyu-core-*\` 只有核心；\`tui-*\`、\`webui-*\`、\`miyu-applet-*\` 是给系统包打包用的零件。"
+            echo "终端版是 \`miyu-<版本>-<系统>\`（核心加终端）；\`miyu-core-*\` 只有核心；\`tui-*\`、\`webui-*\`、\`miyu-applet-*\` 是给系统包打包用的零件；\`.deb\`、\`.rpm\`、\`.pkg.tar.zst\` 是 Linux 的系统包（\`miyu-agent\` 终端版、\`miyu-agent-desktop\` 桌面版）。"
             echo
             echo '```'
             cat dist/SHA256SUMS

@@ -162,7 +162,7 @@ fn checked_head(
 }
 
 /// 解开 `archive` 到 `into`：`.zip` 照 zip，别的照 tar.gz。两种都不许写到目录外面（`..`、绝对路径）。
-pub(super) fn unpack(archive: &Path, into: &Path) -> Result<(), String> {
+pub(crate) fn unpack(archive: &Path, into: &Path) -> Result<(), String> {
     let file =
         fs::File::open(archive).map_err(|error| format!("{}：{error}", archive.display()))?;
     let failed = |error: &dyn std::fmt::Display| format!("{} 解不开：{error}", archive.display());

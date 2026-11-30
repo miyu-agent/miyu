@@ -1,8 +1,6 @@
 //! 门禁程序，和开发用的几样小工具（`cargo xtask dev-home`：造一个带配置的数据根，施工 8-6；`cargo xtask perf`：编好量尺
-//! 跑一遍，施工 V-1）；`cargo xtask dist` 打命令行版的压缩包（施工 RL-1，`dist.rs`），
-//! `cargo xtask dist-check` 发布前查包（施工 RL-2，`dist/check.rs`）；`cargo xtask packaging` 照一次发布的 `SHA256SUMS` 填系统源
-//! 的 PKGBUILD、formula（施工 RL-5，`packaging.rs`）；`cargo xtask version` 改工作区的版本号（施工 VR-1，`version.rs`）。
-//! `perf`、`dist` 排函数（施工 LW-1、MO-3，`order.rs`；`order-link` 是 macOS 的链接器垫片），`--no-order` 不排。
+//! 跑一遍，施工 V-1）；发版用的几个子命令（`dist`、`dist-check`、`packaging`、`linux-packages`、`version`、`order-link`、
+//! `order-seed`）见 `release.rs`。`perf`、`dist` 排函数（施工 LW-1、MO-3，`order.rs`），`--no-order` 不排。
 //! `cargo xtask check` 依次跑格式、clippy、文档、三道门禁、许可证和测试，最后打一张结果表；测试跑在一个
 //! 新的空临时目录里，跑完剩下的东西报在「临时目录」一项（施工 TMP-1，`temp.rs`）；这一项只在 Linux 上拦，macOS、Windows
 //! 照数、照删、只报（主会话 2026-10-28 认了，原因见 `temp::ENFORCED`）。
@@ -25,6 +23,7 @@ mod heads;
 mod layers;
 mod ledger;
 mod licenses;
+mod linux_packages;
 mod logs;
 mod notices;
 mod order;
@@ -34,6 +33,7 @@ mod privacy;
 mod prompts;
 mod purity;
 mod reference;
+mod release;
 mod rights;
 mod samples;
 mod size;
@@ -51,25 +51,7 @@ fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
         Some("check") => check(),
         Some("dev-home") => dev_home::run(std::env::args().nth(2).as_deref()),
-        Some("dist") => {
-            let cargo = cargo();
-            let rest: Vec<String> = std::env::args().skip(2).collect();
-            dist::run(&root(), &cargo, &rest)
-        }
-        Some("dist-check") => {
-            let rest: Vec<String> = std::env::args().skip(2).collect();
-            dist::check::run(&root(), &rest)
-        }
-        Some("packaging") => {
-            let cargo = cargo();
-            let rest: Vec<String> = std::env::args().skip(2).collect();
-            packaging::run(&root(), dist::target_dir(&root(), &cargo).ok(), &rest)
-        }
-        Some("version") => version::run(&root()),
-        Some("order-link") => order::link::run(&std::env::args().skip(2).collect::<Vec<_>>()),
-        Some("order-seed") => {
-            order::adopt::run(&root(), &std::env::args().skip(2).collect::<Vec<_>>())
-        }
+        Some(name) if release::NAMES.contains(&name) => release::run(name, &root(), &cargo()),
         Some("perf") => {
             let cargo = cargo();
             let extra: Vec<String> = std::env::args().skip(2).collect();
@@ -104,7 +86,8 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "用法：cargo xtask check | cargo xtask logs | cargo xtask methods | cargo xtask prompts | cargo xtask notices | cargo xtask dev-home <目录> | cargo xtask perf [--no-order] [量尺的参数] | cargo xtask dist [--target <系统>] [--out <目录>] [--no-order] [--no-probe] | cargo xtask dist-check <压缩包> | cargo xtask packaging <标签> --sums <SHA256SUMS> [--out <目录>] | cargo xtask version <年.月.序号> | cargo xtask order-link <cc 的参数>（macOS 排函数的链接器垫片，由 cargo xtask dist 经 cargo 调） | cargo xtask order-seed <目录>（收回 macOS 的起点清单）"
+                "用法：cargo xtask check | cargo xtask logs | cargo xtask methods | cargo xtask prompts | cargo xtask notices | cargo xtask dev-home <目录> | cargo xtask perf [--no-order] [量尺的参数] | {}",
+                release::USAGE
             );
             ExitCode::from(2)
         }

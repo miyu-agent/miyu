@@ -1,15 +1,16 @@
-//! `cargo xtask packaging <标签> --sums <SHA256SUMS> [--applet <托盘的标签> --applet-sums <托盘的 SHA256SUMS>] [--out <目录>]`
-//! （施工 RL-5，设计 `60-系统源分包.md` 第二节、第五节）：照一次发布的 `SHA256SUMS` 填系统源的模板，填出能发的 AUR `PKGBUILD`、
-//! Homebrew formula。托盘 `miyu-applet` 的 PKGBUILD、cask 照托盘仓库自己的发布填（施工 RL-5补）：版本照托盘的标签，产物是
-//! `miyu-applet-<版本>-linux-<架构>.tar.gz`、`-macos-aarch64.zip`；没写 `--applet` 的这两份不填，说一句。
+//! `cargo xtask packaging <标签> --sums <SHA256SUMS> [--out <目录>]`（施工 RL-5，设计 `60-系统源分包.md` 第二节、第五节；施工 RL-9
+//! 改）：照一次发布的 `SHA256SUMS` 填系统源的模板，填出能发的 AUR `PKGBUILD`、Homebrew formula。
 //!
-//! - 模板在 `packaging/aur/<包>/PKGBUILD.in`、`packaging/homebrew/<包>.rb.in`，`miyu-agent-git` 的 `PKGBUILD`、旧版过渡包 `miyu` 的
-//!   `miyu.install` 不是模板、照原样拷（施工 RL-5补2：过渡包 `miyu` 的版本跟核心走）；
+//! - AUR 只发 `miyu-core`、`miyu-tui`、`miyu-agent`（终端版）、`miyu-agent-desktop`（桌面版）四个（主人 2026-11-30 定 D-5）；
+//!   `miyu-webui`、`miyu-applet` 的模板只给 Release 里的 pacman 包用（`cargo xtask linux-packages`，[`PACMAN`]）。AUR 和 Release
+//!   共用一份模板，只有 `@CHANNEL@` 不同：这里填 `aur`，`linux-packages` 填 `pacman`。
+//! - 模板在 `packaging/aur/<包>/PKGBUILD.in`、`packaging/homebrew/<包>.rb.in`；
 //! - 占位：`@VERSION@` 核心的版本（发版标签去掉 `v`，下载地址照它）、`@PKG_VERSION@` 这个包自己的版本（终端、网页照压缩包名里
 //!   写的，同它们自己的清单）、`@PKGVER@` 同 `@PKG_VERSION@` 照 AUR 的写法（[`pkgver`]：pacman 的 pkgver 不许有 `-`，
-//!   `2026.11.0-rc.1` 写成 `2026.11.0rc1`，照样排在 `2026.11.0` 前面，施工 VR-1）、`@SHA256_<系统>@` 这个包那一种系统的压缩包的哈希、`@SHA256_SUMS@` 这份 `SHA256SUMS` 自己的
-//!   哈希（Homebrew 的合集 formula 拿它当下载）；
-//! - 填完还有 `@…@` 的、`SHA256SUMS` 里缺哪一份的、终端网页三种系统写的版本不一样的，都报错、不写。
+//!   `2026.11.0-rc.1` 写成 `2026.11.0rc1`，照样排在 `2026.11.0` 前面，施工 VR-1）、`@RELEASE_PKGVER@` 核心版本的 pkgver（零件依赖
+//!   同一版的核心）、`@SHA256_<系统>@` 这个包那一种系统的压缩包的哈希、`@SHA256_SUMS@` 这份 `SHA256SUMS` 自己的哈希（Homebrew 的
+//!   合集 formula 拿它当下载）、`@CHANNEL@`；桌面版用三份零件，另有 `@CORE_…@`、`@WEBUI_…@`、`@APPLET_…@` 开头的同样几个；
+//! - 填完还有 `@…@` 的、终端网页几种系统写的版本不一样的，都报错、不写。
 //!
 //! `SHA256SUMS` 照本地的一份读：发版那天先 `gh release download` 下来、`miyu-index verify-sums` 核过签名再交给这里。放在
 //! `--out`，不写的放 cargo 的 target 目录下的 `packaging/<标签>/`。`.SRCINFO` 要 `makepkg --printsrcinfo` 出，在 Arch 上做。
@@ -28,8 +29,8 @@ const TARGETS: [(&str, &str); 3] = [
     ("macos-aarch64", "MACOS_AARCH64"),
 ];
 
-/// 填一份：模板（相对 `packaging/`）、填出来放哪（相对 `--out`）、照哪个分包（`<编号>-<版本>-<系统>.tar.gz`）的版本和哈希填。
-const FILES: [(&str, &str, &str); 11] = [
+/// 填一份：模板（相对 `packaging/`）、填出来放哪（相对 `--out`）、照哪个零件（`<编号>-<版本>-<系统>.tar.gz`）的版本和哈希填。
+const FILES: [(&str, &str, &str); 8] = [
     (
         "aur/miyu-core/PKGBUILD.in",
         "aur/miyu-core/PKGBUILD",
@@ -37,17 +38,15 @@ const FILES: [(&str, &str, &str); 11] = [
     ),
     ("aur/miyu-tui/PKGBUILD.in", "aur/miyu-tui/PKGBUILD", "tui"),
     (
-        "aur/miyu-webui/PKGBUILD.in",
-        "aur/miyu-webui/PKGBUILD",
-        "webui",
-    ),
-    (
         "aur/miyu-agent/PKGBUILD.in",
         "aur/miyu-agent/PKGBUILD",
         "miyu-core",
     ),
-    // 旧版的过渡包（施工 RL-5补2）：版本跟核心走。
-    ("aur/miyu/PKGBUILD.in", "aur/miyu/PKGBUILD", "miyu-core"),
+    (
+        "aur/miyu-agent-desktop/PKGBUILD.in",
+        "aur/miyu-agent-desktop/PKGBUILD",
+        DESKTOP,
+    ),
     (
         "homebrew/miyu-core.rb.in",
         "homebrew/Formula/miyu-core.rb",
@@ -68,36 +67,34 @@ const FILES: [(&str, &str, &str); 11] = [
         "homebrew/Formula/miyu-agent.rb",
         "miyu-core",
     ),
-    (
-        "aur/miyu-applet/PKGBUILD.in",
-        "aur/miyu-applet/PKGBUILD",
-        APPLET,
-    ),
-    (
-        "homebrew/miyu-applet.cask.rb.in",
-        "homebrew/Casks/miyu-applet.rb",
-        APPLET,
-    ),
 ];
 
-/// 托盘程序的编号：照托盘仓库自己的发布填（施工 RL-5补）。
-const APPLET: &str = "miyu-applet";
+/// Release 里的 pacman 包（施工 RL-9，`cargo xtask linux-packages` 用）：包名、照哪个零件填。模板是 `aur/<包名>/PKGBUILD.in`。
+pub(crate) const PACMAN: [(&str, &str); 6] = [
+    ("miyu-core", "miyu-core"),
+    ("miyu-tui", "tui"),
+    ("miyu-webui", "webui"),
+    ("miyu-applet", "miyu-applet"),
+    ("miyu-agent", "miyu-core"),
+    ("miyu-agent-desktop", DESKTOP),
+];
 
-/// 照原样拷的（不是模板）：`-git` 的 PKGBUILD、过渡包装上时说话的脚本（施工 RL-5补2）。
-const COPIED: [(&str, &str); 2] = [
-    ("aur/miyu-agent-git/PKGBUILD", "aur/miyu-agent-git/PKGBUILD"),
-    ("aur/miyu/miyu.install", "aur/miyu/miyu.install"),
+/// 桌面版：照核心、网页、托盘三份零件填（占位带 `CORE_`、`WEBUI_`、`APPLET_` 开头）。
+pub(crate) const DESKTOP: &str = "miyu-agent-desktop";
+
+/// 桌面版用的三份零件和它们占位的开头。
+const DESKTOP_PARTS: [(&str, &str); 3] = [
+    ("CORE", "miyu-core"),
+    ("WEBUI", "webui"),
+    ("APPLET", "miyu-applet"),
 ];
 
 /// `cargo xtask packaging <标签> --sums <SHA256SUMS> [--out <目录>]`。
 pub fn run(root: &Path, target_dir: Option<PathBuf>, args: &[String]) -> ExitCode {
     match packaging(root, target_dir, args) {
-        Ok((written, applet)) => {
+        Ok(written) => {
             for path in written {
                 println!("写好了 {}", path.display());
-            }
-            if !applet {
-                println!("没写 --applet：托盘 miyu-applet 的 PKGBUILD、cask 没填");
             }
             ExitCode::SUCCESS
         }
@@ -108,22 +105,14 @@ pub fn run(root: &Path, target_dir: Option<PathBuf>, args: &[String]) -> ExitCod
     }
 }
 
-/// 填好、写进去的文件，和托盘那两份填了没有。
+/// 填好、写进去的文件。
 fn packaging(
     root: &Path,
     target_dir: Option<PathBuf>,
     args: &[String],
-) -> Result<(Vec<PathBuf>, bool), String> {
-    let Options {
-        tag,
-        sums,
-        applet,
-        out,
-    } = options(args)?;
-    let release = Release::of("miyu-core", &tag, &sums)?;
-    let applet = applet
-        .map(|(tag, sums)| Release::of(APPLET, &tag, &sums))
-        .transpose()?;
+) -> Result<Vec<PathBuf>, String> {
+    let Options { tag, sums, out } = options(args)?;
+    let release = Release::of(&tag, &sums)?;
     let out = match out {
         Some(out) => out,
         None => target_dir
@@ -134,84 +123,58 @@ fn packaging(
     // 先全填好，哪一份不成都不写。
     let mut ready = Vec::new();
     for (template, to, part) in FILES {
-        let from = match (part, &applet) {
-            (APPLET, None) => continue,
-            (APPLET, Some(applet)) => applet,
-            _ => &release,
-        };
         let text = read(&root.join("packaging").join(template))?;
-        let filled =
-            fill(&text, &from.values(part)?).map_err(|error| format!("{template}：{error}"))?;
+        let filled = fill(&text, &release.values(part, "aur")?)
+            .map_err(|error| format!("{template}：{error}"))?;
         ready.push((out.join(to), filled));
     }
-    for (from, to) in COPIED {
-        ready.push((out.join(to), read(&root.join("packaging").join(from))?));
-    }
-    let written = ready
-        .iter()
-        .map(|(path, text)| write(path, text))
-        .collect::<Result<_, _>>()?;
-    Ok((written, applet.is_some()))
+    ready.iter().map(|(path, text)| write(path, text)).collect()
 }
 
-/// 命令行：核心的发布、托盘的发布（可以不写）、放哪。
+/// 命令行：哪一次发布、`SHA256SUMS` 在哪、放哪。
 struct Options {
     tag: String,
     sums: PathBuf,
-    applet: Option<(String, PathBuf)>,
     out: Option<PathBuf>,
 }
 
 fn options(args: &[String]) -> Result<Options, String> {
-    let usage = "用法：cargo xtask packaging <标签> --sums <SHA256SUMS> [--applet <托盘的标签> --applet-sums <托盘的 SHA256SUMS>] [--out <目录>]";
+    let usage = "用法：cargo xtask packaging <标签> --sums <SHA256SUMS> [--out <目录>]";
     let mut tag = None;
     let mut sums = None;
-    let mut applet_tag = None;
-    let mut applet_sums = None;
     let mut out = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--sums" => sums = Some(PathBuf::from(rest.next().ok_or(usage)?)),
-            "--applet" => applet_tag = Some(rest.next().ok_or(usage)?.clone()),
-            "--applet-sums" => applet_sums = Some(PathBuf::from(rest.next().ok_or(usage)?)),
             "--out" => out = Some(PathBuf::from(rest.next().ok_or(usage)?)),
             other if tag.is_none() && !other.starts_with("--") => tag = Some(other.to_string()),
             other => return Err(format!("不认识的参数 {other}；{usage}")),
         }
     }
-    let applet = match (applet_tag, applet_sums) {
-        (Some(tag), Some(sums)) => Some((tag, sums)),
-        (None, None) => None,
-        _ => return Err(format!("--applet、--applet-sums 要一起写；{usage}")),
-    };
     Ok(Options {
         tag: tag.ok_or(usage)?,
         sums: sums.ok_or(usage)?,
-        applet,
         out,
     })
 }
 
-/// 一次发布：谁发的（`part`：核心的、托盘的）、版本、`SHA256SUMS` 里每个文件的哈希、`SHA256SUMS` 自己的哈希。
+/// 一次发布：版本、`SHA256SUMS` 里每个文件的哈希、`SHA256SUMS` 自己的哈希。
 pub(crate) struct Release {
-    part: &'static str,
     version: String,
     sums: BTreeMap<String, String>,
     own: String,
 }
 
 impl Release {
-    /// `part` 发的、标签是 `tag`（`v<版本>`）的那一次，`SHA256SUMS` 在 `sums`。
-    fn of(part: &'static str, tag: &str, sums: &Path) -> Result<Release, String> {
+    /// 标签是 `tag`（`v<版本>`）的那一次，`SHA256SUMS` 在 `sums`。
+    fn of(tag: &str, sums: &Path) -> Result<Release, String> {
         let version = tag
             .strip_prefix('v')
             .filter(|rest| !rest.is_empty())
             .ok_or_else(|| format!("标签要是 v<版本>，写的是 {tag}"))?;
         let bytes = fs::read(sums).map_err(|error| format!("{}：{error}", sums.display()))?;
-        let mut release = Release::read(version, &bytes)?;
-        release.part = part;
-        Ok(release)
+        Release::read(version, &bytes)
     }
 
     /// 读 `SHA256SUMS` 的字节（`<哈希>  <文件名>` 一行一个，`sha256sum` 的写法；二进制模式的 `*` 去掉）。
@@ -229,42 +192,64 @@ impl Release {
             sums.insert(name.to_string(), hash.to_ascii_lowercase());
         }
         Ok(Release {
-            part: "miyu-core",
             version: version.to_string(),
             sums,
             own: hex(&Sha256::digest(bytes)),
         })
     }
 
-    /// 分包 `part` 自己的版本：发这一次的那一个（核心、托盘）照标签的版本；终端、网页照压缩包名，三种系统要写的一样。
+    /// 零件 `part` 自己的版本：核心、托盘照发布的版本；终端、网页照压缩包名，这一次发了的几种系统要写的一样。
     fn part_version(&self, part: &str) -> Result<String, String> {
-        if part == self.part {
+        if part == "miyu-core" || part == "miyu-applet" {
             return Ok(self.version.clone());
         }
         let mut found: Vec<String> = Vec::new();
         for (target, _) in TARGETS {
-            let suffix = format!("-{target}.{}", extension(part, target));
-            let version = self
-                .sums
-                .keys()
-                .find_map(|name| {
-                    let rest = name
-                        .strip_prefix(&format!("{part}-"))?
-                        .strip_suffix(&suffix)?;
-                    (!rest.is_empty()).then(|| rest.to_string())
-                })
-                .ok_or_else(|| format!("SHA256SUMS 里没有 {part}-<版本>{suffix}"))?;
-            found.push(version);
+            let suffix = format!("-{target}.tar.gz");
+            let version = self.sums.keys().find_map(|name| {
+                let rest = name
+                    .strip_prefix(&format!("{part}-"))?
+                    .strip_suffix(&suffix)?;
+                (!rest.is_empty()).then(|| rest.to_string())
+            });
+            found.extend(version);
         }
         found.dedup();
         match found.as_slice() {
             [one] => Ok(one.clone()),
-            _ => Err(format!("{part} 三种系统写的版本不一样：{found:?}")),
+            [] => Err(format!("SHA256SUMS 里没有 {part}-<版本>-<系统>.tar.gz")),
+            _ => Err(format!("{part} 几种系统写的版本不一样：{found:?}")),
         }
     }
 
-    /// 照分包 `part` 填的那几个值。
-    fn values(&self, part: &str) -> Result<Vec<(String, String)>, String> {
+    /// 照零件 `part` 填的那几个值，`channel` 是 `install.toml` 写的装法（`aur`、`pacman`）。`SHA256SUMS` 里有的系统才有
+    /// `SHA256_<系统>`：模板用到、这一次又没发的，填完剩下占位报错（施工 RL-9：托盘只有 Linux 的、`linux-packages` 只读 Linux 的）。
+    pub(crate) fn values(
+        &self,
+        part: &str,
+        channel: &str,
+    ) -> Result<Vec<(String, String)>, String> {
+        let mut values = vec![
+            ("CHANNEL".to_string(), channel.to_string()),
+            ("RELEASE_PKGVER".to_string(), pkgver(&self.version)),
+        ];
+        if part == DESKTOP {
+            values.extend(self.own_values("miyu-core")?);
+            for (prefix, part) in DESKTOP_PARTS {
+                values.extend(
+                    self.own_values(part)?
+                        .into_iter()
+                        .map(|(key, value)| (format!("{prefix}_{key}"), value)),
+                );
+            }
+        } else {
+            values.extend(self.own_values(part)?);
+        }
+        Ok(values)
+    }
+
+    /// 一份零件自己的版本、哈希。
+    fn own_values(&self, part: &str) -> Result<Vec<(String, String)>, String> {
         let version = self.part_version(part)?;
         let mut values = vec![
             ("VERSION".to_string(), self.version.clone()),
@@ -273,12 +258,10 @@ impl Release {
             ("SHA256_SUMS".to_string(), self.own.clone()),
         ];
         for (target, key) in TARGETS {
-            let name = format!("{part}-{version}-{target}.{}", extension(part, target));
-            let hash = self
-                .sums
-                .get(&name)
-                .ok_or_else(|| format!("SHA256SUMS 里没有 {name}"))?;
-            values.push((format!("SHA256_{key}"), hash.clone()));
+            let name = format!("{part}-{version}-{target}.tar.gz");
+            if let Some(hash) = self.sums.get(&name) {
+                values.push((format!("SHA256_{key}"), hash.clone()));
+            }
         }
         Ok(values)
     }
@@ -288,15 +271,6 @@ impl Release {
 /// 别的 `-` 去掉。`vercmp` 把 `rc` 排在同号的正式版前面，`rc2` 在 `rc10` 前面（数字照数比）。
 pub(crate) fn pkgver(version: &str) -> String {
     version.replace("-rc.", "rc").replace('-', "")
-}
-
-/// 分包 `part` 在系统 `target` 上的产物后缀：托盘的 macOS 版是 `Miyu.app` 打的 zip，别的都是 tar.gz。
-fn extension(part: &str, target: &str) -> &'static str {
-    if part == APPLET && target.starts_with("macos") {
-        "zip"
-    } else {
-        "tar.gz"
-    }
 }
 
 /// 把模板里的 `@<名字>@` 换成值；换完还有 `@` 加大写字母的占位的报出来。

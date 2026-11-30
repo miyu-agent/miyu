@@ -1695,6 +1695,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sHO1"><span class="n">HO-1</span>新版接管旧核心<span class="st">…</span></a></li>
         <li><a class="step review" href="#sUP6"><span class="n">UP-6</span>升级认系统包、只看不升<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPV5"><span class="n">PV-5</span>截过的第一句话加省略号<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sRL9"><span class="n">RL-9</span>Linux 的 deb、rpm、pacman 包<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67749,6 +67750,73 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/PV-5-标题省略号.md</code>；蓝图 <code>store/index.md</code>、<code>protocol.md</code>；参考 <code>docs/{zh,en}/reference/sessions.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sRL9" aria-labelledby="h-sRL9">
+  <div class="sheet-head"><h2 id="h-sRL9"><span class="no">RL-9</span>Linux 的 deb、rpm、pacman 包和装包测试</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">Release 里多出 Linux 的系统包：六个包、两种架构，deb、rpm、pacman 各 11 个。先装终端版还是桌面版，最后都只有一份核心，CI 在五种发行版的容器里装给你看。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">packaging/linux/nfpm/*.yaml · packaging/aur/*/PKGBUILD.in</span><span class="dir-note">RL-9</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>deb、rpm 用 nfpm 的模板；pacman 和 AUR 共用一份 PKGBUILD，只有 <code>channel</code> 不同</li>
+              <li>零件依赖带版本的核心；桌面版提供、互斥、替换三个零件</li>
+              <li>终端版 <code>miyu-agent</code> 改成虚包；删掉过渡包 <code>miyu</code>、<code>miyu-agent-git</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">xtask/src/linux_packages.rs · packaging.rs · release.rs</span><span class="dir-note">RL-9</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>cargo xtask linux-packages</code>：解零件、填模板、调 nfpm、填 PKGBUILD；<code>--next</code> 打下一版测升级</li>
+              <li>AUR 只填四份（D-5），撤掉 <code>--applet</code></li>
+              <li>发版的子命令挪出 <code>main.rs</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">linux-packages.yml · makepkg.sh · test-packages.sh</span><span class="dir-note">RL-9</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>linux-packages</code>：nfpm 钉 2.49.0，makepkg 在 Arch 容器里，拆开看关系</li>
+              <li><code>linux-packages.yml</code> 的 test：Ubuntu、Debian、Fedora、openSUSE、Arch，arm64 的 deb</li>
+              <li><code>SHA256SUMS</code> 要 49 个</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">终端和桌面同一版</span><span class="rl">deb 带版本的 Provides 只能写 <code>=</code></span></div>
+          <div class="tile new"><span class="nm">包的版本写 <code>~</code>，文件名照标签</span><span class="rl">打包施工单 v2 第一节第 2 条</span></div>
+          <div class="tile"><span class="nm">pacman 换核心要答「是」</span><span class="rl"><code>--noconfirm</code> 默认答「不」，测试用 <code>--ask=4</code></span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">RL-9</dd></div>
+        <div><dt>名称</dt><dd>Linux 的 deb、rpm、pacman 包和装包测试</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">RL-9</dd></div>
+        <div><dt>验收</dt><dd>xtask 单测、.91 上 nfpm 和 podman 实打、手动试打六台装包</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>六份 nfpm 模板两种格式填得全，pacman 的 PKGBUILD 照零件哈希填，AUR 只填四份</span></li>
+        <li><span class="ok">✓</span><span>.91 上照 RL-8 的零件打出 deb、rpm，Arch 容器里打 pacman 包、装一遍</span></li>
+        <li><span class="ok">✓</span><span>施工分支试打：<code>linux-packages</code> 和六台装包测试 success</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/RL-9-Linux系统包.md</code>；<code>packaging/README.md</code>。</li>
       </ul>
     </div>
   </div>
