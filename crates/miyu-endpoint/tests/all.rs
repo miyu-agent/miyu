@@ -214,6 +214,7 @@ mod package_theme_web;
 mod package_tool;
 mod package_tool_open;
 mod package_vocabulary;
+mod package_web;
 mod packages;
 mod packages_approve;
 mod packages_approve_source;

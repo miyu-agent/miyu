@@ -85,10 +85,7 @@ pub(crate) fn mascot_problem(found: &Found, mascot: &Mascot) -> Option<&'static 
 /// 外观包（施工 F-16、TH-1，`packages.md`「外观包」）的毛病和出在哪个路径上：终端主题文件同吉祥物的模型文件，代码换成
 /// `theme_…`；网页主题目录不在（照真实路径找，顺着链接出了包目录的、不是目录的都算不在）报 `theme_missing`。网页目录里面
 /// 怎么写由网页查。好的没有。
-pub(crate) fn theme_problem<'a>(
-    found: &Found,
-    theme: &'a Theme,
-) -> Option<(&'static str, &'a str)> {
+fn theme_problem<'a>(found: &Found, theme: &'a Theme) -> Option<(&'static str, &'a str)> {
     if let Some(file) = &theme.tui
         && let Some(problem) = data_problem(found, file)
     {
@@ -100,11 +97,33 @@ pub(crate) fn theme_problem<'a>(
         return Some((code, file));
     }
     let dir = theme.web.as_deref()?;
+    dir_missing(found, dir).then_some(("theme_missing", dir))
+}
+
+/// `miyu check` 报的外观包（[`theme_problem`]）和包带的网页部分（施工 WB-2，`packages.md`「网页部分」）的毛病，照这个先后：
+/// `[web] dir` 不在（同网页主题目录，顺着链接出了包目录的、不是目录的都算不在）报 `web_missing`，带上那个目录。网页部分里面
+/// 怎么写由网页查。都好的是空的。
+pub(crate) fn dir_problems<'a>(
+    found: &Found,
+    manifest: &'a Manifest,
+) -> impl Iterator<Item = (&'static str, &'a str)> {
+    let theme = manifest
+        .theme
+        .as_ref()
+        .and_then(|theme| theme_problem(found, theme));
+    let web = manifest
+        .web
+        .as_deref()
+        .filter(|dir| dir_missing(found, dir))
+        .map(|dir| ("web_missing", dir));
+    theme.into_iter().chain(web)
+}
+
+/// 包 `found` 里的目录 `dir` 不在：照真实路径找，出了包目录的、不是目录的都算不在。
+fn dir_missing(found: &Found, dir: &str) -> bool {
     let root = std::fs::canonicalize(found.files_dir()).ok();
-    let inside = std::fs::canonicalize(found.files_dir().join(dir)).is_ok_and(|real| {
-        root.as_ref().is_some_and(|root| real.starts_with(root)) && real.is_dir()
-    });
-    (!inside).then_some(("theme_missing", dir))
+    !std::fs::canonicalize(found.files_dir().join(dir))
+        .is_ok_and(|real| root.as_ref().is_some_and(|root| real.starts_with(root)) && real.is_dir())
 }
 
 /// 包里一份数据文件的毛病。

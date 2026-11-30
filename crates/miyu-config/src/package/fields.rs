@@ -100,6 +100,9 @@ pub(super) const THEME_TUI: &[&str] = &["file"];
 /// `[theme.web]`：网页主题。
 pub(super) const THEME_WEB: &[&str] = &["dir"];
 
+/// `[web]`：包带的网页部分（施工 WB-2）。
+pub(super) const WEB: &[&str] = &["dir"];
+
 /// 一个 MCP 服务除了名字的几格：清单的 `[[mcp]]`、系统配置里的服务都是这几格。
 pub(super) const MCP_SERVER: [&str; 8] = [
     "command",
@@ -179,7 +182,7 @@ pub(super) const EXPORT: &[&str] = &["methods", "provides", "plugs"];
 pub(super) const CONTENT: &[&str] = &["dir"];
 
 /// 清单认得的表，照这个先后；哪种包能写哪几张见 `kinds::tables`。
-pub(super) const TABLES: [Table; 29] = [
+pub(super) const TABLES: [Table; 30] = [
     table("package", &[PACKAGE]),
     Table {
         name: "builtin",
@@ -220,6 +223,7 @@ pub(super) const TABLES: [Table; 29] = [
     table("tray", &[TRAY]),
     table("mascot", &[MASCOT]),
     table("theme", &[THEME, THEME_TUI, THEME_WEB]),
+    table("web", &[WEB]),
     table("mcp", &[&MCP]),
     table("slash", &[SLASH]),
     table("side", &[SIDE]),

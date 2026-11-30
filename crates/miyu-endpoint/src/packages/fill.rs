@@ -147,6 +147,10 @@ fn links(item: &mut Value, id: &str, manifest: &Manifest, language: &str) {
         }
         item["theme"] = carried;
     }
+    // 包带的网页部分（施工 WB-2）：`{"dir"}`，包目录里的相对目录，文件用 `package.file` 照包目录读；没带的不写。
+    if let Some(dir) = &manifest.web {
+        item["web"] = json!({"dir": dir});
+    }
     if let Some(mascot) = &manifest.mascot {
         item["mascot"] = json!({"model": mascot.model});
     }

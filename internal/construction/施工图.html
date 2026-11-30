@@ -1689,6 +1689,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sCRT1"><span class="n">CRT-1</span>Windows 不要 VC++ 运行库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO6"><span class="n">MO-6</span>macOS 链式修正<span class="st">…</span></a></li>
         <li><a class="step review" href="#sAUD7"><span class="n">AUD-7</span>判高危换变量有上限、项目指令有界地读<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sWB2"><span class="n">WB-2</span>任何软件包都能带网页部分<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67420,6 +67421,68 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/AUD-7-判高危和项目指令有界.md</code>；蓝图 <code>project-docs.md</code>、<code>tools/shell.md</code>「高危命令」、<code>session/guard.md</code>；用户手册 <code>guide/permissions.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sWB2" aria-labelledby="h-sWB2">
+  <div class="sheet-head"><h2 id="h-sWB2"><span class="no">WB-2</span>任何软件包都能带网页部分</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">清单 <code>[web] dir</code>：外观包以外的包都能给网页带一个网页包，网页照 <code>package.list</code> 的 <code>web</code> 把它挂到任意位置。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-config · package/web.rs · kinds.rs · fields.rs · code.rs</span><span class="dir-note">WB-2</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>[web]</code> 只有 <code>dir</code>，写错 <code>bad_web_dir</code></li>
+              <li>外观包以外都能写，外观包写了 <code>wrong_kind</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · packages/fill.rs · preview.rs · backstage/file.rs</span><span class="dir-note">WB-2</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>列表一项多 <code>web: {"dir"}</code>，看一眼多 <code>web: true</code></li>
+              <li><code>package.file</code> 照包目录给网页目录下的普通文件，出目录的不给</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · packages/status.rs · check.rs</span><span class="dir-note">WB-2</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>网页目录不在报 <code>web_missing</code></li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">任何包都能带网页部分</span><span class="rl">项目主人 2026-11-30 定</span></div>
+          <div class="tile new"><span class="nm">ui 包也能写、外观包用 [theme.web]</span><span class="rl">技术题：照吉祥物的先例</span></div>
+          <div class="tile new"><span class="nm">网页目录先认、和后台页撞名的被盖住</span><span class="rl">技术题：参数不变</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">WB-2</dd></div>
+        <div><dt>名称</dt><dd>任何软件包都能带网页部分</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">WB-2</dd></div>
+        <div><dt>验收</dt><dd>门禁</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>package/web/tests.rs</code>：六种都读得到、外观包 <code>wrong_kind</code>、每种写错的代码和行号</span></li>
+        <li><span class="ok">✓</span><span><code>tests/package_web.rs</code>：列表形状、读文件、吉祥物和后台页的包、看一眼、<code>web_missing</code>、链接不跟；改前六个都红</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/WB-2-包带网页部分.md</code>；蓝图 <code>packages.md</code>「网页部分」、<code>protocol.md</code>「<code>package.list</code>」「<code>package.file</code>」、<code>package-pages.md</code>「<code>package.file</code>」。</li>
       </ul>
     </div>
   </div>

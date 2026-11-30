@@ -42,6 +42,7 @@ mod system;
 mod target;
 mod theme;
 mod version;
+mod web;
 mod widget;
 
 pub use after::After;
@@ -129,6 +130,8 @@ pub struct Manifest {
     pub mascot: Option<Mascot>,
     /// 外观（`[theme]`，施工 F-16，TH-1 起分终端、网页两样）：只有外观包（`kind = "theme"`）能写。
     pub theme: Option<Theme>,
+    /// 带的网页部分（施工 WB-2，`[web] dir`）：包目录里的相对目录，里面是一个普通的网页包；外观包以外的种类都能写，没写的没有。
+    pub web: Option<String>,
     /// 带的 MCP 服务（施工 X-2，`[[mcp]]`）：照写的先后；没有的是空的。只有扩展包、`bundle` 能写。
     pub mcp: Vec<McpServer>,
     /// 声明的斜杠命令（施工 X-14 下，`[[slash]]`）：交给包的程序办；照写的先后，没有的是空的。只有扩展包能写。
@@ -363,6 +366,10 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
         Some(table) => Some(theme::read(&reader, table, &root["theme"])?),
         None => None,
     };
+    let web = match root.get("web").and_then(Item::as_table_like) {
+        Some(table) => Some(web::read(&reader, table, &root["web"])?),
+        None => None,
+    };
     let mcp = match root.get("mcp") {
         Some(node) => mcp::read(&reader, node)?,
         None => Vec::new(),
@@ -429,6 +436,7 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
         tray,
         mascot,
         theme,
+        web,
         mcp,
         slash,
         side,

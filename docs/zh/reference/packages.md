@@ -57,6 +57,7 @@
 | `page` | 有后台页的软件包才有，头根据它列出「软件后台」 |
 | `page_server` | 后台页是软件包的程序自己启动的网页服务（清单 `[page] server = true`）：头向它的 `status` 询问 `web` 端口，带一张 `login.ticket` 跳转过去，不把它放进框里 |
 | `tray` | 有后台页、并且清单写了 `[tray]` 的软件包才有：`{"name"}`，是托盘菜单里那一行的文字，使用连接的语言；点击它会打开这个软件包的后台页。托盘只列出开启着的软件包 |
+| `web` | 清单写了 `[web]` 的软件包才有：`{"dir"}`，是软件包带的网页部分所在的目录（一个普通的网页包），路径相对于软件包目录，文件用 `package.file` 读取；外观包没有这一格 |
 | `theme` | 外观包带了什么：`{"tui"?: {"file"}, "web"?: {"dir"}}`，`tui` 是终端主题文件，`web` 是网页主题目录（一个普通的网页包），至少有其中一样；路径都相对于软件包目录，文件用 `package.file` 读取 |
 | `mcp` | 软件包带的 MCP 服务：`name`、`command`（网址形式的服务是 `url`）、`venues`、`state`、`failures`……；`on`、`skipped` 和 `mcp.list` 的一项相同。不替主人工作的扩展（在场所里替外人工作的平台桥）拿到的每个服务只有 `name`、`state`（停下的服务带 `reason`）；软件包这一项本身也没有 `state`（状态目录）、`pages_dir`、`command`、`commands`、`process`、`worker`、`check`、`problem`、`line` |
 | `widgets` | 声明的界面块：`id`、`place`、`title`、`scope`、`command` |
@@ -91,7 +92,7 @@
 | `package.remove` | `package`；`purge`（可以不写，默认 `false`）：为 `true` 时连配置目录 `etc/<编号>/`、系统配置里它的设置项一起删除；不写时保留它们，重新安装同编号的软件包时仍然使用（和 pacman 相同）。已经卸载、但还留着这几样的编号也接受 `purge: true`：此时只删除留下的内容；不带 `purge` 时仍然返回 `unknown_package` | `{"package", "removed": true, "layer"}`（对没有安装的编号使用 `purge` 时不带 `layer`） |
 | `package.remove` | `package`：如果是组名，就是把组里已安装的软件包一起卸载；组外已安装的软件包依赖组里的软件包时，整个请求被拒绝（`package_depended`，`data.by` 是这些软件包）；`purge` 同上，会同样传给组里的每个软件包 | `{"group", "removed": [<编号>…]}` |
 
-这两个方法都可以带 `preview: true`：只预览，什么都不修改，拒绝的情形和真正执行时相同。`install` 的预览返回 `package`、`version`、要替换时的 `replaces: {"version"}`、装回出厂的或系统加装的软件包时的 `restores: true`，以及带了什么（`program`、`mcp`、`drivers`（提供的模型驱动名）、`hosted`（驱动会让供应商自己运行的工具：`{"<驱动名>": ["<工具名>", …]}`，来自清单 `[[driver]]` 的 `hosted`，没有写的驱动不列出，一个驱动都没有写时不带这一格）、`command`（第一个子命令名）、`commands`（全部子命令名）、`page`、`mascot`、`theme`、`connection`、`settings`、`skills`、`scripts`、`slash`、`personas`、`presets`、`knowledge`（知识库的编号）、`capabilities`、`files`、`size`）；`remove` 的预览返回 `package`、`layer`、`version`、`files`、`size`、`settings`（要一并删除的配置键：只有带 `purge` 时才列出，不带 `purge` 时是 `[]`）、`state`（会一并删除的状态目录：`{"path", "size"}`，`path` 是 `var/lib/<编号>/` 的位置，`size` 是其中的文件一共有多少字节，不跟进符号链接；没有状态目录时不写这一格）、`config`（配置目录和设置项：`{"path"?, "kept", "settings"?}`，`path` 是 `etc/<编号>/` 的位置，目录不存在或者为空时不写；`settings` 是系统配置里写了几项它的设置，为 0 时不写；`kept` 为 `true` 表示两样都保留，为 `false` 表示都删除（写了 `purge: true`）；`path`、`settings` 都没有时不写这一格）。卸载了的软件包留在配置里的设置项不生效，`check` 不把它们报成无法识别的键，而是每个软件包报一条 `settings_left`。
+这两个方法都可以带 `preview: true`：只预览，什么都不修改，拒绝的情形和真正执行时相同。`install` 的预览返回 `package`、`version`、要替换时的 `replaces: {"version"}`、装回出厂的或系统加装的软件包时的 `restores: true`，以及带了什么（`program`、`mcp`、`drivers`（提供的模型驱动名）、`hosted`（驱动会让供应商自己运行的工具：`{"<驱动名>": ["<工具名>", …]}`，来自清单 `[[driver]]` 的 `hosted`，没有写的驱动不列出，一个驱动都没有写时不带这一格）、`command`（第一个子命令名）、`commands`（全部子命令名）、`page`、`mascot`、`theme`、`web`、`connection`、`settings`、`skills`、`scripts`、`slash`、`personas`、`presets`、`knowledge`（知识库的编号）、`capabilities`、`files`、`size`）；`remove` 的预览返回 `package`、`layer`、`version`、`files`、`size`、`settings`（要一并删除的配置键：只有带 `purge` 时才列出，不带 `purge` 时是 `[]`）、`state`（会一并删除的状态目录：`{"path", "size"}`，`path` 是 `var/lib/<编号>/` 的位置，`size` 是其中的文件一共有多少字节，不跟进符号链接；没有状态目录时不写这一格）、`config`（配置目录和设置项：`{"path"?, "kept", "settings"?}`，`path` 是 `etc/<编号>/` 的位置，目录不存在或者为空时不写；`settings` 是系统配置里写了几项它的设置，为 0 时不写；`kept` 为 `true` 表示两样都保留，为 `false` 表示都删除（写了 `purge: true`）；`path`、`settings` 都没有时不写这一格）。卸载了的软件包留在配置里的设置项不生效，`check` 不把它们报成无法识别的键，而是每个软件包报一条 `settings_left`。
 
 从软件源安装的预览另外有 `source`（从哪里来：`official` 是官方源里官方收录的，`community` 是官方源里社区收录的、或者配置里自己加的源里的）、`feed`（源的名字，官方的是 `official`）、`official`、`origin`、`download`（要下载的字节数，包括依赖）、`with`（一起安装的依赖 `[{"package", "version", "source", "feed", "capabilities"?}]`）、`recommends`（要安装的软件包推荐的、还没有安装的软件包，已经去重：`[{"package", "version", "source", "feed", "capabilities"?, "download", "installed_size"?}]`，没有时是空的）、`installed`（要安装的全部软件包安装好以后一共占多少字节，不计算推荐的软件包；有一个软件包的大小索引里没有写时，不写这一格）；`capabilities` 和从软件包文件夹安装时的那一格相同（`{"id", "name", "summary"}`）；`hosted` 来自索引，写法和从软件包文件夹安装时的那一格相同，索引里没有写时没有这一格。
 
@@ -175,7 +176,7 @@
 
 ## `package.file`、`package.call`、`package.page`
 
-**`package.file`**：参数是 `package`、`path`、`offset`。回应 `{"data", "size", "eof"}`，一次最多返回 512 KiB。网页界面的后台页、吉祥物的模型文件、外观包的主题都用它读取。对后台页，`path` 是后台页目录里的相对路径；对吉祥物包，只能是 `model` 那一份；对外观包，相对于软件包目录来写，只能是终端主题的 `file` 那一份，或者网页主题目录下的任何一份普通文件（例如 `web/index.js`）。核心按真实路径查找：链接指向软件包目录以外、网页目录以外的，目录本身，以及其他路径，都返回 `not_found`。
+**`package.file`**：参数是 `package`、`path`、`offset`。回应 `{"data", "size", "eof"}`，一次最多返回 512 KiB。网页界面的后台页、吉祥物的模型文件、外观包的主题都用它读取。对后台页，`path` 是后台页目录里的相对路径；对吉祥物包，只能是 `model` 那一份；对外观包，相对于软件包目录来写，只能是终端主题的 `file` 那一份，或者网页主题目录下的任何一份普通文件（例如 `web/index.js`）。软件包带了网页部分（`web` 一格）时，相对于软件包目录来写的、在网页目录下的路径先按网页部分查找，给出那一份普通文件，规则和网页主题相同。核心按真实路径查找：链接指向软件包目录以外、网页目录以外的，目录本身，以及其他路径，都返回 `not_found`。
 
 **`package.call`**：参数是 `package`、`method`、`params`（可以不写）。核心把它转给那个软件包的程序（`method.call`），程序返回什么，核心就返回什么。这个方法在后台回应。界面块上的按钮、整页表单的保存都通过它进行。
 

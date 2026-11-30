@@ -1,6 +1,6 @@
 //! `package.file`（施工 F-6 中，`package-pages.md`「`package.file`」）：读一个包的后台页目录里的一份文件，一次最多 512 KiB。
 //! 吉祥物包（施工 F-7）只给 `[mascot] model` 指的那一份；外观包（施工 F-16、TH-1）给终端主题文件那一份，和网页主题目录下的
-//! 任何一份普通文件，路径照包目录写。
+//! 任何一份普通文件，路径照包目录写。包带的网页部分（施工 WB-2，`[web] dir`）同网页主题，哪种包都先认它。
 //! 媒体类型不给：网页软件照扩展名查它自己的那张表（同它给自己页面的那一套），核心不另放一份。
 
 use std::path::{Path, PathBuf};
@@ -50,7 +50,8 @@ pub(crate) async fn read(core: &Core, params: FileParams) -> Result<Value, Refus
 struct Located {
     dir: PathBuf,
     segments: Vec<String>,
-    /// 外观包的网页主题目录（施工 TH-1）：路径照包目录写，`dir` 是包目录，读到的还得在网页目录里，链接指到包里别处的不给。
+    /// 外观包的网页主题目录（施工 TH-1）、包带的网页部分（施工 WB-2）：路径照包目录写，`dir` 是包目录，读到的还得在网页目录
+    /// 里，链接指到包里别处的不给。
     within: Option<PathBuf>,
 }
 
@@ -63,10 +64,20 @@ impl Located {
             within: None,
         }
     }
+
+    /// 包目录 `dir` 下照包目录写的 `segments`，读到的还得在 `dir` 里的网页目录 `web` 里（施工 TH-1、WB-2）。
+    fn web(dir: PathBuf, segments: Vec<String>, web: &str) -> Located {
+        Located {
+            within: Some(dir.join(web)),
+            dir,
+            segments,
+        }
+    }
 }
 
-/// 包 `id` 里 `path` 那一份在哪：后台页照路径在页目录下找；吉祥物包只给 `[mascot] model` 那一份（施工 F-7）；外观包给终端
-/// 主题文件那一份、网页主题目录下的（施工 TH-1），别的路径 `file_not_found`。没有这个包、没装的 `unknown_package`；都没有的
+/// 包 `id` 里 `path` 那一份在哪：照包目录写、在包带的网页部分（`[web] dir`，施工 WB-2）下的先认，什么种类都一样；再是后台页
+/// 照路径在页目录下找（和网页目录同名开头的路径被网页部分盖住）；吉祥物包只给 `[mascot] model` 那一份（施工 F-7）；外观包给
+/// 终端主题文件那一份、网页主题目录下的（施工 TH-1），别的路径 `file_not_found`。没有这个包、没装的 `unknown_package`；都没有的
 /// `no_page`；路径写错的 `bad_params`。
 fn located(core: &Core, id: &str, path: &str) -> Result<Located, Refusal> {
     let segments = segments(path).ok_or(Refusal::BAD_PARAMS)?;
@@ -76,6 +87,13 @@ fn located(core: &Core, id: &str, path: &str) -> Result<Located, Refusal> {
         .find(|found| found.id == id)
         .ok_or(Refusal::UNKNOWN_PACKAGE)?;
     let manifest = found.read.as_ref().map_err(|_| Refusal::UNKNOWN_PACKAGE)?;
+    if let Some(web) = manifest
+        .web
+        .as_deref()
+        .filter(|web| under_web(&segments, web))
+    {
+        return Ok(Located::web(found.files_dir(), segments, web));
+    }
     if let Some(mascot) = &manifest.mascot {
         return match path == mascot.model {
             true => Ok(Located::under(found.files_dir(), segments)),
@@ -91,11 +109,7 @@ fn located(core: &Core, id: &str, path: &str) -> Result<Located, Refusal> {
             .as_deref()
             .filter(|web| under_web(&segments, web))
             .ok_or(Refusal::FILE_NOT_FOUND)?;
-        return Ok(Located {
-            dir: found.files_dir(),
-            segments,
-            within: Some(found.files_dir().join(web)),
-        });
+        return Ok(Located::web(found.files_dir(), segments, web));
     }
     match manifest.page.as_ref().and_then(Page::dir) {
         Some(dir) if crate::packages::status::page(found, manifest) => {
@@ -139,7 +153,7 @@ pub(crate) fn segments(path: &str) -> Option<Vec<String>> {
         .collect()
 }
 
-/// 照包目录写的 `segments` 在网页主题目录 `web` 下面：目录本身不算，要它下面的一份。
+/// 照包目录写的 `segments` 在网页目录 `web`（网页主题、网页部分）下面：目录本身不算，要它下面的一份。
 fn under_web(segments: &[String], web: &str) -> bool {
     let prefix: Vec<&str> = web.split('/').collect();
     segments.len() > prefix.len()

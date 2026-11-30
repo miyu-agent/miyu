@@ -6,7 +6,7 @@ This page explains how to write a package manifest, one table and one field at a
 
 **Text for people** (`name`, `summary`, `about`, a setting's `name` and `description`…) is written in the "language to sentence" form: `{ en = "Hello", zh = "打招呼" }`. Only `zh`, `en` and `ja` are accepted; the UI picks the person's language, and when that language is missing it falls back to `en`, then `zh`, then `ja`.
 
-**The kind of package** is not written anywhere; Miyu works it out from the tables the manifest contains: a package with `[process]` is an extension; a package with no program but with `[[mcp]]` is an MCP server package; a package with `[mascot]` is a mascot package, and one with `[theme]` is a theme package (both are covered at the end of this page); a package with only `[package]` carries only skills, scripts, command templates, knowledge bases, personas and presets, which by convention sit in the package folder's `skills/`, `scripts/`, `commands/`, `kb/`, `personas/` and `presets/` and are not written in the manifest (see [Things that work as files](scripts-skills.md)). There are also UI, built-in and worker packages; Miyu uses those kinds itself, so this page does not cover them.
+**The kind of package** is not written anywhere; Miyu works it out from the tables the manifest contains: a package with `[process]` is an extension; a package with no program but with `[[mcp]]` is an MCP server package; a package with `[mascot]` is a mascot package, and one with `[theme]` is a theme package (both are covered at the end of this page); a `[web]` table (also at the end of this page) doesn't change the kind; a package with only `[package]` carries only skills, scripts, command templates, knowledge bases, personas and presets, which by convention sit in the package folder's `skills/`, `scripts/`, `commands/`, `kb/`, `personas/` and `presets/` and are not written in the manifest (see [Things that work as files](scripts-skills.md)). There are also UI, built-in and worker packages; Miyu uses those kinds itself, so this page does not cover them.
 
 ## A complete extension manifest
 
@@ -534,3 +534,21 @@ dir = "web"             # the web theme: a relative directory inside the package
 - A theme package writes just `[package]` and `[theme]`, and may also write `[depends]` and `[recommends]`. Writing `protocol`, `[command]`, `[mascot]` or any other table is reported as `wrong_kind`: a theme package can't carry a mascot, and no other package can carry a theme.
 - `miyu check` checks the terminal theme file by the same rules as a mascot's file, and also reports a missing web theme directory as an error.
 - A theme package has no switch, settings or program; the terminal UI picks which look to use by its setting `tui.look`, and the web UI picks by its own setting.
+
+## `[web]`
+
+This table lets your package bring a web package into the web UI. Every position in the web UI is a place where you can mount things, so you can add panels, buttons or pages anywhere, and you can also replace existing elements.
+
+```toml
+[package]
+name = { zh = "时钟", en = "Clock" }
+
+[web]
+dir = "web"             # a relative directory inside the package folder that holds a web package
+```
+
+- `[web]` has only the field `dir`, which is required and written like `[page] dir`: a relative directory inside the package folder, without `..` and not starting with `/`. A wrong one is reported as `bad_web_dir`, and any other field is reported as `unknown_key`.
+- The directory is an ordinary web package with the same layout as a theme package's web theme (`manifest.json`, `index.js` and other files; scripts are allowed and have no extra limits). The section "Web themes and color schemes" in [Writing themes and appearance](themes.md) explains how to write it: in the `apply(ctx)` of your `index.js`, you call `ctx.slots.mount(<position>, <item>)` to mount things where you want them.
+- Every kind of package except a theme package can write this table, and a package that writes only `[package]` and `[web]` can be installed too. A theme package that writes `[web]` is reported as `wrong_kind`; write a theme package's web part in `[theme.web]` instead.
+- The web UI reads the files in this directory with `package.file`, with paths written relative to the package directory (for example `web/index.js`). If your package also has a package page, don't let paths in the page folder start with the name of the web directory, because such paths read the file in the web directory instead.
+- `miyu check` checks the directory: when it doesn't exist, isn't a directory, or leads out of the package directory through a link, it reports the error `web_missing`.

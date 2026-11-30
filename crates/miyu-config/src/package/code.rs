@@ -101,6 +101,8 @@ pub enum Code {
     BadThemeFile,
     /// `[theme.web] dir` 不是包目录里的相对目录（施工 TH-1）。
     BadThemeDir,
+    /// `[web] dir` 不是包目录里的相对目录（施工 WB-2）。
+    BadWebDir,
     /// `[export] methods` 里有不是方法名的、重复的（施工 X-18）。
     BadExport,
     /// `[[mcp]]` 写错了（施工 X-2）：服务名、命令、环境变量、给哪种会话、时限，同一个包里服务名重了。
@@ -205,6 +207,7 @@ impl Code {
             Code::BadMascotModel => "bad_mascot_model",
             Code::BadThemeFile => "bad_theme_file",
             Code::BadThemeDir => "bad_theme_dir",
+            Code::BadWebDir => "bad_web_dir",
             Code::BadExport => "bad_export",
             Code::BadMcp => "bad_mcp",
             Code::BadSlash => "bad_slash",
@@ -234,7 +237,7 @@ impl Code {
     }
 
     /// 全部代码：给人看的字的门禁照它查三种语言都有。
-    pub const ALL: [Code; 71] = [
+    pub const ALL: [Code; 72] = [
         Code::Syntax,
         Code::UnknownTable,
         Code::NotATable,
@@ -283,6 +286,7 @@ impl Code {
         Code::BadMascotModel,
         Code::BadThemeFile,
         Code::BadThemeDir,
+        Code::BadWebDir,
         Code::BadExport,
         Code::BadMcp,
         Code::BadSlash,

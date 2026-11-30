@@ -150,7 +150,7 @@ program = "miyu-embed"
 | `theme` | `[package]`、`[theme]`（施工 F-16；TH-1 起分 `[theme.tui]`、`[theme.web]`，见「外观包」）、`[depends]`、`[recommends]` |
 | `bundle` | `[package]`、`[command]`（施工 PK-1）、`[settings]`（施工 PS-1）、`[[mcp]]`、`[mascot]`（施工 X-2）、`[providers.<编号>]`（施工 PV-4）、`[depends]`、`[recommends]`；只带技能、脚本的只有 `[package]`（施工 X-13 上） |
 
-施工 F-11 起，什么种类都能写 `[depends]`、`[recommends]`（照 pacman：依赖是包和包之间的事，不管种类）。
+施工 F-11 起，什么种类都能写 `[depends]`、`[recommends]`（照 pacman：依赖是包和包之间的事，不管种类）。施工 WB-2 起，外观包以外什么种类都能写 `[web]`（下面「网页部分」），表里不再逐行列；外观包写网页主题用 `[theme.web]`，写了 `[web]` 报 `wrong_kind`。
 
 施工 F-6 上加的两格（`package-pages.md`「清单多的几格」）：`[package] icon` 是 Lucide 的图标名，哪种包都能写；`[page] dir` 是软件后台页在包目录里的子目录，入口是里面的 `index.html`，只有扩展、内置包能写。
 
@@ -235,6 +235,7 @@ window = 1000000
 | `process` | `process` 包 | `{"args", "start"}` |
 | `check` | 有 `[check]` 的 | `{"args"}` |
 | `icon` | 写了的（施工 F-6 上） | 原样 |
+| `web` | 写了 `[web]` 的（施工 WB-2，下面「网页部分」） | `{"dir"}`：包目录里的相对目录，文件用 `package.file` 照包目录读；没带的没有这一格 |
 | `page` | 有后台页的（施工 F-6 上） | `true` |
 | `tray` | 有后台页、清单写了 `[tray]` 的（施工 TR-2） | `{"name"}`：托盘菜单里那一行的字，照语言挑 |
 | `status` | 读成了的（施工 F-6 上） | `running`、`starting`、`stopped`、`off`、`ready`、`program_missing` 之一，算法见 `package-pages.md`；依赖的包缺了的（卸掉的出厂的不算）是 `depends_missing`（施工 F-11） |
@@ -318,6 +319,28 @@ dir = "web"           # 网页主题：包目录里的相对目录，里面是�
 3. **读主题**：`package.file {"package", "path"}` 对外观包的 `path` 照包目录写：终端主题给 `file` 那一份（照原样比）；网页主题给网页目录下的任何一份普通文件（什么类型都给，分块、512 KiB 一块照旧），目录本身不算。照真实路径找：链接出了包目录的、出了网页目录的（指到包里别处的也算）、不是普通文件的，都 `not_found`；别的路径也 `not_found`。
 4. **`miyu check`**：终端主题文件不在 `theme_missing`、超过 256 KiB `theme_too_big`、不是 JSON 的对象 `theme_not_json`，都是错误（同吉祥物，一个函数查，`packages/status.rs` 的 `data_problem`）；网页主题目录不在（照真实路径，出了包目录的、不是目录的也算不在）同样 `theme_missing`。主题里面写得对不对由终端、网页查。
 5. **装卸照常**，没有开关、配置项、程序；只带网页主题的包照样装得上。终端照自己的配置项 `tui.look`（填外观包的编号）挑用哪一个，网页照它自己的设置挑。
+
+### 网页部分（施工 WB-2，2026-11-30 项目主人定）
+
+网页界面的设计是全部元素可改、任意位置都能加元素：每个位置都是挂载位，网页包想往哪挂就往哪挂。TH-1 以后只有外观包带得了网页代码（`[theme.web]`），扩展、`bundle` 这些只能交界面块的数据，网页的那套设计用不上（项目主人：「开。不开的话webui的设计就没意义了。」）。施工 WB-2 照 `[theme.web]` 一模一样开一张 `[web]`，外观包以外的种类都能带。
+
+```toml
+# packages/clock/package.toml
+[package]
+name = { zh = "时钟", en = "Clock" }
+
+[web]
+dir = "web"           # 包目录里的相对目录，里面是一个普通的网页包
+```
+
+1. **清单**：`[web]` 只有 `dir`、必写，写法同 `[page] dir`、`[theme.web] dir`（包目录里的相对目录，不许 `..`、开头的 `/`、`\`、`:`），写错 `bad_web_dir`，别的格 `unknown_key`，没写 `dir` 的 `missing_key`（`web.dir`）。目录里是一个普通的网页包（`manifest.json`、`index.js` 和别的文件），可以带脚本，不设限（同外观包，2026-11-02 项目主人定）；里面怎么写由网页定、网页查。
+   - 哪种能写：外观包以外都能（`ui`、`process`、`builtin`、`worker`、`mascot`、`bundle`）。`[web]` 不参与认种类，只带它的包是 `bundle`。外观包写 `[web]` 报 `wrong_kind`：它的网页部分就是网页主题，用 `[theme.web]`，一个包不带两份网页代码。
+   - `ui` 包（头本身）也能写：同它能带 `[mascot]`，网页部分是交给网页这个头的数据，核心不跑它、不管哪个头用它；网页头自己的页面照旧在 `[ui] pages_dir`，不用写 `[web]`，写了网页照别的包一样当一个网页包挂。
+   - 读法在 `miyu-config` 的 `package/web.rs`，测试 `package/web/tests.rs`。
+2. **列出来**：`package.list`、`package.info` 的一项多 `web: {"dir"}`，没带的不出这一格；`packages` 流推的 `package.changed` 里的那一项同形状。装之前的看一眼多 `web: true`。
+3. **读文件**：`package.file {"package", "path"}` 的 `path` 照包目录写，在网页目录下的给那一份普通文件（什么类型都给，分块、512 KiB 一块照旧），目录本身不算，同外观包的网页主题那一支（`backstage/file.rs`）。照真实路径找：链接出了包目录的、出了网页目录的（指到包里别处的也算）、不是普通文件的，都 `not_found`。什么种类都先认网页目录：带吉祥物的包模型文件照给，带后台页的包后台页照页目录写照给；后台页里和网页目录同名开头的路径被网页部分盖住，作者别让两样重名。
+4. **`miyu check`**：网页目录不在（照真实路径，出了包目录的、不是目录的也算不在）报错误 `web_missing`，写清哪个包、哪个目录（`packages/status.rs` 的 `dir_problems`，同网页主题目录一个函数查）。
+5. **打包、收录不用改**：`miyu pkg pack` 打整个包文件夹，软件源收录照 `read` 读清单，`[web]` 是认得的表就过；`provides` 不列网页部分（同外观包、吉祥物）。
 
 ### 给别的包带的内容（施工 X-22，设计 `34-表情包.md` 第三节「内容包」）
 
@@ -451,6 +474,7 @@ dir = "memes"             # 包目录里的相对目录，写法同 [page] dir
 | `bad_icon`、`bad_page_dir` | `[package] icon` 不是 Lucide 图标名的写法，`[page] dir` 不是包目录里的相对目录（施工 F-6 上） |
 | `bad_page_source` | `[page]` 两样都写了 `dir`、`server`，`server` 不是 `true`，不是扩展写了 `server`（施工 BP-1） |
 | `bad_theme_file`、`bad_theme_dir` | 终端主题文件（`[theme.tui] file`）不是包目录里的相对路径（施工 F-16），`[theme.web] dir` 不是包目录里的相对目录（施工 TH-1）；`tui`、`web` 没写成表的也算 |
+| `bad_web_dir` | `[web] dir` 不是包目录里的相对目录（施工 WB-2，「网页部分」）；`dir` 不是字的也算 |
 | `bad_logo` | `[package] logo` 不是包目录里一个 `.png`、`.webp` 的相对路径（施工 F-18 上，`package-pages.md`「清单多的几格」）；图本身不合规矩的在 `miyu check` 报警告 `logo_missing`、`logo_not_image`、`logo_too_big`，包照装 |
 | `bad_export` | `[export]` 写错了：`methods` 里有不是方法名的、重复的（施工 X-18）；`provides`、`plugs` 的名字写法不对、重复、两样都写了、名字底下没有方法（施工 BUS-1，设计 67 B4、B6、B10）；`methods` 里有不在这个包自己声明的任何名字底下的，没声明名字却写了 `methods` 的也算（施工 BUS-5，B5：别的包只能经总线照名字调，不在名字底下的它们调不到）。`detail` 是哪一个方法、名字，报在那一格 |
 | `bad_mcp` | `[[mcp]]` 写错了（施工 X-2）：服务名、命令、环境变量、给哪种会话、时限，同一个包里服务名重了；`detail` 是哪一格（`mcp.<服务名>.<格>`）、报在那一段 |

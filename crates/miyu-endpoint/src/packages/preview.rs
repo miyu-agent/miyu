@@ -329,6 +329,10 @@ fn carries(
     if manifest.theme.is_some() {
         answer.insert("theme".into(), json!(true));
     }
+    // 带了网页部分（施工 WB-2）。
+    if manifest.web.is_some() {
+        answer.insert("web".into(), json!(true));
+    }
     if let Some(connection) = &manifest.connection {
         // 接的平台（施工 IM-3 起能写几个）：`connection` 照旧是第一个；接几个的另带 `platforms`，是全部。
         answer.insert("connection".into(), json!(connection.platforms.first()));
