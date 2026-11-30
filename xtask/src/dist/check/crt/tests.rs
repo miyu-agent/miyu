@@ -162,12 +162,16 @@ fn the_windows_package_checks_every_program() {
         .collect();
     assert_eq!(named.len(), programs.len(), "{found:#?}");
     // 桌面版暂存目录照它自己的程序查（施工 RL-8）：托盘、网页也查导入表。
-    let desktop = super::super::desktop_programs();
+    let desktop = super::super::desktop_programs("windows-x86_64");
     for program in &desktop {
         put(format!("{program}.exe"));
     }
     let found = super::super::programs(&dir, &desktop, "windows-x86_64");
     assert_eq!(found.len(), desktop.len(), "{found:#?}");
+    assert!(
+        desktop.contains(&"miyu-tui"),
+        "Windows 的桌面版带终端（全家桶）"
+    );
     assert!(
         found
             .iter()

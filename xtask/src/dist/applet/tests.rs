@@ -257,3 +257,37 @@ fn every_desktop_stage_mistake_is_named() {
         );
     }
 }
+
+/// macOS、Windows 的桌面版带终端（全家桶，主人 2026-11-30 晚定）：程序、包文件夹、许可证都照终端版的样子放进去；Linux 的不带。
+#[test]
+fn the_desktop_stage_brings_the_terminal_outside_linux() {
+    assert!(desktop_has_tui("macos-aarch64") && desktop_has_tui("windows-x86_64"));
+    assert!(!desktop_has_tui("linux-x86_64") && !desktop_has_tui("linux-aarch64"));
+    let scratch = Scratch::new("desktop-tui");
+    let mut built = built(&scratch);
+    built.target = "windows-x86_64".to_string();
+    built.tui_package = vec![
+        (
+            scratch.put("tui/tui/package.toml", "tui manifest"),
+            PathBuf::from("package.toml"),
+        ),
+        (
+            scratch.put("tui/LICENSE", "tui license"),
+            PathBuf::from("LICENSE"),
+        ),
+        (
+            scratch.put("tui/THIRD-PARTY-LICENSES.txt", "tui notices"),
+            PathBuf::from("THIRD-PARTY-LICENSES.txt"),
+        ),
+    ];
+    let dir = desktop(&built).unwrap();
+    assert_eq!(dir, scratch.0.join("dist/stage/desktop-windows-x86_64"));
+    let text = |file: &str| fs::read_to_string(dir.join(file)).unwrap();
+    assert_eq!(text("miyu-tui"), "tui");
+    assert_eq!(text("resources/packages/tui/package.toml"), "tui manifest");
+    assert_eq!(
+        text("licenses/miyu-tui/THIRD-PARTY-LICENSES.txt"),
+        "tui notices"
+    );
+    assert_eq!(text("miyu-applet"), "applet");
+}

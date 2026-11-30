@@ -11,15 +11,17 @@
 //!   - `share/licenses/miyu-applet/LICENSE`、`THIRD-PARTY-LICENSES.txt`。
 //! - 桌面版暂存目录 `<dist>/stage/desktop-<系统>/`（[`desktop`]），不打压缩包、不发布，给打 msi、dmg 的任务（托盘仓库的
 //!   `packaging/stage.py --from`）和 Linux 的完整包用：
-//!   - 程序放一起：核心的（`CORE`）、`miyu-web`、`miyu-applet`；
+//!   - 程序放一起：核心的（`CORE`）、`miyu-web`、`miyu-applet`；macOS、Windows 的另带 `miyu-tui`（[`desktop_has_tui`]）；
 //!   - `resources/`：核心登记了的资源，加上网页的包文件夹 `packages/webui/`（不带 `bin/`，程序在 `miyu` 旁边）；
 //!   - `licenses/miyu/`（`LICENSE`、`LICENSES/`、核心的第三方清单）、`licenses/miyu-web/`、`licenses/miyu-applet/`（各自的
-//!     `LICENSE`、第三方清单）。
+//!     `LICENSE`、第三方清单）；带终端的另有 `resources/packages/tui/`（同终端版）、`licenses/miyu-tui/`。
 
 use std::path::{Path, PathBuf};
 
 use super::layout::{copy, copy_tree, executable, make_dir, remove, write};
-use super::{APPLET_PROGRAM, Built, check, head_cargo, macos_chained, released, say, status};
+use super::{
+    APPLET_PROGRAM, Built, TUI_PROGRAM, check, head_cargo, macos_chained, released, say, status,
+};
 
 /// 托盘零件包里图标的几种尺寸，照托盘仓库 `icons/<尺寸>.png`。
 pub(super) const ICONS: [&str; 3] = ["32x32", "128x128", "256x256"];
@@ -123,6 +125,12 @@ pub(super) fn stage_part(checkout: &Path, program: &Path, dir: &Path) -> Result<
     Ok(())
 }
 
+/// 这一种系统的桌面版带不带终端：macOS、Windows 的带（dmg、msi 是全家桶，主人 2026-11-30 晚定），Linux 的不带（Linux 的桌面版
+/// 系统包照零件打，终端是单独的 `miyu-tui` 包）。
+pub(super) fn desktop_has_tui(target: &str) -> bool {
+    !target.starts_with("linux")
+}
+
 /// 桌面版暂存目录的位置：`<dist>/stage/desktop-<系统>/`。
 pub(super) fn desktop_dir(work: &Path, target: &str) -> PathBuf {
     work.join("stage").join(format!("desktop-{target}"))
@@ -138,7 +146,11 @@ pub(super) fn desktop(built: &Built) -> Result<PathBuf, String> {
     say(&format!("搭 {}", dir.display()));
     remove(&dir)?;
     make_dir(&dir)?;
+    let tui = desktop_has_tui(&built.target);
     let mut programs = built.core_programs.clone();
+    if tui {
+        programs.push(built.tui_program.clone());
+    }
     programs.push(built.web.binary.clone());
     programs.push(built.applet_program.clone());
     for program in &programs {
@@ -158,6 +170,11 @@ pub(super) fn desktop(built: &Built) -> Result<PathBuf, String> {
         return Err("核心的 resources/packages/ 里已经有 webui，和网页的包文件夹撞了".to_string());
     }
     copy_tree(&built.web.stage, &web, &["bin"])?;
+    if tui {
+        for (from, inside) in &built.tui_package {
+            copy(from, &resources.join("packages").join("tui").join(inside))?;
+        }
+    }
     let licenses = dir.join("licenses");
     let core = licenses.join("miyu");
     copy(&built.root.join("LICENSE"), &core.join("LICENSE"))?;
@@ -165,15 +182,19 @@ pub(super) fn desktop(built: &Built) -> Result<PathBuf, String> {
     for file in &built.core_licenses {
         copy(&built.root.join(file), &core.join(file))?;
     }
-    for (part, from) in [
+    let mut parts = vec![
         ("miyu-web", &built.web.stage),
         (APPLET_PROGRAM, &built.heads.applet),
-    ] {
+    ];
+    if tui {
+        parts.push((TUI_PROGRAM, &built.heads.tui));
+    }
+    for (part, from) in parts {
         for name in ["LICENSE", "THIRD-PARTY-LICENSES.txt"] {
             copy(&from.join(name), &licenses.join(part).join(name))?;
         }
     }
-    macos_chained(&built.target, &dir, &check::desktop_programs())?;
+    macos_chained(&built.target, &dir, &check::desktop_programs(&built.target))?;
     Ok(dir)
 }
 

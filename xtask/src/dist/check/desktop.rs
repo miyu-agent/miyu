@@ -1,8 +1,8 @@
 //! 查桌面版暂存目录、托盘的零件包（施工 RL-8，样子见 `dist/applet.rs` 的说明）。
 //!
 //! - 暂存目录 `desktop-<系统>/`：核心的程序、`miyu-web`、`miyu-applet` 都在、能跑（Windows 上不要 VC++ 运行库，macOS 上是链式
-//!   修正），没有终端；`resources/` 照仓库登记的逐项比，网页的包文件夹齐、不带 `bin/`，没有终端的；三份许可证齐，核心那一份和
-//!   仓库的一字不差；跑 `miyu --version`、隔离的数据根里 `miyu check`，`miyu-applet --version` 报这一版。
+//!   修正）；macOS、Windows 的另有终端（`miyu-tui`、`packages/tui/`、`licenses/miyu-tui/`，主人 2026-11-30 晚定），Linux 的没有；
+//!   `resources/` 照仓库登记的逐项比，网页的包文件夹齐、不带 `bin/`；许可证齐，核心那一份和仓库的一字不差；跑 `miyu --version`、隔离的数据根里 `miyu check`，`miyu-applet --version` 报这一版。
 //! - 托盘的零件包 `miyu-applet-<版本>-linux-<架构>.tar.gz`：一层同名目录，里面正好是那几样（`applet::part_files`），程序能跑、
 //!   报这一版，桌面文件填好了。
 
@@ -15,6 +15,13 @@ use super::super::{APPLET_PROGRAM, TUI_PROGRAM, applet};
 use super::{
     desktop_programs, isolated, programs, resources_match, runnable, runs, settle, top, unpack,
 };
+
+/// macOS、Windows 的桌面版里终端的包文件夹该有的几样（同终端版）。
+const TUI_NEEDED: [&str; 3] = [
+    "packages/tui/package.toml",
+    "packages/tui/LICENSE",
+    "packages/tui/THIRD-PARTY-LICENSES.txt",
+];
 
 /// 网页的包文件夹里该有的几样。
 const WEB_NEEDED: [&str; 4] = [
@@ -74,23 +81,29 @@ pub(in crate::dist) fn contents(
     if name != expected {
         problems.push(format!("暂存目录叫 {name}，这一种该叫 {expected}"));
     }
-    problems.extend(programs(dir, &desktop_programs(), target));
+    problems.extend(programs(dir, &desktop_programs(target), target));
     let exe = if target.starts_with("windows") {
         ".exe"
     } else {
         ""
     };
-    if dir.join(format!("{TUI_PROGRAM}{exe}")).exists() {
-        problems.push(format!("桌面版不该带 {TUI_PROGRAM}{exe}：它在终端版里"));
+    let tui = applet::desktop_has_tui(target);
+    if !tui && dir.join(format!("{TUI_PROGRAM}{exe}")).exists() {
+        problems.push(format!(
+            "Linux 的桌面版不该带 {TUI_PROGRAM}{exe}：它在终端版里"
+        ));
     }
     let shipped = dir.join("resources");
-    problems.extend(resources_match(
-        root,
-        &shipped,
-        resources,
-        "packages/webui/",
-    )?);
-    for file in WEB_NEEDED {
+    let heads: &[&str] = match tui {
+        true => &["packages/webui/", "packages/tui/"],
+        false => &["packages/webui/"],
+    };
+    problems.extend(resources_match(root, &shipped, resources, heads)?);
+    let tui_needed: &[&str] = match tui {
+        true => &TUI_NEEDED,
+        false => &[],
+    };
+    for file in WEB_NEEDED.iter().chain(tui_needed) {
         if !shipped.join(file).is_file() {
             problems.push(format!("少了 resources/{file}"));
         }
@@ -112,7 +125,11 @@ pub(in crate::dist) fn contents(
             problems.push(format!("licenses/miyu/{inside} 和仓库的不一样，或者没有"));
         }
     }
-    for part in ["miyu-web", APPLET_PROGRAM] {
+    let mut parts = vec!["miyu-web", APPLET_PROGRAM];
+    if tui {
+        parts.push(TUI_PROGRAM);
+    }
+    for part in parts {
         for file in ["LICENSE", "THIRD-PARTY-LICENSES.txt"] {
             let path = dir.join("licenses").join(part).join(file);
             if !fs::metadata(&path).is_ok_and(|meta| meta.len() > 0) {

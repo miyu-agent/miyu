@@ -27,12 +27,14 @@ pub(super) fn terminal_programs() -> Vec<&'static str> {
     CORE.iter().copied().chain([TUI_PROGRAM]).collect()
 }
 
-/// 桌面版里的程序：核心的，加上网页、托盘。
-pub(super) fn desktop_programs() -> Vec<&'static str> {
-    CORE.iter()
-        .copied()
-        .chain([WEB_PROGRAM, APPLET_PROGRAM])
-        .collect()
+/// 桌面版里的程序：核心的，加上网页、托盘；macOS、Windows 的另带终端（主人 2026-11-30 晚定，`applet::desktop_has_tui`）。
+pub(super) fn desktop_programs(target: &str) -> Vec<&'static str> {
+    let mut programs: Vec<&'static str> = CORE.to_vec();
+    if super::applet::desktop_has_tui(target) {
+        programs.push(TUI_PROGRAM);
+    }
+    programs.extend([WEB_PROGRAM, APPLET_PROGRAM]);
+    programs
 }
 
 /// `cargo xtask dist-check <压缩包或者桌面版暂存目录>`。
@@ -224,7 +226,12 @@ pub(super) fn contents(
     }
 
     let shipped = dir.join("resources");
-    problems.extend(resources_match(root, &shipped, resources, "packages/tui/")?);
+    problems.extend(resources_match(
+        root,
+        &shipped,
+        resources,
+        &["packages/tui/"],
+    )?);
     let needed = [
         "packages/tui/package.toml",
         "packages/tui/LICENSE",
@@ -238,13 +245,13 @@ pub(super) fn contents(
     Ok(problems)
 }
 
-/// 包里的 `shipped`（`resources/`）照仓库登记的 `resources`（相对仓库根，`resources/…`）逐项比字节，多出来的也报；`head` 开头的
-/// 是头的包文件夹（`packages/tui/` 这样），不算多出来的。
+/// 包里的 `shipped`（`resources/`）照仓库登记的 `resources`（相对仓库根，`resources/…`）逐项比字节，多出来的也报；`heads` 里哪一个
+/// 开头的是头的包文件夹（`packages/tui/` 这样），不算多出来的。
 pub(super) fn resources_match(
     root: &Path,
     shipped: &Path,
     resources: &[PathBuf],
-    head: &str,
+    heads: &[&str],
 ) -> Result<Vec<String>, String> {
     let mut problems = Vec::new();
     // 比、报都用 `resources/` 下的相对路径、一律 `/`（[`relative`]）：`git ls-files` 写的是 `/`，包里走出来的照系统的分隔符，
@@ -267,7 +274,10 @@ pub(super) fn resources_match(
     }
     for (inside, source) in &entries {
         let inside = relative(inside);
-        if source.is_some() && !listed.contains(&inside) && !inside.starts_with(head) {
+        if source.is_some()
+            && !listed.contains(&inside)
+            && !heads.iter().any(|head| inside.starts_with(head))
+        {
             problems.push(format!("resources/{inside} 不在仓库的清单里"));
         }
     }

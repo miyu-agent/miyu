@@ -227,7 +227,7 @@ fn the_macos_package_checks_every_program() {
     assert_eq!(left.len(), 1, "{left:#?}");
     assert!(left[0].starts_with("miyu-tui "), "{left:#?}");
     // 桌面版暂存目录照它自己的程序查（施工 RL-8）：托盘漏了的报托盘。
-    let desktop = super::super::desktop_programs();
+    let desktop = super::super::desktop_programs("macos-aarch64");
     for program in &desktop {
         put(program, &chained_12());
     }

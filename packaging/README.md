@@ -31,8 +31,10 @@
 - `miyu-applet-<版本>-linux-<架构>.tar.gz`（只 Linux 出）：一层同名目录，里面照 `/usr` 摆：`bin/miyu-applet`、
   `share/applications/miyu-applet.desktop`、`share/icons/hicolor/<尺寸>/apps/miyu-applet.png`、`share/licenses/miyu-applet/`。
 
-另有桌面版暂存目录 `dist/stage/desktop-<系统>/`（不发布）：核心的程序、`miyu-web`、`miyu-applet` 放一起，`resources/` 带网页的包文件夹，
+另有桌面版暂存目录 `dist/stage/desktop-<系统>/`（不发布）：核心的程序、`miyu-web`、`miyu-applet` 放一起（macOS、Windows 的另带终端 `miyu-tui`、`packages/tui/`，dmg、msi 是全家桶，施工 RL-10），`resources/` 带网页的包文件夹，
 `licenses/` 下核心、网页、托盘三份许可证。`release.yml` 把它打成 tar 传成构建产物 `stage-desktop-<系统>`，给打 msi、dmg 的任务用。
+`.github/workflows/installers.yml`（施工 RL-10）照它用托盘仓库的 `stage.py --from` 和 Tauri 的打包工具打桌面版：
+`miyu-agent-desktop-<版本>-macos-aarch64.dmg`、`miyu-agent-desktop-<版本>-windows-x86_64-{zh-CN,en-US,ja-JP}.msi`，没签名、没公证。
 
 `dist-check` 也认这几种和暂存目录：头那一份要同一目录里有核心那一份，照系统加装层放好问核心认不认得出；暂存目录要跑得起
 `miyu check` 和 `miyu-applet --version`。

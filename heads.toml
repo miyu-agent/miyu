@@ -18,4 +18,4 @@ rev = "5f7fdd34e1e1f16255959018be6296b3d723168c"
 
 [applet]
 repo = "https://github.com/miyu-agent/miyu-applet"
-rev = "f20938375514d39495f123769836f6cda086d8e5"
+rev = "7b0cf2c65269a97acffdc74b4318ad569fb52fc0"

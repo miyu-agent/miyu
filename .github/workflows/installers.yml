@@ -1,0 +1,153 @@
+# 桌面版的安装包（施工 RL-10，打包施工单 v2 第四节）：release.yml 在 dist 之后调它，同一趟运行里拿 stage-desktop-* 的暂存目录。
+# 只打、只核对，不发东西。
+name: installers
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 发版标签（v<版本>，试打的是 v<工作区版本>-rc.N）
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # 桌面版的安装包（施工 RL-10，打包施工单 v2 第四节；托盘以前在自己的仓库里打，AP-27 撤掉）：dmg、三种语言的 msi。照 dist 任务传上来的
+  # 桌面版暂存目录（stage-desktop-<系统>），检出 heads.toml 钉的托盘，用它的 packaging/version.py 对版本、packaging/stage.py --from 摆好
+  # Tauri 打包工具要的样子（托盘仓库 AP-25），再用 Tauri 的打包工具打。签名、公证不做（主人 2026-11-30 定），放行办法写在安装文档里。
+  build:
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: macos-aarch64, config: packaging/macos.json }
+          - { os: windows-latest, target: windows-x86_64, config: packaging/windows.json }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ inputs.tag }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: 读钉的托盘
+        id: applet
+        run: |
+          py=python3; "$py" --version > /dev/null 2>&1 || py=python
+          "$py" - >> "$GITHUB_OUTPUT" <<'PY'
+          import tomllib
+          pin = tomllib.load(open('heads.toml', 'rb'))['applet']
+          print(f"repo={pin['repo'].removeprefix('https://github.com/')}")
+          print(f"rev={pin['rev']}")
+          PY
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ steps.applet.outputs.repo }}
+          ref: ${{ steps.applet.outputs.rev }}
+          path: _applet
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: stage-desktop-${{ matrix.target }}
+          path: _stage
+      - name: 解开暂存目录
+        run: tar -C _stage -xf "_stage/stage-desktop-${{ matrix.target }}.tar"
+      # tauri-cli 钉 2.12.4（同托盘原来的发版），装过的照缓存用。
+      - uses: actions/cache@v4
+        id: tauri
+        with:
+          path: ~/.cargo/bin/cargo-tauri*
+          key: tauri-cli-2.12.4-${{ runner.os }}
+      - name: 装 Tauri 的打包工具
+        if: steps.tauri.outputs.cache-hit != 'true'
+        working-directory: _applet
+        run: cargo install tauri-cli --version =2.12.4 --locked
+      - name: 摆好、打包
+        working-directory: _applet
+        run: |
+          set -euo pipefail
+          py=python3; "$py" --version > /dev/null 2>&1 || py=python
+          rustup toolchain install
+          "$py" packaging/version.py --tag "${TAG}"
+          # stage.py 照原来的样子摆好 dist/，托盘程序放进 target/release/（Tauri 的打包工具照 mainBinaryName 找它）：用暂存目录里
+          # dist 编好的那一份，不再编。
+          "$py" packaging/stage.py --from "../_stage/desktop-${{ matrix.target }}" --triple "$(rustc -vV | sed -n 's/^host: //p')" --out dist
+          "$py" packaging/version.py --overlay "$(echo "$RUNNER_OS" | tr A-Z a-z)" --out "$RUNNER_TEMP/version.json"
+          cargo tauri bundle --ci --config ${{ matrix.config }} --config "$RUNNER_TEMP/version.json"
+      - name: 改成我们的名字
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p out
+          shopt -s nullglob
+          case "${{ matrix.target }}" in
+            macos-*)
+              dmgs=(_applet/target/release/bundle/dmg/*.dmg)
+              [ "${#dmgs[@]}" -eq 1 ] || { echo "::error::该有一个 dmg，有 ${#dmgs[@]} 个：${dmgs[*]}"; exit 1; }
+              cp "${dmgs[0]}" "out/miyu-agent-desktop-${version}-macos-aarch64.dmg"
+              ;;
+            windows-*)
+              for lang in zh-CN en-US ja-JP; do
+                msis=(_applet/target/release/bundle/msi/*_"${lang}".msi)
+                [ "${#msis[@]}" -eq 1 ] || { echo "::error::${lang} 该有一个 msi，有 ${#msis[@]} 个"; exit 1; }
+                cp "${msis[0]}" "out/miyu-agent-desktop-${version}-windows-x86_64-${lang}.msi"
+              done
+              ;;
+          esac
+          ls -la out
+      # 拆开核对（照托盘原来的发版）：dmg 挂上看 Info.plist 和里面的 miyu、miyu-applet、miyu-tui 的版本；msi 用管理员安装只解文件，看
+      # install.toml、miyu.exe、miyu-tui.exe、网页和终端的包文件夹。
+      - name: 拆开核对（macOS）
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mnt=$(mktemp -d)
+          hdiutil attach out/*.dmg -nobrowse -readonly -mountpoint "$mnt"
+          app="$mnt/Miyu.app"
+          plist="$app/Contents/Info.plist"
+          plutil -lint "$plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$plist")" = true || { echo "::error::LSUIElement 不是 true"; exit 1; }
+          echo "CFBundleShortVersionString: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
+          said=$("$app/Contents/MacOS/miyu" --version)
+          [ "$said" = "miyu ${version}" ] || { echo "::error::包里的 miyu --version 报的是 ${said}"; exit 1; }
+          said=$("$app/Contents/MacOS/miyu-applet" --version)
+          [ "$said" = "miyu-applet ${version}" ] || { echo "::error::包里的 miyu-applet --version 报的是 ${said}"; exit 1; }
+          # 全家桶（主人 2026-11-30 晚定）：macOS、Windows 的桌面版也带终端界面。
+          said=$("$app/Contents/MacOS/miyu-tui" --version)
+          case "$said" in *"${version}"*) ;; *) echo "::error::包里的 miyu-tui --version 报的是 ${said}"; exit 1 ;; esac
+          ls "$app/Contents/MacOS" "$app/Contents/Resources/miyu/packages/webui" "$app/Contents/Resources/miyu/packages/tui"
+          spctl --assess --type execute -vv "$app" || echo "（没签名、没公证：Gatekeeper 不放行，照文档放行）"
+          hdiutil detach "$mnt"
+      - name: 拆开核对（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:TAG.Substring(1)
+          foreach ($msi in Get-ChildItem out -Filter *.msi) {
+            $x = Join-Path $env:RUNNER_TEMP $msi.BaseName
+            $run = Start-Process msiexec.exe -ArgumentList @('/a', "`"$($msi.FullName)`"", '/qn', "TARGETDIR=`"$x`"") -Wait -PassThru
+            if ($run.ExitCode -ne 0) { throw "$($msi.Name)：msiexec /a 退出码 $($run.ExitCode)" }
+            $exe = Get-ChildItem $x -Recurse -Filter miyu.exe | Select-Object -First 1
+            if (-not $exe) { throw "$($msi.Name) 里没有 miyu.exe" }
+            $root = $exe.DirectoryName
+            $said = & $exe.FullName --version
+            if ($said -ne "miyu $version") { throw "$($msi.Name)：miyu.exe --version 报的是 $said" }
+            # 全家桶（主人 2026-11-30 晚定）：也带终端界面。
+            foreach ($f in @('miyu-applet.exe', 'miyu-tui.exe', 'install.toml', 'resources\packages\webui\package.toml', 'resources\packages\tui\package.toml')) {
+              if (-not (Test-Path (Join-Path $root $f))) { throw "$($msi.Name) 里 miyu.exe 旁边没有 $f" }
+            }
+            if (-not (Select-String -Quiet -Path (Join-Path $root 'install.toml') -Pattern 'channel = "msi"')) { throw "$($msi.Name)：install.toml 不是 msi" }
+            $tui = [string](& (Join-Path $root 'miyu-tui.exe') --version)
+            if (-not $tui.Contains($version)) { throw "$($msi.Name)：miyu-tui.exe --version 报的是 $tui" }
+            Write-Output "$($msi.Name)：miyu $version，install.toml、托盘、网页都在"
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
