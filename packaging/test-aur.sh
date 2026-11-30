@@ -94,7 +94,8 @@ rm -rf "${home}"
 # 桌面版换掉 miyu-core：pacman 问删不删，--ask=4 答「是」（打包施工单 v2 第四节）。
 pacman -U --noconfirm --ask=4 /home/builder/aur/miyu-agent-desktop/*.pkg.tar.zst || fail "桌面版装不上"
 [ "$(pacman -Qqo /usr/lib/miyu/miyu)" = miyu-agent-desktop ] || fail "/usr/lib/miyu/miyu 该归桌面版"
-pacman -Q miyu-core >/dev/null 2>&1 && fail "miyu-core 该被桌面版换掉"
+# pacman -Q 也认「提供」的名字（桌面版提供 miyu-core），照包名本身查。
+pacman -Q | awk '$1 == "miyu-core"' | grep -q . && fail "miyu-core 该被桌面版换掉"
 pacman -Q miyu-tui miyu-agent >/dev/null || fail "终端被一起卸掉了"
 [ "$(/usr/bin/miyu --version)" = "miyu ${version}" ] || fail "桌面版的 miyu 不是这一版"
 [ -x /usr/bin/miyu-applet ] || fail "没有 /usr/bin/miyu-applet"
