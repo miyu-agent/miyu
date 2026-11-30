@@ -166,7 +166,7 @@ With this, the tray menu gets one more row, and clicking it opens your backstage
 
 ## Front-end packages in the web UI
 
-The shipped web UI is put together from web packages (each is a `manifest.json` plus an `index.js`). Your package can bring a web package too: write `[web] dir` in the manifest (see [Manifest](manifest.md#web)), and the web UI loads it the same way as the shipped web packages, so you can add panels, buttons or pages anywhere. A theme package brings color schemes, themes and mascots with `[theme.web]` (see [Writing themes and appearance](themes.md)). If you only want to show a few lines of data or a few buttons, the widgets above are simpler. The section "Web themes and color schemes" in [Writing themes and appearance](themes.md) explains how to write a web package.
+The shipped web UI is put together from web packages (each is a `manifest.json` plus an `index.js`). Your package can bring a web package too: write `[web] dir` in the manifest (see [Manifest](manifest.md#web)), and the web UI loads it the same way as the shipped web packages, so you can add panels, buttons or pages anywhere. A theme package brings color schemes, themes and mascots with `[theme.web]` (see [Writing themes and appearance](themes.md)). If you only want to show a few lines of data or a few buttons, the widgets above are simpler. How to write a web package, where it can mount things and how to put a card in the right sidebar are covered in [Writing web packages](web-packages.md).
 
 ## Example: a clock in the sidebar
 

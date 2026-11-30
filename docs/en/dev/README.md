@@ -12,6 +12,7 @@ This part is for developers who want to extend Miyu, connect to it, or change it
 | Write a model driver | [Writing an extension: writing a model driver](extensions.md#writing-a-model-driver) |
 | Make a package and publish it to a package source | [Writing a Miyu package](packages.md); for every field of the manifest see [The manifest](manifest.md) |
 | Put your own things on the terminal UI or the web UI | [Putting things on the screen](ui-surfaces.md) |
+| Write a web package for the web UI, for example a card in the right sidebar | [Writing web packages](web-packages.md) |
 | Write a theme or a skin | [Writing themes and appearance](themes.md) |
 | Write a new head (a head is an interface program that connects to the core, such as the terminal UI or the web UI) | [Writing a head](head.md) |
 | Write a plugin for a chat platform | [Writing plugins for chat platform access](https://github.com/miyu-agent/miyu-im/blob/main/docs/authors/README.en.md) in the `miyu-im` repository |

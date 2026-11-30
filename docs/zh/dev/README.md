@@ -12,6 +12,7 @@
 | 写一个模型驱动 | [写扩展：写一个模型驱动](extensions.md#写一个模型驱动) |
 | 做一个软件包，并发布到软件源 | [写一个 Miyu 软件包](packages.md)；清单的每一格见 [清单](manifest.md) |
 | 在终端界面、网页界面上放自己的东西 | [往界面上放东西](ui-surfaces.md) |
+| 给网页界面写一个网页包，例如往右侧边栏挂一张卡 | [写网页包](web-packages.md) |
 | 写主题或皮肤 | [写主题和外观](themes.md) |
 | 写一个新的头（头是连接核心的界面程序，例如终端界面、网页界面） | [写一个头](head.md) |
 | 写通讯平台的插件 | `miyu-im` 仓库里的 [给接入通讯平台写插件](https://github.com/miyu-agent/miyu-im/blob/main/docs/authors/README.md) |
