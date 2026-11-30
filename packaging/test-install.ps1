@@ -43,28 +43,41 @@ if (Test-Path $Lib) { Fail '停下的不该留东西' }
 
 $done = Invoke-Install 'powershell' @('-Prerelease')
 if ($done.Code -ne 0) { Fail '-Prerelease 没装上' }
-$miyu = Join-Path $Lib 'miyu.exe'
+# 版本目录（施工 RL-11）：releases\<版本>\，current 是目录联接，PATH 写 current，install.toml 在顶层。rc.5 自己的 miyu upgrade 不认这个
+# 布局（UP-8 以前的），这里不再查它说「已是最新」。
+$current = Join-Path $Lib 'current'
+$miyu = Join-Path $current 'miyu.exe'
 if (-not (Select-String -Path (Join-Path $Lib 'install.toml') -Pattern '^channel = "script"' -Quiet)) { Fail 'install.toml 不对' }
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-if (($userPath -split ';') -notcontains $Lib) { Fail "用户的 PATH 里没有 ${Lib}：$userPath" }
+if (($userPath -split ';') -notcontains $current) { Fail "用户的 PATH 里没有 ${current}：$userPath" }
+if (($userPath -split ';') -contains $Lib) { Fail "用户的 PATH 里不该有 ${Lib}" }
 $version = [string](& $miyu --version)
 Write-Host "installed: $version"
+$now = $version -replace '^miyu ', ''
+if ((Split-Path -Leaf @((Get-Item $current).Target)[0]) -ne $now) { Fail "current 该指向 releases\$now" }
+if (Test-Path (Join-Path (Join-Path (Join-Path $Lib 'releases') $now) 'install.toml')) { Fail 'install.toml 不该进 releases' }
 if (Get-ChildItem -Force (Join-Path $env:LOCALAPPDATA 'Programs') -Filter '.miyu-install.*') { Fail '暂存没删' }
-$ErrorActionPreference = 'Continue'
-$up = (& $miyu upgrade --prerelease 2>&1 | Out-String)
-$upCode = $LASTEXITCODE
-$ErrorActionPreference = 'Stop'
-# 装上的是公开的预发布，它自己的 miyu upgrade 还在问 GitHub API（读订阅的 UP-4 在它以后，还没发版）：共用出口的 CI 机器上撞了
-# 限流的，记一句没验成，别的照查。装上的预发布带了 UP-4 以后这一条连同 test-install.sh 那边的一起撤掉。
-if ($upCode -eq 0) {
-    if ($up -notmatch 'already up to date') { Fail "装完 miyu upgrade 该说已是最新：$up" }
-} elseif ($up -match 'rate limit') {
-    Write-Host "WARNING: miyu upgrade hit GitHub's anonymous rate limit; the up-to-date check wasn't verified on this run"
-} else {
-    Fail "miyu upgrade --prerelease 没成：$up"
-}
 $again = Invoke-Install 'powershell' @('-Prerelease')
 if ($again.Code -ne 0 -or $again.Out -notmatch 'already installed') { Fail "再装该说已经装了：$($again.Out)" }
+
+# 再装别的版本：一版一个目录，current 换过去，留两份；已经在的版本只换 current、不下载。用公开的 rc.4。
+$older = Invoke-Install 'powershell' @('-Version', '2026.11.0-rc.4')
+if ($older.Code -ne 0) { Fail 'rc.4 没装上' }
+$kept = @(Get-ChildItem -Directory (Join-Path $Lib 'releases') | ForEach-Object { $_.Name } | Sort-Object)
+if (($kept -join ' ') -ne "2026.11.0-rc.4 $now") { Fail "该留 rc.4 和 ${now}：$($kept -join ' ')" }
+if ([string](& $miyu --version) -ne 'miyu 2026.11.0-rc.4') { Fail '换到 rc.4 以后 current 不是 rc.4' }
+$back = Invoke-Install 'powershell' @('-Version', $now)
+if ($back.Code -ne 0 -or $back.Out -match 'Downloading') { Fail "$now 已经在，不该再下载：$($back.Out)" }
+if ([string](& $miyu --version) -ne $version) { Fail "换回 $now 以后 current 不对" }
+
+# rc.5 以前平铺的旧布局：装的时候清掉旧文件再装（发版前不做旧兼容）。
+Invoke-Install 'powershell' @('-Uninstall') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $Lib 'resources') | Out-Null
+Copy-Item (Join-Path $env:SystemRoot 'System32\where.exe') (Join-Path $Lib 'miyu.exe')
+Set-Content -Path (Join-Path $Lib 'install.toml') -Value 'channel = "script"'
+$flat = Invoke-Install 'powershell' @('-Prerelease')
+if ($flat.Code -ne 0) { Fail "旧布局在的时候没装上：$($flat.Out)" }
+if ((Test-Path (Join-Path $Lib 'resources')) -or -not (Test-Path $miyu)) { Fail '旧布局没清掉' }
 
 $data = Join-Path $env:USERPROFILE '.miyu'
 New-Item -ItemType Directory -Force -Path $data | Out-Null
@@ -158,7 +171,7 @@ $gone = Invoke-Install 'powershell' @('-Uninstall')
 if ($gone.Code -ne 0) { Fail '-Uninstall 没成' }
 if (Test-Path $Lib) { Fail '安装目录还在' }
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-if (($userPath -split ';') -contains $Lib) { Fail "用户的 PATH 里还有 ${Lib}" }
+if ((($userPath -split ';') -contains $Lib) -or (($userPath -split ';') -contains $current)) { Fail "用户的 PATH 里还有 ${Lib}" }
 if (-not (Test-Path (Join-Path $data 'keep'))) { Fail '数据根被动了' }
 $again = Invoke-Install 'powershell' @('-Uninstall')
 if ($again.Out -notmatch 'Not installed') { Fail "再卸该说没装：$($again.Out)" }

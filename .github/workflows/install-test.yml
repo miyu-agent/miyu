@@ -1,4 +1,4 @@
-# 安装脚本的实测（施工 RL-3）：Linux、macOS、Windows 各在一台干净的机器上照 packaging/test-install.* 装、核、卸一遍，资产用
+# 安装脚本的实测（施工 RL-3）：装进家目录那条路（施工 RL-11 起加 --home；系统包那条路在 linux-packages.yml 里，用这一趟打的包测）。Linux、macOS、Windows 各在一台干净的机器上照 packaging/test-install.* 装、核、卸一遍，资产用
 # 公开的预发布（--prerelease）。挑版本读发行版订阅、不问 GitHub API（施工 UP-5），不用令牌。只测，不发东西；改了安装脚本、
 # 这两个实测脚本、这个文件才跑，也能手动跑。
 name: install-test
@@ -8,6 +8,7 @@ on:
     branches: [main, "step/**"]
     paths:
       - "packaging/install.sh"
+      - "packaging/install/**"
       - "packaging/install.ps1"
       - "packaging/test-install.sh"
       - "packaging/test-install.ps1"

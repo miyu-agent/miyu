@@ -4,12 +4,17 @@ Miyu 的安装脚本，Windows 用（施工 RL-3，设计 59 第三节第 2 条�
   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1)))
   & ([scriptblock]::Create((irm …/install.ps1))) -Prerelease       # 也算预发布
   & ([scriptblock]::Create((irm …/install.ps1))) -Version 2026.11.0    # 装指定的一版
+  & ([scriptblock]::Create((irm …/install.ps1))) -Core             # 只装核心（施工 RL-11）
   & ([scriptblock]::Create((irm …/install.ps1))) -Uninstall        # 卸
+
+装的是终端版（核心加终端界面，打包施工单 v2 第一节）；要网页、托盘的到官网下载桌面版的 msi。-Home 照样认（同 install.sh 的
+--home），Windows 上这个脚本本来就装在用户目录。用 msi 装的桌面版在 %LOCALAPPDATA%\Programs\Miyu Desktop，这个脚本不碰它，只说一句两份各带一份核心。
 
 从 GitHub Releases 下载 Windows 的压缩包。先用写在这里的发版公钥核 SHA256SUMS 的签名：要 PATH 上有认 Ed25519 的 openssl（Git for
 Windows 带的就行），Windows 自带的工具不认。再核压缩包的 SHA-256，解开后跑一次新的 `miyu --version`。都对了才装：
-  - 压缩包第一层整个放进 %LOCALAPPDATA%\Programs\Miyu\，旁边写 install.toml（channel = "script"，`miyu upgrade` 照它自己升级）；
-  - 把这个目录加进当前用户的 PATH（只动用户自己的环境变量）。
+  - 压缩包第一层整个放进 %LOCALAPPDATA%\Programs\Miyu\releases\<版本>\，current 是指向它的目录联接，顶层写 install.toml
+    （channel = "script"，bundle 是 agent 或 core，`miyu upgrade` 照它自己升级）；只留当前的和上一版；
+  - 把 current 加进当前用户的 PATH（只写一次，只动用户自己的环境变量）。
 不要管理员。数据根（%USERPROFILE%\.miyu）装、卸都不碰。Windows PowerShell 5.1 和 PowerShell 7 都能跑。
 
 编码：这个文件是不带 BOM 的 UTF-8，注释以外只有 ASCII（测试守着）。
@@ -25,6 +30,9 @@ Windows 带的就行），Windows 自带的工具不认。再核压缩包的 SHA
 param(
     [switch]$Prerelease,
     [string]$Version = '',
+    [switch]$Core,
+    # PowerShell 自带一个 $HOME 变量（名字不分大小写），参数叫 -Home、变量另起名字。
+    [Alias('Home')][switch]$HomeOnly,
     [switch]$Uninstall
 )
 
@@ -37,6 +45,10 @@ $Feed = if ($env:MIYU_INSTALL_FEED) { $env:MIYU_INSTALL_FEED } else { "https://g
 $Base = if ($env:MIYU_INSTALL_BASE) { $env:MIYU_INSTALL_BASE } else { "https://github.com/$Repo/releases/download" }
 $Programs = Join-Path $env:LOCALAPPDATA 'Programs'
 $Lib = Join-Path $Programs 'Miyu'
+# 版本目录（2026-11-30 主人定，照 Codex 独立安装的样子；miyu upgrade 的换法由 UP-8 照同一份布局做）：releases\<版本>\ 放压缩包第一层，
+# current 是指向它的目录联接，PATH 写 current（只写一次），install.toml 在顶层。只留当前的和上一版。
+$Releases = Join-Path $Lib 'releases'
+$Current = Join-Path $Lib 'current'
 $Target = 'windows-x86_64'
 
 # 发版公钥：编号和 32 字节的 Ed25519 公钥（base64），同 crates/miyu-source/src/sign.rs 的 RELEASE（测试守着两边一样）。
@@ -69,7 +81,50 @@ function Run([string]$exe, [string[]]$arguments) {
 }
 
 function Without-Lib([string]$path) {
-    ($path -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $Lib.TrimEnd('\')) }) -join ';'
+    ($path -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $Lib.TrimEnd('\')) -and ($_.TrimEnd('\') -ne $Current.TrimEnd('\')) }) -join ';'
+}
+
+# 装着的那一份的 miyu.exe：版本目录的 current\miyu.exe，rc.5 以前平铺的 miyu.exe；没装的是 $null。
+function Get-HomeMiyu {
+    foreach ($exe in @((Join-Path $Current 'miyu.exe'), (Join-Path $Lib 'miyu.exe'))) {
+        if (Test-Path $exe) { return $exe }
+    }
+    return $null
+}
+
+# 停下装着的那一份的服务和核心（卸载、清旧布局以前）。
+function Stop-Home {
+    $miyu = Get-HomeMiyu
+    if (-not $miyu) { return }
+    if ((Run $miyu @('service', 'disable')) -ne 0) {
+        Say '\u65e0\u6cd5\u79fb\u9664\u5f00\u673a\u542f\u52a8\u7684\u4efb\u52a1\u8ba1\u5212\uff0c\u7ee7\u7eed\u5378\u8f7d\uff08\u4e4b\u540e\u9700\u8981\u6309 packaging/README.md \u624b\u52a8\u5220\u9664\uff09' "Couldn't remove the startup task; going on (remove it by hand as in packaging/README.md)"
+    }
+    if ((Run $miyu @('core', 'stop')) -ne 0) {
+        Say '\u65e0\u6cd5\u505c\u6b62\u6838\u5fc3\uff0c\u7ee7\u7eed\u5378\u8f7d' "Couldn't stop the core; going on"
+    }
+}
+
+# 删掉目录联接本身，不碰它指着的目录（Remove-Item -Recurse 在 5.1 上会删进联接里面）。
+function Remove-Junction([string]$path) {
+    if (Test-Path $path) { [IO.Directory]::Delete($path, $false) }
+}
+
+# current 指的版本（releases\<版本> 的 <版本>）；没有的是空。
+function Get-CurrentVersion {
+    if (-not (Test-Path $Current)) { return '' }
+    $target = @((Get-Item $Current).Target)[0]
+    if (-not $target) { return '' }
+    return Split-Path -Leaf $target
+}
+
+# 删整个安装目录：先拆 current 联接，再删别的；删不掉的（还有程序开着）停下。
+function Remove-Lib {
+    try {
+        Remove-Junction $Current
+        Remove-Item -Recurse -Force $Lib
+    } catch {
+        Die '\u65e0\u6cd5\u5220\u9664 {0}\uff08{1}\uff09\uff1a\u8fd8\u6709 Miyu \u7684\u7a0b\u5e8f\u6b63\u5728\u8fd0\u884c\uff0c\u5173\u95ed\u4ee5\u540e\u518d\u5378\u8f7d' "can't remove {0} ({1}): close any running Miyu program and try again" @($Lib, $_.Exception.Message)
+    }
 }
 
 function Uninstall-Miyu {
@@ -81,20 +136,8 @@ function Uninstall-Miyu {
     if (-not ((Test-Path $marker) -and (Select-String -Path $marker -Pattern '^channel = "script"' -Quiet))) {
         Die '{0} \u4e0d\u662f\u8fd9\u4e2a\u811a\u672c\u5b89\u88c5\u7684\uff08\u6ca1\u6709 install.toml\uff09\uff0c\u6ca1\u6709\u4fee\u6539\u5b83' "{0} wasn't installed by this script (no install.toml); leaving it alone" @($Lib)
     }
-    $miyu = Join-Path $Lib 'miyu.exe'
-    if (Test-Path $miyu) {
-        if ((Run $miyu @('service', 'disable')) -ne 0) {
-            Say '\u65e0\u6cd5\u79fb\u9664\u5f00\u673a\u542f\u52a8\u7684\u4efb\u52a1\u8ba1\u5212\uff0c\u7ee7\u7eed\u5378\u8f7d\uff08\u4e4b\u540e\u9700\u8981\u6309 packaging/README.md \u624b\u52a8\u5220\u9664\uff09' "Couldn't remove the startup task; going on (remove it by hand as in packaging/README.md)"
-        }
-        if ((Run $miyu @('core', 'stop')) -ne 0) {
-            Say '\u65e0\u6cd5\u505c\u6b62\u6838\u5fc3\uff0c\u7ee7\u7eed\u5378\u8f7d' "Couldn't stop the core; going on"
-        }
-    }
-    try {
-        Remove-Item -Recurse -Force $Lib
-    } catch {
-        Die '\u65e0\u6cd5\u5220\u9664 {0}\uff08{1}\uff09\uff1a\u8fd8\u6709 Miyu \u7684\u7a0b\u5e8f\u6b63\u5728\u8fd0\u884c\uff0c\u5173\u95ed\u4ee5\u540e\u518d\u5378\u8f7d' "can't remove {0} ({1}): close any running Miyu program and try again" @($Lib, $_.Exception.Message)
-    }
+    Stop-Home
+    Remove-Lib
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if ($userPath) {
         [Environment]::SetEnvironmentVariable('Path', (Without-Lib $userPath), 'User')
@@ -272,16 +315,9 @@ function Install-Miyu {
     if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
         Die '\u6ca1\u6709 {0} \u7684 Windows \u53d1\u884c\u5305\uff08\u76ee\u524d\u53ea\u6709 x86_64 \u7684\u53d1\u884c\u5305\uff09' 'no Windows release for {0} (only x86_64)' @($env:PROCESSOR_ARCHITECTURE)
     }
-    $miyu = Join-Path $Lib 'miyu.exe'
-    if (Test-Path $miyu) {
-        $ErrorActionPreference = 'Continue'
-        $now = [string](& $miyu --version 2>$null)
-        $ErrorActionPreference = 'Stop'
-        Say '\u5df2\u5b89\u88c5 {0}\uff08{1}\uff09\uff1b\u5982\u679c\u8981\u5347\u7ea7\uff0c\u8fd0\u884c miyu upgrade' '{0} is already installed ({1}); use miyu upgrade to upgrade' @($now, $Lib)
-        return
-    }
-    if (Test-Path $Lib) {
-        Die '{0} \u5df2\u5b58\u5728\uff0c\u4f46\u91cc\u9762\u6ca1\u6709 miyu.exe\uff0c\u9700\u8981\u5148\u628a\u5b83\u79fb\u8d70' '{0} exists but has no miyu.exe in it; move it away first' @($Lib)
+    $marker = Join-Path $Lib 'install.toml'
+    if ((Test-Path $Lib) -and -not ((Test-Path $marker) -and (Select-String -Path $marker -Pattern '^channel = "script"' -Quiet))) {
+        Die '{0} \u5df2\u5b58\u5728\uff0c\u4f46\u4e0d\u662f\u8fd9\u4e2a\u811a\u672c\u5b89\u88c5\u7684\uff0c\u9700\u8981\u5148\u628a\u5b83\u79fb\u8d70' "{0} exists but wasn't installed by this script; move it away first" @($Lib)
     }
 
     New-Item -ItemType Directory -Force -Path $Programs | Out-Null
@@ -310,58 +346,96 @@ function Install-Miyu {
             }
         }
         $ver = $tag.Substring(1)
-        $name = "miyu-$ver-$Target"
+        $bundle = if ($Core) { 'core' } else { 'agent' }
+        $name = if ($Core) { "miyu-core-$ver-$Target" } else { "miyu-$ver-$Target" }
         $archive = "$name.zip"
-
-        Say '\u6b63\u5728\u4e0b\u8f7d {0}' 'Downloading {0}' @($archive)
-        Fetch "$Base/$tag/SHA256SUMS.sig" $sigFile
-        Test-Signature $sums $sigFile $work
-        $want = ''
-        foreach ($line in Get-Content $sums) {
-            $parts = $line -split '\s+', 2
-            if ($parts.Count -eq 2 -and ($parts[1] -eq $archive -or $parts[1] -eq "*$archive")) { $want = $parts[0].ToLower() }
-        }
-        if (-not $want) { Die 'SHA256SUMS \u91cc\u6ca1\u6709 {0}' "{0} isn't listed in SHA256SUMS" @($archive) }
-        $zip = Join-Path $work $archive
-        Fetch "$Base/$tag/$archive" $zip
-        $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
-        if ($got -ne $want) { Die '{0} \u7684 SHA-256 \u548c\u6e05\u5355\u4e0d\u4e00\u81f4\uff0c\u4e0d\u5b89\u88c5' "the SHA-256 of {0} doesn't match; not installing" @($archive) }
-
-        $unpacked = Join-Path $work 'unpacked'
-        try {
-            Expand-Archive -Path $zip -DestinationPath $unpacked
-        } catch {
-            Die '\u65e0\u6cd5\u89e3\u538b {0}\uff08{1}\uff09' "can't unpack {0} ({1})" @($archive, $_.Exception.Message)
-        }
-        $top = Join-Path $unpacked $name
-        if (-not ((Test-Path (Join-Path $top 'miyu.exe')) -and (Test-Path (Join-Path $top 'resources')))) {
-            Die '{0} \u91cc\u7f3a\u5c11\u6587\u4ef6' '{0} is missing files' @($archive)
-        }
-        $ErrorActionPreference = 'Continue'
-        $reported = [string](& (Join-Path $top 'miyu.exe') --version 2>$null)
-        $ErrorActionPreference = 'Stop'
-        if ($reported.Trim() -ne "miyu $ver") {
-            Die '\u65b0\u7248 miyu --version \u62a5\u544a\u7684\u662f\u300c{0}\u300d\uff0c\u5e94\u4e3a {1}' 'the new miyu --version says "{0}", not {1}' @($reported, $ver)
+        $release = Join-Path $Releases $ver
+        $previous = Get-CurrentVersion
+        # 这一版已经在 releases\ 里、装的又是同一份（终端版带 miyu-tui.exe，只有核心的不带）：不下载，只换 current。
+        $hasTui = Test-Path (Join-Path $release 'miyu-tui.exe')
+        $have = (Test-Path (Join-Path $release 'miyu.exe')) -and ($hasTui -ne [bool]$Core)
+        if ($have -and $previous -eq $ver) {
+            Say '\u5df2\u5b89\u88c5 Miyu {0}\uff08{1}\uff09\uff1b\u5982\u679c\u8981\u5347\u7ea7\uff0c\u8fd0\u884c miyu upgrade' 'Miyu {0} is already installed ({1}); use miyu upgrade to upgrade' @($ver, $Lib)
+            return
         }
 
+        if (-not $have) {
+            Say '\u6b63\u5728\u4e0b\u8f7d {0}' 'Downloading {0}' @($archive)
+            Fetch "$Base/$tag/SHA256SUMS.sig" $sigFile
+            Test-Signature $sums $sigFile $work
+            $want = ''
+            foreach ($line in Get-Content $sums) {
+                $parts = $line -split '\s+', 2
+                if ($parts.Count -eq 2 -and ($parts[1] -eq $archive -or $parts[1] -eq "*$archive")) { $want = $parts[0].ToLower() }
+            }
+            if (-not $want) { Die 'SHA256SUMS \u91cc\u6ca1\u6709 {0}' "{0} isn't listed in SHA256SUMS" @($archive) }
+            $zip = Join-Path $work $archive
+            Fetch "$Base/$tag/$archive" $zip
+            $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+            if ($got -ne $want) { Die '{0} \u7684 SHA-256 \u548c\u6e05\u5355\u4e0d\u4e00\u81f4\uff0c\u4e0d\u5b89\u88c5' "the SHA-256 of {0} doesn't match; not installing" @($archive) }
+
+            $unpacked = Join-Path $work 'unpacked'
+            try {
+                Expand-Archive -Path $zip -DestinationPath $unpacked
+            } catch {
+                Die '\u65e0\u6cd5\u89e3\u538b {0}\uff08{1}\uff09' "can't unpack {0} ({1})" @($archive, $_.Exception.Message)
+            }
+            $top = Join-Path $unpacked $name
+            if (-not ((Test-Path (Join-Path $top 'miyu.exe')) -and (Test-Path (Join-Path $top 'resources')))) {
+                Die '{0} \u91cc\u7f3a\u5c11\u6587\u4ef6' '{0} is missing files' @($archive)
+            }
+            $ErrorActionPreference = 'Continue'
+            $reported = [string](& (Join-Path $top 'miyu.exe') --version 2>$null)
+            $ErrorActionPreference = 'Stop'
+            if ($reported.Trim() -ne "miyu $ver") {
+                Die '\u65b0\u7248 miyu --version \u62a5\u544a\u7684\u662f\u300c{0}\u300d\uff0c\u5e94\u4e3a {1}' 'the new miyu --version says "{0}", not {1}' @($reported, $ver)
+            }
+        }
+
+        # rc.5 以前平铺的旧布局：停下它的服务、核心，整个清掉（发版前不做旧兼容）。
+        if ((Test-Path (Join-Path $Lib 'miyu.exe')) -and -not (Test-Path $Current)) {
+            Say '\u6e05\u6389\u4ee5\u524d\u5e73\u94fa\u5728 {0} \u4e0b\u7684\u65e7\u7248\u672c' 'Removing the earlier version laid out flat in {0}' @($Lib)
+            Stop-Home
+            Remove-Lib
+            $previous = ''
+        }
+        New-Item -ItemType Directory -Force -Path $Releases | Out-Null
+        if (-not $have) {
+            if (Test-Path $release) { Remove-Item -Recurse -Force $release }
+            Move-Item -Path $top -Destination $release
+        }
         $utf8 = New-Object Text.UTF8Encoding $false
-        $marker = [regex]::Unescape('# \u5b89\u88c5\u811a\u672c\u88c5\u7684\uff08\u65bd\u5de5 RL-3\uff09\uff1amiyu upgrade \u7167\u5b83\u81ea\u5df1\u4e0b\u8f7d\u3001\u6838\u5bf9\u3001\u66ff\u6362\u3002') + "`nchannel = `"script`"`n"
-        [IO.File]::WriteAllText((Join-Path $top 'install.toml'), $marker, $utf8)
-        Move-Item -Path $top -Destination $Lib
+        $marker = [regex]::Unescape('# \u5b89\u88c5\u811a\u672c\u88c5\u7684\uff08\u65bd\u5de5 RL-3\u3001RL-11\uff09\uff1amiyu upgrade \u7167\u5b83\u8ba4\u88c5\u6cd5\uff1bbundle \u662f\u88c5\u7684\u54ea\u4e00\u4efd\uff1b\u7248\u672c\u5728 releases\\uff0ccurrent \u6307\u7740\u7528\u7684\u90a3\u4e00\u7248\u3002') + "`nchannel = `"script`"`nbundle = `"$bundle`"`n"
+        [IO.File]::WriteAllText((Join-Path $Lib 'install.toml'), $marker, $utf8)
+        Remove-Junction $Current
+        New-Item -ItemType Junction -Path $Current -Target $release | Out-Null
+        # 只留当前的和上一版；还有程序开着、删不掉的留着，下一次再删。
+        foreach ($dir in @(Get-ChildItem -Directory $Releases)) {
+            if (@($ver, $previous) -notcontains $dir.Name) { Remove-Item -Recurse -Force $dir.FullName -ErrorAction SilentlyContinue }
+        }
     } finally {
         Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
     }
 
+    # PATH 写 current，只写一次；rc.5 以前写的安装目录本身顺手去掉。
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $entries = if ($userPath) { $userPath -split ';' } else { @() }
-    if (-not ($entries | Where-Object { $_.TrimEnd('\') -eq $Lib })) {
-        $joined = (@($entries | Where-Object { $_ }) + $Lib) -join ';'
-        [Environment]::SetEnvironmentVariable('Path', $joined, 'User')
-        Say '\u5df2\u628a {0} \u52a0\u5165\u4f60\u7684 PATH\uff1a\u65b0\u6253\u5f00\u7684\u7ec8\u7aef\u91cc\u53ef\u4ee5\u76f4\u63a5\u8fd0\u884c miyu' 'Added {0} to your PATH: new terminals will find miyu' @($Lib)
+    $entries = @(if ($userPath) { $userPath -split ';' } else { @() }) | Where-Object { $_ -and ($_.TrimEnd('\') -ne $Lib.TrimEnd('\')) }
+    if (-not ($entries | Where-Object { $_.TrimEnd('\') -eq $Current })) {
+        $entries = @($entries) + $Current
+        Say '\u5df2\u628a {0} \u52a0\u5165\u4f60\u7684 PATH\uff1a\u65b0\u6253\u5f00\u7684\u7ec8\u7aef\u91cc\u53ef\u4ee5\u76f4\u63a5\u8fd0\u884c miyu' 'Added {0} to your PATH: new terminals will find miyu' @($Current)
     }
-    if (($env:Path -split ';') -notcontains $Lib) { $env:Path = "$env:Path;$Lib" }
+    [Environment]::SetEnvironmentVariable('Path', (@($entries) -join ';'), 'User')
+    if (($env:Path -split ';') -notcontains $Current) { $env:Path = "$env:Path;$Current" }
 
-    Say '\u5df2\u5b89\u88c5 Miyu {0}\uff08{1}\uff09' 'Installed Miyu {0} ({1})' @($ver, $Lib)
+    Say '\u5df2\u5b89\u88c5 Miyu {0}\uff08{1}\uff09' 'Installed Miyu {0} ({1})' @($ver, $release)
+    if ($previous -and $previous -ne $ver) {
+        Say '\u63d0\u793a\uff1a\u4e0a\u4e00\u7248 {0} \u8fd8\u7559\u5728 {1}\uff1b\u5df2\u7ecf\u5728\u8fd0\u884c\u7684\u6838\u5fc3\u4ecd\u7136\u662f\u65e7\u7248\uff0c\u8fd0\u884c miyu core stop \u4ee5\u540e\u4e0b\u6b21\u542f\u52a8\u7684\u5c31\u662f\u65b0\u7248' 'Note: the previous version {0} is kept in {1}; a core that is already running is still the old one, so run miyu core stop and the next start uses the new one' @($previous, $Releases)
+    }
+    # 用 msi 装的桌面版（施工 RL-10；只装给当前用户，目录和这个脚本的错开，主人 2026-11-30 定）：不碰它，说一句。
+    $desktop = Join-Path $Programs 'Miyu Desktop'
+    if (Test-Path (Join-Path $desktop 'miyu.exe')) {
+        Say '\u684c\u9762\u7248\uff08msi\uff09\u88c5\u5728 {0}\uff0c\u8fd9\u4e2a\u811a\u672c\u4e0d\u4f1a\u6539\u52a8\u5b83\uff1b\u4e24\u4efd\u5404\u5e26\u4e00\u4efd\u6838\u5fc3\uff0c\u5347\u7ea7\u65f6\u4e00\u8d77\u5347\u5230\u540c\u4e00\u7248\u3002' 'The desktop edition (msi) is installed in {0}; this script leaves it alone. Each copy brings its own core; upgrade both to the same version.' @($desktop)
+    }
     Say '\u4e0b\u4e00\u6b65\uff1a\u8fd0\u884c miyu \u5f00\u59cb\u4f7f\u7528\uff1b\u5982\u679c\u8981\u767b\u5f55\u65f6\u542f\u52a8\uff0c\u8fd0\u884c miyu service enable\u3002\u5347\u7ea7\u8fd0\u884c miyu upgrade\uff0c\u5378\u8f7d\u8fd0\u884c\u8fd9\u4e2a\u811a\u672c\u5e76\u52a0\u4e0a -Uninstall\u3002' `
         'Next: run miyu to start; run miyu service enable to start it at sign-in. Upgrade with miyu upgrade; uninstall with this script and -Uninstall.'
 }

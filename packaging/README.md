@@ -39,11 +39,18 @@
 `dist-check` 也认这几种和暂存目录：头那一份要同一目录里有核心那一份，照系统加装层放好问核心认不认得出；暂存目录要跑得起
 `miyu check` 和 `miyu-applet --version`。
 
-安装脚本：`install.sh`（Linux、macOS）、`install.ps1`（Windows）照发行版订阅 `releases.atom` 挑版本（不问 GitHub API，施工 UP-5），从 GitHub Releases 下载这一种的压缩包，核签名（openssl 认
-Ed25519 的才核得了，不认的说一句）、核 SHA-256、跑一次新的 `miyu --version`，装进 `~/.local/lib/miyu/`（链到 `~/.local/bin/miyu`）或者
-`%LOCALAPPDATA%\Programs\Miyu\`（加进用户的 PATH），旁边写 `install.toml`（`channel = "script"`，`miyu upgrade` 照它自己升级）。参数：
-`--prerelease`、`--version <版本>`、`--uninstall`（Windows 是 `-Prerelease`、`-Version`、`-Uninstall`）。`test-install.sh`、`test-install.ps1`
-在干净的机器上装、核、卸一遍（`.github/workflows/install-test.yml`），别在自己的家目录跑。
+安装脚本：`install.sh`（Linux、macOS）、`install.ps1`（Windows）装终端版，照发行版订阅 `releases.atom` 挑版本（不问 GitHub API，施工 UP-5）。
+`install.sh` 由 `cargo xtask install-script` 照 `install/` 下五份拼出来（施工 RL-11），改那几份再拼。
+
+- Linux 上认出 apt、dnf、zypper、pacman 的（施工 RL-11）：用 sudo 装 Release 里的系统包 `miyu-core`、`miyu-tui`、`miyu-agent`。先核签名，核不了（没有
+  OpenSSL 3）就停。装了桌面版的只送终端和虚包，桌面版不是这一版的一起换。家目录已经有一份的停下。
+- 别的 Linux、macOS、加了 `--home` 的、Windows：下载这一种的压缩包，核签名（核不了的说一句）、核 SHA-256、跑一次新的 `miyu --version`，装进
+  `~/.local/lib/miyu/`（链到 `~/.local/bin/miyu`）或者 `%LOCALAPPDATA%\Programs\Miyu\`（加进用户的 PATH）。旁边写 `install.toml`：
+  `channel = "script"`，`bundle` 是 `agent` 或 `core`，`miyu upgrade` 照它自己升级。
+
+参数：`--prerelease`、`--version <版本>`、`--core`（只装核心）、`--home`、`--uninstall`（Windows 是 `-Prerelease`、`-Version`、`-Core`、`-Home`、`-Uninstall`）。
+`test-install.sh`（加 `--home`）、`test-install.ps1` 照公开的预发布在干净的机器上装、核、卸一遍（`.github/workflows/install-test.yml`），
+`linux/test-install-system.sh` 在容器里用这一趟打的包测系统包那条路，别在自己的机器上跑。
 
 系统源：`aur/` 下六份 `PKGBUILD.in`：`miyu-core`、`miyu-tui`、`miyu-webui`、`miyu-applet`、`miyu-agent`（终端版，不带文件，
 依赖同一版的核心和终端）、`miyu-agent-desktop`（桌面版，核心、网页、托盘一个包，「提供」三个零件、和它们互斥并替换它们）；

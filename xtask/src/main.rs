@@ -20,6 +20,7 @@ mod drawing;
 mod files;
 mod frozen;
 mod heads;
+mod install_script;
 mod layers;
 mod ledger;
 mod licenses;

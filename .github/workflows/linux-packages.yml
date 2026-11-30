@@ -1,5 +1,5 @@
 # Linux 的系统包（施工 RL-9，打包施工单 v2 第四节）：release.yml 在 dist 之后调它，同一趟运行里拿 dist-linux-* 的零件。
-# build 打 deb、rpm、pacman 包；test 在干净的容器里装一遍。只打、只测，不发东西。
+# build 打 deb、rpm、pacman 包；test 在干净的容器里装一遍，再用安装脚本走一遍系统包那条路（施工 RL-11）。只打、只测，不发东西。
 name: linux-packages
 on:
   workflow_call:
@@ -120,3 +120,11 @@ jobs:
           path: pkgs/next
       - name: 装一遍
         run: docker run --rm -v "$PWD:/w:ro" "${{ matrix.image }}" sh /w/packaging/linux/test-packages.sh "${{ matrix.kind }}" /w/pkgs/main /w/pkgs/next "${TAG#v}"
+      # 安装脚本走系统包那条路（施工 RL-11）：照这一趟的包和终端版的压缩包在容器里起一个下载处，用当场生成的钥匙签 SHA256SUMS。
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-linux-*
+          path: archives
+          merge-multiple: true
+      - name: 安装脚本走系统包
+        run: docker run --rm -v "$PWD:/w:ro" "${{ matrix.image }}" sh /w/packaging/linux/test-install-system.sh "${{ matrix.kind }}" /w/packaging/install.sh /w/pkgs/main /w/archives "${TAG#v}"

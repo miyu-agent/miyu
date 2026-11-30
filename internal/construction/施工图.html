@@ -1697,6 +1697,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sPV5"><span class="n">PV-5</span>截过的第一句话加省略号<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL9"><span class="n">RL-9</span>Linux 的 deb、rpm、pacman 包<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL10"><span class="n">RL-10</span>桌面版的 msi、dmg 进核心发版<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sRL11"><span class="n">RL-11</span>安装脚本走系统包<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67875,6 +67876,64 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/RL-10-桌面安装包.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sRL11" aria-labelledby="h-sRL11">
+  <div class="sheet-head"><h2 id="h-sRL11"><span class="no">RL-11</span>安装脚本装终端版，Linux 上走系统包</h2><span class="pill review">待验收</span></div>
+  <p class="purpose"><code>install.sh</code> 装的是终端版：Linux 上认出包管理器的用 sudo 装 Release 里的系统包，先装哪个都只剩一份核心；别的系统和加了 <code>--home</code> 的照旧装进家目录。两个脚本都能只装核心。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">packaging/install/*.sh → install.sh（cargo xtask install-script）</span><span class="dir-note">RL-11</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>拆成五份，拼出来的照旧提交，测试守着两边一样</li>
+              <li>认 apt、dnf、zypper、pacman，核不了签名就停（D-7）</li>
+              <li>装了桌面版的只送终端和虚包；家目录已经有一份的停下</li>
+              <li><code>--core</code>、<code>--home</code>（D-8）；<code>install.toml</code> 写 <code>bundle</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">install.ps1 · test-install-system.sh · linux-packages.yml</span><span class="dir-note">RL-11</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>Windows 加 <code>-Core</code>，认 <code>-Home</code>，不碰 msi 装的桌面版</li>
+              <li>五种发行版的容器里用这一趟的包走一遍系统包那条路</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">系统包必须核签名</span><span class="rl">D-7：核不了就停、说装 openssl</span></div>
+          <div class="tile new"><span class="nm"><code>--home</code> 留着家目录的装法</span><span class="rl">D-8：没有 sudo 的机器</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">RL-11</dd></div>
+        <div><dt>名称</dt><dd>安装脚本装终端版，Linux 上走系统包</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">RL-11</dd></div>
+        <div><dt>验收</dt><dd>xtask 单测、install-test 三台、试打六台容器</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>拼出来的 <code>install.sh</code> 和五份一样，每份不过 500 行</span></li>
+        <li><span class="ok">✓</span><span><code>install-test</code> 三台照公开的 rc.5 走家目录那条路</span></li>
+        <li><span class="ok">✓</span><span>试打：<code>linux-packages / test</code> 六台连安装脚本那一步 success</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/RL-11-安装脚本走系统包.md</code>；<code>packaging/README.md</code>。</li>
       </ul>
     </div>
   </div>
