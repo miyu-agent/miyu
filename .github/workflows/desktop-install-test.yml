@@ -1,0 +1,74 @@
+# 桌面版安装包的真装（施工 RL-15）：installers.yml 只把 dmg、msi 拆开核对，这里照用户的做法真装、真卸一遍。Windows、macOS 各一台，
+# 脚本在 packaging/test-desktop/。只测，不建 Release、不签名、不传东西。手动跑的二选一（都不写的同推送）：
+#   - tag：公开的 Release（例如 v2026.11.0-rc.6，rc.6 起才有桌面版安装包），下载、核签名、核 SHA-256 再装；
+#     `gh workflow run desktop-install-test.yml -R miyu-agent/miyu --ref main -f tag=v<版本>`
+#   - run_id：release.yml 一趟试打的运行编号（构建产物 installers-<系统> 留 7 天），试打没有 SHA256SUMS，只记哈希；
+#     `gh workflow run desktop-install-test.yml -R miyu-agent/miyu --ref <分支> -f run_id=<运行编号>`
+#   - 改了这几个脚本、这个文件推上来的：用最近一趟成功、安装包还没过期的 release.yml 的构建产物（手动跑要这个文件先进 main）。
+# 两台最后都印一张结果表（也写进摘要页），一项 ✗ 整趟红；「—」只记不判。
+name: desktop-install-test
+
+on:
+  push:
+    branches: [main, "step/**"]
+    paths:
+      - "packaging/test-desktop/**"
+      - ".github/workflows/desktop-install-test.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "装哪一次公开的发布（例如 v2026.11.0-rc.6）；和 run_id 二选一"
+        required: false
+        default: ""
+      run_id:
+        description: "或者 release.yml 一趟试打的运行编号，装它的构建产物 installers-<系统>"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    timeout-minutes: 30
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id }}
+      # 检出目录下的相对路径（任务级的 env 里用不了 runner.temp）。
+      ROWS: _desktop-results.tsv
+      PACKAGES: _desktop
+    steps:
+      - uses: actions/checkout@v7
+      - name: 下载、核对
+        shell: bash
+        run: bash packaging/test-desktop/fetch.sh windows-x86_64 "${PACKAGES}" "${ROWS}"
+      - name: 以普通用户装、核、卸
+        shell: pwsh
+        run: ./packaging/test-desktop/windows.ps1 -Dir $env:PACKAGES -Version $env:VERSION -Rows $env:ROWS
+      - name: 结果表
+        if: always()
+        shell: bash
+        run: bash packaging/test-desktop/table.sh "${ROWS}" "Windows（windows-latest）"
+
+  macos:
+    timeout-minutes: 30
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id }}
+      # 检出目录下的相对路径（任务级的 env 里用不了 runner.temp）。
+      ROWS: _desktop-results.tsv
+      PACKAGES: _desktop
+    steps:
+      - uses: actions/checkout@v7
+      - name: 下载、核对
+        run: bash packaging/test-desktop/fetch.sh macos-aarch64 "${PACKAGES}" "${ROWS}"
+      - name: 装、核、删
+        run: bash packaging/test-desktop/macos.sh "${PACKAGES}" "${VERSION}" "${ROWS}"
+      - name: 结果表
+        if: always()
+        run: bash packaging/test-desktop/table.sh "${ROWS}" "macOS（macos-latest）"
