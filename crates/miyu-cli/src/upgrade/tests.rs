@@ -37,6 +37,9 @@ impl super::system::Host for NoHost {
     fn install(&self, argv: &[String]) -> Result<Option<i32>, String> {
         panic!("不该装包：{argv:?}")
     }
+    fn launch(&self, argv: &[String]) -> Result<(), String> {
+        panic!("不该起程序：{argv:?}")
+    }
     fn has(&self, program: &str) -> bool {
         panic!("不该找程序：{program}")
     }
@@ -202,6 +205,7 @@ fn run(
         rename: &mut rename,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
+        language: crate::language::Language::English,
     };
     let said = flow::run(&args, &mut world);
     drop(world);
@@ -411,6 +415,7 @@ fn the_answer_decides_and_yes_skips_the_question() {
 }
 
 mod check;
+mod desktop;
 mod feed;
 mod refused;
 mod system;

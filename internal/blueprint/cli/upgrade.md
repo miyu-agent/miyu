@@ -4,7 +4,8 @@
 
 升级 Miyu 本身（施工 RL-4，设计 `12-进程形态与分发.md` 第五节 R10「谁装的谁升级」、`59-发版.md` 第三节第 2 条、第四节）：安装脚本
 装的，自己下载、核对、替换；发行版里的 deb、rpm、pacman 包装的，下载同名的新版、核对，经 `pkexec` 交给包管理器（施工 UP-6）；
-AUR、Homebrew 装的，说用哪条包管理器的命令；手工解开压缩包的，只说去哪下。`--check` 只看不升（施工 UP-6，托盘的「检查更新」用）。
+桌面版的 MSI、dmg 装的，下载新的安装包交给 `msiexec`、换掉整个 `.app`（施工 UP-7）；AUR、Homebrew（含 cask）装的，说用哪条包管理器的
+命令；手工解开压缩包的，只说去哪下。`--check` 只看不升（施工 UP-6，托盘的「检查更新」用）。
 不连核心，数据根一个字节都不碰；装完不停核心、不停网页服务（2026-11-30 项目主人定 D-2），说怎么重启。
 
 ### 在哪
@@ -17,6 +18,7 @@ AUR、Homebrew 装的，说用哪条包管理器的命令；手工解开压缩�
 | `crates/miyu-cli/src/upgrade/plan.rs` | 只算不做：版本号怎么比、订阅里的标签哪几个能算、压缩包和里面那一层叫什么、校验和清单里它那一行 |
 | `crates/miyu-cli/src/upgrade/found.rs`（施工 UP-6 从 `flow.rs` 挪出） | 找要升到的发布：读订阅、跳过没带文件的、下签名验、查清单；下载一个文件对 SHA-256 |
 | `crates/miyu-cli/src/upgrade/system.rs`（施工 UP-6） | 发行版里的系统包：查装了哪几个、文件名、下载到别人也能读的临时目录、拼包管理器的命令、提权 |
+| `crates/miyu-cli/src/upgrade/desktop.rs`、`desktop/windows.rs`、`desktop/macos.rs`（施工 UP-7） | 桌面版：挑文件、问、下载核对；Windows 拼 `msiexec` 的命令、交出去不等；macOS 挂 dmg、核对、拷进同一块盘的暂存、两次改名换 `.app` |
 | `crates/miyu-cli/src/upgrade/check.rs`（施工 UP-6） | `--check`：只看不升，给人看的字和一行 JSON |
 | `crates/miyu-cli/src/upgrade/reopen.rs`（施工 UP-6） | `--reopen`：托盘发起的，做完再打开托盘 |
 | `crates/miyu-cli/src/upgrade/feed.rs` | 发行版订阅（`releases.atom`）里每个 entry 的标签（施工 UP-4），不加 XML 依赖 |
@@ -32,13 +34,16 @@ AUR、Homebrew 装的，说用哪条包管理器的命令；手工解开压缩�
 程序真实位置（解开链接）的旁边放 `install.toml`，写谁装的：
 
 ```toml
-channel = "script"   # script：安装脚本；deb、rpm、pacman：发行版里的系统包；aur：AUR 的包；brew：Homebrew 的配方
+channel = "script"   # script：安装脚本；deb、rpm、pacman：发行版里的系统包；msi：桌面版的 MSI；aur：AUR 的包；brew：Homebrew 的配方
 bundle = "agent"     # 只对 script 有意义：agent 是终端版（核心加终端），core 是只有核心；没写的是 agent
 ```
 
 安装脚本（施工 RL-3）写 `script`，另写 `bundle`（施工 UP-6）；发行版里的 deb、rpm、pacman 包在 `/usr/lib/miyu/install.toml` 写
 `deb`、`rpm`、`pacman`（打包施工单 v2 第一节第 3 条，模板里的 `@CHANNEL@` 由核心的 xtask 填）；AUR、Homebrew 的 `miyu-core` 包
-（施工 RL-5，设计 60）写 `aur`、`brew`。没有这个文件的（手工解开的压缩包）当没标记。`#` 起的是注释，别的键不看；`channel`、`bundle`
+（施工 RL-5，设计 60）写 `aur`、`brew`；桌面版的 MSI 在 `miyu.exe` 旁边写 `msi`（托盘 AP-25）。没有这个文件的：程序在
+`<名字>.app/Contents/MacOS/` 里的是桌面版的 `.app`（不往签过名的包里放文件，照位置认，施工 UP-7），`/opt/homebrew/Caskroom/miyu-agent-desktop`
+或 `/usr/local/Caskroom/miyu-agent-desktop` 在的当 Homebrew 的 cask（`--check` 的 `channel` 写 `cask`，说用
+`brew upgrade --cask miyu-agent-desktop`），不在的当 dmg 拖进去的（`dmg`）；别的（手工解开的压缩包）当没标记。`#` 起的是注释，别的键不看；`channel`、`bundle`
 写的不认识、不是带引号的字的，报读不懂。
 
 ### 怎么走
@@ -105,15 +110,30 @@ bundle = "agent"     # 只对 script 有意义：agent 是终端版（核心加�
 8. 说「已升级 Miyu <旧> → <新>（<包…>）」，提示怎么重启：装了网页的（`miyu-webui`、`miyu-agent-desktop`）说 `miyu core stop` 和
    `miyu web stop`，别的只说 `miyu core stop`。不停核心、不停网页服务（D-2）。
 
+**桌面版**（施工 UP-7，打包施工单 v2 第三节）：同上第 3、4、6 条找到要升到的发布、核对，清单里要有这个安装包那一行，问一句（同第 5 条）。
+
+- **MSI**（`msi`）：照界面语言挑 `miyu-agent-desktop-<版本>-windows-x86_64-<zh-CN|en-US>.msi`（三份装进去的文件一样，日文那一份界面语言选不到），
+  下载到系统临时目录下的 `miyu-upgrade-<版本>/`、对 SHA-256，起 `%SystemRoot%\System32\msiexec.exe /i <msi> /passive /promptrestart
+  AUTOLAUNCHAPP=True`（没有 `SystemRoot` 的照 `C:\Windows`），不等它，说「已开始安装 Miyu <新>」，退出码 0，马上退出：MSI 装之前停掉安装目录里的
+  进程，`miyu upgrade` 自己也在里面；装完由安装程序打开托盘，`--reopen` 不再开。MSI 只装给当前用户（托盘 AP-28，2026-11-30 项目主人定），升级不要 UAC。
+- **dmg**（`dmg`）：`.app` 所在的目录（一般是 `/Applications`）里建暂存 `.Miyu-upgrade/`（上次留下的先删），写不进的报没有写权限、不提权。
+  下载 `miyu-agent-desktop-<版本>-macos-aarch64.dmg` 到系统临时目录、对 SHA-256；`/usr/bin/hdiutil attach -nobrowse -readonly -mountpoint
+  <临时目录> <dmg>`；核对里面 `Miyu.app/Contents/Info.plist` 的 `CFBundleShortVersionString`（`/usr/bin/plutil -extract … raw`，是新版本或者
+  去掉预发布那一段的都认）和 `Contents/MacOS/miyu --version`；`/usr/bin/ditto` 拷进暂存；`hdiutil detach`；两次改名：装着的 `.app` 挪成
+  `.Miyu-upgrade/old.app`，新的挪过去，第二次没成的把旧的挪回来；删掉暂存。说「已升级 Miyu <旧> → <新>（<.app>）」和怎么重启（核心和网页
+  服务，D-2：不停它们）。哪一步不对都停，装着的不动。
+- **cask**（`cask`）：说用 `brew upgrade --cask miyu-agent-desktop`，退出码 0，不上网。
+
 **只看不升**（`--check`，施工 UP-6）：读标记（读不懂的照样报错）、读订阅，照第 4 条找比现在新、带了 `SHA256SUMS` 的最新一版；
 不要公钥、不认系统、不下签名和包、不问。订阅里一个能算的发布都没有（还没有正式版、一个都没有）的当没有新版。给人看的说「有新版本
 Miyu <新>（当前 <旧>）」加怎么升（能自己升的「运行 'miyu upgrade' 升级」，包管理器的照它的命令，没标记的给下载地址），没有的说
 「已是最新版本 <版本>」；`--format json` 印一行 `{"current","latest","channel","self","command"}`：`latest` 是比现在新的最新一版、
 没有的是 `null`，`channel` 是标记写的、没标记的是 `null`，`self` 是 `miyu upgrade` 能不能自己升（`script`、系统包能），`command` 是
-要人敲的命令（能自己升的是 `miyu upgrade`，没标记的是 `null`）。退出码 0；订阅没拿到的照第 4 条报错、退出码 1。
+要人敲的命令（能自己升的是 `miyu upgrade`，cask 的是 `brew upgrade --cask miyu-agent-desktop`，没标记的是 `null`；施工 UP-7 起
+`channel` 多 `msi`、`dmg`、`cask`）。退出码 0；订阅没拿到的照第 4 条报错、退出码 1。
 
 **托盘发起的**（`--reopen`，施工 UP-6，托盘 AP-26，帮助页不写）：托盘退出以后起 `miyu upgrade --yes --reopen`。做完（成没成都算）
-再打开托盘：先找 `miyu` 真实位置旁边的 `miyu-applet`，没有的照名字在 `PATH` 里找（Linux 的系统包装在 `/usr/bin`）；标准输入输出接空、
+再打开托盘：`miyu` 在 `.app` 里的照 `/usr/bin/open <.app>` 打开（施工 UP-7）；MSI 交给安装程序的不开（它装完自己开）；别的先找 `miyu` 真实位置旁边的 `miyu-applet`，没有的照名字在 `PATH` 里找（Linux 的系统包装在 `/usr/bin`）；标准输入输出接空、
 不等它，打不开的在标准错误上说一句。
 
 ### 对外的样子
@@ -157,6 +177,7 @@ $ miyu upgrade
 |---|---|
 | `upgrade/marker/tests.rs`（施工 UP-6） | 标记的几种写法和写错，`bundle` 没写的是终端版、写错的报；系统包三种能自己升、命令是 `miyu upgrade`，包管理器的只说命令 |
 | `upgrade/tests/system.rs`（施工 UP-6） | 假的包管理器：deb 装着的几个一起交给 `apt-get`、只剩配置文件的不算、终端版虚包是 `linux-any`、装完删掉下载的；不是 root 经 `pkexec`，126、127、别的退出码分开说；没有 `pkexec` 的说整条 `sudo`、包留着；rpm 照 `dnf`、`zypper`、`rpm -U` 的先后，pacman 照 `pacman -U`；一个都没装的不上网、发布里少一个的问之前停、包被改过的不装、答不升的不下、已是最新的不装 |
+| `upgrade/tests/desktop.rs`、`upgrade/marker/tests.rs`（施工 UP-7） | `.app` 里的照位置认、有 cask 目录的是 cask；MSI 照界面语言挑、交给 `%SystemRoot%` 下的 `msiexec` 带 `/passive /promptrestart AUTOLAUNCHAPP=True`、不等、程序不动；dmg 挂上、核对、`ditto`、卸下、换掉 `.app`、删暂存；版本不对、挂不上、拷不成的不动 `.app`、挂上的卸下；cask 说 brew 的命令、不上网 |
 | `upgrade/tests/check.rs`（施工 UP-6） | `--check` 的 JSON 五格；不要公钥、不下签名和包、不问；已是最新、AUR、没标记、只有预发布的几种；订阅没拿到报错；给人看的两行 |
 | `upgrade/plan/tests.rs` | 版本号读法、照 semver 比（预发布排在正式版前、`rc.10` 在 `rc.9` 后）；标签带 `-` 的是预发布，`--prerelease` 才算，新的在前；压缩包名同 `dist`（只有核心的那一份另起名，施工 UP-6）；清单照文件名找那一行 |
 | `upgrade/feed/tests.rs` | 照真的订阅认标签，正文里转义过的链接、订阅头上的链接不算；空的订阅没有标签；空的、网页、读到一半的、不是 UTF-8 的不是订阅 |

@@ -38,7 +38,9 @@ pub(crate) trait Host {
     fn query(&self, program: &str, args: &[&str]) -> Result<String, String>;
     /// 跑装包的命令（第一个是程序），等它跑完，交回退出码；被信号杀掉的没有。跑不起来的交回原因。
     fn install(&self, argv: &[String]) -> Result<Option<i32>, String>;
-    /// 这个程序在不在。
+    /// 起一个程序、不等它（施工 UP-7：交给 `msiexec` 以后马上退出）。跑不起来的交回原因。
+    fn launch(&self, argv: &[String]) -> Result<(), String>;
+    /// 这个程序（文件）在不在。
     fn has(&self, program: &str) -> bool;
     /// 是不是 root。
     fn root(&self) -> bool;
@@ -244,8 +246,20 @@ impl Host for Real {
         Ok(status.code())
     }
 
+    fn launch(&self, argv: &[String]) -> Result<(), String> {
+        let (program, rest) = argv.split_first().ok_or("empty command")?;
+        std::process::Command::new(program)
+            .args(rest)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map(drop)
+            .map_err(|error| format!("{program}: {error}"))
+    }
+
     fn has(&self, program: &str) -> bool {
-        Path::new(program).is_file()
+        Path::new(program).exists()
     }
 
     fn root(&self) -> bool {

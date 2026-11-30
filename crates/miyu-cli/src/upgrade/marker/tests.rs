@@ -63,3 +63,41 @@ fn package_managers_are_told_their_command() {
     assert!(!Channel::Aur.upgrades_itself() && !Channel::Brew.upgrades_itself());
     assert!(Channel::Script.upgrades_itself());
 }
+
+/// 桌面版（施工 UP-7）：MSI 照标记；`.app` 里的照位置认，Homebrew 的 cask 目录在的是 cask。
+#[test]
+fn the_desktop_app_is_told_by_its_marker_or_its_place() {
+    assert_eq!(
+        read("channel = \"msi\"\n"),
+        marker(Channel::Msi, Bundle::Agent)
+    );
+    assert!(Channel::Msi.upgrades_itself() && Channel::Dmg.upgrades_itself());
+    assert!(!Channel::Cask.upgrades_itself());
+    assert_eq!(
+        Channel::Cask.command(),
+        "brew upgrade --cask miyu-agent-desktop"
+    );
+    let exe = std::path::Path::new("/Applications/Miyu.app/Contents/MacOS/miyu");
+    assert_eq!(
+        app_of(exe).as_deref(),
+        Some(std::path::Path::new("/Applications/Miyu.app"))
+    );
+    assert_eq!(bundled(exe, &|_| false), Some(Channel::Dmg));
+    assert_eq!(
+        bundled(exe, &|dir| dir
+            == "/opt/homebrew/Caskroom/miyu-agent-desktop"),
+        Some(Channel::Cask)
+    );
+    for elsewhere in [
+        "/usr/lib/miyu/miyu",
+        "/Applications/Miyu/Contents/MacOS/miyu",
+        "/Applications/Miyu.app/Contents/Resources/miyu",
+        "miyu",
+    ] {
+        assert_eq!(
+            bundled(std::path::Path::new(elsewhere), &|_| true),
+            None,
+            "{elsewhere}"
+        );
+    }
+}

@@ -15,7 +15,8 @@ use super::net::Net;
 use super::plan::{self, Version};
 use super::swap::{self, OLD, STAGE};
 use super::system::Host;
-use super::{Answer, Said, Step, Upgrade, check, system};
+use super::{Answer, Said, Step, Upgrade, check, desktop, system};
+use crate::language::Language;
 
 /// 压缩包最多多大。
 pub(crate) const ARCHIVE_LIMIT: usize = 1 << 30;
@@ -46,6 +47,8 @@ pub(crate) struct World<'a> {
     pub(crate) host: &'a dyn Host,
     /// 系统包下载到哪个目录下（真跑的是系统的临时目录）。
     pub(crate) temp: PathBuf,
+    /// 界面语言：Windows 上挑哪一种语言的 MSI（施工 UP-7）。
+    pub(crate) language: Language,
 }
 
 /// 走一趟，交回要说的那一句。
@@ -53,7 +56,7 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>) -> Said {
     let Some(dir) = world.exe.parent().map(Path::to_path_buf) else {
         return Said::Failed("locate".to_string(), world.exe.display().to_string());
     };
-    let marked = match marked(&dir) {
+    let marked = match marked(&dir, &world.exe, world.host) {
         Ok(marked) => marked,
         Err(said) => return said,
     };
@@ -64,17 +67,27 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>) -> Said {
         return Said::Unmarked(found::download_page());
     };
     match marker.channel {
-        Channel::Aur | Channel::Brew => Said::PackageManager(marker.channel),
+        Channel::Aur | Channel::Brew | Channel::Cask => Said::PackageManager(marker.channel),
+        Channel::Msi => desktop::windows::run(args, world),
+        Channel::Dmg => desktop::macos::run(args, world),
         Channel::Deb | Channel::Rpm | Channel::Pacman => system::run(args, world, marker.channel),
         Channel::Script => script(args, world, &dir, marker.bundle),
     }
 }
 
-/// 读安装标记：没有的（手工解开的压缩包）是 `None`，读不了、读不懂的交回要说的那一句。
-fn marked(dir: &Path) -> Result<Option<Marker>, Said> {
+/// 读安装标记：没有标记的，在桌面版的 `.app` 里的照位置认（施工 UP-7，`marker::bundled`），别的（手工解开的压缩包）是 `None`；
+/// 读不了、读不懂的交回要说的那一句。
+fn marked(dir: &Path, exe: &Path, host: &dyn Host) -> Result<Option<Marker>, Said> {
     let file = dir.join(MARKER);
     match fs::read_to_string(&file) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Ok(
+                marker::bundled(exe, &|path| host.has(path)).map(|channel| Marker {
+                    channel,
+                    bundle: Bundle::Agent,
+                }),
+            )
+        }
         Err(error) => Err(Said::BadMarker(file, error.to_string())),
         Ok(text) => marker::read(&text)
             .map(Some)

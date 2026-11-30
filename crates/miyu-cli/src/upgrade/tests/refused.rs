@@ -154,6 +154,7 @@ fn a_failed_swap_keeps_the_installed_version() {
         rename: &mut rename,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
+        language: crate::language::Language::English,
     };
     let said = flow::run(&plain(), &mut world);
     assert_eq!(
@@ -184,6 +185,7 @@ fn an_unknown_system_stops_before_the_network() {
         rename: &mut rename,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
+        language: crate::language::Language::English,
     };
     assert_eq!(
         flow::run(&plain(), &mut world),

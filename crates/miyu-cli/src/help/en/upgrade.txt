@@ -4,9 +4,10 @@ Upgrade Miyu itself. When it was installed by the install script, download
 the new version, verify its signature and checksum, and replace it. When it
 came from the deb, rpm or pacman packages in a release, download the same
 packages in the new version, verify them and hand them to the package manager,
-which asks for authorization through pkexec when needed. When it came from AUR
-or Homebrew, print the package manager command to use. When it was unpacked by
-hand, print where to download it. Your data is not touched.
+which asks for authorization through pkexec when needed. When it came from the
+desktop MSI or dmg, download the new installer and replace it. When it came from
+AUR or Homebrew, print the package manager command to use. When it was unpacked
+by hand, print where to download it. Your data is not touched.
 
 Miyu's own files in the folder the program lives in are replaced and anything
 else is left alone, but resources/ is replaced as a whole each time, so keep

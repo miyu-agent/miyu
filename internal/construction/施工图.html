@@ -1698,6 +1698,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sRL9"><span class="n">RL-9</span>Linux 的 deb、rpm、pacman 包<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL10"><span class="n">RL-10</span>桌面版的 msi、dmg 进核心发版<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL11"><span class="n">RL-11</span>安装脚本走系统包<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sUP7"><span class="n">UP-7</span>桌面版软件内升级<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -67934,6 +67935,60 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/RL-11-安装脚本走系统包.md</code>；<code>packaging/README.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sUP7" aria-labelledby="h-sUP7">
+  <div class="sheet-head"><h2 id="h-sUP7"><span class="no">UP-7</span>桌面版在软件里升级：Windows 交给 msiexec，macOS 换掉整个 .app</h2><span class="pill review">待合</span></div>
+  <p class="purpose">托盘的「检查更新…」点了升级跑 miyu upgrade --yes --reopen；不用 tauri-plugin-updater，照 miyu upgrade 现成的订阅、签名、哈希做，只从 Tauri 的源码里抄两处做法。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-cli/src/upgrade/desktop/windows.rs</span><span class="dir-note">UP-7</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>标记 channel = "msi"；照界面语言挑 MSI，下载、核对</li>
+              <li>起 msiexec /i … /passive /promptrestart AUTOLAUNCHAPP=True，不等，马上退出</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-cli/src/upgrade/desktop/macos.rs、marker.rs</span><span class="dir-note">UP-7</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>.app 里的照位置认；有 Caskroom 的说 brew upgrade --cask</li>
+              <li>hdiutil 挂上、核对 Info.plist 和 miyu --version、ditto 拷进同一块盘的暂存</li>
+              <li>两次改名换掉 .app，出错挪回来；不提权</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">桌面版的升级</span><span class="rl">internal/blueprint/cli/upgrade.md「桌面版」</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">UP-7</dd></div>
+        <div><dt>名称</dt><dd>桌面版软件内升级</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">UP-7</dd></div>
+        <div><dt>验收</dt><dd>假的 msiexec、hdiutil、ditto、plutil：拼法、暂存、换和出错还原；真机等项目主人</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>MSI、dmg、cask 的测试；门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/UP-7-桌面版软件内升级.md</code>；蓝图 <code>cli/upgrade.md</code>。</li>
       </ul>
     </div>
   </div>

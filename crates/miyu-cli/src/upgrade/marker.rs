@@ -19,6 +19,12 @@ pub(crate) enum Channel {
     Rpm,
     /// 发行版里的 `.pkg.tar.zst` 装的（施工 UP-6）：交给 `pacman -U`。
     Pacman,
+    /// 桌面版的 MSI 装的（施工 UP-7，托盘 AP-25 在 `miyu.exe` 旁边放的标记）：下载新的 MSI，交给 `msiexec`。
+    Msi,
+    /// 桌面版的 dmg 拖进去的（施工 UP-7）：没有标记，程序在 `*.app/Contents/MacOS/` 里；下载新的 dmg，换掉整个 `.app`。
+    Dmg,
+    /// Homebrew 的 cask 装的桌面版（施工 UP-7）：同 dmg 的样子，另有 `Caskroom/miyu-agent-desktop`；照包管理器升。
+    Cask,
 }
 
 impl Channel {
@@ -31,12 +37,15 @@ impl Channel {
             Channel::Deb => "deb",
             Channel::Rpm => "rpm",
             Channel::Pacman => "pacman",
+            Channel::Msi => "msi",
+            Channel::Dmg => "dmg",
+            Channel::Cask => "cask",
         }
     }
 
-    /// `miyu upgrade` 自己升得了：安装脚本的、发行版里的系统包；AUR、Homebrew 的只说命令。
+    /// `miyu upgrade` 自己升得了：安装脚本的、发行版里的系统包、桌面版的 MSI 和 dmg；AUR、Homebrew 的只说命令。
     pub(crate) fn upgrades_itself(self) -> bool {
-        !matches!(self, Channel::Aur | Channel::Brew)
+        !matches!(self, Channel::Aur | Channel::Brew | Channel::Cask)
     }
 
     /// 要人敲的那条命令：自己升得了的是 `miyu upgrade`，包管理器的是它的升级命令（升整套，不猜装了哪几个包）。
@@ -44,6 +53,7 @@ impl Channel {
         match self {
             Channel::Aur => "paru -Syu",
             Channel::Brew => "brew upgrade",
+            Channel::Cask => "brew upgrade --cask miyu-agent-desktop",
             _ => "miyu upgrade",
         }
     }
@@ -109,8 +119,35 @@ fn channel_named(value: &str) -> Result<Channel, String> {
         "deb" => Channel::Deb,
         "rpm" => Channel::Rpm,
         "pacman" => Channel::Pacman,
+        "msi" => Channel::Msi,
         other => return Err(format!("unknown channel `{other}`")),
     })
+}
+
+/// Homebrew 放 cask 的地方（Apple 芯片、Intel 两种前缀）：有 `miyu-agent-desktop` 的是 cask 装的。
+const CASKROOMS: [&str; 2] = [
+    "/opt/homebrew/Caskroom/miyu-agent-desktop",
+    "/usr/local/Caskroom/miyu-agent-desktop",
+];
+
+/// 没有标记时看程序在哪（施工 UP-7）：在 `<名字>.app/Contents/MacOS/` 里的是桌面版的 `.app`（不往签过名的包里放文件，照位置认）；
+/// Homebrew 的 cask 目录在（`exists` 说在不在）的是 cask 装的，不然是 dmg 拖进去的。别的没有。
+pub(crate) fn bundled(exe: &std::path::Path, exists: &dyn Fn(&str) -> bool) -> Option<Channel> {
+    app_of(exe)?;
+    Some(match CASKROOMS.iter().any(|dir| exists(dir)) {
+        true => Channel::Cask,
+        false => Channel::Dmg,
+    })
+}
+
+/// 程序所在的 `.app`：`exe` 在 `<名字>.app/Contents/MacOS/` 里的交回那个 `.app`。
+pub(crate) fn app_of(exe: &std::path::Path) -> Option<std::path::PathBuf> {
+    let macos = exe.parent()?;
+    let contents = macos.parent()?;
+    let app = contents.parent()?;
+    let named = |path: &std::path::Path, name: &str| path.file_name().is_some_and(|it| it == name);
+    let is_app = app.extension().is_some_and(|ext| ext == "app");
+    (named(macos, "MacOS") && named(contents, "Contents") && is_app).then(|| app.to_path_buf())
 }
 
 /// `bundle` 的值。

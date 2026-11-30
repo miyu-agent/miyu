@@ -9,6 +9,7 @@
 //! 输出是给人看的：跟界面语言，成了印在标准输出上，没成印在标准错误上。不连核心，数据根一个字节都不碰。
 
 mod check;
+mod desktop;
 mod feed;
 mod flow;
 mod found;
@@ -139,6 +140,17 @@ pub(crate) enum Said {
     AuthCancelled,
     /// 系统包：没授权或者认证出错（`pkexec` 退出码 127）。
     AuthFailed,
+    /// 新的 MSI 交给 Windows 安装程序了（施工 UP-7）：要装的版本。`miyu upgrade` 马上退出，安装程序停掉旧的、装好以后打开托盘。
+    MsiStarted(String),
+    /// 桌面版的 `.app` 换好了（施工 UP-7）：从哪一版到哪一版，换的是哪一个。
+    AppReplaced {
+        /// 原来的版本。
+        from: String,
+        /// 新的版本。
+        to: String,
+        /// 换掉的 `.app`。
+        app: PathBuf,
+    },
     /// 系统包装好了：从哪一版到哪一版，装了哪几个包。
     Installed {
         /// 原来的版本。
@@ -167,6 +179,8 @@ impl Said {
         match self {
             Said::Upgraded { .. }
             | Said::Installed { .. }
+            | Said::MsiStarted(_)
+            | Said::AppReplaced { .. }
             | Said::Checked(_)
             | Said::UpToDate(_)
             | Said::PackageManager(_)
@@ -181,7 +195,8 @@ pub fn upgrade(args: Upgrade) -> ExitCode {
     let language = language::current();
     let said = real(&args, language);
     say(language, &said);
-    if args.reopen {
+    // MSI 的安装程序装好以后自己打开托盘（`AUTOLAUNCHAPP`），这里再开会撞上它停旧进程。
+    if args.reopen && !matches!(said, Said::MsiStarted(_)) {
         reopen::tray();
     }
     ExitCode::from(said.code())
@@ -226,6 +241,7 @@ fn real(args: &Upgrade, language: Language) -> Said {
         rename: &mut rename,
         host: &host,
         temp: std::env::temp_dir(),
+        language,
     };
     flow::run(args, &mut world)
 }

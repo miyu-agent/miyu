@@ -63,6 +63,23 @@ impl Language {
                 ];
             }
             Said::Checked(checked) => return self.upgrade_checked(checked),
+            // MSI 交给 Windows 安装程序（施工 UP-7）：它停掉旧的、装好以后自己打开托盘。
+            Said::MsiStarted(to) => {
+                return vec![pick(
+                    format!("已开始安装 Miyu {to}：Windows 安装程序会停下正在运行的 Miyu，装好以后重新打开托盘"),
+                    format!("started installing Miyu {to}: the Windows installer stops the running Miyu and opens the tray again when it is done"),
+                )];
+            }
+            // 换掉了整个 `.app`（施工 UP-7）：不停核心、不停网页服务（D-2）。
+            Said::AppReplaced { from, to, app } => {
+                return vec![
+                    pick(
+                        format!("已升级 Miyu {from} → {to}（{}）", shown(app)),
+                        format!("upgraded Miyu {from} → {to} ({})", shown(app)),
+                    ),
+                    restart(zh, true),
+                ];
+            }
             Said::UpToDate(version) => {
                 return vec![pick(
                     format!("已是最新版本 {version}"),
@@ -70,11 +87,11 @@ impl Language {
                 )];
             }
             Said::PackageManager(channel) => {
-                let (manager, command) = match channel {
-                    Channel::Aur => ("AUR", "paru -Syu"),
-                    Channel::Brew => ("Homebrew", "brew upgrade"),
-                    _ => ("", ""),
+                let manager = match channel {
+                    Channel::Aur => "AUR",
+                    _ => "Homebrew",
                 };
+                let command = channel.command();
                 return vec![
                     pick(
                         format!("当前的 Miyu 由 {manager} 安装，使用包管理器升级"),

@@ -47,6 +47,9 @@ impl Host for Packages {
         self.ran.borrow_mut().push(argv.to_vec());
         Ok(self.code)
     }
+    fn launch(&self, argv: &[String]) -> Result<(), String> {
+        panic!("系统包不起不等的程序：{argv:?}")
+    }
     fn has(&self, program: &str) -> bool {
         self.present.contains(&program)
     }
@@ -122,6 +125,7 @@ fn upgrade(setup: &Setup, host: &Packages, temp: &Path, args: Upgrade, answer: A
         rename: &mut rename,
         host,
         temp: temp.to_path_buf(),
+        language: crate::language::Language::English,
     };
     flow::run(&args, &mut world)
 }
