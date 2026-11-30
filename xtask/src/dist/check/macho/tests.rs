@@ -196,11 +196,7 @@ fn the_macos_package_checks_every_program() {
     fs::create_dir_all(&repo).unwrap();
     fs::create_dir_all(&dir).unwrap();
     fs::write(repo.join("THIRD-PARTY-LICENSES.txt"), "core notices\n").unwrap();
-    let programs: Vec<&str> = super::super::CORE
-        .iter()
-        .copied()
-        .chain([super::super::TUI_PROGRAM, super::super::WEB_PROGRAM])
-        .collect();
+    let programs = super::super::terminal_programs();
     // 带上执行位：Unix 上没有执行位的先报「不能跑」，轮不到读加载命令。
     let put = |name: &str, bytes: &[u8]| {
         let file = dir.join(name);
@@ -218,18 +214,27 @@ fn the_macos_package_checks_every_program() {
     };
     let found = super::super::contents(&repo, &dir, "1.0.0", "macos-aarch64", &[]).unwrap();
     assert_eq!(named(&found), programs.len(), "{found:#?}");
-    assert_eq!(super::super::chained(&dir).len(), programs.len());
+    assert_eq!(super::super::chained(&dir, &programs).len(), programs.len());
     let found = super::super::contents(&repo, &dir, "1.0.0", "linux-x86_64", &[]).unwrap();
     assert_eq!(named(&found), 0, "{found:#?}");
     // 只有一个漏了的，只报它一个、报它的名字。
     for program in &programs {
         put(program, &chained_12());
     }
-    assert!(super::super::chained(&dir).is_empty());
-    put(super::super::WEB_PROGRAM, &legacy_11());
-    let left = super::super::chained(&dir);
+    assert!(super::super::chained(&dir, &programs).is_empty());
+    put(super::super::TUI_PROGRAM, &legacy_11());
+    let left = super::super::chained(&dir, &programs);
     assert_eq!(left.len(), 1, "{left:#?}");
-    assert!(left[0].starts_with("miyu-web "), "{left:#?}");
+    assert!(left[0].starts_with("miyu-tui "), "{left:#?}");
+    // 桌面版暂存目录照它自己的程序查（施工 RL-8）：托盘漏了的报托盘。
+    let desktop = super::super::desktop_programs();
+    for program in &desktop {
+        put(program, &chained_12());
+    }
+    put(super::super::APPLET_PROGRAM, &legacy_11());
+    let left = super::super::chained(&dir, &desktop);
+    assert_eq!(left.len(), 1, "{left:#?}");
+    assert!(left[0].starts_with("miyu-applet "), "{left:#?}");
 }
 
 /// 这个测试程序是苹果的链接器照 cargo 默认的最低系统链的：读得懂它的加载命令，说明读法对得上真的程序（不要求它是 12.0：

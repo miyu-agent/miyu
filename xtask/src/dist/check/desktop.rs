@@ -1,0 +1,209 @@
+//! 查桌面版暂存目录、托盘的零件包（施工 RL-8，样子见 `dist/applet.rs` 的说明）。
+//!
+//! - 暂存目录 `desktop-<系统>/`：核心的程序、`miyu-web`、`miyu-applet` 都在、能跑（Windows 上不要 VC++ 运行库，macOS 上是链式
+//!   修正），没有终端；`resources/` 照仓库登记的逐项比，网页的包文件夹齐、不带 `bin/`，没有终端的；三份许可证齐，核心那一份和
+//!   仓库的一字不差；跑 `miyu --version`、隔离的数据根里 `miyu check`，`miyu-applet --version` 报这一版。
+//! - 托盘的零件包 `miyu-applet-<版本>-linux-<架构>.tar.gz`：一层同名目录，里面正好是那几样（`applet::part_files`），程序能跑、
+//!   报这一版，桌面文件填好了。
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::super::archive::{slashed, walk};
+use super::super::fetch::tracked;
+use super::super::{APPLET_PROGRAM, TUI_PROGRAM, applet};
+use super::{
+    desktop_programs, isolated, programs, resources_match, runnable, runs, settle, top, unpack,
+};
+
+/// 网页的包文件夹里该有的几样。
+const WEB_NEEDED: [&str; 4] = [
+    "packages/webui/package.toml",
+    "packages/webui/LICENSE",
+    "packages/webui/THIRD-PARTY-LICENSES.txt",
+    "packages/webui/pages/index.html",
+];
+
+/// 查暂存目录 `dir`，再跑里面的程序。跑程序用的数据根在它旁边，查完删掉。
+///
+/// # Errors
+///
+/// 仓库里登记的文件列不出来、目录走不了。
+pub(super) fn stage(
+    root: &Path,
+    dir: &Path,
+    version: &str,
+    target: &str,
+) -> Result<Vec<String>, String> {
+    let resources = tracked(root, "resources")?;
+    let licenses = tracked(root, "LICENSES")?;
+    let mut problems = contents(root, dir, target, &resources, &licenses)?;
+    if !problems.is_empty() {
+        return Ok(problems);
+    }
+    let home = dir.with_file_name(format!(
+        "{}.home",
+        dir.file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+    ));
+    settle::remove_settled(&home)?;
+    problems.extend(runs(dir, &home, version));
+    problems.extend(says_version(
+        &dir.join(format!("{APPLET_PROGRAM}{}", std::env::consts::EXE_SUFFIX)),
+        &home,
+        version,
+    ));
+    settle::remove_settled(&home)?;
+    Ok(problems)
+}
+
+/// 照仓库比暂存目录 `dir` 里的东西，不跑程序。`resources`、`licenses` 是仓库里登记了的 `resources/…`、`LICENSES/…`。
+pub(in crate::dist) fn contents(
+    root: &Path,
+    dir: &Path,
+    target: &str,
+    resources: &[PathBuf],
+    licenses: &[PathBuf],
+) -> Result<Vec<String>, String> {
+    let expected = format!("desktop-{target}");
+    let name = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut problems = Vec::new();
+    if name != expected {
+        problems.push(format!("暂存目录叫 {name}，这一种该叫 {expected}"));
+    }
+    problems.extend(programs(dir, &desktop_programs(), target));
+    let exe = if target.starts_with("windows") {
+        ".exe"
+    } else {
+        ""
+    };
+    if dir.join(format!("{TUI_PROGRAM}{exe}")).exists() {
+        problems.push(format!("桌面版不该带 {TUI_PROGRAM}{exe}：它在终端版里"));
+    }
+    let shipped = dir.join("resources");
+    problems.extend(resources_match(
+        root,
+        &shipped,
+        resources,
+        "packages/webui/",
+    )?);
+    for file in WEB_NEEDED {
+        if !shipped.join(file).is_file() {
+            problems.push(format!("少了 resources/{file}"));
+        }
+    }
+    if shipped.join("packages/webui/bin").exists() {
+        problems.push("resources/packages/webui/bin/ 不该有：网页的程序放在 miyu 旁边".to_string());
+    }
+    let core = dir.join("licenses/miyu");
+    let mut same = vec![
+        ("LICENSE".to_string(), root.join("LICENSE")),
+        (
+            "THIRD-PARTY-LICENSES.txt".to_string(),
+            root.join("THIRD-PARTY-LICENSES.txt"),
+        ),
+    ];
+    same.extend(licenses.iter().map(|file| (slashed(file), root.join(file))));
+    for (inside, from_repo) in same {
+        if fs::read(core.join(&inside)).ok() != fs::read(&from_repo).ok() {
+            problems.push(format!("licenses/miyu/{inside} 和仓库的不一样，或者没有"));
+        }
+    }
+    for part in ["miyu-web", APPLET_PROGRAM] {
+        for file in ["LICENSE", "THIRD-PARTY-LICENSES.txt"] {
+            let path = dir.join("licenses").join(part).join(file);
+            if !fs::metadata(&path).is_ok_and(|meta| meta.len() > 0) {
+                problems.push(format!("少了 licenses/{part}/{file}（或者是空的）"));
+            }
+        }
+    }
+    Ok(problems)
+}
+
+/// 查托盘的零件包 `archive`：解到旁边，查完删掉。
+///
+/// # Errors
+///
+/// 解不开、目录走不了。
+pub(super) fn applet_part(
+    archive: &Path,
+    version: &str,
+    target: &str,
+) -> Result<Vec<String>, String> {
+    let stem = applet::part_name(version, target);
+    let work = archive.with_file_name(format!("{stem}.check"));
+    settle::remove_settled(&work)?;
+    super::super::layout::make_dir(&work)?;
+    let found = unpack(archive, &work).and_then(|()| {
+        let mut problems = top(&work, &stem)?;
+        if problems.is_empty() {
+            let dir = work.join(&stem);
+            problems.extend(part_contents(&dir)?);
+            if problems.is_empty() {
+                problems.extend(says_version(
+                    &dir.join("bin").join(APPLET_PROGRAM),
+                    &work.join("home"),
+                    version,
+                ));
+            }
+        }
+        Ok(problems)
+    });
+    settle::remove_settled(&work)?;
+    found
+}
+
+/// 托盘零件包解开的那一层 `dir`：正好是那几样，程序能跑，桌面文件填好了。
+pub(in crate::dist) fn part_contents(dir: &Path) -> Result<Vec<String>, String> {
+    let mut entries = Vec::new();
+    walk(dir, Path::new(""), &mut entries)?;
+    let files: Vec<String> = entries
+        .iter()
+        .filter(|(_, source)| source.is_some())
+        .map(|(inside, _)| slashed(inside).replace('\\', "/"))
+        .collect();
+    let wanted = applet::part_files();
+    let mut problems = Vec::new();
+    if files != wanted {
+        problems.push(format!(
+            "托盘的零件包该正好是 {wanted:?}，解出来的是 {files:?}"
+        ));
+    }
+    let bin = dir.join("bin").join(APPLET_PROGRAM);
+    if bin.is_file() && !runnable(&bin) {
+        problems.push(format!("bin/{APPLET_PROGRAM} 不能跑（没有执行位）"));
+    }
+    let entry =
+        fs::read_to_string(dir.join(format!("share/applications/{APPLET_PROGRAM}.desktop")))
+            .unwrap_or_default();
+    if entry.contains("{{") || !entry.contains(&format!("\nExec={APPLET_PROGRAM}\n")) {
+        problems.push(format!(
+            "{APPLET_PROGRAM}.desktop 没填好（该有 Exec={APPLET_PROGRAM}、不剩 {{{{…}}}}）"
+        ));
+    }
+    Ok(problems)
+}
+
+/// 跑 `program --version`（数据根指到 `home`，别的 `MIYU_` 变量去掉），要报 `miyu-applet <版本>`。
+fn says_version(program: &Path, home: &Path, version: &str) -> Vec<String> {
+    match isolated(program, home).arg("--version").output() {
+        Ok(done) if done.status.success() => {
+            let said = String::from_utf8_lossy(&done.stdout).trim().to_string();
+            match said == format!("{APPLET_PROGRAM} {version}") {
+                true => Vec::new(),
+                false => vec![format!(
+                    "{APPLET_PROGRAM} --version 报的是「{said}」，该是 {APPLET_PROGRAM} {version}"
+                )],
+            }
+        }
+        Ok(done) => vec![format!(
+            "{APPLET_PROGRAM} --version 没成功（{}）：{}",
+            done.status,
+            String::from_utf8_lossy(&done.stderr).trim()
+        )],
+        Err(error) => vec![format!("{APPLET_PROGRAM} 起不来（{error}）")],
+    }
+}

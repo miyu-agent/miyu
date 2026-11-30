@@ -1,13 +1,15 @@
-//! `cargo xtask dist-check <压缩包>`（施工 RL-2，设计 `59-发版.md` 第四节第 4 条、`12-进程形态与分发.md` 第八节 R14）：发布前
-//! 查包。解开 `cargo xtask dist` 打的压缩包，一样一样对：
+//! `cargo xtask dist-check <压缩包或者桌面版暂存目录>`（施工 RL-2，设计 `59-发版.md` 第四节第 4 条、`12-进程形态与分发.md`
+//! 第八节 R14）：发布前查包。解开 `cargo xtask dist` 打的终端版压缩包，一样一样对：
 //!
 //! 1. 名字是 `miyu-<工作区版本>-<本机>.tar.gz`（Windows `.zip`），里面只有一层同名目录；
-//! 2. 核心的程序（`CORE`，Unix 上四个、Windows 上三个）和终端、网页的程序都在（Unix 上能跑，Windows 上不要 VC++ 运行库，施工 CRT-1，`crt.rs`；macOS 上是链式修正、最低系统 12.0，施工 MO-6，`macho.rs`）；`LICENSE` 和仓库的一字不差；`THIRD-PARTY-LICENSES.txt` 里有核心那一份；`README.txt` 写的是这一版、
-//!    这一种；
-//! 3. `resources/` 照仓库登记的清单逐项比字节（旧版漏过资源文件），多出来的也报；两个头的包文件夹齐（终端的清单和许可证，网页的
-//!    清单和 `pages/index.html`，网页不带 `bin/`）；
+//! 2. 核心的程序（`CORE`，Unix 上四个、Windows 上三个）和终端的程序都在，网页的不该在（施工 RL-8）；Unix 上能跑，Windows 上
+//!    不要 VC++ 运行库（施工 CRT-1，`crt.rs`），macOS 上是链式修正、最低系统 12.0（施工 MO-6，`macho.rs`）；`LICENSE` 和仓库的
+//!    一字不差；`THIRD-PARTY-LICENSES.txt` 里有核心那一份；`README.txt` 写的是这一版、这一种；
+//! 3. `resources/` 照仓库登记的清单逐项比字节（旧版漏过资源文件），多出来的也报；终端的包文件夹齐（清单和许可证），网页的不该有；
 //! 4. 跑包里的 `miyu --version`，报的是这一版；隔离的临时数据根里跑 `miyu check`，要过（不设 `MIYU_RESOURCES`，照旁边的 `resources/`
 //!    找），跑完 `miyu core stop`。
+//!
+//! 零件（核心、终端、网页的，`parts.rs`；托盘的，`desktop.rs`）和桌面版暂存目录（`desktop.rs`）照各自的样子查。
 //!
 //! 有一样不对就退出码 1，这一趟不发。解开的目录查完删掉：先等里面的程序都退了（Windows 上跑着的删不掉，施工 SD-2补，`settle.rs`）。
 
@@ -18,12 +20,25 @@ use std::process::{Command, ExitCode};
 use super::archive::{slashed, walk};
 use super::fetch::tracked;
 use super::layout::make_dir;
-use super::{CORE, HOST, TUI_PROGRAM, WEB_PROGRAM, archive_name, read, version};
+use super::{APPLET_PROGRAM, CORE, HOST, TUI_PROGRAM, WEB_PROGRAM, archive_name, read, version};
 
-/// `cargo xtask dist-check <压缩包>`。
+/// 终端版里的程序：核心的，加上终端。
+pub(super) fn terminal_programs() -> Vec<&'static str> {
+    CORE.iter().copied().chain([TUI_PROGRAM]).collect()
+}
+
+/// 桌面版里的程序：核心的，加上网页、托盘。
+pub(super) fn desktop_programs() -> Vec<&'static str> {
+    CORE.iter()
+        .copied()
+        .chain([WEB_PROGRAM, APPLET_PROGRAM])
+        .collect()
+}
+
+/// `cargo xtask dist-check <压缩包或者桌面版暂存目录>`。
 pub fn run(root: &Path, args: &[String]) -> ExitCode {
     let [archive] = args else {
-        eprintln!("用法：cargo xtask dist-check <压缩包>");
+        eprintln!("用法：cargo xtask dist-check <压缩包或者桌面版暂存目录>");
         return ExitCode::from(2);
     };
     match check(root, Path::new(archive)) {
@@ -55,10 +70,14 @@ fn check(root: &Path, archive: &Path) -> Result<Vec<String>, String> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
+    // 桌面版暂存目录（施工 RL-8）：不是压缩包，直接查。
+    if archive.is_dir() {
+        return desktop::stage(root, archive, &version, target);
+    }
     let expected = archive_name(&version, target);
-    // 系统源分包用的几份（施工 SD-2）：核心那一份、两个头的。
-    let core = format!("{}.tar.gz", super::split::core_name(&version, target));
-    if super::split::wanted(target) && name == core {
+    // 零件（施工 SD-2、RL-8）：核心那一份（四种系统都有）、终端和网页的（Windows 没有）、托盘的（只 Linux 有）。
+    let core = super::split::core_archive(&version, target);
+    if name == core {
         return checked_core(root, archive, &version, target);
     }
     if super::split::wanted(target)
@@ -66,10 +85,14 @@ fn check(root: &Path, archive: &Path) -> Result<Vec<String>, String> {
     {
         return checked_head(archive, &archive.with_file_name(&core), id, &head_version);
     }
+    let applet = format!("{}.tar.gz", super::applet::part_name(&version, target));
+    if super::applet::part_wanted(target) && name == applet {
+        return desktop::applet_part(archive, &version, target);
+    }
     if name != expected {
         return Ok(vec![format!(
-            "压缩包叫 {name}，这一版、这一种该叫 {expected}（或者分包的 {core}、tui-<版本>-{target}.tar.gz、\
-             webui-<版本>-{target}.tar.gz）"
+            "压缩包叫 {name}，这一版、这一种该叫 {expected}（或者零件 {core}、tui-<版本>-{target}.tar.gz、\
+             webui-<版本>-{target}.tar.gz、{applet}）"
         )]);
     }
     let stem = format!("miyu-{version}-{target}");
@@ -90,7 +113,7 @@ fn check(root: &Path, archive: &Path) -> Result<Vec<String>, String> {
     found
 }
 
-/// 核心那一份（施工 SD-2）：一层 `miyu-core-<版本>-<系统>/`，照仓库比，再跑包里的 `miyu --version`、隔离的数据根里 `miyu check`。
+/// 核心那一份（施工 SD-2；Windows 的 `.zip` 施工 RL-8 加的）：一层 `miyu-core-<版本>-<系统>/`，照仓库比，再跑包里的 `miyu --version`、隔离的数据根里 `miyu check`。
 fn checked_core(
     root: &Path,
     archive: &Path,
@@ -106,7 +129,7 @@ fn checked_core(
         if problems.is_empty() {
             let dir = work.join(&stem);
             let resources = tracked(root, "resources")?;
-            problems.extend(parts::core_contents(root, &dir, &resources)?);
+            problems.extend(parts::core_contents(root, &dir, target, &resources)?);
             problems.extend(runs(&dir, &work.join("home"), version));
         }
         Ok(problems)
@@ -181,17 +204,10 @@ pub(super) fn contents(
     } else {
         ""
     };
-    let programs = CORE.iter().copied().chain([TUI_PROGRAM, WEB_PROGRAM]);
-    for program in programs {
-        let file = dir.join(format!("{program}{exe}"));
-        if !file.is_file() {
-            problems.push(format!("少了程序 {program}{exe}"));
-        } else if !runnable(&file) {
-            problems.push(format!("{program}{exe} 不能跑（没有执行位）"));
-        } else if target.starts_with("windows") {
-            problems.extend(crt::problem(&file, &format!("{program}{exe}")));
-        } else if target.starts_with("macos") {
-            problems.extend(macho::problem(&file, program));
+    problems.extend(programs(dir, &terminal_programs(), target));
+    for program in [WEB_PROGRAM, APPLET_PROGRAM] {
+        if dir.join(format!("{program}{exe}")).exists() {
+            problems.push(format!("终端版不该带 {program}{exe}：它在桌面版里"));
         }
     }
     if fs::read(dir.join("LICENSE")).ok() != fs::read(root.join("LICENSE")).ok() {
@@ -207,9 +223,32 @@ pub(super) fn contents(
         problems.push(format!("README.txt 开头该写 Miyu {version} ({target})"));
     }
 
+    let shipped = dir.join("resources");
+    problems.extend(resources_match(root, &shipped, resources, "packages/tui/")?);
+    let needed = [
+        "packages/tui/package.toml",
+        "packages/tui/LICENSE",
+        "packages/tui/THIRD-PARTY-LICENSES.txt",
+    ];
+    for file in needed {
+        if !shipped.join(file).is_file() {
+            problems.push(format!("少了 resources/{file}"));
+        }
+    }
+    Ok(problems)
+}
+
+/// 包里的 `shipped`（`resources/`）照仓库登记的 `resources`（相对仓库根，`resources/…`）逐项比字节，多出来的也报；`head` 开头的
+/// 是头的包文件夹（`packages/tui/` 这样），不算多出来的。
+pub(super) fn resources_match(
+    root: &Path,
+    shipped: &Path,
+    resources: &[PathBuf],
+    head: &str,
+) -> Result<Vec<String>, String> {
+    let mut problems = Vec::new();
     // 比、报都用 `resources/` 下的相对路径、一律 `/`（[`relative`]）：`git ls-files` 写的是 `/`，包里走出来的照系统的分隔符，
     // Windows 上是 `\`。
-    let shipped = dir.join("resources");
     let listed: std::collections::BTreeSet<String> =
         resources.iter().map(|file| relative(file)).collect();
     for inside in &listed {
@@ -224,44 +263,46 @@ pub(super) fn contents(
     }
     let mut entries = Vec::new();
     if shipped.is_dir() {
-        walk(&shipped, Path::new(""), &mut entries)?;
+        walk(shipped, Path::new(""), &mut entries)?;
     }
-    let heads = ["packages/tui/", "packages/webui/"];
     for (inside, source) in &entries {
         let inside = relative(inside);
-        let extra = source.is_some()
-            && !listed.contains(&inside)
-            && !heads.iter().any(|head| inside.starts_with(head));
-        if extra {
+        if source.is_some() && !listed.contains(&inside) && !inside.starts_with(head) {
             problems.push(format!("resources/{inside} 不在仓库的清单里"));
         }
-    }
-    let needed = [
-        "packages/tui/package.toml",
-        "packages/tui/LICENSE",
-        "packages/tui/THIRD-PARTY-LICENSES.txt",
-        "packages/webui/package.toml",
-        "packages/webui/LICENSE",
-        "packages/webui/THIRD-PARTY-LICENSES.txt",
-        "packages/webui/pages/index.html",
-    ];
-    for file in needed {
-        if !shipped.join(file).is_file() {
-            problems.push(format!("少了 resources/{file}"));
-        }
-    }
-    if shipped.join("packages/webui/bin").exists() {
-        problems.push("resources/packages/webui/bin/ 不该有：网页的程序放在 miyu 旁边".to_string());
     }
     Ok(problems)
 }
 
-/// 发行包目录 `dir` 里 macOS 的程序（核心的、终端、网页的）有哪些不是链式修正、最低系统 12.0（施工 MO-6，`macho.rs`）。
-/// `dist` 打压缩包以前用它；查包时 [`contents`] 逐个查。
-pub(super) fn chained(dir: &Path) -> Vec<String> {
-    CORE.iter()
-        .copied()
-        .chain([TUI_PROGRAM, WEB_PROGRAM])
+/// 目录 `dir` 里的程序 `names` 都在、能跑；Windows 上不要 VC++ 运行库（施工 CRT-1），macOS 上是链式修正、最低系统 12.0
+/// （施工 MO-6）。交回问题。
+pub(super) fn programs(dir: &Path, names: &[&str], target: &str) -> Vec<String> {
+    let exe = if target.starts_with("windows") {
+        ".exe"
+    } else {
+        ""
+    };
+    let mut problems = Vec::new();
+    for program in names {
+        let file = dir.join(format!("{program}{exe}"));
+        if !file.is_file() {
+            problems.push(format!("少了程序 {program}{exe}"));
+        } else if !runnable(&file) {
+            problems.push(format!("{program}{exe} 不能跑（没有执行位）"));
+        } else if target.starts_with("windows") {
+            problems.extend(crt::problem(&file, &format!("{program}{exe}")));
+        } else if target.starts_with("macos") {
+            problems.extend(macho::problem(&file, program));
+        }
+    }
+    problems
+}
+
+/// 目录 `dir` 里 macOS 的程序 `names` 有哪些不是链式修正、最低系统 12.0（施工 MO-6，`macho.rs`）。`dist` 打压缩包、搭好桌面版
+/// 暂存目录以前用它；查包时 [`programs`] 逐个查。
+pub(super) fn chained(dir: &Path, names: &[&str]) -> Vec<String> {
+    names
+        .iter()
         .filter_map(|program| macho::problem(&dir.join(program), program))
         .collect()
 }
@@ -333,6 +374,7 @@ fn runnable(file: &Path) -> bool {
 }
 
 mod crt;
+pub(super) mod desktop;
 mod macho;
 mod parts;
 mod settle;

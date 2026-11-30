@@ -1,7 +1,10 @@
 # 发版（施工 RL-2，设计 59 第三、四、五节）：推 `v<版本>` 标签（版本是 Cargo.toml 的 [workspace.package] version；演练用
 # `v<版本>-rc.N` 的预发布标签，编之前在 CI 机器上把工作区版本临时改成标签里的版本，RL-2补2）时，四种系统各在自己的机器上
-# `cargo xtask dist` 打包、`cargo xtask dist-check` 逐个查包（一体的一份；Linux 两种和 macOS 另有给系统源的三份：核心、
-# 终端、网页，施工 SD-2），查不过的这一趟不发；十三个都过了，写 SHA256SUMS、用发版钥匙签、验，加构建出处证明，建一个**草稿** Release 把这些传上去。
+# `cargo xtask dist` 打包、`cargo xtask dist-check` 逐个查包，查不过的这一趟不发。每种系统打的（施工 SD-2、RL-8）：
+#   - 终端版 miyu-<版本>-<系统>（核心加终端，Windows 是 .zip）；
+#   - 零件：核心 miyu-core-…（四种都有，Windows 是 .zip）；终端 tui-…、网页 webui-…（Windows 没有）；托盘 miyu-applet-…（只 Linux）；
+#   - 桌面版暂存目录 target/dist/stage/desktop-<系统>/：不进 Release，打成 tar 传成构建产物 stage-desktop-<系统>，给打安装包的任务用。
+# 十六个压缩包都过了，写 SHA256SUMS、用发版钥匙签、验，加构建出处证明，建一个**草稿** Release 把这些传上去。
 # 发不发由项目主人看过草稿以后自己点（公开发布要主人当面同意），这里不发布。
 #
 # 要主人自己配的两样（施工单 RL-2「要什么」）：
@@ -13,6 +16,13 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # 试打（施工 RL-8）：在施工分支上手动跑，只打包、查包，不签名、不建 Release。版本照演练号写（<工作区版本>-rc.N），
+  # 和推演练标签走同一条路：`gh workflow run release.yml --ref <分支> -f version=2026.11.0-rc.98`。
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 试打的版本（<工作区版本>-rc.N，例如 2026.11.0-rc.98）
+        required: true
 
 permissions:
   contents: read
@@ -44,10 +54,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: 标签和版本对得上
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
         run: |
           set -euo pipefail
           version=$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
-          tag="$GITHUB_REF_NAME"
+          tag="$TAG"
           case "${tag}" in
             "v${version}") ;;
             "v${version}"-rc.[0-9]*) ;;
@@ -67,10 +79,12 @@ jobs:
       # 版本，改完跑一次 `cargo metadata` 把它跟着刷新，后面带 --locked 的编译才不拒。正式标签 v<版本> 这一步什么都不动。
       # 两个头由下一步的 `cargo xtask dist` 照这里改好的版本对：演练号的头也临时盖成它，正式号的要一样（施工 RL-6）。
       - name: 演练标签用标签里的版本
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
         run: |
           set -euo pipefail
           version=$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
-          tag="${GITHUB_REF_NAME}"
+          tag="${TAG}"
           if [ "${tag}" = "v${version}" ]; then
             echo "正式标签：版本照 Cargo.toml 的 ${version}"
             exit 0
@@ -89,21 +103,30 @@ jobs:
       - name: 装 QEMU 的用户态模拟器
         if: matrix.target == 'linux-x86_64'
         run: sudo apt-get update && sudo apt-get install -y qemu-user
+      # 托盘（施工 RL-8）在 Linux 上要 GTK 3 编、跑（查包时跑它的 --version）。macOS、Windows 不用装。
+      - name: 装托盘要的系统库
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev
       # 放在默认的 target/dist/：相对仓库的路径在 Windows 的 bash 里也照常通配（$RUNNER_TEMP 在那边带反斜杠）。
       - name: 打包
         run: cargo xtask dist --target "${{ matrix.target }}"
-      # Windows 只有一体的一份；别的系统一体的加系统源的三份（施工 SD-2）。头那一份查的时候要用旁边核心那一份，都在 target/dist/。
-      # Windows 的包另查每个 `.exe` 的导入表：要了 VCRUNTIME、MSVCP 开头的 DLL（VC++ 运行库）就不发（施工 CRT-1）。
+      # 压缩包的个数（施工 RL-8）：Linux 五个（终端版、核心、终端、网页、托盘），macOS 四个（没有托盘的零件），Windows 两个
+      # （终端版、核心）。头那一份查的时候要用旁边核心那一份，都在 target/dist/。桌面版暂存目录也查（三个程序能跑、资源、许可证）。
+      # Windows 另查每个 `.exe` 的导入表：要了 VCRUNTIME、MSVCP 开头的 DLL（VC++ 运行库）就不发（施工 CRT-1），托盘、暂存目录的也查。
       - name: 查包
         run: |
           set -euo pipefail
           shopt -s nullglob
           found=(target/dist/{miyu,tui,webui}-*-"${{ matrix.target }}".tar.gz target/dist/miyu-*-"${{ matrix.target }}".zip)
-          case "${{ matrix.target }}" in windows-*) want=1 ;; *) want=4 ;; esac
+          case "${{ matrix.target }}" in windows-*) want=2 ;; macos-*) want=4 ;; *) want=5 ;; esac
           [ "${#found[@]}" -eq "${want}" ] || { echo "::error::target/dist/ 里该有 ${want} 个压缩包，有 ${#found[@]} 个：${found[*]}"; exit 1; }
           for archive in "${found[@]}"; do
             cargo xtask dist-check "${archive}"
           done
+          cargo xtask dist-check "target/dist/stage/desktop-${{ matrix.target }}"
+      # 构建产物不留执行位：暂存目录先打成 tar 再传，打安装包的任务解开就能用。
+      - name: 桌面版暂存目录打成 tar
+        run: tar -C target/dist/stage -cf "target/dist/stage-desktop-${{ matrix.target }}.tar" "desktop-${{ matrix.target }}"
       - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.target }}
@@ -112,6 +135,13 @@ jobs:
             target/dist/tui-*-${{ matrix.target }}.tar.gz
             target/dist/webui-*-${{ matrix.target }}.tar.gz
             target/dist/miyu-*-${{ matrix.target }}.zip
+          if-no-files-found: error
+          retention-days: 7
+      # 名字不以 dist- 开头：下面 release 那一步照 dist-* 下载，它不进 Release（施工 RL-8）。
+      - uses: actions/upload-artifact@v7
+        with:
+          name: stage-desktop-${{ matrix.target }}
+          path: target/dist/stage-desktop-${{ matrix.target }}.tar
           if-no-files-found: error
           retention-days: 7
       # macOS 那一台打包时带探针跑一轮写出的下一次的起点清单（施工 MO-4）：单独一份构建产物，名字不以 dist- 开头，下面
@@ -127,6 +157,8 @@ jobs:
 
   release:
     needs: dist
+    # 试打不签名、不建 Release。
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -145,7 +177,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -1 miyu-*.tar.gz tui-*.tar.gz webui-*.tar.gz miyu-*.zip | sort > files
-          [ "$(wc -l < files)" -eq 13 ] || { echo "::error::要十三个压缩包（四个一体的，三种系统各三份分包），拿到的是：$(tr '\n' ' ' < files)"; exit 1; }
+          [ "$(wc -l < files)" -eq 16 ] || { echo "::error::要十六个压缩包（四个终端版、四个核心，三种系统的终端和网页，两个 Linux 的托盘），拿到的是：$(tr '\n' ' ' < files)"; exit 1; }
           xargs sha256sum < files > SHA256SUMS
           rm files
           cat SHA256SUMS
@@ -191,7 +223,7 @@ jobs:
             echo
             echo "核对：\`sha256sum -c SHA256SUMS\`；SHA256SUMS 的签名在 SHA256SUMS.sig（Ed25519，发版钥匙）；"
             echo "构建出处：\`gh attestation verify <文件> -R $GITHUB_REPOSITORY\`。"
-            echo "装用 \`miyu-<版本>-<系统>\`（一体的）；\`miyu-core-*\`、\`tui-*\`、\`webui-*\` 是给系统源（AUR、Homebrew）打包用的分包。"
+            echo "终端版是 \`miyu-<版本>-<系统>\`（核心加终端）；\`miyu-core-*\` 只有核心；\`tui-*\`、\`webui-*\`、\`miyu-applet-*\` 是给系统包打包用的零件。"
             echo
             echo '```'
             cat dist/SHA256SUMS

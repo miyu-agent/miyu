@@ -14,20 +14,28 @@
 | `systemd/system/miyu.service`、`miyu-web.service` | 服务器的样例：systemd 系统服务，核心和网页软件 |
 | `init/{openrc,runit,dinit}/` | 服务器的样例：别的初始化系统 |
 
-命令行版的压缩包由 `cargo xtask dist` 打（设计见 `internal/designs/59-发版.md`）：本机打本机那一种
-`miyu-<版本>-<系统>.tar.gz`（Windows 是 `.zip`），照 `heads.toml` 取两个头一起编，里面是五个程序（Linux、macOS 上六个，多一个看门的 `miyu-watchdog`）、`resources/`（带两个头的包文件夹）、
-`LICENSE`、合了核心和两个头的 `THIRD-PARTY-LICENSES.txt`、`README.txt`。放在 cargo 的 target 目录下的 `dist/`，`--out` 换地方。`cargo xtask dist-check <压缩包>` 发布前查包；推 `v<版本>`
-标签时 `.github/workflows/release.yml` 在四种机器上打包、查包，写 `SHA256SUMS`、用发版钥匙签、加构建出处证明，建草稿 Release。
+终端版的压缩包由 `cargo xtask dist` 打（设计见 `internal/designs/59-发版.md`，施工 RL-8 改成三种体验）：本机打本机那一种
+`miyu-<版本>-<系统>.tar.gz`（Windows 是 `.zip`），照 `heads.toml` 取三个头（终端、网页、托盘）一起编。终端版里是核心的程序（Linux、macOS 上
+四个，多一个看门的 `miyu-watchdog`；Windows 上三个）和 `miyu-tui`、`resources/`（带终端的包文件夹）、`LICENSE`、合了核心和终端的
+`THIRD-PARTY-LICENSES.txt`、`README.txt`，不带网页和托盘。放在 cargo 的 target 目录下的 `dist/`，`--out` 换地方。`cargo xtask dist-check <压缩包>`
+发布前查包；推 `v<版本>` 标签时 `.github/workflows/release.yml` 在四种机器上打包、查包，写 `SHA256SUMS`、用发版钥匙签、加构建出处证明，
+建草稿 Release。在施工分支上手动跑 `release.yml`（`-f version=<工作区版本>-rc.N`）只打包、查包，不签名、不建 Release。
 
-Linux 两种和 macOS 上 `cargo xtask dist` 另打三份给系统源（AUR、Homebrew）分包用（设计见 `internal/designs/60-系统源分包.md`），Windows 不打：
+`cargo xtask dist` 另打几份零件给系统包用（设计见 `internal/designs/60-系统源分包.md`）：
 
-- `miyu-core-<版本>-<系统>.tar.gz`：一层同名目录，`miyu`、`miyu-sandbox`、`miyu-extract`、`miyu-watchdog`、只有核心的 `resources/`（不带两个头）、`LICENSE`、
+- `miyu-core-<版本>-<系统>.tar.gz`（Windows 是 `.zip`，四种系统都有）：一层同名目录，核心的程序、只有核心的 `resources/`（不带头）、`LICENSE`、
   核心的 `THIRD-PARTY-LICENSES.txt`。整层放进 `/usr/lib/miyu/`（Homebrew 是 `libexec/`），`miyu` 链进 `bin/`。
-- `tui-<终端版本>-<系统>.tar.gz`、`webui-<网页版本>-<系统>.tar.gz`（名字照包编号）：里面直接是包文件夹，程序在它的 `bin/`。
+- `tui-<终端版本>-<系统>.tar.gz`、`webui-<网页版本>-<系统>.tar.gz`（名字照包编号，Windows 不出）：里面直接是包文件夹，程序在它的 `bin/`。
   原样拷进 `share/miyu/packages/`（`/usr/share/miyu/packages/tui/`），核心照系统加装那一层认它。版本照头自己的清单。系统源里的包名
   照旧是 `miyu-tui`、`miyu-webui`。
+- `miyu-applet-<版本>-linux-<架构>.tar.gz`（只 Linux 出）：一层同名目录，里面照 `/usr` 摆：`bin/miyu-applet`、
+  `share/applications/miyu-applet.desktop`、`share/icons/hicolor/<尺寸>/apps/miyu-applet.png`、`share/licenses/miyu-applet/`。
 
-`dist-check` 也认这三种：头那一份要同一目录里有核心那一份，照系统加装层放好问核心认不认得出。
+另有桌面版暂存目录 `dist/stage/desktop-<系统>/`（不发布）：核心的程序、`miyu-web`、`miyu-applet` 放一起，`resources/` 带网页的包文件夹，
+`licenses/` 下核心、网页、托盘三份许可证。`release.yml` 把它打成 tar 传成构建产物 `stage-desktop-<系统>`，给打 msi、dmg 的任务用。
+
+`dist-check` 也认这几种和暂存目录：头那一份要同一目录里有核心那一份，照系统加装层放好问核心认不认得出；暂存目录要跑得起
+`miyu check` 和 `miyu-applet --version`。
 
 安装脚本：`install.sh`（Linux、macOS）、`install.ps1`（Windows）照发行版订阅 `releases.atom` 挑版本（不问 GitHub API，施工 UP-5），从 GitHub Releases 下载这一种的压缩包，核签名（openssl 认
 Ed25519 的才核得了，不认的说一句）、核 SHA-256、跑一次新的 `miyu --version`，装进 `~/.local/lib/miyu/`（链到 `~/.local/bin/miyu`）或者

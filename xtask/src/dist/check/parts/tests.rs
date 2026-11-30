@@ -72,7 +72,13 @@ fn core(scratch: &Scratch) -> Vec<PathBuf> {
 }
 
 fn core_problems(scratch: &Scratch, resources: &[PathBuf]) -> Vec<String> {
-    core_contents(&scratch.0.join("repo"), &scratch.0.join("pkg"), resources).unwrap()
+    core_contents(
+        &scratch.0.join("repo"),
+        &scratch.0.join("pkg"),
+        "linux-x86_64",
+        resources,
+    )
+    .unwrap()
 }
 
 #[test]
@@ -87,7 +93,7 @@ type Spoil = (&'static str, fn(&Scratch), &'static str);
 
 #[test]
 fn every_core_part_mistake_is_named() {
-    let cases: [Spoil; 6] = [
+    let cases: [Spoil; 7] = [
         (
             "program",
             |s| {
@@ -107,6 +113,16 @@ fn every_core_part_mistake_is_named() {
                 ))
             },
             "不该带 miyu-tui",
+        ),
+        (
+            "applet-program",
+            |s| {
+                drop(s.put(
+                    &format!("pkg/miyu-applet{}", std::env::consts::EXE_SUFFIX),
+                    "x",
+                ))
+            },
+            "不该带 miyu-applet",
         ),
         (
             "head-folder",

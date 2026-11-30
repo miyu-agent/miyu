@@ -47,7 +47,6 @@ fn good(scratch: &Scratch) -> Vec<PathBuf> {
         "miyu-extract",
         "miyu-watchdog",
         "miyu-tui",
-        "miyu-web",
     ] {
         let file = scratch.put(&format!("pkg/{program}"), "program");
         executable(&file).unwrap();
@@ -55,7 +54,7 @@ fn good(scratch: &Scratch) -> Vec<PathBuf> {
     scratch.put("pkg/LICENSE", "agpl");
     scratch.put(
         "pkg/THIRD-PARTY-LICENSES.txt",
-        "header\n\ncore notices\n\ntui\nweb\n",
+        "header\n\ncore notices\n\ntui\n",
     );
     scratch.put("pkg/README.txt", "Miyu 1.0.0 (linux-x86_64)\n\n中文\n");
     scratch.put("pkg/resources/core/a.md", "a");
@@ -64,11 +63,7 @@ fn good(scratch: &Scratch) -> Vec<PathBuf> {
         "tui/package.toml",
         "tui/LICENSE",
         "tui/THIRD-PARTY-LICENSES.txt",
-        "webui/package.toml",
-        "webui/LICENSE",
-        "webui/THIRD-PARTY-LICENSES.txt",
-        "webui/pages/index.html",
-        "webui/pages/src/app.js",
+        "tui/themes/a.toml",
     ] {
         scratch.put(&format!("pkg/resources/packages/{file}"), "head");
     }
@@ -101,11 +96,11 @@ type Case = (&'static str, fn(&Scratch), &'static str);
 
 #[test]
 fn every_mistake_is_named() {
-    let cases: [Case; 10] = [
+    let cases: [Case; 11] = [
         (
             "program",
-            |s| fs::remove_file(s.0.join("pkg/miyu-web")).unwrap(),
-            "少了程序 miyu-web",
+            |s| fs::remove_file(s.0.join("pkg/miyu-tui")).unwrap(),
+            "少了程序 miyu-tui",
         ),
         (
             "license",
@@ -142,15 +137,21 @@ fn every_mistake_is_named() {
             |s| fs::remove_file(s.0.join("pkg/resources/packages/tui/package.toml")).unwrap(),
             "少了 resources/packages/tui/package.toml",
         ),
+        // 施工 RL-8：网页、托盘只在桌面版里，终端版带了就报。
         (
             "web",
-            |s| fs::remove_file(s.0.join("pkg/resources/packages/webui/pages/index.html")).unwrap(),
-            "pages/index.html",
+            |s| drop(s.put("pkg/miyu-web", "x")),
+            "终端版不该带 miyu-web",
         ),
         (
-            "bin",
-            |s| drop(s.put("pkg/resources/packages/webui/bin/miyu-web", "x")),
-            "bin/ 不该有",
+            "webui",
+            |s| drop(s.put("pkg/resources/packages/webui/package.toml", "x")),
+            "resources/packages/webui/package.toml 不在仓库的清单里",
+        ),
+        (
+            "applet",
+            |s| drop(s.put("pkg/miyu-applet", "x")),
+            "终端版不该带 miyu-applet",
         ),
     ];
     for (name, spoil, said) in cases {

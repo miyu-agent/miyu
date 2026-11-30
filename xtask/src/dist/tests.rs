@@ -170,28 +170,28 @@ fn windows_gets_a_zip_and_the_rest_tar_gz() {
 }
 
 #[test]
-fn the_notices_join_core_then_the_two_heads_and_say_which_revision() {
-    let text = notices(
-        "CORE LIST\n\n",
-        (
-            &pin("tui", "46f2699c6ea326489e819292da64426ea90c858f"),
-            "TUI LIST\n",
-        ),
-        (&pin("webui", "v0.1.0"), "WEB LIST"),
-    );
+fn the_notices_join_core_then_the_heads_and_say_which_revision() {
+    let tui = pin("tui", "46f2699c6ea326489e819292da64426ea90c858f");
+    let web = pin("webui", "v0.1.0");
+    let text = notices("CORE LIST\n\n", &[(&tui, "TUI LIST\n"), (&web, "WEB LIST")]);
     let core = text.find("CORE LIST").unwrap();
-    let tui = text.find("TUI LIST").unwrap();
-    let web = text.find("WEB LIST").unwrap();
-    assert!(core < tui && tui < web, "{text}");
+    let tui_at = text.find("TUI LIST").unwrap();
+    let web_at = text.find("WEB LIST").unwrap();
+    assert!(core < tui_at && tui_at < web_at, "{text}");
+    assert!(text.contains("joins 3 lists"), "{text}");
     assert!(text.contains(
-        "https://github.com/miyu-agent/miyu-tui @ 46f2699c6ea326489e819292da64426ea90c858f"
+        "2. tui: https://github.com/miyu-agent/miyu-tui @ 46f2699c6ea326489e819292da64426ea90c858f"
     ));
-    assert!(text.contains("https://github.com/miyu-agent/miyu-webui @ v0.1.0"));
+    assert!(text.contains("3. webui: https://github.com/miyu-agent/miyu-webui @ v0.1.0"));
     assert!(
         text.contains("CORE LIST\n\n===="),
         "末尾的空行收成一个：{text}"
     );
     assert!(text.ends_with("WEB LIST\n"));
+    // 终端版只合核心、终端两份（施工 RL-8）。
+    let terminal = notices("CORE LIST\n", &[(&tui, "TUI LIST\n")]);
+    assert!(terminal.contains("joins 2 lists"), "{terminal}");
+    assert!(!terminal.contains("webui"), "{terminal}");
 }
 
 #[test]
@@ -203,9 +203,12 @@ fn the_readme_has_both_languages_and_fits_the_system() {
     assert!(!linux.contains("miyu.exe"));
     let windows = readme("1.0.0", "windows-x86_64");
     assert!(windows.contains("miyu.exe"));
+    // 终端版不带网页（施工 RL-8）：README 不再教 miyu web，说怎么装网页。
+    assert!(!linux.contains("miyu web "), "{linux}");
+    assert!(linux.contains("miyu pkg install webui"), "{linux}");
 }
 
-/// 一份搭目录要的东西：两个程序、两份登记了的资源（另有一份没登记的不带）、终端两样、网页一个带 `bin/` 的文件夹。
+/// 一份搭目录要的东西：两个程序、两份登记了的资源（另有一份没登记的不带）、终端两样。
 fn sources(scratch: &Scratch) -> Sources {
     let miyu = scratch.put("build/miyu", "core program");
     let tui = scratch.put("build/miyu-tui", "tui program");
@@ -214,9 +217,6 @@ fn sources(scratch: &Scratch) -> Sources {
     scratch.put("res/stray.txt", "not tracked");
     let manifest = scratch.put("tui/tui/package.toml", "tui manifest");
     let tui_license = scratch.put("tui/LICENSE", "tui license");
-    scratch.put("web/package.toml", "web manifest");
-    scratch.put("web/pages/index.html", "<html>");
-    scratch.put("web/bin/miyu-web", "web program in bin");
     Sources {
         programs: vec![miyu, tui],
         resources: scratch.0.join("res"),
@@ -228,7 +228,6 @@ fn sources(scratch: &Scratch) -> Sources {
             (manifest, PathBuf::from("package.toml")),
             (tui_license, PathBuf::from("LICENSE")),
         ],
-        web_package: scratch.0.join("web"),
         license: scratch.put("LICENSE", "agpl"),
         notices: "joined notices\n".to_string(),
         readme: "readme\n".to_string(),
@@ -249,14 +248,9 @@ fn staging_lays_out_programs_resources_heads_and_licenses() {
     assert!(!dir.join("resources/stray.txt").exists(), "没登记的不带");
     assert_eq!(text("resources/packages/tui/package.toml"), "tui manifest");
     assert_eq!(text("resources/packages/tui/LICENSE"), "tui license");
-    assert_eq!(
-        text("resources/packages/webui/package.toml"),
-        "web manifest"
-    );
-    assert_eq!(text("resources/packages/webui/pages/index.html"), "<html>");
     assert!(
-        !dir.join("resources/packages/webui/bin").exists(),
-        "网页的程序放在 miyu 旁边"
+        !dir.join("resources/packages/webui").exists(),
+        "终端版不带网页（施工 RL-8）"
     );
     assert_eq!(text("LICENSE"), "agpl");
     assert_eq!(text("THIRD-PARTY-LICENSES.txt"), "joined notices\n");
@@ -313,12 +307,12 @@ fn a_relinked_program_replaces_the_staged_one() {
 fn a_head_folder_already_in_the_core_resources_is_refused() {
     let scratch = Scratch::new("clash");
     let mut sources = sources(&scratch);
-    scratch.put("res/packages/webui/package.toml", "old web");
+    scratch.put("res/packages/tui/package.toml", "old tui");
     sources
         .resource_files
-        .push(PathBuf::from("packages/webui/package.toml"));
+        .push(PathBuf::from("packages/tui/package.toml"));
     let said = stage(&sources, &scratch.0.join("out/x")).unwrap_err();
-    assert!(said.contains("webui"), "{said}");
+    assert!(said.contains("tui"), "{said}");
 }
 
 /// 搭一个小目录：一个能跑的、一个普通文件、一层子目录。

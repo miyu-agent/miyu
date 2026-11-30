@@ -1,36 +1,33 @@
-//! `cargo xtask dist`（施工 RL-1，设计 `59-发版.md` 第三节第 1 条、第六节第 1 条）：打命令行版的压缩包，本机打本机那一种。
+//! `cargo xtask dist`（施工 RL-1，设计 `59-发版.md` 第三节第 1 条、第六节第 1 条；施工 RL-8 改成三种体验）：本机打本机那一种。
 //!
 //! 1. 版本照 `Cargo.toml` 的 `[workspace.package] version`；系统照本机（`linux-x86_64`、`linux-aarch64`、`macos-aarch64`、
 //!    `windows-x86_64`），写了 `--target` 的要和本机一样，不交叉编。
-//! 2. 照 `heads.toml` 把两个头取进 `<dist>/heads/<编号>/`（克隆过的拉一下），检出钉的那一份、清掉多余的文件，核对检出的提交。
+//! 2. 照 `heads.toml` 把三个头（终端、网页、托盘）取进 `<dist>/heads/<编号>/`，对版本（`heads_build.rs`）。
 //! 3. 编，都是 release、`--locked`：核心的 `miyu`、`miyu-sandbox`、`miyu-extract`、`miyu-watchdog`（只在 Unix 上，[`CORE`]）；
-//!    终端的 `miyu-tui`；网页的 `miyu-web`。头在各自的
-//!    检出里照各自的工具链编：外面这个 cargo 给的 `RUSTUP_TOOLCHAIN`、`CARGO_TARGET_DIR` 这些不带过去。本机是 `linux-x86_64`
-//!    的，核心照排函数的流程编（施工 LW-1，`order.rs`：带空清单编、量尺录清单、照清单重链 `miyu`、核对）；要 QEMU 的用户态
-//!    模拟器，取头之前先找，没有的当场报错。终端界面钉的提交认排函数的（检出里的 `build.rs` 认 `MIYU_LINK_ORDER`），编它时
-//!    带上一份空清单；不认的说一句、照原来的办法编。本机是 `macos-aarch64` 的，核心的三个程序、终端界面照原来的命令编，只
-//!    多带一个链接器垫片，照仓库里的起点清单排 `miyu`、`miyu-tui`（施工 MO-3，`order/macos.rs`）；缺 `nm`、`cc`，起点清单
-//!    读不了的，取头之前当场报错。带 `--no-order` 的照原来的办法编，不排；别的两种系统一直是原来的办法。macOS 上编要发出去的
-//!    程序（核心、终端、网页，带不带 `--no-order` 都一样）cargo 的环境里都带最低系统 12.0（施工 MO-6，[`MACOS_MINIMUM`]），
-//!    搭好目录、打压缩包以前核对每个程序都是链式修正、最低系统 12.0，不是的不打包。
-//! 4. 搭目录 `<dist>/miyu-<版本>-<系统>/`：
-//!    - 程序放一起：核心的（[`CORE`]）、终端、网页的（头的程序放在 `miyu` 旁边，`heads.toml` 开头那段）；
-//!    - `resources/`：仓库里登记了的资源（`git ls-files`，不带没登记的），加上两个头的包文件夹：`packages/tui/` 是终端仓库的
-//!      `tui/` 加它的 `LICENSE`、`THIRD-PARTY-LICENSES.txt`（同它的发版模板），`packages/webui/` 是网页仓库
-//!      `tools/pack-web.py --stage` 搭的、去掉 `bin/`；
-//!    - `LICENSE`；`THIRD-PARTY-LICENSES.txt` 合核心、终端、网页三份（`packaging/README.md`：带了头的，头的那一份也放进去）；
-//!    - `README.txt`：中英两段，怎么用、装在哪、怎么卸。
+//!    终端的 `miyu-tui`；网页的 `miyu-web`；托盘的 `miyu-applet`（`applet.rs`）。头在各自的检出里照各自的工具链编：外面这个
+//!    cargo 给的 `RUSTUP_TOOLCHAIN`、`CARGO_TARGET_DIR` 这些不带过去。本机是 `linux-x86_64` 的，核心照排函数的流程编（施工
+//!    LW-1，`order.rs`）；要 QEMU 的用户态模拟器，取头之前先找。终端界面钉的提交认排函数的，编它时带上一份空清单。本机是
+//!    `macos-aarch64` 的，核心的三个程序、终端界面多带一个链接器垫片，照仓库里的起点清单排 `miyu`、`miyu-tui`（施工 MO-3，
+//!    `order/macos.rs`）。带 `--no-order` 的照原来的办法编，不排。macOS 上编要发出去的程序（核心、终端、网页、托盘）cargo 的
+//!    环境里都带最低系统 12.0（施工 MO-6，[`MACOS_MINIMUM`]），打包以前核对。
+//! 4. 终端版 `miyu-<版本>-<系统>/`：核心的程序（[`CORE`]）和终端（`miyu-tui`）放一起；`resources/` 是仓库里登记了的资源，加上
+//!    终端的包文件夹 `packages/tui/`；`LICENSE`；`THIRD-PARTY-LICENSES.txt` 合核心、终端两份；`README.txt`。网页不进终端版
+//!    （施工 RL-8：要网页的装桌面版，或者 `miyu pkg install webui`）。
 //!
-//!    排函数的（施工 LW-6，`order.rs` 的 `staged`）：搭好以后对着这个目录再录一遍，量尺配着真的终端界面多录两段；核心照新
-//!    清单重链，终端界面带着它的清单再编；两个程序重新拷进目录，各自核对排上了。macOS 上不再录、不重编，只对目录里的
-//!    `miyu`、`miyu-tui` 照垫片写出的符号清单各核对一次。
+//!    排函数的（施工 LW-6，`order.rs` 的 `staged`）：搭好以后对着这个目录再录一遍，核心照新清单重链，终端界面带着它的清单再编，
+//!    两个程序重新拷进目录、各自核对。macOS 上只对目录里的 `miyu`、`miyu-tui` 照垫片写出的符号清单各核对一次。
 //! 5. 打成 `miyu-<版本>-<系统>.tar.gz`（Windows 是 `.zip`），里面一层同名目录，照名字排、不带属主和时刻；印路径、SHA-256、大小。
+//! 6. 零件（`split.rs`、`applet.rs`）：只有核心的 `miyu-core-<版本>-<系统>`（四种系统都出，Windows 是 `.zip`）；终端、网页的
+//!    包文件夹 `tui-…`、`webui-…`（Windows 不出）；托盘的 `miyu-applet-<版本>-linux-<架构>.tar.gz`（只 Linux 出）。
+//! 7. 桌面版暂存目录 `<dist>/stage/desktop-<系统>/`（`applet.rs`，不打压缩包、不发布）：给打 msi、dmg、Linux 完整包的任务用。
 //!
-//! `<dist>` 默认是 cargo 的 target 目录下的 `dist/`，`--out` 换地方。查包、签名、Release 是 RL-2 的事。
+//! `<dist>` 默认是 cargo 的 target 目录下的 `dist/`，`--out` 换地方。查包是 `cargo xtask dist-check`（`check.rs`）。
 
+mod applet;
 mod archive;
 pub mod check;
 mod fetch;
+mod heads_build;
 mod layout;
 mod split;
 mod stamp;
@@ -43,9 +40,9 @@ use toml_edit::DocumentMut;
 
 use crate::{heads, order};
 use archive::{digest, pack};
-use fetch::{fetch, python, tracked};
+use fetch::tracked;
 pub(crate) use fetch::{head_cargo, output, status, target_dir};
-use layout::{Sources, copy_tree, notices, readme, remove, replace, stage};
+use layout::{Sources, notices, readme, remove, replace, stage};
 #[cfg(test)]
 use {crate::heads::Pin, layout::executable};
 
@@ -76,7 +73,7 @@ pub(crate) const MACOS_MINIMUM: &str = "12.0";
 const DEPLOYMENT: &str = "MACOSX_DEPLOYMENT_TARGET";
 
 /// 给编要发出去的程序的 cargo 命令 `command` 照打的那一种系统 `target` 补环境：macOS 上带最低系统（[`MACOS_MINIMUM`]），
-/// 别的系统原样交回。核心、终端界面、网页的编译和同一个 target 目录里的量尺都经它：漏了一处，那个程序就还是 11.0
+/// 别的系统原样交回。核心、终端界面、网页、托盘的编译和同一个 target 目录里的量尺都经它：漏了一处，那个程序就还是 11.0
 /// （打包前的自查拦下）；量尺不发出去，但和核心共用依赖，不带的话依赖要照 11.0 再编一遍。
 pub(crate) fn released<'c>(command: &'c mut Command, target: &str) -> &'c mut Command {
     if target.starts_with("macos") {
@@ -94,9 +91,10 @@ pub(crate) const CORE: &[&str] = &["miyu", "miyu-sandbox", "miyu-extract", "miyu
 #[cfg(not(unix))]
 pub(crate) const CORE: &[&str] = &["miyu", "miyu-sandbox", "miyu-extract"];
 
-/// 终端、网页的程序。
+/// 终端、网页、托盘的程序。
 const TUI_PROGRAM: &str = "miyu-tui";
 const WEB_PROGRAM: &str = "miyu-web";
+const APPLET_PROGRAM: &str = "miyu-applet";
 
 /// 命令行：打给哪一种、放在哪、排不排函数。
 #[derive(Debug, PartialEq, Eq)]
@@ -116,6 +114,30 @@ struct Packed {
     path: PathBuf,
     sha256: String,
     bytes: u64,
+}
+
+/// 编好、取好的东西：搭终端版以外的几份（零件、桌面版暂存目录）都从这里拿。
+struct Built {
+    version: String,
+    target: String,
+    /// `<dist>`。
+    work: PathBuf,
+    /// 核心的程序（完整路径，照 [`CORE`]）。
+    core_programs: Vec<PathBuf>,
+    tui_program: PathBuf,
+    /// 终端的包文件夹：源文件、在包文件夹里的位置。
+    tui_package: Vec<(PathBuf, PathBuf)>,
+    /// 网页的程序、`pack-web.py --stage` 搭好的包文件夹（带 `bin/`）。
+    web: heads_build::Web,
+    applet_program: PathBuf,
+    heads: heads_build::Checkouts,
+    /// 核心仓库的 `resources/` 和里面登记了的文件（相对它）。
+    resources: PathBuf,
+    resource_files: Vec<PathBuf>,
+    root: PathBuf,
+    core_notices: String,
+    /// 核心仓库 `LICENSES/` 下登记了的文件（相对仓库根）。
+    core_licenses: Vec<PathBuf>,
 }
 
 /// `cargo xtask dist [--target <系统>] [--out <目录>] [--no-order]`。
@@ -162,135 +184,78 @@ fn dist(root: &Path, cargo: &str, args: &[String]) -> Result<Vec<Packed>, String
         .unwrap_or_else(|| target_dir.join("dist"));
     let exe = std::env::consts::EXE_SUFFIX;
 
-    let mut checkouts = Vec::new();
-    for pin in &pins {
-        let dir = work.join("heads").join(&pin.id);
-        say(&format!("取 {} {}", pin.id, pin.rev));
-        fetch(&dir, pin)?;
-        checkouts.push(dir);
-    }
-    let [tui, web] = checkouts.as_slice() else {
-        return Err(format!("{} 里要正好两个头", heads::PATH));
-    };
-    // 头的版本照核心的（施工 RL-6）：演练号的临时盖上，正式号的要一样。
-    for (pin, dir) in pins.iter().zip(&checkouts) {
-        say(&format!("对 {} 的版本", pin.id));
-        stamp::head(&pin.id, dir, &version)?;
-    }
-
-    let core_order = match &emulator {
-        Some(emulator) => {
-            say("编核心（排函数）");
-            order::run(cargo, root, emulator, true, &say)?;
-            None
-        }
-        None => {
-            say("编核心");
-            let mut core = Command::new(cargo);
-            released(&mut core, &options.target)
-                .current_dir(root)
-                .args(["build", "--release", "--locked"])
-                .args(CORE.iter().flat_map(|name| ["-p", name]));
-            // 带垫片编过以后，不能再对 `-p miyu` 跑不带垫片的 cargo build：它会重编、盖掉排过的那一份（`order/macos.rs`）。
-            match &shims {
-                Some(shims) => Some(shims.core.build(&mut core, &say)?),
-                None => status(&mut core).map(|()| None)?,
-            }
-        }
-    };
+    let heads = heads_build::fetch_all(&work, &pins, &version)?;
+    let core_order = core(
+        cargo,
+        root,
+        &options.target,
+        emulator.as_deref(),
+        shims.as_ref(),
+    )?;
     // 终端界面认清单的，先带一份空清单编（符号名和排过的一样，量尺照它的符号表换函数名）。
     let tui_list = match &emulator {
-        Some(_) => order::tui_list(tui, &target_dir)?,
+        Some(_) => order::tui_list(&heads.tui, &target_dir)?,
         None => None,
     };
-    say("编终端");
-    let mut tui_build = head_cargo(tui);
-    released(&mut tui_build, &options.target);
-    if let Some(list) = &tui_list {
-        tui_build.env(order::VARIABLE, list);
-    }
-    tui_build.args(["build", "--release", "--locked"]);
-    let tui_order = match &shims {
-        Some(shims) => Some(shims.tui.build(&mut tui_build, &say)?),
-        None => status(&mut tui_build).map(|()| None)?,
-    };
-    say("编网页");
-    status(released(&mut head_cargo(web), &options.target).args([
-        "build",
-        "--release",
-        "--locked",
-        "-p",
-        WEB_PROGRAM,
-    ]))?;
-    let web_binary = web
-        .join("target/release")
-        .join(format!("{WEB_PROGRAM}{exe}"));
-    let web_stage = work.join("heads").join("webui-stage");
-    remove(&web_stage)?;
-    say("搭网页的包文件夹");
-    status(
-        python()?
-            .current_dir(web)
-            .arg("tools/pack-web.py")
-            .arg("--stage")
-            .arg(&web_stage)
-            .arg("--binary")
-            .arg(&web_binary)
-            .arg("--target")
-            .arg(&options.target),
+    let tui_order = heads_build::tui(
+        &heads.tui,
+        &options.target,
+        tui_list.as_deref(),
+        shims.as_ref(),
     )?;
+    let web = heads_build::web(&heads.web, &work, &options.target)?;
+    let applet_program = applet::build(&heads.applet, &options.target)?;
 
     let release = target_dir.join("release");
-    let mut programs: Vec<PathBuf> = CORE
+    let core_programs: Vec<PathBuf> = CORE
         .iter()
         .map(|name| release.join(format!("{name}{exe}")))
         .collect();
-    programs.push(
-        tui.join("target/release")
-            .join(format!("{TUI_PROGRAM}{exe}")),
-    );
-    programs.push(web_binary);
-    let core_programs: Vec<PathBuf> = programs[..CORE.len()].to_vec();
-    let tui_program = programs[CORE.len()].clone();
-    let mut tui_package: Vec<(PathBuf, PathBuf)> = tracked(tui, "tui")?
-        .into_iter()
-        .map(|file| {
-            let inside = file.strip_prefix("tui").unwrap_or(&file).to_path_buf();
-            (tui.join(&file), inside)
-        })
-        .collect();
-    for name in ["LICENSE", "THIRD-PARTY-LICENSES.txt"] {
-        tui_package.push((tui.join(name), PathBuf::from(name)));
-    }
-    let resources = root.join("resources");
-    let resource_files: Vec<PathBuf> = tracked(root, "resources")?
-        .into_iter()
-        .map(|file| {
-            file.strip_prefix("resources")
-                .unwrap_or(&file)
-                .to_path_buf()
-        })
-        .collect();
-    let core_notices = read(&root.join("THIRD-PARTY-LICENSES.txt"))?;
-    let notices = notices(
-        &core_notices,
-        (&pins[0], &read(&tui.join("THIRD-PARTY-LICENSES.txt"))?),
-        (
-            &pins[1],
-            &read(&web_stage.join("THIRD-PARTY-LICENSES.txt"))?,
-        ),
-    );
+    let tui_program = heads
+        .tui
+        .join("target/release")
+        .join(format!("{TUI_PROGRAM}{exe}"));
+    let built = Built {
+        tui_package: heads_build::tui_package(&heads.tui)?,
+        resource_files: tracked(root, "resources")?
+            .into_iter()
+            .map(|file| {
+                file.strip_prefix("resources")
+                    .unwrap_or(&file)
+                    .to_path_buf()
+            })
+            .collect(),
+        resources: root.join("resources"),
+        core_notices: read(&root.join("THIRD-PARTY-LICENSES.txt"))?,
+        core_licenses: tracked(root, "LICENSES")?,
+        root: root.to_path_buf(),
+        version,
+        target: options.target.clone(),
+        work: work.clone(),
+        core_programs,
+        tui_program,
+        web,
+        applet_program,
+        heads,
+    };
+    let mut programs = built.core_programs.clone();
+    programs.push(built.tui_program.clone());
     let sources = Sources {
         programs,
-        resources: resources.clone(),
-        resource_files: resource_files.clone(),
-        tui_package: tui_package.clone(),
-        web_package: web_stage.clone(),
+        resources: built.resources.clone(),
+        resource_files: built.resource_files.clone(),
+        tui_package: built.tui_package.clone(),
         license: root.join("LICENSE"),
-        notices,
-        readme: readme(&version, &options.target),
+        notices: notices(
+            &built.core_notices,
+            &[(
+                &pins[0],
+                &read(&built.heads.tui.join("THIRD-PARTY-LICENSES.txt"))?,
+            )],
+        ),
+        readme: readme(&built.version, &options.target),
     };
-    let name = format!("miyu-{version}-{}", options.target);
+    let name = format!("miyu-{}-{}", built.version, options.target);
     let dir = work.join(&name);
     say(&format!("搭 {}", dir.display()));
     remove(&dir)?;
@@ -298,13 +263,16 @@ fn dist(root: &Path, cargo: &str, args: &[String]) -> Result<Vec<Packed>, String
     if let Some(emulator) = &emulator {
         let staged = order::Staged {
             dir: &dir,
-            tui,
+            tui: &built.heads.tui,
             tui_list: tui_list.as_deref(),
         };
         order::staged(cargo, root, emulator, &staged, &say)?;
-        let mut again = vec![(core_programs[0].clone(), order::core_list(&target_dir))];
+        let mut again = vec![(
+            built.core_programs[0].clone(),
+            order::core_list(&target_dir),
+        )];
         if let Some(list) = tui_list {
-            again.push((tui_program.clone(), list));
+            again.push((built.tui_program.clone(), list));
         }
         for (program, list) in &again {
             say(&format!(
@@ -338,70 +306,73 @@ fn dist(root: &Path, cargo: &str, args: &[String]) -> Result<Vec<Packed>, String
         };
         order::probe::round(&round, &say)?;
     }
-    // 打压缩包以前，每个要打的目录都核对一次里面没有探针（总施工单「core1 审的时候补的」第 1 条）。
     let unprobed = |dir: &Path| match &library {
         Some(library) => order::probe::clean(dir, library),
         None => Ok(()),
     };
-    // macOS 的程序都要是链式修正、最低系统 12.0（施工 MO-6）：哪一处编译漏带了环境变量，在这里拦下、不打包。分包用的是
-    // 同一批程序，查这一个目录就够了。
-    if options.target.starts_with("macos") {
-        say("核对 macOS 的程序是链式修正、最低系统 12.0");
-        let found = check::chained(&dir);
-        if !found.is_empty() {
-            return Err(format!(
-                "{} 里有程序不是照最低系统 {MACOS_MINIMUM} 编的，不打包：\n  {}",
-                dir.display(),
-                found.join("\n  ")
-            ));
-        }
-    }
-    let archive = work.join(archive_name(&version, &options.target));
+    // macOS 的程序都要是链式修正、最低系统 12.0（施工 MO-6）：哪一处编译漏带了环境变量，在这里拦下、不打包。零件、桌面版
+    // 用的是同一批核心、终端的程序；网页、托盘的在桌面版暂存目录搭好以后另查（`applet::desktop`）。
+    macos_chained(&options.target, &dir, &check::terminal_programs())?;
+    let archive = work.join(archive_name(&built.version, &options.target));
     say("打压缩包");
     pack(&dir, &name, &archive)?;
     let mut all = vec![packed(archive)?];
-
-    // 系统源分包用的三份（施工 SD-2）：Windows 不出。
-    if !split::wanted(&options.target) {
-        say("这台不出分包（没有系统源）");
-        return Ok(all);
-    }
-    let suffix = "tar.gz";
-    let core = split::core_name(&version, &options.target);
-    let core_dir = work.join(&core);
-    say(&format!("搭 {}", core_dir.display()));
-    remove(&core_dir)?;
-    split::stage_core(
-        &core_programs,
-        (&resources, &resource_files),
-        &root.join("LICENSE"),
-        &core_notices,
-        &core_dir,
-    )?;
-    let core_archive = work.join(format!("{core}.{suffix}"));
-    unprobed(&core_dir)?;
-    pack(&core_dir, &core, &core_archive)?;
-    all.push(packed(core_archive)?);
-
-    let tui_version = split::version_of(&read(&tui.join("tui/package.toml"))?)?;
-    let web_version = split::version_of(&read(&web_stage.join("package.toml"))?)?;
-    for (id, head_version) in [("tui", &tui_version), ("webui", &web_version)] {
-        // 包文件夹叫编号，放在一个单独的目录下面：压缩包里那一层就是它。
-        let holder = work.join("split").join(id);
-        remove(&holder)?;
-        let folder = holder.join(id);
-        say(&format!("搭 {}", folder.display()));
-        match id {
-            "tui" => split::stage_head(&tui_package, &tui_program, &folder)?,
-            _ => copy_tree(&web_stage, &folder, &[])?,
-        }
-        let name = split::head_name(id, head_version, &options.target);
-        let archive = work.join(format!("{name}.{suffix}"));
+    for (folder, top, archive) in split::parts(&built)? {
         unprobed(&folder)?;
-        pack(&folder, id, &archive)?;
+        pack(&folder, &top, &archive)?;
         all.push(packed(archive)?);
     }
+    let desktop = applet::desktop(&built)?;
+    unprobed(&desktop)?;
+    say(&format!("桌面版暂存目录搭好了：{}", desktop.display()));
     Ok(all)
+}
+
+/// 编核心：排函数的照 `order.rs` 的流程编（交回 `None`，清单在 target 目录里）；macOS 带垫片的交回这一次的符号清单；别的照
+/// 原来的命令编。
+fn core(
+    cargo: &str,
+    root: &Path,
+    target: &str,
+    emulator: Option<&Path>,
+    shims: Option<&order::macos::Shims>,
+) -> Result<Option<PathBuf>, String> {
+    if let Some(emulator) = emulator {
+        say("编核心（排函数）");
+        order::run(cargo, root, emulator, true, &say)?;
+        return Ok(None);
+    }
+    say("编核心");
+    let mut core = Command::new(cargo);
+    released(&mut core, target)
+        .current_dir(root)
+        .args(["build", "--release", "--locked"])
+        .args(CORE.iter().flat_map(|name| ["-p", name]));
+    // 带垫片编过以后，不能再对 `-p miyu` 跑不带垫片的 cargo build：它会重编、盖掉排过的那一份（`order/macos.rs`）。
+    match shims {
+        Some(shims) => Ok(Some(shims.core.build(&mut core, &say)?)),
+        None => status(&mut core).map(|()| None),
+    }
+}
+
+/// macOS 上目录 `dir` 里的程序 `programs` 都要是链式修正、最低系统 12.0（施工 MO-6）；别的系统不查。
+fn macos_chained(target: &str, dir: &Path, programs: &[&str]) -> Result<(), String> {
+    if !target.starts_with("macos") {
+        return Ok(());
+    }
+    say(&format!(
+        "核对 {} 里 macOS 的程序是链式修正、最低系统 12.0",
+        dir.display()
+    ));
+    let found = check::chained(dir, programs);
+    if found.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{} 里有程序不是照最低系统 {MACOS_MINIMUM} 编的，不打包：\n  {}",
+        dir.display(),
+        found.join("\n  ")
+    ))
 }
 
 /// 打好的一个压缩包：算 SHA-256、字节数。
@@ -467,12 +438,16 @@ fn version(manifest: &str) -> Result<String, String> {
 
 /// 压缩包的名字：`miyu-<版本>-<系统>.tar.gz`，Windows 的是 `.zip`。
 fn archive_name(version: &str, target: &str) -> String {
-    let suffix = if target.starts_with("windows") {
+    format!("miyu-{version}-{target}.{}", suffix(target))
+}
+
+/// 压缩包的后缀：Windows 是 `zip`，别的是 `tar.gz`。
+fn suffix(target: &str) -> &'static str {
+    if target.starts_with("windows") {
         "zip"
     } else {
         "tar.gz"
-    };
-    format!("miyu-{version}-{target}.{suffix}")
+    }
 }
 
 fn say(what: &str) {

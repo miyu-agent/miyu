@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::super::archive::walk;
 use super::super::split;
-use super::super::{CORE, TUI_PROGRAM, WEB_PROGRAM, read};
+use super::super::{APPLET_PROGRAM, CORE, TUI_PROGRAM, WEB_PROGRAM, read};
 use super::{isolated, relative, runnable, unpack};
 
 /// 头的包文件夹编号和它的程序。
@@ -24,11 +24,12 @@ pub(super) fn head_of(name: &str, target: &str) -> Option<(&'static str, String)
     })
 }
 
-/// 核心那一份：核心的程序（`CORE`）能跑、没有两个头的程序；`LICENSE`、第三方清单和仓库的核心那一份一字不差；`resources/` 照登记的逐项
+/// 核心那一份：核心的程序（`CORE`）能跑（Windows 上不要 VC++ 运行库、macOS 上是链式修正，同终端版）、没有头的程序；`LICENSE`、第三方清单和仓库的核心那一份一字不差；`resources/` 照登记的逐项
 /// 比字节，多出来的报，两个头的包文件夹不该有。
 pub(super) fn core_contents(
     root: &Path,
     dir: &Path,
+    target: &str,
     resources: &[PathBuf],
 ) -> Result<Vec<String>, String> {
     let mut problems = Vec::new();
@@ -39,9 +40,17 @@ pub(super) fn core_contents(
             problems.push(format!("少了程序 {program}{exe}"));
         } else if !runnable(&file) {
             problems.push(format!("{program}{exe} 不能跑（没有执行位）"));
+        } else if target.starts_with("windows") {
+            problems.extend(super::crt::problem(&file, &format!("{program}{exe}")));
+        } else if target.starts_with("macos") {
+            problems.extend(super::macho::problem(&file, program));
         }
     }
-    for (_, program) in HEADS {
+    for program in HEADS
+        .iter()
+        .map(|(_, program)| *program)
+        .chain([APPLET_PROGRAM])
+    {
         if dir.join(format!("{program}{exe}")).exists() {
             problems.push(format!("核心那一份不该带 {program}{exe}"));
         }

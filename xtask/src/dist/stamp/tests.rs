@@ -88,3 +88,21 @@ fn a_formal_version_must_match_every_place() {
     assert!(head("nobody", &dir, "2026.11.0").is_err(), "不认识的头");
     std::fs::remove_dir_all(&dir).expect("删得了");
 }
+
+/// 托盘进了 `heads.toml`（施工 RL-8）：钉着的每个头都有写着版本的地方，演练号才盖得全。
+#[test]
+fn every_pinned_head_has_its_places() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("xtask 在仓库根下面");
+    let text = std::fs::read_to_string(root.join(crate::heads::PATH)).expect("读得了");
+    let pins = crate::heads::pins(&text).expect("写法对");
+    for pin in &pins {
+        assert!(
+            PLACES.iter().any(|(head, _)| *head == pin.id),
+            "{} 没写在 PLACES 里",
+            pin.id
+        );
+    }
+    assert_eq!(pins.len(), PLACES.len());
+}

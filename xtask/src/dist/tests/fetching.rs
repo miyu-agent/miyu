@@ -1,6 +1,7 @@
 //! 取头的测试（从 `tests.rs` 挪来，施工 LW-6：那个文件到了行数上限）：照钉的提交检出、清掉多余的文件、留着 target。
 
 use super::*;
+use crate::dist::fetch::fetch;
 
 /// 在 `dir` 里跑一条 git，要成功，交回输出（去掉末尾换行）。
 fn git_in(dir: &Path, args: &[&str]) -> String {

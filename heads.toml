@@ -1,9 +1,12 @@
-# 两个界面（设计 `32-仓库拆分.md` 第六节，施工 S-5）：它们的代码和清单在各自的仓库里，核心仓库只记取哪一份。
+# 三个头（设计 `32-仓库拆分.md` 第六节，施工 S-5；托盘施工 RL-8 加进来）：它们的代码和清单在各自的仓库里，核心仓库只记取哪一份。
 # 发版时照这里取：程序（三个平台各一份）放在 `miyu` 旁边，仓库里和编号同名的文件夹（`tui/`、`webui/`，设计 48；
 # 2026-11-12 以前叫 `miyu-tui/`、`miyu-webui/`）放进资源目录的 `packages/<编号>/`。
 # 网页另有页面：仓库 `web-demo/` 里的 index.html、distro.json、src、styles、packages、resources、vendor 七样放进
 # `packages/webui/pages/`（清单写的 `pages_dir = "pages"`），搭法照网页仓库 `tools/pack-web.py`。
-# 升级就是改 `rev`：界面那边打了标签以后写标签，没有的写完整的提交号。
+# 托盘不进终端版的压缩包：它的程序只进桌面版（`target/dist/stage/desktop-<系统>/`，给打 msi、dmg 的任务用）和 Linux 的零件包
+# `miyu-applet-<版本>-linux-<架构>.tar.gz`（照 /usr 摆：程序、桌面文件、图标、许可证），桌面文件和图标照托盘仓库的
+# `packaging/linux/miyu-applet.desktop`、`icons/<尺寸>.png`（施工 RL-8）。
+# 升级就是改 `rev`：头那边打了标签以后写标签，没有的写完整的提交号。
 
 [tui]
 repo = "https://github.com/miyu-agent/miyu-tui"
@@ -12,3 +15,7 @@ rev = "bff5003f3a849be3bbc8d57a3af891c86b3d5725"
 [webui]
 repo = "https://github.com/miyu-agent/miyu-web"
 rev = "5f7fdd34e1e1f16255959018be6296b3d723168c"
+
+[applet]
+repo = "https://github.com/miyu-agent/miyu-applet"
+rev = "f20938375514d39495f123769836f6cda086d8e5"

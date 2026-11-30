@@ -1,4 +1,4 @@
-//! 搭目录：合许可证清单、写 README、把程序和资源摆好，和几样拷文件的小工具。
+//! 搭终端版的目录：合许可证清单、写 README、把程序和资源摆好，和几样拷文件的小工具。
 
 use std::fs;
 use std::io;
@@ -7,27 +7,30 @@ use std::path::{Path, PathBuf};
 use super::archive::walk;
 use crate::heads::Pin;
 
-/// 合三份第三方许可证清单：核心的，终端、网页各自 `cargo xtask notices` 生成的，前面写清每一段是谁的、取的哪一份。
-pub(super) fn notices(core: &str, tui: (&Pin, &str), web: (&Pin, &str)) -> String {
+/// 合第三方许可证清单：核心的，加上 `heads` 里各个头（钉的哪一份、它 `cargo xtask notices` 生成的清单），前面写清每一段是谁的、
+/// 取的哪一份。终端版只合核心、终端两份（施工 RL-8）。
+pub(super) fn notices(core: &str, heads: &[(&Pin, &str)]) -> String {
     let mut text = format!(
         "Third-party licenses of Miyu / Miyu 的第三方许可证\n\n\
-         This file joins three lists / 这份文件合了三份清单:\n\
+         This file joins {} lists / 这份文件合了 {} 份清单:\n\
          1. Miyu core: {} / 核心\n",
+        heads.len() + 1,
+        heads.len() + 1,
         super::CORE.join(", ")
     );
-    text.push_str(&format!(
-        "2. Terminal interface {}: {} @ {} / 终端界面\n",
-        tui.0.id, tui.0.repo, tui.0.rev
-    ));
-    text.push_str(&format!(
-        "3. Web interface {}: {} @ {} / 网页界面\n",
-        web.0.id, web.0.repo, web.0.rev
-    ));
-    let parts = [
-        ("1. Miyu core / 核心".to_string(), core),
-        (format!("2. {} / 终端界面", tui.0.id), tui.1),
-        (format!("3. {} / 网页界面", web.0.id), web.1),
-    ];
+    for (index, (pin, _)) in heads.iter().enumerate() {
+        text.push_str(&format!(
+            "{}. {}: {} @ {}\n",
+            index + 2,
+            pin.id,
+            pin.repo,
+            pin.rev
+        ));
+    }
+    let mut parts = vec![("1. Miyu core / 核心".to_string(), core)];
+    for (index, (pin, body)) in heads.iter().enumerate() {
+        parts.push((format!("{}. {}", index + 2, pin.id), body));
+    }
     for (title, body) in parts {
         text.push_str(&format!(
             "\n{}\n{title}\n{}\n\n",
@@ -62,10 +65,10 @@ pub(super) fn readme(version: &str, target: &str) -> String {
          解开就能用，不要管理员。{path_zh}，然后：\n\
          \n\
          \x20 miyu        打开终端界面，第一次会问用哪个模型、选哪个人格\n\
-         \x20 miyu web    打开网页界面\n\
          \x20 miyu --help 看全部命令\n\
          \n\
-         程序照旁边的 resources/ 找资源，{program} 和 resources/ 要放在一起。终端界面、网页界面的程序也在这个目录里。\n\
+         程序照旁边的 resources/ 找资源，{program} 和 resources/ 要放在一起。终端界面的程序也在这个目录里。\n\
+         要网页界面的，跑 miyu pkg install webui；要托盘和网页的，装桌面版。\n\
          数据放在家目录的 .miyu 里（设了 MIYU_HOME 的放在它指的地方）。要开机就起的跑 miyu service enable。\n\
          卸载：先 miyu service disable（开过的话），再删掉这个目录。数据在 .miyu 里，不要了自己删。\n\
          \n\
@@ -76,11 +79,11 @@ pub(super) fn readme(version: &str, target: &str) -> String {
          Unpack and run; no administrator rights needed. {path_en}, then:\n\
          \n\
          \x20 miyu        open the terminal interface; the first run asks for a model and a persona\n\
-         \x20 miyu web    open the web interface\n\
          \x20 miyu --help list every command\n\
          \n\
-         The program finds its resources in resources/ next to it, so keep {program} and resources/ together. The terminal and\n\
-         web interfaces live in this folder too. Data goes to .miyu in your home folder (or wherever MIYU_HOME points). To\n\
+         The program finds its resources in resources/ next to it, so keep {program} and resources/ together. The terminal\n\
+         interface lives in this folder too. For the web interface, run miyu pkg install webui; for the tray and the web\n\
+         interface, install the desktop edition. Data goes to .miyu in your home folder (or wherever MIYU_HOME points). To\n\
          start Miyu at login, run miyu service enable.\n\
          To uninstall: run miyu service disable (if you enabled it), then delete this folder. Your data stays in .miyu; delete\n\
          it yourself if you no longer want it.\n\
@@ -100,8 +103,6 @@ pub(super) struct Sources {
     pub(super) resource_files: Vec<PathBuf>,
     /// 终端的包文件夹：源文件、在 `packages/tui/` 里的位置。
     pub(super) tui_package: Vec<(PathBuf, PathBuf)>,
-    /// 网页 `pack-web.py --stage` 搭好的包文件夹，`bin/` 不带。
-    pub(super) web_package: PathBuf,
     /// 核心的 `LICENSE`。
     pub(super) license: PathBuf,
     /// 合好的第三方许可证清单。
@@ -129,17 +130,12 @@ pub(super) fn stage(sources: &Sources, dir: &Path) -> Result<(), String> {
         copy(&sources.resources.join(file), &resources.join(file))?;
     }
     let packages = resources.join("packages");
-    for id in ["tui", "webui"] {
-        if packages.join(id).exists() {
-            return Err(format!(
-                "核心的 resources/packages/ 里已经有 {id}，和头的包文件夹撞了"
-            ));
-        }
+    if packages.join("tui").exists() {
+        return Err("核心的 resources/packages/ 里已经有 tui，和头的包文件夹撞了".to_string());
     }
     for (from, inside) in &sources.tui_package {
         copy(from, &packages.join("tui").join(inside))?;
     }
-    copy_tree(&sources.web_package, &packages.join("webui"), &["bin"])?;
     copy(&sources.license, &dir.join("LICENSE"))?;
     write(&dir.join("THIRD-PARTY-LICENSES.txt"), &sources.notices)?;
     write(&dir.join("README.txt"), &sources.readme)?;

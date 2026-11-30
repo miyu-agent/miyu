@@ -145,11 +145,7 @@ fn the_windows_package_checks_every_program() {
     fs::create_dir_all(&repo).unwrap();
     fs::create_dir_all(&dir).unwrap();
     fs::write(repo.join("THIRD-PARTY-LICENSES.txt"), "core notices\n").unwrap();
-    let programs: Vec<&str> = super::super::CORE
-        .iter()
-        .copied()
-        .chain([super::super::TUI_PROGRAM, super::super::WEB_PROGRAM])
-        .collect();
+    let programs = super::super::terminal_programs();
     // 带上执行位：Unix 上没有执行位的先报「不能跑」，轮不到读导入表。
     let put = |name: String| {
         let file = dir.join(name);
@@ -165,6 +161,19 @@ fn the_windows_package_checks_every_program() {
         .filter(|problem| problem.contains("VCRUNTIME140.dll"))
         .collect();
     assert_eq!(named.len(), programs.len(), "{found:#?}");
+    // 桌面版暂存目录照它自己的程序查（施工 RL-8）：托盘、网页也查导入表。
+    let desktop = super::super::desktop_programs();
+    for program in &desktop {
+        put(format!("{program}.exe"));
+    }
+    let found = super::super::programs(&dir, &desktop, "windows-x86_64");
+    assert_eq!(found.len(), desktop.len(), "{found:#?}");
+    assert!(
+        found
+            .iter()
+            .any(|problem| problem.starts_with("miyu-applet.exe")),
+        "{found:#?}"
+    );
     for program in &programs {
         put((*program).to_string());
     }

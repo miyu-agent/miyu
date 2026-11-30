@@ -1,6 +1,6 @@
-//! `heads.toml`（设计 `32-仓库拆分.md` 第六节，施工 S-5）：两个界面的仓库和取哪一份。发版照它取界面的发布产物，这里只查
-//! 写法：正好 `tui`、`webui` 两张表（照包编号，施工 PN-5 起不带 `miyu-`，设计 48），每张只有 `repo`、`rev`；仓库在 `miyu-agent` 组织下；`rev` 是完整的提交号或者 `v` 开头的
-//! 标签。
+//! `heads.toml`（设计 `32-仓库拆分.md` 第六节，施工 S-5）：三个头的仓库和取哪一份。发版照它取头的发布产物，这里只查
+//! 写法：正好 `tui`、`webui`、`applet` 三张表（前两个照包编号，施工 PN-5 起不带 `miyu-`，设计 48；托盘施工 RL-8 加进来），每张
+//! 只有 `repo`、`rev`；仓库在 `miyu-agent` 组织下；`rev` 是完整的提交号或者 `v` 开头的标签。
 
 use std::path::Path;
 
@@ -9,8 +9,8 @@ use toml_edit::{DocumentMut, Item};
 /// 相对仓库根。
 pub const PATH: &str = "heads.toml";
 
-/// 有哪几个界面，照这个先后。
-const HEADS: [&str; 2] = ["tui", "webui"];
+/// 有哪几个头，照这个先后。
+const HEADS: [&str; 3] = ["tui", "webui", "applet"];
 
 /// 仓库要在这下面。
 const ORG: &str = "https://github.com/miyu-agent/";
@@ -26,7 +26,7 @@ pub fn check(root: &Path) -> Vec<String> {
 /// 钉的一个头：编号、仓库、取哪一份（提交号或者标签）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pin {
-    /// 包编号：`tui`、`webui`。
+    /// 编号：`tui`、`webui`、`applet`。
     pub id: String,
     /// 仓库的网址。
     pub repo: String,
@@ -34,7 +34,7 @@ pub struct Pin {
     pub rev: String,
 }
 
-/// 读出两个头钉的那一份，照 [`HEADS`] 的先后（`cargo xtask dist` 用，施工 RL-1）。写法有问题的交回 [`check`] 那几条。
+/// 读出三个头钉的那一份，照 [`HEADS`] 的先后（`cargo xtask dist` 用，施工 RL-1）。写法有问题的交回 [`check`] 那几条。
 pub fn pins(text: &str) -> Result<Vec<Pin>, Vec<String>> {
     let found = problems(text);
     if !found.is_empty() {

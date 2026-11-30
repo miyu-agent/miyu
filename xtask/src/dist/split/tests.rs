@@ -49,6 +49,15 @@ fn names_carry_their_own_versions() {
         core_name("2026.11.0-rc.1", "macos-aarch64"),
         "miyu-core-2026.11.0-rc.1-macos-aarch64"
     );
+    // 核心那一份四种系统都出，Windows 是 zip（施工 RL-8，安装脚本 `-Core` 用）。
+    assert_eq!(
+        core_archive("2026.11.0", "windows-x86_64"),
+        "miyu-core-2026.11.0-windows-x86_64.zip"
+    );
+    assert_eq!(
+        core_archive("2026.11.0", "linux-aarch64"),
+        "miyu-core-2026.11.0-linux-aarch64.tar.gz"
+    );
     assert_eq!(
         head_name("tui", "0.1.0", "macos-aarch64"),
         "tui-0.1.0-macos-aarch64"

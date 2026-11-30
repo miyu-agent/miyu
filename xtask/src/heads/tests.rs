@@ -10,6 +10,10 @@ rev = "960362426789aaea2d34242711cfc6d301e45ca9"
 [webui]
 repo = "https://github.com/miyu-agent/miyu-web"
 rev = "v0.0.1"
+
+[applet]
+repo = "https://github.com/miyu-agent/miyu-applet"
+rev = "v2026.11.0"
 "#;
 
 #[test]
@@ -66,6 +70,11 @@ fn pins_come_out_in_order() {
                 id: "webui".to_string(),
                 repo: "https://github.com/miyu-agent/miyu-web".to_string(),
                 rev: "v0.0.1".to_string(),
+            },
+            Pin {
+                id: "applet".to_string(),
+                repo: "https://github.com/miyu-agent/miyu-applet".to_string(),
+                rev: "v2026.11.0".to_string(),
             },
         ]
     );

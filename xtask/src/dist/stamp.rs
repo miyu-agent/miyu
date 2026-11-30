@@ -17,8 +17,9 @@ pub(super) struct Place {
     pub(super) section: &'static str,
 }
 
-/// 每个头写着版本的几处：终端的 `[package]`、网页工作区的 `[workspace.package]`，加上各自包清单的 `[package]`。
-pub(super) const PLACES: [(&str, &[Place]); 2] = [
+/// 每个头写着版本的几处：终端的 `[package]`、网页工作区的 `[workspace.package]`，加上各自包清单的 `[package]`；托盘只有
+/// `Cargo.toml` 的 `[package]`（施工 RL-8：它不是软件包，没有包清单；打 msi、dmg 时的 `tauri.conf.json` 归打安装包的任务）。
+pub(super) const PLACES: [(&str, &[Place]); 3] = [
     (
         "tui",
         &[
@@ -44,6 +45,13 @@ pub(super) const PLACES: [(&str, &[Place]); 2] = [
                 section: "package",
             },
         ],
+    ),
+    (
+        "applet",
+        &[Place {
+            file: "Cargo.toml",
+            section: "package",
+        }],
     ),
 ];
 
