@@ -54,6 +54,11 @@ fn sums() -> String {
         "{}  miyu-2026.11.0-rc.1-windows-x86_64.zip",
         hash('1')
     ));
+    // 桌面版的 dmg（施工 RL-10），Homebrew 的 cask 照它填（施工 RL-12）。
+    lines.push(format!(
+        "{}  miyu-agent-desktop-2026.11.0-rc.1-macos-aarch64.dmg",
+        hash('e')
+    ));
     lines.join("\n") + "\n"
 }
 
@@ -157,6 +162,23 @@ fn every_template_is_filled_with_its_own_version_and_hashes() {
         "{formula}"
     );
     assert!(formula.contains(&format!("sha256 \"{}\"", hash('d'))));
+    // 桌面版的 cask：dmg 的哈希，不链 bin/miyu（施工 RL-12）。
+    let cask = out(&scratch, "homebrew/Casks/miyu-agent-desktop.rb");
+    assert!(
+        cask.contains(&format!("sha256 \"{}\"", hash('e'))),
+        "{cask}"
+    );
+    assert!(cask.contains("version \"2026.11.0-rc.1\""), "{cask}");
+    assert!(
+        cask.contains("app \"Miyu.app\"") && !cask.contains("binary "),
+        "{cask}"
+    );
+    assert!(
+        !scratch
+            .0
+            .join("out/homebrew/Formula/miyu-webui.rb")
+            .exists()
+    );
     let bundle = out(&scratch, "homebrew/Formula/miyu-agent.rb");
     let own = hex(&Sha256::digest(sums().as_bytes()));
     assert!(
@@ -202,12 +224,15 @@ fn the_pacman_templates_fill_from_the_linux_parts_alone() {
 #[test]
 fn a_missing_or_mismatched_archive_stops_everything() {
     let scratch = Scratch::new("missing");
-    let missing = sums().replace("webui-0.2.0-macos-aarch64", "other");
+    let missing = sums().replace("tui-0.1.0-macos-aarch64", "other");
     let error = filled(&scratch, &missing).expect_err("缺了一份");
     assert!(
-        error.contains("miyu-webui.rb.in") && error.contains("SHA256_MACOS_AARCH64"),
+        error.contains("miyu-tui.rb.in") && error.contains("SHA256_MACOS_AARCH64"),
         "{error}"
     );
+    let no_dmg = sums().replace("miyu-agent-desktop-2026.11.0-rc.1-macos-aarch64.dmg", "x");
+    let error = filled(&scratch, &no_dmg).expect_err("没有 dmg");
+    assert!(error.contains("DMG_SHA256"), "{error}");
     assert!(!scratch.0.join("out").exists(), "哪一份都不写");
 
     let mismatched = sums().replace("tui-0.1.0-linux-aarch64", "tui-0.1.1-linux-aarch64");

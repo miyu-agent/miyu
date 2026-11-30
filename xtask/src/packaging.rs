@@ -2,6 +2,7 @@
 //! 改）：照一次发布的 `SHA256SUMS` 填系统源的模板，填出能发的 AUR `PKGBUILD`、Homebrew formula。
 //!
 //! - AUR 只发 `miyu-core`、`miyu-tui`、`miyu-agent`（终端版）、`miyu-agent-desktop`（桌面版）四个（主人 2026-11-30 定 D-5）；
+//!   Homebrew 是 formula `miyu-core`、`miyu-tui`、`miyu-agent`（终端版）和 cask `miyu-agent-desktop`（dmg 里的 `Miyu.app`，施工 RL-12）；
 //!   `miyu-webui`、`miyu-applet` 的模板只给 Release 里的 pacman 包用（`cargo xtask linux-packages`，[`PACMAN`]）。AUR 和 Release
 //!   共用一份模板，只有 `@CHANNEL@` 不同：这里填 `aur`，`linux-packages` 填 `pacman`。
 //! - 模板在 `packaging/aur/<包>/PKGBUILD.in`、`packaging/homebrew/<包>.rb.in`；
@@ -9,7 +10,8 @@
 //!   写的，同它们自己的清单）、`@PKGVER@` 同 `@PKG_VERSION@` 照 AUR 的写法（[`pkgver`]：pacman 的 pkgver 不许有 `-`，
 //!   `2026.11.0-rc.1` 写成 `2026.11.0rc1`，照样排在 `2026.11.0` 前面，施工 VR-1）、`@RELEASE_PKGVER@` 核心版本的 pkgver（零件依赖
 //!   同一版的核心）、`@SHA256_<系统>@` 这个包那一种系统的压缩包的哈希、`@SHA256_SUMS@` 这份 `SHA256SUMS` 自己的哈希（Homebrew 的
-//!   合集 formula 拿它当下载）、`@CHANNEL@`；桌面版用三份零件，另有 `@CORE_…@`、`@WEBUI_…@`、`@APPLET_…@` 开头的同样几个；
+//!   合集 formula 拿它当下载）、`@CHANNEL@`；桌面版用三份零件，另有 `@CORE_…@`、`@WEBUI_…@`、`@APPLET_…@` 开头的同样几个，
+//!   还有 `@DMG_SHA256@`（macOS 的 dmg 的哈希，cask 用）；
 //! - 填完还有 `@…@` 的、终端网页几种系统写的版本不一样的，都报错、不写。
 //!
 //! `SHA256SUMS` 照本地的一份读：发版那天先 `gh release download` 下来、`miyu-index verify-sums` 核过签名再交给这里。放在
@@ -58,14 +60,14 @@ const FILES: [(&str, &str, &str); 8] = [
         "tui",
     ),
     (
-        "homebrew/miyu-webui.rb.in",
-        "homebrew/Formula/miyu-webui.rb",
-        "webui",
-    ),
-    (
         "homebrew/miyu-agent.rb.in",
         "homebrew/Formula/miyu-agent.rb",
         "miyu-core",
+    ),
+    (
+        "homebrew/miyu-agent-desktop.cask.rb.in",
+        "homebrew/Casks/miyu-agent-desktop.rb",
+        DESKTOP,
     ),
 ];
 
@@ -235,6 +237,10 @@ impl Release {
         ];
         if part == DESKTOP {
             values.extend(self.own_values("miyu-core")?);
+            let dmg = format!("{DESKTOP}-{}-macos-aarch64.dmg", self.version);
+            if let Some(hash) = self.sums.get(&dmg) {
+                values.push(("DMG_SHA256".to_string(), hash.clone()));
+            }
             for (prefix, part) in DESKTOP_PARTS {
                 values.extend(
                     self.own_values(part)?

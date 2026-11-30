@@ -54,7 +54,8 @@
 
 系统源：`aur/` 下六份 `PKGBUILD.in`：`miyu-core`、`miyu-tui`、`miyu-webui`、`miyu-applet`、`miyu-agent`（终端版，不带文件，
 依赖同一版的核心和终端）、`miyu-agent-desktop`（桌面版，核心、网页、托盘一个包，「提供」三个零件、和它们互斥并替换它们）；
-`homebrew/` 下四个 formula 模板。AUR 只发 `miyu-core`、`miyu-tui`、`miyu-agent`、`miyu-agent-desktop`，网页、托盘那两份只给
+`homebrew/` 下三个 formula 模板（`miyu-core`、`miyu-tui`、终端版 `miyu-agent`）和桌面版的 cask 模板 `miyu-agent-desktop`（装 dmg 里的
+`Miyu.app`，不链 `bin/miyu`，施工 RL-12）。AUR 只发 `miyu-core`、`miyu-tui`、`miyu-agent`、`miyu-agent-desktop`，网页、托盘那两份只给
 Release 里的 pacman 包用。发版那天照这一次发布的 `SHA256SUMS` 填好再推：`cargo xtask packaging v<版本> --sums <SHA256SUMS> --out <目录>`
 （`install.toml` 写 `channel = "aur"`）。核心进 `/usr/lib/miyu/`（Homebrew 的 `libexec/`），终端、网页进 `share/miyu/packages/`，
 托盘照 `/usr` 摆。`test-aur.sh`、`test-brew.sh` 是实测（`.github/workflows/packaging-test.yml`）。

@@ -1,0 +1,28 @@
+# Miyu 的桌面版（施工 RL-12，打包施工单 v2 第一节）：装核心的 Release 上的 miyu-agent-desktop-<版本>-macos-aarch64.dmg 里那个
+# Miyu.app。它是全家桶（主人 2026-11-30 晚定）：核心、终端、网页、托盘都在里面，自带核心，不依赖哪个 formula。
+# 不链 bin/miyu：终端版的 formula miyu-core 也链它，两边不抢；要在终端里用包里的 miyu，从托盘菜单「安装命令行工具…」链。
+# 没签名、没公证（主人 2026-11-30 定）：第一次打开要去「系统设置 → 隐私与安全性」放行，caveats 里写着。
+# 这个文件是模板，由 `cargo xtask packaging <标签> --sums <SHA256SUMS>` 填好，再推到 tap 仓库 miyu-agent/homebrew-tap 的 Casks/。
+cask "miyu-agent-desktop" do
+  version "@VERSION@"
+  sha256 "@DMG_SHA256@"
+
+  url "https://github.com/miyu-agent/miyu/releases/download/v#{version}/miyu-agent-desktop-#{version}-macos-aarch64.dmg"
+  name "Miyu"
+  desc "AI assistant on your computer: core, terminal and web interfaces, tray app"
+  homepage "https://github.com/miyu-agent/miyu"
+
+  depends_on arch: :arm64
+  depends_on macos: :monterey
+
+  app "Miyu.app"
+
+  uninstall quit: "io.github.miyu-agent.miyu-applet"
+
+  caveats <<~EOS
+    Miyu.app is not signed or notarized. The first time you open it, macOS blocks it:
+    open System Settings > Privacy & Security and click "Open Anyway",
+    or run: xattr -dr com.apple.quarantine /Applications/Miyu.app
+    To use miyu in a terminal, choose "Install Command Line Tool…" in the tray menu.
+  EOS
+end

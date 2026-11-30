@@ -2,7 +2,7 @@
 # 容器）、macOS 各查一遍。只测，不发东西。
 #
 # - 平时（改了模板、实测脚本、填的程序、这个文件）：照一份造出来的 SHA256SUMS 填，只做静态检查（语法、.SRCINFO、namcap、
-#   brew style）；
+#   brew style 三个 formula 和桌面版的 cask）；
 # - 手动跑、写了标签（例如 v2026.11.0-rc.1）：照这一次发布真的 SHA256SUMS 填，真下载、装、查、卸（packaging/test-aur.sh、
 #   test-brew.sh 的 install）。要那一次发布带着分包（SD-2 以后的）。
 name: packaging-test
@@ -65,6 +65,8 @@ jobs:
             for target in linux-x86_64 linux-aarch64; do
               printf '%064d  miyu-applet-2026.11.0-rc.1-%s.tar.gz\n' 0 "${target}" >> sums/SHA256SUMS
             done
+            # 桌面版的 dmg（施工 RL-12：Homebrew 的 cask 照它填）。
+            printf '%064d  miyu-agent-desktop-2026.11.0-rc.1-macos-aarch64.dmg\n' 0 >> sums/SHA256SUMS
             echo "MODE=static" >> "$GITHUB_ENV"
             echo "RELEASE=v2026.11.0-rc.1" >> "$GITHUB_ENV"
           fi

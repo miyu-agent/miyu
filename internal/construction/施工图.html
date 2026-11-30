@@ -1700,6 +1700,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sRL11"><span class="n">RL-11</span>安装脚本走系统包<span class="st">…</span></a></li>
         <li><a class="step review" href="#sUP7"><span class="n">UP-7</span>桌面版软件内升级<span class="st">…</span></a></li>
         <li><a class="step review" href="#sUP8"><span class="n">UP-8</span>一版一个目录、能回退<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sRL12"><span class="n">RL-12</span>AUR、Homebrew 的模板<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -68037,6 +68038,62 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/UP-8-版本目录.md</code>；蓝图 <code>cli/upgrade.md</code>、<code>cli/service.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sRL12" aria-labelledby="h-sRL12">
+  <div class="sheet-head"><h2 id="h-sRL12"><span class="no">RL-12</span>AUR、Homebrew 的模板改成终端版和桌面版</h2><span class="pill review">待验收</span></div>
+  <p class="purpose"><code>cargo xtask packaging</code> 填出来的就是正式版那天要推的：AUR 四个包，Homebrew 三个 formula 加桌面版的 cask（dmg 里的 Miyu.app）。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">packaging/homebrew/*.rb.in · xtask/src/packaging.rs</span><span class="dir-note">RL-12</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>formula <code>miyu-agent</code> 只依赖核心、终端</li>
+              <li>新的 cask <code>miyu-agent-desktop</code>：装 dmg 里的 <code>Miyu.app</code>，不链 <code>bin/miyu</code>，caveats 写放行</li>
+              <li>删掉 <code>miyu-webui</code> formula、<code>miyu-applet</code> cask</li>
+              <li>cask 照 <code>SHA256SUMS</code> 里 dmg 的哈希填</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">packaging/test-brew.sh · packaging-test.yml</span><span class="dir-note">RL-12</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>静态检查 cask；真装先终端版、再桌面版，<code>spctl</code> 只记不判</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">AUR 只发四个</span><span class="rl">D-5</span></div>
+          <div class="tile"><span class="nm">npm 不发</span><span class="rl">主人 2026-11-30 取消 RL-13</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">RL-12</dd></div>
+        <div><dt>名称</dt><dd>AUR、Homebrew 的模板改成终端版和桌面版</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
+        <div><dt>提交</dt><dd class="mono">RL-12</dd></div>
+        <div><dt>验收</dt><dd>xtask 单测、podman 里 test-aur.sh static、packaging-test 两台</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>Homebrew 填三个 formula 和 cask，缺了 dmg 报错</span></li>
+        <li><span class="ok">✓</span><span><code>packaging-test</code> 静态两台 success</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/RL-12-AUR和Homebrew模板.md</code>；<code>packaging/README.md</code>。</li>
       </ul>
     </div>
   </div>

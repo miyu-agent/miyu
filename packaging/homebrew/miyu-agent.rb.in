@@ -1,9 +1,9 @@
-# Miyu 的合集（施工 RL-5、RL-5补，设计 60 第二节、第五节第 2 条）：只依赖核心、终端、网页三个 formula。托盘程序是 cask
-# miyu-applet，formula 依赖不了 cask，在 caveats 里说怎么装。
+# Miyu 的终端版（施工 RL-5；施工 RL-12 改成终端版）：只依赖核心、终端两个 formula。要网页、托盘的装桌面版的 cask
+# miyu-agent-desktop（就是 dmg 里那个 Miyu.app）。
 # Homebrew 的 formula 一定要有一个下载：用这一版的 SHA256SUMS（小，哈希由 `cargo xtask packaging` 照本地那份算），装进文档目录。
 # 这个文件是模板，由 `cargo xtask packaging <标签> --sums <SHA256SUMS>` 填好，再推到 tap 仓库 miyu-agent/homebrew-tap。
 class MiyuAgent < Formula
-  desc "AI assistant that runs on your own computer: core, terminal and web interfaces"
+  desc "AI assistant that runs on your own computer: core and terminal interface"
   homepage "https://github.com/miyu-agent/miyu"
   url "https://github.com/miyu-agent/miyu/releases/download/v@VERSION@/SHA256SUMS"
   version "@VERSION@"
@@ -14,7 +14,6 @@ class MiyuAgent < Formula
   depends_on :macos
   depends_on "miyu-core"
   depends_on "miyu-tui"
-  depends_on "miyu-webui"
 
   def install
     doc.install "SHA256SUMS"
@@ -22,8 +21,8 @@ class MiyuAgent < Formula
 
   def caveats
     <<~EOS
-      The tray app is a cask:
-        brew install --cask miyu-agent/tap/miyu-applet
+      The web interface and the tray app come with the desktop edition:
+        brew install --cask miyu-agent/tap/miyu-agent-desktop
     EOS
   end
 
