@@ -5,6 +5,7 @@
 ## 改动
 
 - 正在安装、卸载或升级软件包的时候，网页界面上其他的操作不用再等它完成：可以接着查看别的软件包、发消息。刷新页面或者网络断开时，正在进行的安装也会完成，不会只装一半。（PK-9）
+- 出厂不再带「软件工程师」人格（`software-engineer`），软件包 `base-persona-engineer` 也去掉了。新会话和子代理没有选择人格时，照旧不使用人格。已经开着的、用过这个人格的会话照常继续；如果你把 `persona.default` 设成了它，`miyu check` 会提示它已经不存在，新会话按没有设置处理。（PE-9）
 - 安装脚本有了短链接：Linux、macOS 用 `curl -fsSL https://shorin.xyz/miyusetup | sh`，Windows 在 PowerShell 里用 `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))`。短链接跳转到仓库里的 `packaging/install.sh`、`packaging/install.ps1`，原来的地址照样能用。（DOC-34）
 - 用安装脚本装在家目录的 Miyu 不再读系统包管理器装在 `/usr/share/miyu/packages/` 的软件包：机器上另有一份旧版的系统包时，旧的终端界面不会盖住新版自带的。`miyu pkg list` 里被盖住的那一份写出它的版本和被谁盖住。（RL-17）
 - 用 AUR 安装的，`miyu upgrade` 也能自己升级了：和发行页里的 pacman 包一样，下载新版的 `.pkg.tar.zst`、核对以后通过 `pkexec` 交给 `pacman -U`，不需要 AUR 助手。用 `paru -Syu` 这类 AUR 助手照常升级也可以。（RL-17）

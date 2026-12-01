@@ -27,7 +27,7 @@ When the AI sends out a subagent, it can choose these options:
 | Option | What it does | When left out |
 |---|---|---|
 | Model pool `pool` | The subagent uses a model from this pool. Only a pool with `subagent = true` can be chosen, see [Models](models.md) | It uses the model the sending session is using at that moment |
-| Persona `persona` | The subagent uses this persona. Only a persona with `subagent = true` in `persona.toml` can be chosen; among the shipped personas, only `software-engineer` qualifies | No persona is used |
+| Persona `persona` | The subagent uses this persona. Only a persona with `subagent = true` in `persona.toml` can be chosen | No persona is used |
 | Continue the current conversation `fork` | The subagent carries on from this session's conversation as of the current step, can see everything said before, and has the same model and persona as the sending session. With `fork` written, a model pool and persona can no longer be chosen; a forked subagent cannot fork again | The subagent sees only the message it was given, and cannot see this session's content |
 | Read-only `read_only` | The subagent can only read, and cannot change anything | It follows the permissions of the sending session |
 | Attachments `attachments` | Files handed to the subagent along with the task, at most 8 | No attachments |

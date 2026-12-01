@@ -30,11 +30,11 @@ The two presets Everything and Nothing cannot be changed or deleted, and they al
 
 > If your `~/.miyu/root/presets/` already has `full.toml` or `none.toml`, Miyu no longer reads them: the two presets are still used as shipped, and the core writes a warning to the run log when it starts. The two files are not deleted; if you don't need them, you can delete them yourself.
 
-## Shipped persona
+## Shipped personas
 
-Miyu ships with one persona, `Software Engineer` (id `software-engineer`), provided by the shipped package `Software Engineer persona` (`base-persona-engineer`). This persona is for writing code: its persona prompt asks for the simplest method first, verifying results with independent evidence, stopping once the work is done and verified, and speaking concisely. The AI can pick this persona when it dispatches a subagent.
+Miyu ships with no persona, and no default persona is set. If a new session does not choose a persona, it uses no persona; if the AI dispatches a subagent without choosing a persona, the subagent uses no persona either.
 
-No default persona is set at the factory: if a new session does not choose a persona, it uses no persona. Deleting this persona means uninstalling the package that provides it; to get it back, install `base-persona-engineer` again (see [Packages](packages.md)).
+When you want a persona, you can create one in the first-run guide or in the interface (see [Creating and changing in the interface](#creating-and-changing-in-the-interface)), write one yourself (see [Writing your own persona](#writing-your-own-persona)), or install a package that carries personas (see [Packages](packages.md)).
 
 ## Choosing a persona and preset for a new session
 
@@ -46,7 +46,7 @@ The way you choose a persona and a preset depends on where you are:
 - Command line: use `miyu ask --persona <persona>`, `--no-persona` and `--preset <preset>`, with ids as values. These arguments apply only to a newly started session, and cannot be combined with `-c` or `-s`. For example:
 
   ```sh
-  miyu ask --persona software-engineer --preset dev "Why are this repository's tests slow?"
+  miyu ask --persona captain --preset dev "Why are this repository's tests slow?"
   ```
 
 - Schedules: `miyu schedule add` takes the same `--persona`, `--no-persona` and `--preset`, which apply to each session it starts new; these arguments cannot be combined with `--session`. For details, see [Letting the AI keep working on its own](automation.md).
@@ -75,7 +75,7 @@ The persona and preset that new sessions use by default are decided by the follo
 Write ids as values. A change applies to sessions created afterwards; sessions already open do not change. For example:
 
 ```sh
-miyu config set persona.default software-engineer
+miyu config set persona.default captain
 miyu config set preset.default dev
 ```
 

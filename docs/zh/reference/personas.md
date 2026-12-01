@@ -44,7 +44,7 @@
 | `prompts` | `{"persona", "reminders"}`：人设、角色扮演提示里有没有文字（布尔值）；原文需要用 `persona.read` 读取 |
 | `examples` | 示范对话有几轮 |
 | `subagent` | 派子代理时能不能选择这个人格 |
-| `remove` | 删除以后会怎样：`restore`（回到出厂的样子）、`delete`（删除以后就没有了；出厂带的软件工程师这类会连同软件包一起卸载的人格也是这个值）、`null`（没有可以删除的内容） |
+| `remove` | 删除以后会怎样：`restore`（回到出厂的样子）、`delete`（删除以后就没有了）、`null`（没有可以删除的内容） |
 
 **出错**：`unknown_persona`；`persona_invalid`（文件写错了，附带 `data.problem`、`data.message`、`data.line`）。
 
@@ -88,9 +88,9 @@
 
 ## `persona.delete`
 
-**参数**：`persona`。**回应**：`{"remains"}`：`true` 表示下面还有出厂的、软件包带的层，人格回到它们的样子（界面上写「恢复出厂」）；`false` 表示这个人格就没有了。你的那一份会挪进回收处，保留 7 天。出厂带的软件工程师这类只存在于一个出厂包里的人格，在你那一层没有它的情况下，删除它就是卸载那个软件包（和 `package.remove` 相同），返回 `false`；可以用 `package.install {"package": "<包编号>"}` 重新安装回来。
+**参数**：`persona`。**回应**：`{"remains"}`：`true` 表示下面还有出厂的、软件包带的层，人格回到它们的样子（界面上写「恢复出厂」）；`false` 表示这个人格就没有了。你的那一份会挪进回收处，保留 7 天。软件包带来的人格只能删除你那一层；要去掉软件包里的那一份，需要卸载那个软件包。
 
-**出错**：`nothing_to_delete`（你那一层本来就没有这个人格，它也不是能连同软件包一起卸载的人格）；`package_depended`（连同软件包卸载时，那个软件包正被其他软件包依赖着）；`local_only`。
+**出错**：`nothing_to_delete`（你那一层本来就没有这个人格）；`local_only`。
 
 ## `persona.avatar`、`persona.background`
 

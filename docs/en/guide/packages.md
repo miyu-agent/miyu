@@ -336,12 +336,11 @@ Miyu ships with 31 packages, and their ids all start with `base-`. Shipped packa
 | `base-net` | Web search | Searches the web and fetches web pages (`web_search`, `web_fetch`). | Research |
 | `base-knowledge` | Knowledge base | Looks things up in the notes and documents you put in (`kb_search`, `kb_read`, `kb_save`, `kb_edit`, `kb_delete`). | Research |
 | `base-authoring` | Authoring | Brings two skills: `skill-creator` (writes skills) and `package-creator` (writes scripts and packages). | Not in a group |
-| `base-persona-engineer` | Software Engineer persona | The built-in persona `software-engineer`, for coding work. | Not in a group |
 | `base-mermaid` | Mermaid diagrams | Draws mermaid diagrams in the terminal interface and the web interface; it is not listed in presets. | Not in a group |
 
 These groups are folded into one row on the Packages page and the preset page. To act on a whole group with `miyu pkg install` or `remove`, write the group's id: Base system is `basesystem`, Tasks and schedules is `tasks`, Injected environment is `environment`, Persona is `persona`, and Research is `research`.
 
-`base-authoring` and `base-persona-engineer` have no switch; to take them away, you need to run `miyu pkg remove`. Deleting the persona "Software Engineer" also removes `base-persona-engineer`.
+`base-authoring` has no switch; to take it away, you need to run `miyu pkg remove`.
 
 The terminal edition's archive downloaded from GitHub Releases also brings the terminal interface's package `tui`, and the desktop edition brings the web interface's package `webui`; they also belong to the shipped layer. If you install through the system package manager, they come in system packages such as `miyu-tui` (or `miyu-agent-desktop` for the desktop edition), and they belong to the system package manager's layer.
 

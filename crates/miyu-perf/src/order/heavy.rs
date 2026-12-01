@@ -16,7 +16,8 @@
 //!
 //! 布置（`heavy/setup.rs`）：两个扩展、三个 MCP 服务都是量尺自己扮（`heavy/role.rs`、`heavy/mcp.rs`），网页代理、SearXNG、
 //! MCP 网址服务和 OAuth 在量尺进程里（`heavy/web.rs`）。九段前先原生起一遍核心、等扩展和 MCP 服务都在跑再停掉：扩展的开关、
-//! MCP 的目录缓存都是第二次起来以后的样子，和真用的人一样。
+//! MCP 的目录缓存都是第二次起来以后的样子，和真用的人一样；出厂不带人格，这一遍也建好各段用的人格
+//! （`steps::PERSONA`）。
 
 mod mcp;
 mod plans;
@@ -97,7 +98,8 @@ pub async fn record(
     let running = sandbox.start_with(native)?;
     let warmed = async {
         let mut rpc = head(sandbox).await?;
-        segments::ready(&mut rpc).await
+        segments::ready(&mut rpc).await?;
+        steps::make_persona(&mut rpc).await
     }
     .await;
     sandbox.stop(running)?;

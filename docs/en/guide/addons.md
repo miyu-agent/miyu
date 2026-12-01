@@ -49,8 +49,8 @@ To see how far it has got, run `miyu check` and look at the last few lines of th
 
 ```text
 Semantic model: local:granite-embedding-97m-multilingual-r2, indexing
-  Memory: software-engineer 120/120
-  Past conversations: software-engineer 300/815
+  Memory: captain 120/120
+  Past conversations: captain 300/815
   Knowledge bases: handbook 30/42
 ```
 

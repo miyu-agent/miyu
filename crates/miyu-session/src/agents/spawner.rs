@@ -32,8 +32,7 @@ pub(super) struct Spawner {
 }
 
 impl AgentPort for Spawner {
-    /// 标题不交给子会话：它只给头看，记在 `job.started` 里（工具报）。人格没挑的是无人格（施工 P-4 上：出厂不带人格，原来是
-    /// 软件工程师，走查 C5），预设照父会话的。
+    /// 标题不交给子会话：它只给头看，记在 `job.started` 里（工具报）。人格没挑的是无人格（施工 P-4 上），预设照父会话的。
     fn spawn<'a>(&'a self, order: Order<'a>) -> Spawning<'a> {
         let Order {
             prompt,

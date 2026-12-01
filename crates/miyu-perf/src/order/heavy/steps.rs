@@ -19,6 +19,10 @@ pub const EXTENSION_SAYS: &str = "perf-heavy-extension-says: look up alpha.";
 /// 平台桥往场所会话里灌的话都带它：假模型照它回一次查找。
 pub const BRIDGE_SAYS: &str = "perf-heavy-bridge-says";
 
+/// 重场景用的人格：同第三段写进沙盒的那一个，原生先起的那一遍再照 `persona.set` 写一遍（[`make_persona`]），场所会话、
+/// 记忆、网页那样的头都用它。出厂不带人格。
+pub(crate) use super::super::head::PERSONA;
+
 /// 等一样状态、一轮结束最多多久：核心在模拟器里。
 pub const PATIENCE: Duration = Duration::from_secs(600);
 
@@ -46,6 +50,27 @@ pub async fn ask(rpc: &mut Rpc, method: &str, params: Value) -> Result<Value, St
     rpc.call(method, params.clone())
         .await
         .map_err(|e| format!("{method} {params}：{e}"))
+}
+
+/// 建 [`PERSONA`]：名字、说明、能派子代理，带一段人设。已经有了的照这几样改。
+///
+/// # Errors
+///
+/// 核心拒了。
+pub async fn make_persona(rpc: &mut Rpc) -> Result<(), String> {
+    let changes = json!([
+        {"key": "persona.name", "value": "Perf persona"},
+        {"key": "persona.summary", "value": "Used by the heavy scenario."},
+        {"key": "persona.subagent", "value": true},
+    ]);
+    let prompts = json!({"persona": {"text": "You are a careful engineer. Keep answers short.\n"}});
+    ask(
+        rpc,
+        "persona.set",
+        json!({"persona": PERSONA, "changes": changes, "prompts": prompts}),
+    )
+    .await?;
+    Ok(())
 }
 
 /// 在沙盒的工作目录里开一个会话（`more` 是另加的参数，例如人格），订阅它的事件，交回编号。

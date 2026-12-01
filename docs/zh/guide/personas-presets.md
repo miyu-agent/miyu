@@ -32,9 +32,9 @@ Miyu 出厂带有下面四个预设：
 
 ## 出厂的人格
 
-Miyu 出厂带有一个人格 `软件工程师`（编号 `software-engineer`），由出厂软件包 `软件工程师人格`（`base-persona-engineer`）提供。这个人格用来写代码，它的人设要求先用最简单的办法、用独立的依据验证结果、做完并验证过就结束、说话简洁。AI 派出子代理时可以选择这个人格。
+Miyu 出厂不带人格，也没有设置默认人格。如果新会话没有选择人格，就不使用人格；AI 派出子代理时如果没有选择人格，子代理也不使用人格。
 
-出厂时没有设置默认人格：如果新会话没有选择人格，就不使用人格。删除这个人格就是卸载提供它的那个软件包；想要找回来，把 `base-persona-engineer` 重新安装回来即可（见 [软件包](packages.md)）。
+需要人格时，可以在首次引导或者界面里新建一个（见 [在界面里新建和修改](#在界面里新建和修改)），也可以自己编写（见 [自己编写人格](#自己编写人格)），还可以安装带有人格的软件包（见 [软件包](packages.md)）。
 
 ## 为新会话选择人格和预设
 
@@ -46,7 +46,7 @@ Miyu 出厂带有一个人格 `软件工程师`（编号 `software-engineer`）�
 - 命令行：使用 `miyu ask --persona <人格>`、`--no-persona`、`--preset <预设>`，值写的是编号。这几个参数只对新建的会话有效，不能和 `-c`、`-s` 一起写。例如：
 
   ```sh
-  miyu ask --persona software-engineer --preset dev "看看这个仓库的测试为什么慢"
+  miyu ask --persona captain --preset dev "看看这个仓库的测试为什么慢"
   ```
 
 - 定时任务：`miyu schedule add` 同样接受 `--persona`、`--no-persona`、`--preset`，作用于每次新建的会话；这几个参数不能和 `--session` 一起写。详细的见 [让 AI 自己接着干](automation.md)。
@@ -75,7 +75,7 @@ Miyu 出厂带有一个人格 `软件工程师`（编号 `software-engineer`）�
 值要写编号。修改以后对之后新建的会话生效，已经开着的会话不变。例如：
 
 ```sh
-miyu config set persona.default software-engineer
+miyu config set persona.default captain
 miyu config set preset.default dev
 ```
 

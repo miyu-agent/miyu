@@ -5,8 +5,8 @@ use serde_json::json;
 
 use super::setup::{BRIDGE, TOOLS};
 use super::steps::{
-    BRIDGE_SAYS, Ctx, ask, cli, extension_is, finished, open, release, script, servers_running,
-    talk, until,
+    BRIDGE_SAYS, Ctx, PERSONA, ask, cli, extension_is, finished, open, release, script,
+    servers_running, talk, until,
 };
 use crate::order::script::{QUIET, head};
 use crate::rpc::Rpc;
@@ -222,7 +222,7 @@ pub async fn web(ctx: &mut Ctx<'_>) -> Result<(), String> {
     for stream in WEB_STREAMS {
         ask(&mut rpc, "subscribe", json!({"stream": stream})).await?;
     }
-    let persona = "software-engineer";
+    let persona = PERSONA;
     ask(
         &mut rpc,
         "subscribe",

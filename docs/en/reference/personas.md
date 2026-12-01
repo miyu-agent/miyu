@@ -44,7 +44,7 @@ A persona whose files are wrong has only `persona` and `problem` (what's wrong, 
 | `prompts` | `{"persona", "reminders"}`: whether the character prompt and the roleplay reminders have any text (booleans); read the text itself with `persona.read` |
 | `examples` | How many example exchanges there are |
 | `subagent` | Whether the persona can be picked when spawning a subagent |
-| `remove` | What deleting does: `restore` (it goes back to the built-in version), `delete` (it is gone; this is also the value for a persona like the built-in Software Engineer that goes away with its package), `null` (there is nothing to delete) |
+| `remove` | What deleting does: `restore` (it goes back to the built-in version), `delete` (it is gone), `null` (there is nothing to delete) |
 
 **Errors**: `unknown_persona`; `persona_invalid` (its files are wrong; comes with `data.problem`, `data.message` and `data.line`).
 
@@ -88,9 +88,9 @@ An editor edits the text and, when saving, sends `version` back as `expect` in `
 
 ## `persona.delete`
 
-**Params**: `persona`. **Response**: `{"remains"}`: `true` means built-in or package layers remain below and the persona goes back to them (the interface shows this as "restore defaults"); `false` means the persona is gone. Your copy moves to the trash and stays there for 7 days. A persona that lives only in a built-in package of its own, like the built-in Software Engineer, is deleted by removing that package (the same as `package.remove`) when you have no layer of it, and the response is `false`; `package.install {"package": "<package id>"}` brings it back.
+**Params**: `persona`. **Response**: `{"remains"}`: `true` means built-in or package layers remain below and the persona goes back to them (the interface shows this as "restore defaults"); `false` means the persona is gone. Your copy moves to the trash and stays there for 7 days. For a persona that a package brings, only your layer can be deleted; to take away the package's copy, remove that package.
 
-**Errors**: `nothing_to_delete` (you have no layer of the persona, and it can't go away with its package); `package_depended` (when its package is being removed, another package depends on that package); `local_only`.
+**Errors**: `nothing_to_delete` (you have no layer of the persona); `local_only`.
 
 ## `persona.avatar`, `persona.background`
 

@@ -4,12 +4,9 @@ use serde_json::json;
 
 use super::mcp::ARG;
 use super::segments::ready;
-use super::steps::{Ctx, ask, cli, open, servers_running, talk, until, utc_after};
+use super::steps::{Ctx, PERSONA, ask, cli, open, servers_running, talk, until, utc_after};
 use super::web::follow;
 use crate::order::script::{QUIET, head};
-
-/// 人格：出厂的软件工程师人格，记忆跟着它。
-const PERSONA: &str = "software-engineer";
 
 /// 第五段：记忆的整理。人记三条（用户、反馈、认识的人）、列、搜、搜以前的对话，改一条、作废一条再恢复，人卡、改人卡，
 /// 整理一次（假模型照真的模型那样回）；开着记忆的会话里模型记一条、搜、查历史、查用量，再说三句，会话里 `/dream`；命令行

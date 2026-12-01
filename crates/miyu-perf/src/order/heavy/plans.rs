@@ -43,7 +43,7 @@ pub fn extension() -> Value {
         call("session.set_state", json!({"session": "{s:own}", "state": {"note": "Heavy state.", "data": {"n": 1}}})),
         call("session.state", json!({"session": "{s:own}"})),
         call("widget.set", json!({"widget": "status", "content": [{"type": "text", "text": {"en": "ok", "zh": "好"}, "tone": "accent"}]})),
-        call("memory.search", json!({"query": "tea", "persona": "software-engineer"})),
+        call("memory.search", json!({"query": "tea", "persona": super::steps::PERSONA})),
         call("kb.list", json!({})),
         call("model.list", json!({})),
         call("persona.list", json!({})),
@@ -83,7 +83,7 @@ pub fn bridge() -> Value {
             v
         };
         steps.extend([
-            call("venue.session", json!({"venue": venue, "kind": "group", "persona": "software-engineer", "recent": 50})),
+            call("venue.session", json!({"venue": venue, "kind": "group", "persona": super::steps::PERSONA, "recent": 50})),
             json!({"save": name}),
             call("subscribe", json!({"stream": "events", "session": session})),
             call("venue.plugins", json!({"venue": venue, "on": []})),
@@ -111,7 +111,7 @@ pub fn bridge() -> Value {
         let session = format!("{{s:{name}}}");
         steps.extend([
             call("venue.session", json!({"venue": format!("qq:private:{peer}"), "kind": "private", "peer": format!("qq:{peer}"),
-                "persona": "software-engineer", "profile": peer == "10001"})),
+                "persona": super::steps::PERSONA, "profile": peer == "10001"})),
             json!({"save": name}),
             call("subscribe", json!({"stream": "events", "session": session})),
             call("session.send", json!({"session": session, "text": format!("{says} 在吗"), "as": {"external": format!("qq:{peer}")},

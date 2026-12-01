@@ -1,4 +1,4 @@
-//! 派子代理时挑人格（施工 P-2 补，走查 C5）：真核心走一遍。没挑的是软件工程师；挑了的照挑的造；预设一律照父会话的，写了
+//! 派子代理时挑人格（施工 P-2 补，走查 C5）：真核心走一遍。没挑的是无人格；挑了的照挑的造；预设一律照父会话的，写了
 //! `preset` 的也不理（2026-10-08 项目主人定）；写了这个会话没列着的人格，照参数不对、不派。能挑的人格进 `subagent` 的
 //! `persona` 那一格的 `enum`。
 
@@ -103,8 +103,8 @@ async fn a_subagent_takes_the_chosen_persona_and_preset_or_the_defaults() {
         serde_json::from_str(subagent.parameters.get()).expect("参数是 JSON");
     assert_eq!(
         parameters["properties"]["persona"]["enum"],
-        json!(["engineer", "software-engineer"]),
-        "能挑的人格同池，进 enum；出厂带的软件工程师也能挑（施工 PE-1）"
+        json!(["engineer"]),
+        "能挑的人格同池，进 enum"
     );
 }
 

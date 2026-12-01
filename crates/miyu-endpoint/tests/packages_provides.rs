@@ -1,5 +1,5 @@
 //! `package.list` 每一项的 `provides`（施工 PV-2）：带了哪几样，形状同软件源索引那一格（种类到名字）。装上的带技能、脚本、MCP
-//! 服务的各自对；出厂的 base-* 也带；`package.changed` 推的那一项、装的回应同样有。
+//! 服务、人格的各自对；出厂的 base-* 也带；`package.changed` 推的那一项、装的回应同样有。
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -80,6 +80,19 @@ async fn each_listed_package_says_what_it_provides() {
             "probe",
             json!({"mcp": ["probe"]}),
         ),
+        (
+            folder(
+                &home,
+                "crew",
+                "",
+                &[(
+                    "personas/cat/persona.toml",
+                    "[persona]\nname = { en = \"Cat\" }\n",
+                )],
+            ),
+            "crew",
+            json!({"personas": ["cat"]}),
+        ),
     ];
     for (path, id, provides) in &cases {
         let installed = acting
@@ -97,14 +110,10 @@ async fn each_listed_package_says_what_it_provides() {
     for (_, id, provides) in &cases {
         assert_eq!(item(&listed, id)["provides"], *provides, "{id}");
     }
-    // 出厂的照同一份规则：文件夹里的技能、人格，清单写明的功能。
+    // 出厂的照同一份规则：文件夹里的技能，清单写明的功能。
     assert_eq!(
         item(&listed, "base-authoring")["provides"]["skills"],
         json!(["package-creator", "skill-creator"])
-    );
-    assert_eq!(
-        item(&listed, "base-persona-engineer")["provides"]["personas"],
-        json!(["software-engineer"])
     );
     assert_eq!(
         item(&listed, "base-shell")["provides"]["features"],

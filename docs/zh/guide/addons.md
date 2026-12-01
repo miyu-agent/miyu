@@ -49,8 +49,8 @@ miyu config set models.embedding local
 
 ```text
 语义模型：local:granite-embedding-97m-multilingual-r2，正在建立索引
-  记忆：software-engineer 120/120
-  历史对话：software-engineer 300/815
+  记忆：captain 120/120
+  历史对话：captain 300/815
   知识库：handbook 30/42
 ```
 

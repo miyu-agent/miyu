@@ -11,7 +11,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::head::Turns;
+use super::head::{PERSONA_SUMMARY, Turns};
 use super::terminal::Terminal;
 use crate::fake::Fake;
 use crate::fake::script::PREAMBLE;
@@ -48,7 +48,7 @@ const CATEGORIES: [(&str, &str, &str); 7] = [
     ),
     ("用户", "个人资料", "回复语言"),
     ("隐私与安全", "受保护的命令、权限", "破坏性 git 操作"),
-    ("人格", "决定 AI 的人格和记忆", "先用最简单的办法"),
+    ("人格", "决定 AI 的人格和记忆", PERSONA_SUMMARY),
     ("预设", "决定开关哪些功能", "极简开发"),
     (
         "软件包",

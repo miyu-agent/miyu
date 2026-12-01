@@ -26,7 +26,7 @@ pub fn is_subagent(name: &str) -> bool {
 
 /// 一次派子代理她交的几样：`description` 是短标题，`prompt` 是整段交代，原样送进子会话。`pool` 是她选的池（施工 8-8 补，
 /// 不带 `@`，工具已经照 [`AgentPort::pools`] 查过），子会话记 `@<池>`；没写的用父会话这时用的。`persona` 是她选的人格（施工
-/// P-2 补，工具已经照 [`AgentPort::personas`] 查过），没写的是软件工程师（走查 C5）。预设不给她挑：子会话一律照父会话的
+/// P-2 补，工具已经照 [`AgentPort::personas`] 查过），没写的是无人格（施工 P-4 上）。预设不给她挑：子会话一律照父会话的
 /// （2026-10-08 项目主人定）。`attached` 是她带的附件（施工 C-9），工具已经读好、认好，接在交代后面一起送进子会话。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order<'a> {

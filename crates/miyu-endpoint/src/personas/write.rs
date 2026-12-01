@@ -159,25 +159,23 @@ pub(crate) async fn set(core: &Core, peer: Peer, params: SetParams) -> Result<Js
         }
     }
     let personas = personas(core);
-    let packages = core.packages_of();
     let language = peer.language;
     let state = core.root.persona_picture_cache();
     tokio::task::spawn_blocking(move || {
-        let below = (packages.as_slice(), &personas);
         let found = match params.persona {
             Some(id) if params.new && personas.ids().contains(&id) => Err(Refusal::PERSONA_EXISTS),
             Some(id) => write(&personas, &id, &wanted, &prompts, said.as_ref()),
             None => create(&personas, &wanted, &prompts, said.as_ref()),
         }?;
         if pictures.is_empty() {
-            return Ok(describe(&found, language, &state, below));
+            return Ok(describe(&found, language, &state));
         }
         for checked in &pictures {
             super::picture::apply(&personas, &found.id, checked)?;
         }
         personas
             .find(&found.id)
-            .map(|found| describe(&found, language, &state, below))
+            .map(|found| describe(&found, language, &state))
             .map_err(|error| super::told(&error, said.as_ref()))
     })
     .await

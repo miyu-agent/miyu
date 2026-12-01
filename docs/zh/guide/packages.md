@@ -336,12 +336,11 @@ Miyu 出厂带 31 个软件包，编号都以 `base-` 开头。出厂的软件�
 | `base-net` | 网络搜索 | 搜索网络、抓取网页（`web_search`、`web_fetch`）。 | 查资料 |
 | `base-knowledge` | 知识库 | 查找你放进来的笔记和文档（`kb_search`、`kb_read`、`kb_save`、`kb_edit`、`kb_delete`）。 | 查资料 |
 | `base-authoring` | 写技能和包 | 带两个技能：`skill-creator`（写技能）和 `package-creator`（写脚本和包）。 | 不在组里 |
-| `base-persona-engineer` | 软件工程师人格 | 出厂自带的、写代码时使用的人格 `software-engineer`。 | 不在组里 |
 | `base-mermaid` | 画 mermaid 图 | 在终端界面、网页界面里画 mermaid 图，不在预设里列出。 | 不在组里 |
 
 这些组在软件包页、预设页上会收成一行。使用 `miyu pkg install`、`remove` 操作整组时写组的编号：基础系统是 `basesystem`，任务和定时是 `tasks`，注入环境信息是 `environment`，人格是 `persona`，查资料是 `research`。
 
-`base-authoring`、`base-persona-engineer` 没有开关，要去掉它们需要运行 `miyu pkg remove`；删除「软件工程师」这个人格，也会同时卸载 `base-persona-engineer`。
+`base-authoring` 没有开关，要去掉它需要运行 `miyu pkg remove`。
 
 从 GitHub Releases 下载的终端版压缩包里另外带了终端界面的包 `tui`，桌面版带了网页界面的包 `webui`，它们也属于出厂这一层。如果通过系统的包管理器安装，它们是 `miyu-tui` 这样的系统包（桌面版是 `miyu-agent-desktop`），属于系统包管理器那一层。
 
