@@ -569,7 +569,7 @@ Examples:
 | `crates/miyu-cli/tests/agents.rs` 的 `jsonl_streams_every_turn_and_each_report`（施工 AP-3） | 等子代理：每一轮各自开头结尾，两份回报 `agent.reported` 各在它叫醒的那一轮前面，最后 `done` |
 | `crates/miyu-cli/tests/attach.rs` | 真的核心走一遍 `--file`（施工 3-9 三补）：文字在前、附件照写的先后变成块，图片的宽高、文本的媒体类型；没有的、太大的说是哪个文件、为什么，中文、英文，退出码 1，不造会话 |
 | `crates/miyu-cli/tests/ask.rs` | 真的核心：开一次性会话、`--continue`、没有会话可接、被拒绝、没有模型、Ctrl+C 一次和两次；加进来的目录跟着每一次 `miyu ask`：`--continue` 不写的那一轮就没有，太宽的造会话时就被拒、不留空会话（施工 5-10 上）；`--model` 新开的照它造、接着的先换（`@池`）再说、换不成的（连同以前的挡位名）退出码 1 不发话（施工 8-10、8-8 补）；`--no-memory` 新开的会话快照里是 `off`、不写的不是（施工 R-3 下） |
-| `crates/miyu-cli/tests/steps.rs` | 真的核心、真的工具走一遍：每一步、执行命令和编辑那两块、目录太宽、给脚本的只看退出码。要确认的一步是装包（上工具面的假 `package`，完全放开下也问，施工 LV-1；施工 SEC-8 以前是高危命令 `git reset --hard`，它现在直接拒）；`git reset --hard` 被拒的那一步照拒绝印、不算要确认，退出码照常 0（施工 SEC-8）；沙盒的助手照旧用 cargo 编出来的，完全放开下命令不进沙盒 |
+| `crates/miyu-cli/tests/steps.rs` | 真的核心、真的工具走一遍：每一步、执行命令和编辑那两块、目录太宽、给脚本的只看退出码。要确认的一步是装包（上工具面的假 `package`，完全放开下也问，施工 LV-1；施工 SEC-8 以前是高危命令 `git reset --hard`，它现在直接拒）；`git reset --hard` 被拒的那一步照拒绝印、不算要确认，退出码照常 0（施工 SEC-8；跑在 `target/tmp` 底下找不到仓库的临时目录里，这次 shell 的 `HOME` 也指到它）；沙盒的助手照旧用 cargo 编出来的，完全放开下命令不进沙盒 |
 | `crates/miyu-cli/tests/resync.rs`（审计 R3E-3） | 假的核心：说话以后推这一轮的开头和回复、接着推 `resync`，`turn.ended` 掉在那一截里；重新订阅带的是看到的最后一个序号（`after`），补回来的 `turn.ended` 收到了照常收尾、退出码 0。改之前不带 `after`，等不到结束、一直挂着 |
 | `crates/miyu-cli/src/shown/tests.rs` | 原色的段不带控制序列，上过色的行尾回到原色 |
 | `crates/miyu/tests/ask.rs` | 真跑主程序：没配模型的退出码 5、不造会话（施工 8-11）；核心在跑的照样连；参数不对退出码 2；`-h` 印帮助页，跟着界面语言 |

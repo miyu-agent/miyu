@@ -1,6 +1,10 @@
 //! 毁灭性的命令（施工 5-17、SEC-8，`internal/blueprint/session/guard.md`）：真的 `shell`，认出来的直接拒（她拿到那一句，人看
 //! 不到确认），完全放开、只读都拒，有没有人能确认都一样。施工 SEC-8（2026-12-01 项目主人定）以前问人的那几种里，git 的五种
 //! 改成拒，别的不再拦、照普通命令跑。
+//!
+//! 这里的命令是真的 `shell` 跑的，规则坏了就会真跑（施工 SEC-8 补）：两道都上，碰不到真东西。一是删的命令都以 `..` 收尾，`rm`
+//! 不删 `..` 结尾的；PowerShell 里 `rm -rf` 的 `-rf` 不是参数，整条报错不跑。二是每次先把这次 shell 的 `HOME` 指到场地的假
+//! 家目录（[`at_home`]），`~` 落在场地里；git 跑在场地里，场地根上的 `.git` 文件让它找不到真的仓库（施工 FX-25）。
 
 use std::path::{Path, PathBuf};
 
@@ -34,8 +38,18 @@ const FULL: Setting = Setting {
     sandboxed: true,
 };
 
-/// 在 `setting` 的会话里让她跑一次 `command`。
+/// 这次 shell 的 `HOME` 先指到 `home`（场地的假家目录，和规则照的这次调用带的家目录是同一个），再跑 `command`。
+fn at_home(home: &Path, command: &str) -> String {
+    let home = home.to_string_lossy();
+    match cfg!(windows) {
+        true => format!("$env:HOME = '{home}'; {command}"),
+        false => format!("export HOME='{home}'; {command}"),
+    }
+}
+
+/// 在 `setting` 的会话里让她跑一次 `command`，这次 shell 的 `HOME` 照 [`at_home`] 指到场地的假家目录。
 async fn ran(home: &Home, setting: Setting, command: &str) -> Handle {
+    let command = at_home(&home.home, command);
     let args = serde_json::json!({ "command": command, "description": "Test" }).to_string();
     let script = Script::new([Play::calls(&[("shell", args.as_str())]), Play::Says("好。")]);
     let opening = Opening {
@@ -89,9 +103,10 @@ async fn refused(setting: Setting, command: &str, reason: &str) {
     assert!(text.contains(&expected), "{command}：{text}");
 }
 
+/// 删家目录：`~/..` 照删家目录（或者它上面的）拒；规则坏了真跑起来，`rm` 也不删 `..` 结尾的。
 #[tokio::test]
 async fn wiping_out_home_is_refused_even_with_full_access() {
-    refused(FULL, "rm -rf ~", "would delete the home directory").await;
+    refused(FULL, "rm -rf ~/..", "would delete the home directory").await;
 }
 
 /// git 的五种（施工 SEC-8）：原来完全放开下问人，现在直接拒，不出确认。
@@ -172,7 +187,8 @@ async fn escapes_and_user_homes_are_read_before_judging() {
 }
 
 /// 不再拦的（施工 SEC-8）：原来照「删的目标说不清」问人的，完全放开下照普通命令跑。删的是工作目录下一个没有的目录，真跑了也
-/// 碰不到什么。
+/// 碰不到什么。PowerShell 里 `rm -rf` 本来就报错，只在 Unix 上跑。
+#[cfg(unix)]
 #[tokio::test]
 async fn what_is_no_longer_stopped_runs_without_asking() {
     let home = Home::outside_temp();
