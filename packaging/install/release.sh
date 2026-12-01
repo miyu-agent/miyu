@@ -86,7 +86,7 @@ candidates() {
 # 同 miyu upgrade（crates/miyu-cli/src/upgrade/flow.rs 的 usable，施工 UP-4）：读订阅，下载地址照标签拼，从新到旧一个一个试，
 # SHA256SUMS 回 404 的（作废的 rc.3 那样：订阅里有、没传包）跳过、接着试更旧的；回别的错的停下。
 find_release() {
-  code=$(curl -sS -L -o "${WORK}/releases.atom" -w '%{http_code}' "${FEED}") \
+  code=$(curl -sS -L -o "${WORK}/releases.atom" -w '%{http_code}' "${FEED}" 2>> "${LOG}") \
     || die "无法连接 GitHub（${FEED}）" "can't reach GitHub (${FEED})"
   [ "${code}" = 200 ] || die "GitHub 返回 HTTP ${code}（${FEED}）" "GitHub answered ${code} (${FEED})"
   feed_tags < "${WORK}/releases.atom" > "${WORK}/tags" \
@@ -95,7 +95,7 @@ find_release() {
   candidates "$1" < "${WORK}/tags" > "${WORK}/candidates"
   while read -r tag; do
     url="${BASE}/${tag}/SHA256SUMS"
-    code=$(curl -sS -L -o "${WORK}/SHA256SUMS" -w '%{http_code}' "${url}" < /dev/null) \
+    code=$(curl -sS -L -o "${WORK}/SHA256SUMS" -w '%{http_code}' "${url}" < /dev/null 2>> "${LOG}") \
       || die "无法连接 GitHub（${url}）" "can't reach GitHub (${url})"
     case "${code}" in
       200) printf '%s\n' "${tag}"; return 0 ;;
@@ -106,13 +106,25 @@ find_release() {
   rm -f "${WORK}/SHA256SUMS"
 }
 
-# 下载 $1 到 $2；不成的停。
+# 下载 $1 到 $2；不成的停。curl 的报错进日志（die 印出来）。
 fetch() {
-  curl -fsSL -o "$2" "$1" || die "下载失败：$1" "download failed: $1"
+  curl -fsSL -o "$2" "$1" 2>> "${LOG}" || die "无法下载 $1" "can't download $1"
+}
+
+# 下载大文件（压缩包、系统包）$1 到 $2：标准错误是终端的显示 curl 的进度条，下完擦掉那一行；不是终端的（被管道接走、写进文件）
+# 同 fetch。
+download() {
+  if [ -t 2 ] && [ "${TERM:-dumb}" != dumb ]; then
+    curl -fL --progress-bar -o "$2" "$1" || die "无法下载 $1" "can't download $1"
+    # 进度条下完换一行：回到它那一行、清掉。
+    printf '%s[1A%s[2K' "${ESC}" "${ESC}" >&2
+  else
+    fetch "$1" "$2"
+  fi
 }
 
 # 照写在这里的公钥核 SHA256SUMS 的签名。核得了却核不过的停；这台的 openssl 不认 Ed25519 的：$3 是 strict（用 root 装系统包，D-7）
-# 的停下、说先装 openssl，别的说一句、接着装。
+# 的停下、说先装 openssl，别的接着装。核过的 SIGNED=1；没核的 SIGNED=0、UNSIGNED 是为什么，「核对」那一步印出来（checked）。
 verify_signature() {
   sums="$1"
   sig="$2"
@@ -122,8 +134,8 @@ verify_signature() {
     || die "SHA256SUMS 的签名来自其他密钥（${key_of_sig}），不安装" "SHA256SUMS is signed by another key (${key_of_sig}); not installing"
   if ! command -v openssl >/dev/null 2>&1; then
     [ "${strict}" != strict ] || unverifiable
-    say "这台机器没有 openssl，无法核对签名，只核对 SHA-256。如果要核对签名，运行：gh attestation verify <文件> -R ${REPO}" \
-        "No openssl here, so the signature can't be checked; checking SHA-256 only. To check it: gh attestation verify <file> -R ${REPO}"
+    SIGNED=0
+    UNSIGNED=$(pick "没有核对签名（这台机器没有 openssl），只核对了 SHA-256" "signature not checked (no openssl here); checked SHA-256 only")
     return 0
   fi
   pem="${WORK}/release.pem"
@@ -140,13 +152,33 @@ verify_signature() {
   if ! openssl pkey -pubin -in "${pem}" -noout >/dev/null 2>&1 \
     || ! openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
     [ "${strict}" != strict ] || unverifiable
-    say "这台机器的 openssl 不支持 Ed25519，没有核对签名（不是签名有问题），只核对 SHA-256。如果要核对签名，运行：gh attestation verify <文件> -R ${REPO}" \
-        "This machine's openssl doesn't support Ed25519, so the signature wasn't checked (it isn't broken); checking SHA-256 only. To check it: gh attestation verify <file> -R ${REPO}"
+    SIGNED=0
+    UNSIGNED=$(pick "没有核对签名（这台机器的 openssl 不支持 Ed25519，不是签名有问题），只核对了 SHA-256" \
+                    "signature not checked (this machine's openssl doesn't support Ed25519; the signature isn't broken); checked SHA-256 only")
     return 0
   fi
   openssl pkeyutl -verify -pubin -inkey "${pem}" -rawin -in "${sums}" -sigfile "${WORK}/sums.sig" >/dev/null 2>&1 \
     || die "SHA256SUMS 的签名核对失败，不安装" "the signature on SHA256SUMS doesn't match; not installing"
-  say "签名核对通过（发版公钥 ${KEY_ID}）" "Signature checked (release key ${KEY_ID})"
+  SIGNED=1
+}
+
+# 「核对」那一步做完：核过签名的打勾；没核的印「!」、为什么和怎么自己核。
+checked() {
+  if [ "${SIGNED}" = 1 ]; then
+    done_step "$(pick 核对签名和哈希 'Check signature and hash')"
+  else
+    partly "$(pick 核对哈希 'Check hash')" "${UNSIGNED}"
+    printf '    %s\n' "$(pick "如果要核对签名，运行：gh attestation verify <文件> -R ${REPO}" "To check the signature: gh attestation verify <file> -R ${REPO}")"
+  fi
+}
+
+# 「找版本」那一步做完：$1 是挑中的版本。
+found() {
+  if [ -n "${WANT}" ]; then
+    done_step "$(pick 找到指定版本 'Find given version')" "$1"
+  else
+    done_step "$(pick 找到最新版本 'Find latest version')" "$1"
+  fi
 }
 
 

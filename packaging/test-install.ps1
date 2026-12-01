@@ -34,7 +34,7 @@ function Invoke-Install([string]$shell, [string[]]$arguments, [hashtable]$enviro
 
 $first = Invoke-Install 'powershell' @()
 if ($first.Code -eq 0) {
-    if ($first.Out -notmatch 'Installed Miyu') { Fail "装上了却没说：$($first.Out)" }
+    if ($first.Out -notmatch 'Miyu \S+ installed') { Fail "装上了却没说：$($first.Out)" }
     Invoke-Install 'powershell' @('-Uninstall') | Out-Null
 } elseif ($first.Out -notmatch 'no stable release yet') {
     Fail "没有正式版时该说加 -Prerelease：$($first.Out)"
@@ -67,7 +67,7 @@ $kept = @(Get-ChildItem -Directory (Join-Path $Lib 'releases') | ForEach-Object 
 if (($kept -join ' ') -ne "2026.11.0-rc.4 $now") { Fail "该留 rc.4 和 ${now}：$($kept -join ' ')" }
 if ([string](& $miyu --version) -ne 'miyu 2026.11.0-rc.4') { Fail '换到 rc.4 以后 current 不是 rc.4' }
 $back = Invoke-Install 'powershell' @('-Version', $now)
-if ($back.Code -ne 0 -or $back.Out -match 'Downloading') { Fail "$now 已经在，不该再下载：$($back.Out)" }
+if ($back.Code -ne 0 -or $back.Out -match ' Download ') { Fail "$now 已经在，不该再下载：$($back.Out)" }
 if ([string](& $miyu --version) -ne $version) { Fail "换回 $now 以后 current 不对" }
 
 # rc.5 以前平铺的旧布局：装的时候清掉旧文件再装（发版前不做旧兼容）。
@@ -129,7 +129,7 @@ if ($python) {
     # 订阅的先后是乱的：照版本号从新到旧试，rc.10 在 rc.9 前面；它们都没传包（SHA256SUMS 回 404），跳过以后装上真的那一版。
     Write-Feed @($tag, 'v2099.1.0-rc.9', 'v2099.1.0-rc.10', 'v0.7.4')
     $picked = Invoke-Install 'powershell' @('-Prerelease') $served
-    if ($picked.Code -ne 0 -or $picked.Out -notmatch [regex]::Escape("Installed Miyu $ver")) { Fail "跳过没传包的以后该装上 ${tag}：$($picked.Out)" }
+    if ($picked.Code -ne 0 -or $picked.Out -notmatch [regex]::Escape("Miyu $ver installed")) { Fail "跳过没传包的以后该装上 ${tag}：$($picked.Out)" }
     Invoke-Install 'powershell' @('-Uninstall') | Out-Null
     # 只有预发布：不加 -Prerelease 的提示加上。
     Write-Feed @('v2099.1.0-rc.1', 'v0.7.4')

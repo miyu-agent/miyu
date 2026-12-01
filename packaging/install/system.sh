@@ -42,7 +42,7 @@ package_suffix() {
   esac
 }
 
-# 用 root 跑：已经是 root 的直接跑，不是的经 sudo（会问密码）。
+# 用 root 跑：已经是 root 的直接跑，不是的经 sudo。
 as_root() {
   if [ "$(id -u)" = 0 ]; then
     "$@"
@@ -51,16 +51,32 @@ as_root() {
   fi
 }
 
-# <包管理器> <文件>…：装这几个本地的包。
-install_files() {
+# 包管理器的输出进日志，sudo 要问密码的话先在这里问：不是 root、sudo 又不能不问密码就跑的，先跑一次 sudo -v，它的提示照旧印在终端上。
+root_ready() {
+  [ "$(id -u)" != 0 ] || return 0
+  sudo -n true 2>/dev/null && return 0
+  sudo -v || die "sudo 没有通过" "sudo didn't succeed"
+}
+
+# <包管理器> <动作 install 或 remove> <包>…：装本地的包文件或者卸掉几个包，输出进日志；不成的停下，说哪个命令、退出码多少。
+packages() {
   pm="$1"
-  shift
-  case "${pm}" in
-    apt) as_root apt-get install -y "$@" ;;
-    dnf) as_root dnf install -y "$@" ;;
-    zypper) as_root zypper --non-interactive install --allow-unsigned-rpm "$@" ;;
-    pacman) as_root pacman -U --noconfirm "$@" ;;
+  action="$2"
+  shift 2
+  case "${pm}:${action}" in
+    apt:install) set -- apt-get install -y "$@" ;;
+    apt:remove) set -- apt-get remove -y "$@" ;;
+    dnf:install) set -- dnf install -y "$@" ;;
+    dnf:remove) set -- dnf remove -y "$@" ;;
+    zypper:install) set -- zypper --non-interactive install --allow-unsigned-rpm "$@" ;;
+    zypper:remove) set -- zypper --non-interactive remove "$@" ;;
+    pacman:install) set -- pacman -U --noconfirm "$@" ;;
+    pacman:remove) set -- pacman -R --noconfirm "$@" ;;
   esac
+  root_ready
+  code=0
+  logged as_root "$@" || code=$?
+  [ "${code}" = 0 ] || die "$1 退出码 ${code}" "$1 exited with ${code}"
 }
 
 # 装系统包：$1 是包管理器，$2 是这台的系统（linux-x86_64 这样）。
@@ -75,52 +91,70 @@ install_system() {
         "Miyu is already installed in ${LIB} (your home folder) by this script. Run this script with --uninstall first, then install the system packages; or add --home to keep the home-folder copy (upgrade it with miyu upgrade)"
   fi
 
-  # 放在别人也读得到的临时目录里：apt 照它的沙箱用户 _apt 读本地的包，读不了家目录。
+  # 放在别人也读得到的临时目录里：apt 照它的沙箱用户 _apt 读本地的包，读不了家目录。main.sh 的 finish 退出时删掉它。
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/miyu-install.XXXXXX")
   chmod 755 "${WORK}"
-  trap 'rm -rf "${WORK}"' EXIT INT TERM
 
+  step 查找版本 "Version lookup"
   tag=$(choose_release) || exit 1
   version="${tag#v}"
+  found "${version}"
+  step 核对签名和哈希 "Check"
   fetch "${BASE}/${tag}/SHA256SUMS.sig" "${WORK}/SHA256SUMS.sig"
   verify_signature "${WORK}/SHA256SUMS" "${WORK}/SHA256SUMS.sig" strict
 
   # 桌面版已经带了核心（打包施工单 v2 第四节：终端和桌面同一版）：只送终端和虚包；桌面版不是这一版的一起换成这一版。
   desktop=$(installed_version "${pm}" miyu-agent-desktop)
   names="miyu-core miyu-tui miyu-agent"
-  [ "${CORE}" = 1 ] && names="miyu-core"
+  what=$(pick 终端版 'terminal edition')
+  if [ "${CORE}" = 1 ]; then
+    names="miyu-core"
+    what=$(pick 核心 'core only')
+  fi
+  brings=""
   if [ -n "${desktop}" ]; then
-    say "已安装桌面版 ${desktop}，它带着核心，不再单独安装 miyu-core" "The desktop edition ${desktop} is installed and brings the core; not installing miyu-core separately"
+    brings=$(pick "（已安装的桌面版 ${desktop} 带着核心，不再单独安装 miyu-core）" " (the desktop edition ${desktop} is installed and brings the core; not installing miyu-core separately)")
+    # shellcheck disable=SC2086
     names=$(printf '%s\n' ${names} | grep -v '^miyu-core$' | tr '\n' ' ')
     [ "${desktop}" = "${version}" ] || names="${names} miyu-agent-desktop"
   fi
   if [ -z "$(printf '%s' "${names}" | tr -d ' ')" ]; then
-    say "没有要安装的" "Nothing to install"
+    done_step "$(pick 安装 Install)" "$(pick "没有要安装的${brings}" "nothing to install${brings}")"
+    finished "${version}"
     return 0
   fi
 
+  step 下载 Download
   suffix=$(package_suffix "${pm}")
   files=""
   for name in ${names}; do
     file="${name}-${version}-linux-${arch}.${suffix}"
     [ "${name}" = miyu-agent ] && file="${name}-${version}-linux-any.${suffix}"
-    say "正在下载 ${file}" "Downloading ${file}"
-    fetch "${BASE}/${tag}/${file}" "${WORK}/${file}"
-    checksum "${WORK}/${file}" "${file}"
-    chmod 644 "${WORK}/${file}"
+    download "${BASE}/${tag}/${file}" "${WORK}/${file}"
     files="${files} ${WORK}/${file}"
   done
   # shellcheck disable=SC2086
-  install_files "${pm}" ${files} || die "${pm} 没有装上" "${pm} didn't install the packages"
+  done_step "$(pick 下载 Download)" "$(pick "${what}（$(size ${files})）" "${what} ($(size ${files}))")"
+  step 核对签名和哈希 "Check"
+  for name in ${names}; do
+    file="${name}-${version}-linux-${arch}.${suffix}"
+    [ "${name}" = miyu-agent ] && file="${name}-${version}-linux-any.${suffix}"
+    checksum "${WORK}/${file}" "${file}"
+    chmod 644 "${WORK}/${file}"
+  done
+  checked
 
+  step 安装 Install
+  # shellcheck disable=SC2086
+  packages "${pm}" install ${files}
   said=$(/usr/bin/miyu --version 2>/dev/null || true)
   [ "${said}" = "miyu ${version}" ] || die "装完 /usr/bin/miyu --version 报告的是「${said}」，应为 ${version}" "after installing, /usr/bin/miyu --version says \"${said}\", not ${version}"
-  say "已安装 Miyu ${version}（系统包：${names}）" "Installed Miyu ${version} (system packages: ${names})"
-  say "下一步：运行 miyu 开始使用；如果要开机启动，运行 miyu service enable。升级运行 miyu upgrade，卸载运行这个脚本并加上 --uninstall。" \
-      "Next: run miyu to start; run miyu service enable to start it at login. Upgrade with miyu upgrade; uninstall with this script and --uninstall."
+  # shellcheck disable=SC2086
+  done_step "$(pick 安装 Install)" "$(pick "系统包 $(listed ${names})${brings}" "system packages $(listed ${names})${brings}")"
+  finished "${version}"
 }
 
-# 卸系统包：只卸终端版的几个（miyu-agent、miyu-tui、miyu-core），桌面版留着、说一句。没装的印 0 个就回。
+# 卸系统包：只卸终端版的几个（miyu-agent、miyu-tui、miyu-core），桌面版留着、说一句。没装的什么都不做、交回 1。
 uninstall_system() {
   pm="$1"
   names=""
@@ -130,15 +164,14 @@ uninstall_system() {
   if [ -z "${names}" ]; then
     return 1
   fi
+  step 卸载 Uninstall
   # shellcheck disable=SC2086
-  case "${pm}" in
-    apt) as_root apt-get remove -y ${names} ;;
-    dnf) as_root dnf remove -y ${names} ;;
-    zypper) as_root zypper --non-interactive remove ${names} ;;
-    pacman) as_root pacman -R --noconfirm ${names} ;;
-  esac || die "${pm} 没有卸掉 ${names}" "${pm} didn't remove ${names}"
-  [ -z "$(installed_version "${pm}" miyu-agent-desktop)" ] \
-    || say "桌面版 miyu-agent-desktop 没有动；要卸的话用包管理器卸" "The desktop edition miyu-agent-desktop was left alone; remove it with your package manager"
-  say "已卸载 Miyu 的系统包：${names}。数据仍然保留在 ${MIYU_HOME:-${HOME}/.miyu}，如果不再需要，可以自行删除。" \
-      "Removed the Miyu system packages:${names}. Your data is still in ${MIYU_HOME:-${HOME}/.miyu}; delete it yourself if you don't need it."
+  packages "${pm}" remove ${names}
+  # shellcheck disable=SC2086
+  done_step "$(pick 卸载 Uninstall)" "$(pick "系统包 $(listed ${names})" "system packages $(listed ${names})")"
+  if [ -n "$(installed_version "${pm}" miyu-agent-desktop)" ]; then
+    partly "$(pick 保留桌面版 'Keep desktop edition')" "$(pick "miyu-agent-desktop 没有动；要卸的话用包管理器卸" "miyu-agent-desktop was left alone; remove it with your package manager")"
+  fi
+  kept_data
+  last_line ok "已卸载 Miyu" "Miyu is uninstalled"
 }

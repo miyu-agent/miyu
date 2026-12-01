@@ -95,7 +95,7 @@ clean() {
 
 echo "== 1. the terminal edition as system packages"
 out=$(sh "${SCRIPT}" --prerelease 2>&1) || fail "没装上：${out}"
-printf '%s\n' "${out}" | grep -q 'Signature checked' || fail "该核过签名：${out}"
+printf '%s\n' "${out}" | grep -q 'Check signature and hash' || fail "该核过签名：${out}"
 for name in miyu-core miyu-tui miyu-agent; do installed "${name}" || fail "没装上 ${name}：${out}"; done
 [ "$(/usr/bin/miyu --version)" = "miyu ${VERSION}" ] || fail "miyu --version 不对"
 grep -q "^channel = \"${channel}\"" /usr/lib/miyu/install.toml || fail "install.toml 不对：$(cat /usr/lib/miyu/install.toml)"
@@ -135,7 +135,7 @@ printf '%s\n' "${out}" | grep -q 'must be checked before installing system packa
 installed miyu-core && fail "停下的不该装东西"
 
 echo "== 6. no package manager: the home folder"
-for tool in sh curl tar gzip awk sed grep mktemp cut head tr uname id readlink ln mv rm mkdir chmod sha256sum openssl cat sort env dirname basename; do
+for tool in sh curl tar gzip awk sed grep mktemp cut head tail wc tr uname id readlink ln mv rm mkdir chmod sha256sum openssl cat sort env dirname basename; do
   found=$(command -v "${tool}") || continue
   ln -sf "${found}" "${fake}/${tool}"
 done

@@ -66,6 +66,26 @@ curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 
 脚本和 `miyu upgrade` 一样，读取 GitHub 发行版页面的订阅 `https://github.com/miyu-agent/miyu/releases.atom` 来挑选版本。这个订阅是普通网页，不受 GitHub 接口匿名访问每小时 60 次的限制，所以几个人共用一个出口的网络也能正常安装。标签带 `-` 的版本（例如 `v2026.11.0-rc.6`）是预发布版，只有加上 `--prerelease` 时才会算进去。如果某一版没有上传安装包，脚本会跳过它，接着看更旧的一版。如果读回来的不是订阅（例如网络门户或者代理把它换成了网页），脚本会提示 `无法读取发行版列表：… 返回的不是 Atom 订阅，检查网络或代理后重试`。加了 `--version` 时，脚本不读取订阅，直接下载那一版。
 
+脚本每做完一步显示一行，最后一行告诉你是否安装成功，例如：
+
+```
+Miyu 安装程序
+
+  ✓ 找到最新版本   2026.11.0
+  ✓ 下载           终端版（28.2 MB）
+  ✓ 核对签名和哈希
+  ✓ 安装           系统包 miyu-core、miyu-tui、miyu-agent
+
+✓ Miyu 2026.11.0 安装成功
+
+  开始使用       miyu
+  登录时自动启动 miyu service enable
+  升级           miyu upgrade
+  卸载           curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall
+```
+
+包管理器等命令自己的输出不显示在屏幕上，而是写进一个日志文件。如果某一步失败，脚本会显示 `✗` 和失败的原因，例如 `✗ 安装失败：apt-get 退出码 100`，接着显示日志的最后 10 行和日志文件的位置。需要输入 `sudo` 的密码时，提示照常显示在终端里。在终端里运行时，下载会显示进度条，`✓`、`✗`、`!` 带颜色；如果输出交给了管道或者文件，或者设置了环境变量 `NO_COLOR`，脚本就不显示进度条，也不带颜色。
+
 #### 在 Linux 上安装系统包
 
 如果你的 Linux 上有 `apt-get`、`dnf`、`zypper` 或 `pacman`，并且没有加 `--home`，脚本会用 `sudo` 安装发行版页面上的系统包：
@@ -86,7 +106,7 @@ curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 - 再运行一次脚本安装其他版本时，脚本把新版本放进 `releases/`，再让 `current` 指向它，只保留现在的和上一个版本。如果那个版本已经在 `releases/` 里，脚本不再下载，只切换 `current`。
 - 如果以前的版本是直接放在 `~/.local/lib/miyu/` 下的（2026.11.0-rc.5 及更早的安装脚本），脚本会先停掉它、删掉旧文件，再按上面的样子安装。
 - 在 Linux 上，脚本还会写入 `~/.local/share/mime/packages/miyu.xml`（如果设置了 `XDG_DATA_HOME`，就写在它下面），让系统能识别 `.miyu` 软件包文件。
-- 脚本不会修改 shell 的配置。如果 `~/.local/bin` 不在 `PATH` 里，脚本最后会提示 `提示：… 不在 PATH 中`，把 `export PATH="$HOME/.local/bin:$PATH"` 加进 shell 的配置文件即可。如果 `PATH` 里先找到的是别处的 `miyu`，脚本也会提示。
+- 脚本不会修改 shell 的配置。如果 `~/.local/bin` 不在 `PATH` 里，脚本会在最后用黄色的 `!` 提示 `… 不在 PATH 中，需要在 shell 的配置文件里加一行：`，下一行就是要加的 `export PATH="…/.local/bin:$PATH"`，把它加进 shell 的配置文件即可。如果 `PATH` 里先找到的是别处的 `miyu`，脚本也会这样提示。
 
 如果要安装的版本已经在使用，脚本会提示 `已安装 …；如果要升级，运行 miyu upgrade`，不做任何修改。
 
@@ -112,6 +132,8 @@ curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 - 脚本会把 `%LOCALAPPDATA%\Programs\Miyu\current` 加进当前用户的 `PATH`，只加一次，只修改你自己的环境变量。之后新开的终端可以直接运行 `miyu`，运行安装脚本的那个窗口也可以立即使用。
 - 如果你还装了桌面版的 `.msi`（在 `%LOCALAPPDATA%\Programs\Miyu Desktop\`），脚本不会改动它，只会提示两份各带一份核心。
 
+脚本的输出和 Linux、macOS 上的一样，每做完一步显示一行，「安装」那一行写着装到了 `%LOCALAPPDATA%\Programs\Miyu`。如果控制台显示不了 `✓` 这类符号（Windows PowerShell 5.1 的老控制台，输出编码又不是 UTF-8），脚本会改用 `[OK]`、`[X]`、`[!]`。
+
 ### 脚本的校验步骤
 
 安装脚本在安装之前会按顺序做三项检查：
@@ -120,15 +142,15 @@ curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 2. 下载压缩包或者系统包，校验 SHA-256。
 3. 装进家目录时，解压后运行一次新的 `miyu --version`，确认版本正确；安装系统包时，装完运行一次 `/usr/bin/miyu --version`。
 
-任何一步不通过，脚本都会停下，不安装任何东西。校验签名需要支持 Ed25519 的 `openssl`（OpenSSL 3 及以上；Windows 上用 Git for Windows 自带的即可）。macOS 自带的是 LibreSSL，无法校验；Windows 自带的工具也不支持 Ed25519。安装系统包时无法校验签名，脚本会停下；装进家目录时无法校验签名，脚本只校验 SHA-256，然后继续安装，并给出提示：
+任何一步不通过，脚本都会停下，不安装任何东西。校验签名需要支持 Ed25519 的 `openssl`（OpenSSL 3 及以上；Windows 上用 Git for Windows 自带的即可）。macOS 自带的是 LibreSSL，无法校验；Windows 自带的工具也不支持 Ed25519。安装系统包时无法校验签名，脚本会停下；装进家目录时无法校验签名，脚本只校验 SHA-256，然后继续安装，「核对哈希」那一行显示黄色的 `!` 和原因：
 
 | 情形 | 脚本的提示 |
 |---|---|
-| `openssl` 不支持 Ed25519（macOS 上使用自带的就是这种情况） | `这台机器的 openssl 不支持 Ed25519，没有核对签名（不是签名有问题），只核对 SHA-256。…` |
-| Linux、macOS 上没有 `openssl` | `这台机器没有 openssl，无法核对签名，只核对 SHA-256。…` |
-| Windows 上没有 `openssl` | `这台没有 openssl（Windows 自带的工具不认 Ed25519），签名没核（不是签名坏了）；只核 SHA-256。…` |
+| `openssl` 不支持 Ed25519（macOS 上使用自带的就是这种情况） | `没有核对签名（这台机器的 openssl 不支持 Ed25519，不是签名有问题），只核对了 SHA-256` |
+| Linux、macOS 上没有 `openssl` | `没有核对签名（这台机器没有 openssl），只核对了 SHA-256` |
+| Windows 上没有 `openssl` | `没有核对签名（这台机器没有 openssl，Windows 自带的工具不支持 Ed25519，不是签名有问题），只核对了 SHA-256` |
 
-如果想自己校验签名，可以使用提示里给出的 `gh attestation verify <文件> -R miyu-agent/miyu`。
+如果想自己校验签名，可以使用提示下一行给出的 `gh attestation verify <文件> -R miyu-agent/miyu`。
 
 ### 从 AUR 安装（Arch Linux）
 
@@ -323,7 +345,7 @@ miyu web stop
 
 在 Linux 上，如果终端版是安装脚本安装的系统包，加 `--uninstall` 的脚本会用包管理器卸掉 `miyu-agent`、`miyu-tui`、`miyu-core`，不会动桌面版。
 
-卸载装进家目录的 Miyu 时，脚本会先停掉开机启动的服务（`miyu service disable`）和核心（`miyu core stop`），再删除整个安装目录（包括 `releases/` 里的所有版本）、`~/.local/bin/miyu` 链接和 `.miyu` 文件类型；在 Windows 上还会从你的 `PATH` 里去掉安装目录。如果目录不是安装脚本安装的，卸载脚本不会改动它。最后脚本会提示 `已卸载 Miyu。数据仍然保留在 …，如果不再需要，可以自行删除。`
+卸载装进家目录的 Miyu 时，脚本会先停掉开机启动的服务（`miyu service disable`）和核心（`miyu core stop`），再删除整个安装目录（包括 `releases/` 里的所有版本）、`~/.local/bin/miyu` 链接和 `.miyu` 文件类型；在 Windows 上还会从你的 `PATH` 里去掉安装目录。如果目录不是安装脚本安装的，卸载脚本不会改动它。脚本会显示数据根保留在哪里（如果不再需要，可以自行删除），最后一行是 `✓ 已卸载 Miyu`。
 
 在 Windows 上，如果还有 Miyu 的程序开着，安装目录就删不掉，此时脚本会报错 `无法删除 …（…）：还有 Miyu 的程序正在运行，关闭以后再卸载` 并停下，`PATH` 也不会修改。关掉终端界面、网页界面等 Miyu 的程序，再卸载一次即可。
 

@@ -39,7 +39,7 @@ rm -rf "${fake}"
 
 # 正式版还没有的时候，不加 --prerelease 的停下。有了以后这一条照装上算过。
 if out=$(sh "${SCRIPT}" --home 2>&1); then
-  printf '%s\n' "${out}" | grep -q 'Installed Miyu' || fail "装上了却没说：${out}"
+  printf '%s\n' "${out}" | grep -q 'Miyu .* installed$' || fail "装上了却没说：${out}"
   sh "${SCRIPT}" --home --uninstall
 else
   printf '%s\n' "${out}" | grep -q 'no stable release yet' || fail "没有正式版时该说加 --prerelease：${out}"
@@ -110,7 +110,7 @@ if command -v python3 >/dev/null 2>&1; then
   feed "${tag}" v2099.1.0-rc.9 v2099.1.0-rc.10 v0.7.4 > "${srv}/releases.atom"
   out=$(MIYU_INSTALL_FEED="${here}/releases.atom" MIYU_INSTALL_BASE="${here}" sh "${SCRIPT}" --home --prerelease 2>&1) \
     || fail "跳过没传包的以后该装上 ${tag}：${out}"
-  printf '%s\n' "${out}" | grep -q "Installed Miyu ${version#miyu }" || fail "该装上 ${tag}：${out}"
+  printf '%s\n' "${out}" | grep -q "Miyu ${version#miyu } installed" || fail "该装上 ${tag}：${out}"
   ten=$(asked /v2099.1.0-rc.10/SHA256SUMS)
   nine=$(asked /v2099.1.0-rc.9/SHA256SUMS)
   real=$(asked "/${tag}/SHA256SUMS")
@@ -166,7 +166,7 @@ sh "${SCRIPT}" --home --version "${now}" >/dev/null || fail "${now} 没装上"
 [ "$(ls "${L}/releases" | sort | tr '\n' ' ')" = "2026.11.0-rc.4 ${now} " ] || fail "该只留 rc.4 和 ${now}：$(ls "${L}/releases")"
 [ "$(readlink "${L}/current")" = "releases/${now}" ] || fail "current 该指向 ${now}"
 out=$(sh "${SCRIPT}" --home --version 2026.11.0-rc.4 2>&1) || fail "换回 rc.4 没成：${out}"
-printf '%s\n' "${out}" | grep -q 'Downloading' && fail "rc.4 已经在，不该再下载：${out}"
+printf '%s\n' "${out}" | grep -q ' Download ' && fail "rc.4 已经在，不该再下载：${out}"
 [ "$("${HOME}/.local/bin/miyu" --version)" = "miyu 2026.11.0-rc.4" ] || fail "换回 rc.4 以后入口不是 rc.4"
 [ "$(ls "${L}/releases" | wc -l | tr -d ' ')" = 2 ] || fail "换回以后还该是两份：$(ls "${L}/releases")"
 

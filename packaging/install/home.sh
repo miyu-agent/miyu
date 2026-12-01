@@ -17,15 +17,22 @@ home_miyu() {
   fi
 }
 
-# 停下家目录里那一份的服务和核心（卸载、清旧布局以前）。
+# 停下家目录里那一份的服务和核心（卸载、清旧布局以前），印一行；没装的什么都不印。两样的输出进日志。
 stop_home() {
   miyu=$(home_miyu)
   [ -n "${miyu}" ] || return 0
-  "${miyu}" service disable >/dev/null 2>&1 \
-    || say "无法移除开机启动的服务，继续（之后不能再运行 miyu service disable，需要按 packaging/README.md 手动删除）" \
-           "Couldn't remove the startup service; going on (remove it by hand as in packaging/README.md)"
-  "${miyu}" core stop >/dev/null 2>&1 \
-    || say "无法停止核心，继续" "Couldn't stop the core; going on"
+  label=$(pick 停止服务和核心 'Stop service and core')
+  stopped=1
+  if ! logged "${miyu}" service disable; then
+    stopped=0
+    partly "${label}" "$(pick "无法移除开机启动的服务，继续（之后不能再运行 miyu service disable，需要按 packaging/README.md 手动删除）" \
+                              "couldn't remove the startup service; going on (remove it by hand as in packaging/README.md)")"
+  fi
+  if ! logged "${miyu}" core stop; then
+    stopped=0
+    partly "${label}" "$(pick "无法停止核心，继续" "couldn't stop the core; going on")"
+  fi
+  if [ "${stopped}" = 1 ]; then done_step "${label}"; fi
 }
 
 # 入口链接 ~/.local/bin/miyu 是不是这个脚本放的（指向新布局或者旧布局）。
@@ -40,13 +47,15 @@ our_link() {
 # 卸：先停服务、停核心，再删整个安装目录、入口链接、文件类型。数据根不碰。
 uninstall_home() {
   if [ ! -e "${LIB}" ]; then
-    say "未安装（${LIB} 不存在）" "Not installed (${LIB} doesn't exist)"
+    printf '%s %s\n' "$(paint "${OUT_COLOR}" 33 '!')" "$(pick "未安装 Miyu（$(tilde "${LIB}") 不存在）" "Not installed ($(tilde "${LIB}") doesn't exist)")"
     exit 0
   fi
   grep -q '^channel = "script"' "${LIB}/install.toml" 2>/dev/null \
     || die "${LIB} 不是这个脚本安装的（没有 install.toml），没有修改它" \
            "${LIB} wasn't installed by this script (no install.toml); leaving it alone"
+  step 停止服务和核心 "Stopping the service and core"
   stop_home
+  step 删除 Removal
   if our_link; then
     rm -f "${BIN}/miyu"
   fi
@@ -54,11 +63,18 @@ uninstall_home() {
   if [ -f "${MIME}/packages/miyu.xml" ]; then
     rm -f "${MIME}/packages/miyu.xml"
     if command -v update-mime-database >/dev/null 2>&1; then
-      update-mime-database "${MIME}" >/dev/null 2>&1 || true
+      logged update-mime-database "${MIME}" || true
     fi
   fi
-  say "已卸载 Miyu。数据仍然保留在 ${MIYU_HOME:-${HOME}/.miyu}，如果不再需要，可以自行删除。" \
-      "Miyu is uninstalled. Your data is still in ${MIYU_HOME:-${HOME}/.miyu}; delete it yourself if you don't need it."
+  done_step "$(pick 删除 Remove)" "$(tilde "${LIB}")"
+  kept_data
+  last_line ok "已卸载 Miyu" "Miyu is uninstalled"
+}
+
+# 卸完说数据根还在（装、卸都不碰它）。
+kept_data() {
+  done_step "$(pick 保留数据 'Keep data')" "$(pick "$(tilde "${MIYU_HOME:-${HOME}/.miyu}")（如果不再需要，可以自行删除）" \
+                                                    "$(tilde "${MIYU_HOME:-${HOME}/.miyu}") (delete it yourself if you don't need it)")"
 }
 
 # 现在 current 指的版本（releases/<版本> 的 <版本>）；没有的什么都不印。
@@ -91,17 +107,20 @@ install_home() {
   fi
 
   mkdir -p "${HOME}/.local/lib"
-  # 暂存放在 ~/.local/lib 下：和装的地方同一块盘，放进 releases/ 只是改名。
+  # 暂存放在 ~/.local/lib 下：和装的地方同一块盘，放进 releases/ 只是改名。main.sh 的 finish 退出时删掉它。
   WORK=$(mktemp -d "${HOME}/.local/lib/.miyu-install.XXXXXX")
-  trap 'rm -rf "${WORK}"' EXIT INT TERM
 
+  step 查找版本 "Version lookup"
   tag=$(choose_release) || exit 1
   version="${tag#v}"
+  found "${version}"
   bundle=agent
   name="miyu-${version}-${t}"
+  what=$(pick 终端版 'terminal edition')
   if [ "${CORE}" = 1 ]; then
     bundle=core
     name="miyu-core-${version}-${t}"
+    what=$(pick 核心 'core only')
   fi
   archive="${name}.tar.gz"
   release="${LIB}/releases/${version}"
@@ -114,20 +133,26 @@ install_home() {
     if [ "${bundle}" = core ] && [ ! -e "${release}/miyu-tui" ]; then have=1; fi
   fi
   if [ "${have}" = 1 ] && [ "${previous}" = "${version}" ] && [ -L "${LIB}/current" ]; then
-    say "已安装 Miyu ${version}（${LIB}）；如果要升级，运行 miyu upgrade" "Miyu ${version} is already installed (${LIB}); use miyu upgrade to upgrade"
+    last_line ok "已安装 Miyu ${version}（$(tilde "${LIB}")）；如果要升级，运行 miyu upgrade" \
+                 "Miyu ${version} is already installed ($(tilde "${LIB}")); use miyu upgrade to upgrade"
     exit 0
   fi
 
   if [ "${have}" = 0 ]; then
-    say "正在下载 ${archive}" "Downloading ${archive}"
+    step 核对签名和哈希 Check
     fetch "${BASE}/${tag}/SHA256SUMS.sig" "${WORK}/SHA256SUMS.sig"
     verify_signature "${WORK}/SHA256SUMS" "${WORK}/SHA256SUMS.sig"
     awk -v f="${archive}" '$2 == f || $2 == "*" f { found = 1 } END { exit !found }' "${WORK}/SHA256SUMS" \
       || die "SHA256SUMS 里没有 ${archive}" "${archive} isn't listed in SHA256SUMS"
-    fetch "${BASE}/${tag}/${archive}" "${WORK}/${archive}"
+    step 下载 Download
+    download "${BASE}/${tag}/${archive}" "${WORK}/${archive}"
+    done_step "$(pick 下载 Download)" "$(pick "${what}（$(size "${WORK}/${archive}")）" "${what} ($(size "${WORK}/${archive}"))")"
+    step 核对签名和哈希 Check
     checksum "${WORK}/${archive}" "${archive}"
+    checked
+    step 安装 Install
     mkdir "${WORK}/unpacked"
-    tar -xzf "${WORK}/${archive}" -C "${WORK}/unpacked" || die "无法解压 ${archive}" "can't unpack ${archive}"
+    logged tar -xzf "${WORK}/${archive}" -C "${WORK}/unpacked" || die "无法解压 ${archive}" "can't unpack ${archive}"
     top="${WORK}/unpacked/${name}"
     [ -x "${top}/miyu" ] && [ -d "${top}/resources" ] || die "${archive} 里缺少文件" "${archive} is missing files"
     reported=$("${top}/miyu" --version 2>/dev/null || true)
@@ -137,11 +162,13 @@ install_home() {
 
   # rc.5 以前平铺的旧布局：停下它的服务、核心，整个清掉（发版前不做旧兼容）。
   if [ -e "${LIB}/miyu" ] && [ ! -L "${LIB}/current" ]; then
-    say "清掉以前平铺在 ${LIB} 下的旧版本" "Removing the earlier version laid out flat in ${LIB}"
+    step 清掉旧版本 "Old copy removal"
     stop_home
     rm -rf "${LIB}"
     previous=""
+    done_step "$(pick 清掉旧版本 'Remove old copy')" "$(pick "以前平铺在 $(tilde "${LIB}") 下的那一份" "the earlier copy laid out flat in $(tilde "${LIB}")")"
   fi
+  step 安装 Install
   mkdir -p "${LIB}/releases"
   if [ "${have}" = 0 ]; then
     rm -rf "${release}"
@@ -156,24 +183,27 @@ install_home() {
     mkdir -p "${MIME}/packages"
     printf '%s\n' "${MIME_XML}" > "${MIME}/packages/miyu.xml"
     if command -v update-mime-database >/dev/null 2>&1; then
-      update-mime-database "${MIME}" >/dev/null 2>&1 || true
+      logged update-mime-database "${MIME}" || true
     fi
   fi
+  if [ "${have}" = 1 ]; then
+    done_step "$(pick 安装 Install)" "$(pick "$(tilde "${LIB}")（这一版已经下载过，直接换过去）" "$(tilde "${LIB}") (this version was already downloaded; switched to it)")"
+  else
+    done_step "$(pick 安装 Install)" "$(tilde "${LIB}")"
+  fi
 
-  say "已安装 Miyu ${version}（${release}）" "Installed Miyu ${version} (${release})"
+  finished "${version}"
   if [ -n "${previous}" ] && [ "${previous}" != "${version}" ]; then
-    say "提示：上一版 ${previous} 还留在 ${LIB}/releases/；已经在运行的核心仍然是旧版，运行 miyu core stop 以后下次启动的就是新版" \
-        "Note: the previous version ${previous} is kept in ${LIB}/releases/; a core that is already running is still the old one, so run miyu core stop and the next start uses the new one"
+    notice "$(pick "上一版 ${previous} 还留在 $(tilde "${LIB}")/releases/；已经在运行的核心仍然是旧版，运行 miyu core stop 以后下次启动的就是新版" \
+                   "The previous version ${previous} is kept in $(tilde "${LIB}")/releases/; a core that is already running is still the old one, so run miyu core stop and the next start uses the new one")"
   fi
   case ":${PATH}:" in
     *":${BIN}:"*) ;;
-    *) say "提示：${BIN} 不在 PATH 中，需要在 shell 的配置文件里加一行：export PATH=\"${BIN}:\$PATH\"" \
-           "Note: ${BIN} isn't on PATH; add this line to your shell's config: export PATH=\"${BIN}:\$PATH\"" ;;
+    *) notice "$(pick "${BIN} 不在 PATH 中，需要在 shell 的配置文件里加一行：" "${BIN} isn't on PATH; add this line to your shell's config:")" \
+              "export PATH=\"${BIN}:\$PATH\"" ;;
   esac
   other=$(command -v miyu 2>/dev/null || true)
   if [ -n "${other}" ] && [ "${other}" != "${BIN}/miyu" ]; then
-    say "提示：PATH 中先找到的是 ${other}，不是刚安装的这个版本" "Note: ${other} comes first on PATH, not the one just installed"
+    notice "$(pick "PATH 中先找到的是 ${other}，不是刚安装的这个版本" "${other} comes first on PATH, not the one just installed")"
   fi
-  say "下一步：运行 miyu 开始使用；如果要开机启动，运行 miyu service enable。升级运行 miyu upgrade，卸载运行这个脚本并加上 --uninstall。" \
-      "Next: run miyu to start; run miyu service enable to start it at login. Upgrade with miyu upgrade; uninstall with this script and --uninstall."
 }

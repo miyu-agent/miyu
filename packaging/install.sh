@@ -1,6 +1,7 @@
 #!/bin/sh
 # Miyu 的安装脚本，Linux、macOS 用（施工 RL-3；施工 RL-11 改成终端版、走系统包）。Windows 用 install.ps1。
 # 这个文件由 `cargo xtask install-script` 照 packaging/install/*.sh 拼出来，别手改；改那几份再拼（测试守着两边一样）。
+# 屏幕上的样子（分步打勾，施工 RL-19）见 ui.sh 开头。
 #
 #   curl -fsSL https://shorin.xyz/miyusetup | sh
 #   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --prerelease      # 也算预发布
@@ -57,46 +58,6 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
   *) ZH=0 ;;
 esac
 
-# say <中文> <英文>：照语言挑一句印出来。
-say() {
-  if [ "${ZH}" = 1 ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi
-}
-
-# die <中文> <英文>：印到标准错误，退出码 1。
-die() {
-  if [ "${ZH}" = 1 ]; then printf 'miyu 安装：%s\n' "$1" >&2; else printf 'miyu install: %s\n' "$2" >&2; fi
-  exit 1
-}
-
-usage() {
-  say "用法：install.sh [--prerelease] [--version <版本>] [--core] [--home] [--uninstall]" \
-      "Usage: install.sh [--prerelease] [--version <version>] [--core] [--home] [--uninstall]"
-}
-
-WANT=""
-PRE=0
-UNINSTALL=0
-CORE=0
-HOME_ONLY=0
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --prerelease) PRE=1 ;;
-    --uninstall) UNINSTALL=1 ;;
-    --core) CORE=1 ;;
-    --home) HOME_ONLY=1 ;;
-    --version)
-      [ $# -ge 2 ] || die "--version 后面需要写明版本" "--version needs a version"
-      WANT="$2"
-      shift
-      ;;
-    --version=*) WANT="${1#--version=}" ;;
-    -h | --help) usage; exit 0 ;;
-    *) usage >&2; exit 1 ;;
-  esac
-  shift
-done
-WANT="${WANT#v}"
-
 # 这台是哪一种：同 `cargo xtask dist` 的名字。
 target() {
   os=$(uname -s)
@@ -129,6 +90,168 @@ sha256() {
   fi
 }
 
+
+# 呈现（施工 RL-19，主人 2026-12-01 在两个样子里选了「分步打勾」，install.ps1 同一个样子）：
+#   - 开头一行加粗的标题；每一步做完印一行「✓ 步骤名  说明」，没做全的（核不了签名）印「! 」；
+#   - 装上的印「✓ Miyu <版本> 安装成功」和开始使用、开机启动、升级、卸载的命令，要你自己处理的（PATH）在下面印黄色的「! 」；
+#   - 出错印「✗ <哪一步>失败：<为什么>」到标准错误。包管理器这些命令自己的输出不上屏幕，全进日志 ${LOG}（main.sh 建），失败时印
+#     最后 10 行和日志在哪；装上的删掉日志。sudo 要问密码的那一下照旧在终端上问（system.sh 的 root_ready）。
+# 标准输出、标准错误各自是终端、没设 NO_COLOR 的才带颜色转义。
+
+ESC=$(printf '\033')
+OUT_COLOR=0
+ERR_COLOR=0
+if [ -z "${NO_COLOR:-}" ]; then
+  if [ -t 1 ]; then OUT_COLOR=1; fi
+  if [ -t 2 ]; then ERR_COLOR=1; fi
+fi
+# 步骤名后面的说明对齐到哪一列，从步骤名的第一格数起（中文一个字占两格）。
+COL=15
+if [ "${ZH}" = 0 ]; then COL=22; fi
+# 出错时说哪一步失败：main.sh 照装、卸设好，每一步开头 step 换掉。
+STEP_ZH=安装
+STEP_EN=Install
+LOG=""
+NOTED=0
+
+# pick <中文> <英文>：照语言挑一句，不换行。
+pick() {
+  if [ "${ZH}" = 1 ]; then printf '%s' "$1"; else printf '%s' "$2"; fi
+}
+
+# say <中文> <英文>：照语言挑一句印出来。
+say() {
+  printf '%s\n' "$(pick "$1" "$2")"
+}
+
+# paint <1 或 0> <SGR 编号> <字>：开着颜色的包上转义。
+paint() {
+  if [ "$1" = 1 ]; then printf '%s[%sm%s%s[0m' "${ESC}" "$2" "$3" "${ESC}"; else printf '%s' "$3"; fi
+}
+
+# 一段字占几格：ASCII 一格，中文和全角标点（UTF-8 三个字节）两格。数不带续字节的字节就是字数，不依赖 locale。
+width() {
+  bytes=$(printf '%s' "$1" | wc -c | tr -d ' ')
+  chars=$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
+  echo $((chars + (bytes - chars) / 2))
+}
+
+# aligned <名字> [<说明>]：名字补齐到 ${COL} 格再接说明；没有说明的只印名字。
+aligned() {
+  if [ -n "${2:-}" ]; then
+    pad=$((COL - $(width "$1")))
+    [ "${pad}" -ge 1 ] || pad=1
+    printf "%s%${pad}s%s" "$1" '' "$2"
+  else
+    printf '%s' "$1"
+  fi
+}
+
+# title：开头那一行。
+title() {
+  printf '%s\n\n' "$(paint "${OUT_COLOR}" 1 "$(pick 'Miyu 安装程序' 'Miyu installer')")"
+}
+
+# step <中文> <英文>：开始做哪一步（出错时说它失败）。
+step() {
+  STEP_ZH="$1"
+  STEP_EN="$2"
+}
+
+# done_step <步骤名> [<说明>]：这一步做完了。
+done_step() {
+  printf '  %s %s\n' "$(paint "${OUT_COLOR}" 32 '✓')" "$(aligned "$1" "${2:-}")"
+}
+
+# partly <步骤名> <说明>：这一步做了，但没做全（黄色的 !）。
+partly() {
+  printf '  %s %s\n' "$(paint "${OUT_COLOR}" 33 '!')" "$(aligned "$1" "$2")"
+}
+
+# hint <名字> <命令>：成功那一块下面的一行命令。
+hint() {
+  printf '  %s\n' "$(aligned "$1" "$2")"
+}
+
+# notice <一句> [<要加的那一行>]：要你知道、自己处理的，印在成功那一块下面；第一条前面空一行。
+notice() {
+  if [ "${NOTED}" = 0 ]; then
+    echo
+    NOTED=1
+  fi
+  printf '  %s %s\n' "$(paint "${OUT_COLOR}" 33 '!')" "$1"
+  if [ -n "${2:-}" ]; then printf '    %s\n' "$2"; fi
+}
+
+# finished <版本>：装上了，印成功那一块。
+finished() {
+  printf '\n%s %s\n\n' "$(paint "${OUT_COLOR}" 32 '✓')" "$(pick "Miyu $1 安装成功" "Miyu $1 installed")"
+  hint "$(pick 开始使用 'Get started')" "miyu"
+  hint "$(pick 登录时自动启动 'Start at login')" "miyu service enable"
+  hint "$(pick 升级 Upgrade)" "miyu upgrade"
+  hint "$(pick 卸载 Uninstall)" "curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall"
+}
+
+# last_line <记号 ok 或 warn> <中文> <英文>：最后一行（不缩进）。
+last_line() {
+  mark=$(paint "${OUT_COLOR}" 32 '✓')
+  [ "$1" = ok ] || mark=$(paint "${OUT_COLOR}" 33 '!')
+  printf '\n%s %s\n' "${mark}" "$(pick "$2" "$3")"
+}
+
+# die <中文> <英文>：印「✗ <这一步>失败：…」到标准错误，日志里有东西的接着印最后 10 行和日志在哪；退出码 1。
+die() {
+  printf '  %s %s\n' "$(paint "${ERR_COLOR}" 31 '✗')" "$(pick "${STEP_ZH}失败：$1" "${STEP_EN} failed: $2")" >&2
+  if [ -n "${LOG}" ] && [ -s "${LOG}" ]; then
+    tail -n 10 "${LOG}" | sed 's/^/    /' >&2
+    printf '    %s%s\n' "$(pick '完整日志：' 'Full log: ')" "${LOG}" >&2
+  fi
+  exit 1
+}
+
+# logged <命令>…：跑一个命令，它的输出全进日志（先记一行跑的是什么）；交回它的退出码。
+logged() {
+  printf '$ %s\n' "$*" >> "${LOG}"
+  "$@" >> "${LOG}" 2>&1
+}
+
+# tilde <路径>：家目录下的写成 ~/…。
+tilde() {
+  case "$1" in
+    "${HOME}"/*) printf '~%s' "${1#"${HOME}"}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+# listed <名字>…：照语言用「、」或「, 」连起来。
+listed() {
+  sep=$(pick '、' ', ')
+  out=""
+  for each in "$@"; do
+    if [ -n "${out}" ]; then out="${out}${sep}${each}"; else out="${each}"; fi
+  done
+  printf '%s' "${out}"
+}
+
+# size <文件>…：几个文件加起来多大，「28.2 MB」这样。
+size() {
+  total=0
+  for each in "$@"; do
+    total=$((total + $(wc -c < "${each}" | tr -d ' ')))
+  done
+  awk -v b="${total}" 'BEGIN { printf "%.1f MB", b / 1048576 }'
+}
+
+# finish <退出码>：退出时清暂存；装、卸成了的、日志是空的删日志，失败的留着（die 已经印了在哪）。
+finish() {
+  if [ -n "${WORK:-}" ]; then rm -rf "${WORK}"; fi
+  if [ -n "${LOG}" ] && { [ "$1" = 0 ] || [ ! -s "${LOG}" ]; }; then rm -f "${LOG}"; fi
+}
+
+usage() {
+  say "用法：install.sh [--prerelease] [--version <版本>] [--core] [--home] [--uninstall]" \
+      "Usage: install.sh [--prerelease] [--version <version>] [--core] [--home] [--uninstall]"
+}
 
 # 标准输入是订阅，印出每个 entry 的标签，照订阅的先后，一行一个（同 crates/miyu-cli/src/upgrade/feed.rs）：只认每个 <entry>
 # 里第一个 href 带 /releases/tag/ 的 <link>。正文 <content> 是转义过的网页，里面的 <、" 写成了 &lt;、&quot;，不会被认成链接。
@@ -217,7 +340,7 @@ candidates() {
 # 同 miyu upgrade（crates/miyu-cli/src/upgrade/flow.rs 的 usable，施工 UP-4）：读订阅，下载地址照标签拼，从新到旧一个一个试，
 # SHA256SUMS 回 404 的（作废的 rc.3 那样：订阅里有、没传包）跳过、接着试更旧的；回别的错的停下。
 find_release() {
-  code=$(curl -sS -L -o "${WORK}/releases.atom" -w '%{http_code}' "${FEED}") \
+  code=$(curl -sS -L -o "${WORK}/releases.atom" -w '%{http_code}' "${FEED}" 2>> "${LOG}") \
     || die "无法连接 GitHub（${FEED}）" "can't reach GitHub (${FEED})"
   [ "${code}" = 200 ] || die "GitHub 返回 HTTP ${code}（${FEED}）" "GitHub answered ${code} (${FEED})"
   feed_tags < "${WORK}/releases.atom" > "${WORK}/tags" \
@@ -226,7 +349,7 @@ find_release() {
   candidates "$1" < "${WORK}/tags" > "${WORK}/candidates"
   while read -r tag; do
     url="${BASE}/${tag}/SHA256SUMS"
-    code=$(curl -sS -L -o "${WORK}/SHA256SUMS" -w '%{http_code}' "${url}" < /dev/null) \
+    code=$(curl -sS -L -o "${WORK}/SHA256SUMS" -w '%{http_code}' "${url}" < /dev/null 2>> "${LOG}") \
       || die "无法连接 GitHub（${url}）" "can't reach GitHub (${url})"
     case "${code}" in
       200) printf '%s\n' "${tag}"; return 0 ;;
@@ -237,13 +360,25 @@ find_release() {
   rm -f "${WORK}/SHA256SUMS"
 }
 
-# 下载 $1 到 $2；不成的停。
+# 下载 $1 到 $2；不成的停。curl 的报错进日志（die 印出来）。
 fetch() {
-  curl -fsSL -o "$2" "$1" || die "下载失败：$1" "download failed: $1"
+  curl -fsSL -o "$2" "$1" 2>> "${LOG}" || die "无法下载 $1" "can't download $1"
+}
+
+# 下载大文件（压缩包、系统包）$1 到 $2：标准错误是终端的显示 curl 的进度条，下完擦掉那一行；不是终端的（被管道接走、写进文件）
+# 同 fetch。
+download() {
+  if [ -t 2 ] && [ "${TERM:-dumb}" != dumb ]; then
+    curl -fL --progress-bar -o "$2" "$1" || die "无法下载 $1" "can't download $1"
+    # 进度条下完换一行：回到它那一行、清掉。
+    printf '%s[1A%s[2K' "${ESC}" "${ESC}" >&2
+  else
+    fetch "$1" "$2"
+  fi
 }
 
 # 照写在这里的公钥核 SHA256SUMS 的签名。核得了却核不过的停；这台的 openssl 不认 Ed25519 的：$3 是 strict（用 root 装系统包，D-7）
-# 的停下、说先装 openssl，别的说一句、接着装。
+# 的停下、说先装 openssl，别的接着装。核过的 SIGNED=1；没核的 SIGNED=0、UNSIGNED 是为什么，「核对」那一步印出来（checked）。
 verify_signature() {
   sums="$1"
   sig="$2"
@@ -253,8 +388,8 @@ verify_signature() {
     || die "SHA256SUMS 的签名来自其他密钥（${key_of_sig}），不安装" "SHA256SUMS is signed by another key (${key_of_sig}); not installing"
   if ! command -v openssl >/dev/null 2>&1; then
     [ "${strict}" != strict ] || unverifiable
-    say "这台机器没有 openssl，无法核对签名，只核对 SHA-256。如果要核对签名，运行：gh attestation verify <文件> -R ${REPO}" \
-        "No openssl here, so the signature can't be checked; checking SHA-256 only. To check it: gh attestation verify <file> -R ${REPO}"
+    SIGNED=0
+    UNSIGNED=$(pick "没有核对签名（这台机器没有 openssl），只核对了 SHA-256" "signature not checked (no openssl here); checked SHA-256 only")
     return 0
   fi
   pem="${WORK}/release.pem"
@@ -271,13 +406,33 @@ verify_signature() {
   if ! openssl pkey -pubin -in "${pem}" -noout >/dev/null 2>&1 \
     || ! openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
     [ "${strict}" != strict ] || unverifiable
-    say "这台机器的 openssl 不支持 Ed25519，没有核对签名（不是签名有问题），只核对 SHA-256。如果要核对签名，运行：gh attestation verify <文件> -R ${REPO}" \
-        "This machine's openssl doesn't support Ed25519, so the signature wasn't checked (it isn't broken); checking SHA-256 only. To check it: gh attestation verify <file> -R ${REPO}"
+    SIGNED=0
+    UNSIGNED=$(pick "没有核对签名（这台机器的 openssl 不支持 Ed25519，不是签名有问题），只核对了 SHA-256" \
+                    "signature not checked (this machine's openssl doesn't support Ed25519; the signature isn't broken); checked SHA-256 only")
     return 0
   fi
   openssl pkeyutl -verify -pubin -inkey "${pem}" -rawin -in "${sums}" -sigfile "${WORK}/sums.sig" >/dev/null 2>&1 \
     || die "SHA256SUMS 的签名核对失败，不安装" "the signature on SHA256SUMS doesn't match; not installing"
-  say "签名核对通过（发版公钥 ${KEY_ID}）" "Signature checked (release key ${KEY_ID})"
+  SIGNED=1
+}
+
+# 「核对」那一步做完：核过签名的打勾；没核的印「!」、为什么和怎么自己核。
+checked() {
+  if [ "${SIGNED}" = 1 ]; then
+    done_step "$(pick 核对签名和哈希 'Check signature and hash')"
+  else
+    partly "$(pick 核对哈希 'Check hash')" "${UNSIGNED}"
+    printf '    %s\n' "$(pick "如果要核对签名，运行：gh attestation verify <文件> -R ${REPO}" "To check the signature: gh attestation verify <file> -R ${REPO}")"
+  fi
+}
+
+# 「找版本」那一步做完：$1 是挑中的版本。
+found() {
+  if [ -n "${WANT}" ]; then
+    done_step "$(pick 找到指定版本 'Find given version')" "$1"
+  else
+    done_step "$(pick 找到最新版本 'Find latest version')" "$1"
+  fi
 }
 
 
@@ -336,15 +491,22 @@ home_miyu() {
   fi
 }
 
-# 停下家目录里那一份的服务和核心（卸载、清旧布局以前）。
+# 停下家目录里那一份的服务和核心（卸载、清旧布局以前），印一行；没装的什么都不印。两样的输出进日志。
 stop_home() {
   miyu=$(home_miyu)
   [ -n "${miyu}" ] || return 0
-  "${miyu}" service disable >/dev/null 2>&1 \
-    || say "无法移除开机启动的服务，继续（之后不能再运行 miyu service disable，需要按 packaging/README.md 手动删除）" \
-           "Couldn't remove the startup service; going on (remove it by hand as in packaging/README.md)"
-  "${miyu}" core stop >/dev/null 2>&1 \
-    || say "无法停止核心，继续" "Couldn't stop the core; going on"
+  label=$(pick 停止服务和核心 'Stop service and core')
+  stopped=1
+  if ! logged "${miyu}" service disable; then
+    stopped=0
+    partly "${label}" "$(pick "无法移除开机启动的服务，继续（之后不能再运行 miyu service disable，需要按 packaging/README.md 手动删除）" \
+                              "couldn't remove the startup service; going on (remove it by hand as in packaging/README.md)")"
+  fi
+  if ! logged "${miyu}" core stop; then
+    stopped=0
+    partly "${label}" "$(pick "无法停止核心，继续" "couldn't stop the core; going on")"
+  fi
+  if [ "${stopped}" = 1 ]; then done_step "${label}"; fi
 }
 
 # 入口链接 ~/.local/bin/miyu 是不是这个脚本放的（指向新布局或者旧布局）。
@@ -359,13 +521,15 @@ our_link() {
 # 卸：先停服务、停核心，再删整个安装目录、入口链接、文件类型。数据根不碰。
 uninstall_home() {
   if [ ! -e "${LIB}" ]; then
-    say "未安装（${LIB} 不存在）" "Not installed (${LIB} doesn't exist)"
+    printf '%s %s\n' "$(paint "${OUT_COLOR}" 33 '!')" "$(pick "未安装 Miyu（$(tilde "${LIB}") 不存在）" "Not installed ($(tilde "${LIB}") doesn't exist)")"
     exit 0
   fi
   grep -q '^channel = "script"' "${LIB}/install.toml" 2>/dev/null \
     || die "${LIB} 不是这个脚本安装的（没有 install.toml），没有修改它" \
            "${LIB} wasn't installed by this script (no install.toml); leaving it alone"
+  step 停止服务和核心 "Stopping the service and core"
   stop_home
+  step 删除 Removal
   if our_link; then
     rm -f "${BIN}/miyu"
   fi
@@ -373,11 +537,18 @@ uninstall_home() {
   if [ -f "${MIME}/packages/miyu.xml" ]; then
     rm -f "${MIME}/packages/miyu.xml"
     if command -v update-mime-database >/dev/null 2>&1; then
-      update-mime-database "${MIME}" >/dev/null 2>&1 || true
+      logged update-mime-database "${MIME}" || true
     fi
   fi
-  say "已卸载 Miyu。数据仍然保留在 ${MIYU_HOME:-${HOME}/.miyu}，如果不再需要，可以自行删除。" \
-      "Miyu is uninstalled. Your data is still in ${MIYU_HOME:-${HOME}/.miyu}; delete it yourself if you don't need it."
+  done_step "$(pick 删除 Remove)" "$(tilde "${LIB}")"
+  kept_data
+  last_line ok "已卸载 Miyu" "Miyu is uninstalled"
+}
+
+# 卸完说数据根还在（装、卸都不碰它）。
+kept_data() {
+  done_step "$(pick 保留数据 'Keep data')" "$(pick "$(tilde "${MIYU_HOME:-${HOME}/.miyu}")（如果不再需要，可以自行删除）" \
+                                                    "$(tilde "${MIYU_HOME:-${HOME}/.miyu}") (delete it yourself if you don't need it)")"
 }
 
 # 现在 current 指的版本（releases/<版本> 的 <版本>）；没有的什么都不印。
@@ -410,17 +581,20 @@ install_home() {
   fi
 
   mkdir -p "${HOME}/.local/lib"
-  # 暂存放在 ~/.local/lib 下：和装的地方同一块盘，放进 releases/ 只是改名。
+  # 暂存放在 ~/.local/lib 下：和装的地方同一块盘，放进 releases/ 只是改名。main.sh 的 finish 退出时删掉它。
   WORK=$(mktemp -d "${HOME}/.local/lib/.miyu-install.XXXXXX")
-  trap 'rm -rf "${WORK}"' EXIT INT TERM
 
+  step 查找版本 "Version lookup"
   tag=$(choose_release) || exit 1
   version="${tag#v}"
+  found "${version}"
   bundle=agent
   name="miyu-${version}-${t}"
+  what=$(pick 终端版 'terminal edition')
   if [ "${CORE}" = 1 ]; then
     bundle=core
     name="miyu-core-${version}-${t}"
+    what=$(pick 核心 'core only')
   fi
   archive="${name}.tar.gz"
   release="${LIB}/releases/${version}"
@@ -433,20 +607,26 @@ install_home() {
     if [ "${bundle}" = core ] && [ ! -e "${release}/miyu-tui" ]; then have=1; fi
   fi
   if [ "${have}" = 1 ] && [ "${previous}" = "${version}" ] && [ -L "${LIB}/current" ]; then
-    say "已安装 Miyu ${version}（${LIB}）；如果要升级，运行 miyu upgrade" "Miyu ${version} is already installed (${LIB}); use miyu upgrade to upgrade"
+    last_line ok "已安装 Miyu ${version}（$(tilde "${LIB}")）；如果要升级，运行 miyu upgrade" \
+                 "Miyu ${version} is already installed ($(tilde "${LIB}")); use miyu upgrade to upgrade"
     exit 0
   fi
 
   if [ "${have}" = 0 ]; then
-    say "正在下载 ${archive}" "Downloading ${archive}"
+    step 核对签名和哈希 Check
     fetch "${BASE}/${tag}/SHA256SUMS.sig" "${WORK}/SHA256SUMS.sig"
     verify_signature "${WORK}/SHA256SUMS" "${WORK}/SHA256SUMS.sig"
     awk -v f="${archive}" '$2 == f || $2 == "*" f { found = 1 } END { exit !found }' "${WORK}/SHA256SUMS" \
       || die "SHA256SUMS 里没有 ${archive}" "${archive} isn't listed in SHA256SUMS"
-    fetch "${BASE}/${tag}/${archive}" "${WORK}/${archive}"
+    step 下载 Download
+    download "${BASE}/${tag}/${archive}" "${WORK}/${archive}"
+    done_step "$(pick 下载 Download)" "$(pick "${what}（$(size "${WORK}/${archive}")）" "${what} ($(size "${WORK}/${archive}"))")"
+    step 核对签名和哈希 Check
     checksum "${WORK}/${archive}" "${archive}"
+    checked
+    step 安装 Install
     mkdir "${WORK}/unpacked"
-    tar -xzf "${WORK}/${archive}" -C "${WORK}/unpacked" || die "无法解压 ${archive}" "can't unpack ${archive}"
+    logged tar -xzf "${WORK}/${archive}" -C "${WORK}/unpacked" || die "无法解压 ${archive}" "can't unpack ${archive}"
     top="${WORK}/unpacked/${name}"
     [ -x "${top}/miyu" ] && [ -d "${top}/resources" ] || die "${archive} 里缺少文件" "${archive} is missing files"
     reported=$("${top}/miyu" --version 2>/dev/null || true)
@@ -456,11 +636,13 @@ install_home() {
 
   # rc.5 以前平铺的旧布局：停下它的服务、核心，整个清掉（发版前不做旧兼容）。
   if [ -e "${LIB}/miyu" ] && [ ! -L "${LIB}/current" ]; then
-    say "清掉以前平铺在 ${LIB} 下的旧版本" "Removing the earlier version laid out flat in ${LIB}"
+    step 清掉旧版本 "Old copy removal"
     stop_home
     rm -rf "${LIB}"
     previous=""
+    done_step "$(pick 清掉旧版本 'Remove old copy')" "$(pick "以前平铺在 $(tilde "${LIB}") 下的那一份" "the earlier copy laid out flat in $(tilde "${LIB}")")"
   fi
+  step 安装 Install
   mkdir -p "${LIB}/releases"
   if [ "${have}" = 0 ]; then
     rm -rf "${release}"
@@ -475,26 +657,29 @@ install_home() {
     mkdir -p "${MIME}/packages"
     printf '%s\n' "${MIME_XML}" > "${MIME}/packages/miyu.xml"
     if command -v update-mime-database >/dev/null 2>&1; then
-      update-mime-database "${MIME}" >/dev/null 2>&1 || true
+      logged update-mime-database "${MIME}" || true
     fi
   fi
+  if [ "${have}" = 1 ]; then
+    done_step "$(pick 安装 Install)" "$(pick "$(tilde "${LIB}")（这一版已经下载过，直接换过去）" "$(tilde "${LIB}") (this version was already downloaded; switched to it)")"
+  else
+    done_step "$(pick 安装 Install)" "$(tilde "${LIB}")"
+  fi
 
-  say "已安装 Miyu ${version}（${release}）" "Installed Miyu ${version} (${release})"
+  finished "${version}"
   if [ -n "${previous}" ] && [ "${previous}" != "${version}" ]; then
-    say "提示：上一版 ${previous} 还留在 ${LIB}/releases/；已经在运行的核心仍然是旧版，运行 miyu core stop 以后下次启动的就是新版" \
-        "Note: the previous version ${previous} is kept in ${LIB}/releases/; a core that is already running is still the old one, so run miyu core stop and the next start uses the new one"
+    notice "$(pick "上一版 ${previous} 还留在 $(tilde "${LIB}")/releases/；已经在运行的核心仍然是旧版，运行 miyu core stop 以后下次启动的就是新版" \
+                   "The previous version ${previous} is kept in $(tilde "${LIB}")/releases/; a core that is already running is still the old one, so run miyu core stop and the next start uses the new one")"
   fi
   case ":${PATH}:" in
     *":${BIN}:"*) ;;
-    *) say "提示：${BIN} 不在 PATH 中，需要在 shell 的配置文件里加一行：export PATH=\"${BIN}:\$PATH\"" \
-           "Note: ${BIN} isn't on PATH; add this line to your shell's config: export PATH=\"${BIN}:\$PATH\"" ;;
+    *) notice "$(pick "${BIN} 不在 PATH 中，需要在 shell 的配置文件里加一行：" "${BIN} isn't on PATH; add this line to your shell's config:")" \
+              "export PATH=\"${BIN}:\$PATH\"" ;;
   esac
   other=$(command -v miyu 2>/dev/null || true)
   if [ -n "${other}" ] && [ "${other}" != "${BIN}/miyu" ]; then
-    say "提示：PATH 中先找到的是 ${other}，不是刚安装的这个版本" "Note: ${other} comes first on PATH, not the one just installed"
+    notice "$(pick "PATH 中先找到的是 ${other}，不是刚安装的这个版本" "${other} comes first on PATH, not the one just installed")"
   fi
-  say "下一步：运行 miyu 开始使用；如果要开机启动，运行 miyu service enable。升级运行 miyu upgrade，卸载运行这个脚本并加上 --uninstall。" \
-      "Next: run miyu to start; run miyu service enable to start it at login. Upgrade with miyu upgrade; uninstall with this script and --uninstall."
 }
 
 # 系统包那一份（施工 RL-11，打包施工单 v2 第四节）：Linux 上认出包管理器的装 Release 里的 deb、rpm、pacman 包（施工 RL-9）。
@@ -540,7 +725,7 @@ package_suffix() {
   esac
 }
 
-# 用 root 跑：已经是 root 的直接跑，不是的经 sudo（会问密码）。
+# 用 root 跑：已经是 root 的直接跑，不是的经 sudo。
 as_root() {
   if [ "$(id -u)" = 0 ]; then
     "$@"
@@ -549,16 +734,32 @@ as_root() {
   fi
 }
 
-# <包管理器> <文件>…：装这几个本地的包。
-install_files() {
+# 包管理器的输出进日志，sudo 要问密码的话先在这里问：不是 root、sudo 又不能不问密码就跑的，先跑一次 sudo -v，它的提示照旧印在终端上。
+root_ready() {
+  [ "$(id -u)" != 0 ] || return 0
+  sudo -n true 2>/dev/null && return 0
+  sudo -v || die "sudo 没有通过" "sudo didn't succeed"
+}
+
+# <包管理器> <动作 install 或 remove> <包>…：装本地的包文件或者卸掉几个包，输出进日志；不成的停下，说哪个命令、退出码多少。
+packages() {
   pm="$1"
-  shift
-  case "${pm}" in
-    apt) as_root apt-get install -y "$@" ;;
-    dnf) as_root dnf install -y "$@" ;;
-    zypper) as_root zypper --non-interactive install --allow-unsigned-rpm "$@" ;;
-    pacman) as_root pacman -U --noconfirm "$@" ;;
+  action="$2"
+  shift 2
+  case "${pm}:${action}" in
+    apt:install) set -- apt-get install -y "$@" ;;
+    apt:remove) set -- apt-get remove -y "$@" ;;
+    dnf:install) set -- dnf install -y "$@" ;;
+    dnf:remove) set -- dnf remove -y "$@" ;;
+    zypper:install) set -- zypper --non-interactive install --allow-unsigned-rpm "$@" ;;
+    zypper:remove) set -- zypper --non-interactive remove "$@" ;;
+    pacman:install) set -- pacman -U --noconfirm "$@" ;;
+    pacman:remove) set -- pacman -R --noconfirm "$@" ;;
   esac
+  root_ready
+  code=0
+  logged as_root "$@" || code=$?
+  [ "${code}" = 0 ] || die "$1 退出码 ${code}" "$1 exited with ${code}"
 }
 
 # 装系统包：$1 是包管理器，$2 是这台的系统（linux-x86_64 这样）。
@@ -573,52 +774,70 @@ install_system() {
         "Miyu is already installed in ${LIB} (your home folder) by this script. Run this script with --uninstall first, then install the system packages; or add --home to keep the home-folder copy (upgrade it with miyu upgrade)"
   fi
 
-  # 放在别人也读得到的临时目录里：apt 照它的沙箱用户 _apt 读本地的包，读不了家目录。
+  # 放在别人也读得到的临时目录里：apt 照它的沙箱用户 _apt 读本地的包，读不了家目录。main.sh 的 finish 退出时删掉它。
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/miyu-install.XXXXXX")
   chmod 755 "${WORK}"
-  trap 'rm -rf "${WORK}"' EXIT INT TERM
 
+  step 查找版本 "Version lookup"
   tag=$(choose_release) || exit 1
   version="${tag#v}"
+  found "${version}"
+  step 核对签名和哈希 "Check"
   fetch "${BASE}/${tag}/SHA256SUMS.sig" "${WORK}/SHA256SUMS.sig"
   verify_signature "${WORK}/SHA256SUMS" "${WORK}/SHA256SUMS.sig" strict
 
   # 桌面版已经带了核心（打包施工单 v2 第四节：终端和桌面同一版）：只送终端和虚包；桌面版不是这一版的一起换成这一版。
   desktop=$(installed_version "${pm}" miyu-agent-desktop)
   names="miyu-core miyu-tui miyu-agent"
-  [ "${CORE}" = 1 ] && names="miyu-core"
+  what=$(pick 终端版 'terminal edition')
+  if [ "${CORE}" = 1 ]; then
+    names="miyu-core"
+    what=$(pick 核心 'core only')
+  fi
+  brings=""
   if [ -n "${desktop}" ]; then
-    say "已安装桌面版 ${desktop}，它带着核心，不再单独安装 miyu-core" "The desktop edition ${desktop} is installed and brings the core; not installing miyu-core separately"
+    brings=$(pick "（已安装的桌面版 ${desktop} 带着核心，不再单独安装 miyu-core）" " (the desktop edition ${desktop} is installed and brings the core; not installing miyu-core separately)")
+    # shellcheck disable=SC2086
     names=$(printf '%s\n' ${names} | grep -v '^miyu-core$' | tr '\n' ' ')
     [ "${desktop}" = "${version}" ] || names="${names} miyu-agent-desktop"
   fi
   if [ -z "$(printf '%s' "${names}" | tr -d ' ')" ]; then
-    say "没有要安装的" "Nothing to install"
+    done_step "$(pick 安装 Install)" "$(pick "没有要安装的${brings}" "nothing to install${brings}")"
+    finished "${version}"
     return 0
   fi
 
+  step 下载 Download
   suffix=$(package_suffix "${pm}")
   files=""
   for name in ${names}; do
     file="${name}-${version}-linux-${arch}.${suffix}"
     [ "${name}" = miyu-agent ] && file="${name}-${version}-linux-any.${suffix}"
-    say "正在下载 ${file}" "Downloading ${file}"
-    fetch "${BASE}/${tag}/${file}" "${WORK}/${file}"
-    checksum "${WORK}/${file}" "${file}"
-    chmod 644 "${WORK}/${file}"
+    download "${BASE}/${tag}/${file}" "${WORK}/${file}"
     files="${files} ${WORK}/${file}"
   done
   # shellcheck disable=SC2086
-  install_files "${pm}" ${files} || die "${pm} 没有装上" "${pm} didn't install the packages"
+  done_step "$(pick 下载 Download)" "$(pick "${what}（$(size ${files})）" "${what} ($(size ${files}))")"
+  step 核对签名和哈希 "Check"
+  for name in ${names}; do
+    file="${name}-${version}-linux-${arch}.${suffix}"
+    [ "${name}" = miyu-agent ] && file="${name}-${version}-linux-any.${suffix}"
+    checksum "${WORK}/${file}" "${file}"
+    chmod 644 "${WORK}/${file}"
+  done
+  checked
 
+  step 安装 Install
+  # shellcheck disable=SC2086
+  packages "${pm}" install ${files}
   said=$(/usr/bin/miyu --version 2>/dev/null || true)
   [ "${said}" = "miyu ${version}" ] || die "装完 /usr/bin/miyu --version 报告的是「${said}」，应为 ${version}" "after installing, /usr/bin/miyu --version says \"${said}\", not ${version}"
-  say "已安装 Miyu ${version}（系统包：${names}）" "Installed Miyu ${version} (system packages: ${names})"
-  say "下一步：运行 miyu 开始使用；如果要开机启动，运行 miyu service enable。升级运行 miyu upgrade，卸载运行这个脚本并加上 --uninstall。" \
-      "Next: run miyu to start; run miyu service enable to start it at login. Upgrade with miyu upgrade; uninstall with this script and --uninstall."
+  # shellcheck disable=SC2086
+  done_step "$(pick 安装 Install)" "$(pick "系统包 $(listed ${names})${brings}" "system packages $(listed ${names})${brings}")"
+  finished "${version}"
 }
 
-# 卸系统包：只卸终端版的几个（miyu-agent、miyu-tui、miyu-core），桌面版留着、说一句。没装的印 0 个就回。
+# 卸系统包：只卸终端版的几个（miyu-agent、miyu-tui、miyu-core），桌面版留着、说一句。没装的什么都不做、交回 1。
 uninstall_system() {
   pm="$1"
   names=""
@@ -628,21 +847,51 @@ uninstall_system() {
   if [ -z "${names}" ]; then
     return 1
   fi
+  step 卸载 Uninstall
   # shellcheck disable=SC2086
-  case "${pm}" in
-    apt) as_root apt-get remove -y ${names} ;;
-    dnf) as_root dnf remove -y ${names} ;;
-    zypper) as_root zypper --non-interactive remove ${names} ;;
-    pacman) as_root pacman -R --noconfirm ${names} ;;
-  esac || die "${pm} 没有卸掉 ${names}" "${pm} didn't remove ${names}"
-  [ -z "$(installed_version "${pm}" miyu-agent-desktop)" ] \
-    || say "桌面版 miyu-agent-desktop 没有动；要卸的话用包管理器卸" "The desktop edition miyu-agent-desktop was left alone; remove it with your package manager"
-  say "已卸载 Miyu 的系统包：${names}。数据仍然保留在 ${MIYU_HOME:-${HOME}/.miyu}，如果不再需要，可以自行删除。" \
-      "Removed the Miyu system packages:${names}. Your data is still in ${MIYU_HOME:-${HOME}/.miyu}; delete it yourself if you don't need it."
+  packages "${pm}" remove ${names}
+  # shellcheck disable=SC2086
+  done_step "$(pick 卸载 Uninstall)" "$(pick "系统包 $(listed ${names})" "system packages $(listed ${names})")"
+  if [ -n "$(installed_version "${pm}" miyu-agent-desktop)" ]; then
+    partly "$(pick 保留桌面版 'Keep desktop edition')" "$(pick "miyu-agent-desktop 没有动；要卸的话用包管理器卸" "miyu-agent-desktop was left alone; remove it with your package manager")"
+  fi
+  kept_data
+  last_line ok "已卸载 Miyu" "Miyu is uninstalled"
 }
+
+WANT=""
+PRE=0
+UNINSTALL=0
+CORE=0
+HOME_ONLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --prerelease) PRE=1 ;;
+    --uninstall) UNINSTALL=1 ;;
+    --core) CORE=1 ;;
+    --home) HOME_ONLY=1 ;;
+    --version)
+      [ $# -ge 2 ] || die "--version 后面需要写明版本" "--version needs a version"
+      WANT="$2"
+      shift
+      ;;
+    --version=*) WANT="${1#--version=}" ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage >&2; exit 1 ;;
+  esac
+  shift
+done
+WANT="${WANT#v}"
+
+# 命令自己的输出进这份日志（ui.sh 开头）；退出时清暂存，成了的删日志。
+LOG=$(mktemp "${TMPDIR:-/tmp}/miyu-install-log.XXXXXX")
+trap 'finish $?' EXIT
+trap 'exit 1' INT TERM
+title
 
 # 照参数走：卸的先看家目录那一份，再看系统包；装的 Linux 上认出包管理器、没加 --home 的装系统包，别的装进家目录。
 if [ "${UNINSTALL}" = 1 ]; then
+  step 卸载 Uninstall
   pm=""
   [ "$(uname -s)" = Linux ] && pm=$(package_manager)
   if [ ! -e "${LIB}" ] && [ -n "${pm}" ] && uninstall_system "${pm}"; then
@@ -657,7 +906,7 @@ else
   pm=""
   if [ "${HOME_ONLY}" = 0 ] && [ "${t#linux}" != "${t}" ]; then
     pm=$(package_manager)
-    [ -n "${pm}" ] || say "没有认出包管理器（apt、dnf、zypper、pacman），装进家目录" "No package manager found (apt, dnf, zypper, pacman); installing into your home folder"
+    [ -n "${pm}" ] || partly "$(pick "没有认出包管理器（apt、dnf、zypper、pacman），装进家目录" "No package manager found (apt, dnf, zypper, pacman); installing into your home folder")" ""
   fi
   if [ -n "${pm}" ]; then
     install_system "${pm}" "${t}"

@@ -2,18 +2,26 @@
 //! `packaging/install.sh`。`curl … | sh` 下载的地址不变，所以拼好的那一份照旧提交进仓库；改脚本改那几份，再跑这个命令，测试守着
 //! 两边一样。
 //!
-//! - `head.sh`：说明、参数、发版公钥、几样小工具；
+//! - `head.sh`：说明、发版公钥、认语言、几样小工具；
+//! - `ui.sh`：屏幕上的样子（分步打勾、颜色、出错时印日志的最后几行）；
 //! - `release.sh`：读订阅挑版本、下载、核签名和 SHA-256；
 //! - `home.sh`：装进家目录、从家目录卸；
 //! - `system.sh`：认包管理器、装和卸系统包；
-//! - `main.sh`：照参数走哪一条。
+//! - `main.sh`：读参数，照参数走哪一条。
 
 use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
 /// 拼的先后。
-pub const PARTS: [&str; 5] = ["head.sh", "release.sh", "home.sh", "system.sh", "main.sh"];
+pub const PARTS: [&str; 6] = [
+    "head.sh",
+    "ui.sh",
+    "release.sh",
+    "home.sh",
+    "system.sh",
+    "main.sh",
+];
 
 /// 拼好的那一份，相对仓库根。
 pub const PATH: &str = "packaging/install.sh";

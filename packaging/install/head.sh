@@ -1,6 +1,7 @@
 #!/bin/sh
 # Miyu 的安装脚本，Linux、macOS 用（施工 RL-3；施工 RL-11 改成终端版、走系统包）。Windows 用 install.ps1。
 # 这个文件由 `cargo xtask install-script` 照 packaging/install/*.sh 拼出来，别手改；改那几份再拼（测试守着两边一样）。
+# 屏幕上的样子（分步打勾，施工 RL-19）见 ui.sh 开头。
 #
 #   curl -fsSL https://shorin.xyz/miyusetup | sh
 #   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --prerelease      # 也算预发布
@@ -56,46 +57,6 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
   zh*) ZH=1 ;;
   *) ZH=0 ;;
 esac
-
-# say <中文> <英文>：照语言挑一句印出来。
-say() {
-  if [ "${ZH}" = 1 ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi
-}
-
-# die <中文> <英文>：印到标准错误，退出码 1。
-die() {
-  if [ "${ZH}" = 1 ]; then printf 'miyu 安装：%s\n' "$1" >&2; else printf 'miyu install: %s\n' "$2" >&2; fi
-  exit 1
-}
-
-usage() {
-  say "用法：install.sh [--prerelease] [--version <版本>] [--core] [--home] [--uninstall]" \
-      "Usage: install.sh [--prerelease] [--version <version>] [--core] [--home] [--uninstall]"
-}
-
-WANT=""
-PRE=0
-UNINSTALL=0
-CORE=0
-HOME_ONLY=0
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --prerelease) PRE=1 ;;
-    --uninstall) UNINSTALL=1 ;;
-    --core) CORE=1 ;;
-    --home) HOME_ONLY=1 ;;
-    --version)
-      [ $# -ge 2 ] || die "--version 后面需要写明版本" "--version needs a version"
-      WANT="$2"
-      shift
-      ;;
-    --version=*) WANT="${1#--version=}" ;;
-    -h | --help) usage; exit 0 ;;
-    *) usage >&2; exit 1 ;;
-  esac
-  shift
-done
-WANT="${WANT#v}"
 
 # 这台是哪一种：同 `cargo xtask dist` 的名字。
 target() {

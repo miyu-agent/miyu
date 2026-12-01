@@ -64,13 +64,112 @@ function Text([string]$zh, [string]$en, [object[]]$values) {
     return [string]::Format($template, $values)
 }
 
-function Say([string]$zh, [string]$en, [object[]]$values = @()) {
-    Write-Host (Text $zh $en $values)
+# 呈现（施工 RL-19，同 install.sh 的 ui.sh，主人 2026-12-01 选的「分步打勾」）：开头一行加粗的标题；每一步做完印一行「✓ 步骤名  说明」，
+# 没做全的（核不了签名）印「!」；装上的印「✓ Miyu <版本> 安装成功」和几条命令，要你知道的在下面印黄色的「!」；出错印
+# 「✗ <哪一步>失败：<为什么>」。输出是控制台、没设 NO_COLOR 的才带颜色。Windows PowerShell 5.1 的老控制台显示不了 ✓ 这几个字：
+# 不在 Windows Terminal 里（没有 WT_SESSION）、输出编码又不是 UTF-8 的，记号换成 [OK]、[X]、[!]。
+$Redirected = [Console]::IsOutputRedirected
+$Colored = (-not $Redirected) -and (-not $env:NO_COLOR)
+$Fancy = ((-not $Redirected) -and $env:WT_SESSION) -or ([Console]::OutputEncoding.CodePage -eq 65001)
+$Marks = if ($Fancy) {
+    @{ Ok = [string][char]0x2713; Warn = '!'; Fail = [string][char]0x2717 }
+} else {
+    @{ Ok = '[OK]'; Warn = '[!] '; Fail = '[X] ' }
+}
+# 步骤名后面的说明对齐到哪一列，从步骤名的第一格数起（中文一个字占两格）。
+$Column = if ($UseChinese) { 15 } else { 22 }
+# 出错时说哪一步失败（Step 换掉）；成功那一块下面的提示印过没有。用哈希表装着，函数里改得到，不碰调用者的作用域。
+$State = @{ Zh = '\u5b89\u88c5'; En = 'Install'; Noted = $false }
+
+function Write-Mark([string]$mark, [ConsoleColor]$color) {
+    if ($Colored) { Write-Host -NoNewline -ForegroundColor $color $mark } else { Write-Host -NoNewline $mark }
 }
 
-# 停下：抛出去。用 -File 跑的退出码是 1；在会话里照上面那样跑的只报错，不关窗口。
+# 一段字占几格：中文、全角标点两格，别的一格。
+function Get-Width([string]$text) {
+    $width = 0
+    foreach ($c in $text.ToCharArray()) { if ([int]$c -ge 0x2E80) { $width += 2 } else { $width += 1 } }
+    return $width
+}
+
+# 名字补齐到 $Column 格再接说明；没有说明的只有名字。
+function Get-Aligned([string]$name, [string]$detail) {
+    if (-not $detail) { return $name }
+    return $name + (' ' * [Math]::Max(1, $Column - (Get-Width $name))) + $detail
+}
+
+function Write-Title {
+    $title = Text 'Miyu \u5b89\u88c5\u7a0b\u5e8f' 'Miyu installer' @()
+    # 加粗用转义序列，控制台认不认看 SupportsVirtualTerminal（Windows PowerShell 5.1 的老控制台不一定认），不认的用亮白色。
+    $vt = $Host.UI.PSObject.Properties['SupportsVirtualTerminal'] -and $Host.UI.SupportsVirtualTerminal
+    if ($Colored -and $vt) {
+        Write-Host ([char]27 + '[1m' + $title + [char]27 + '[0m')
+    } elseif ($Colored) {
+        Write-Host -ForegroundColor White $title
+    } else {
+        Write-Host $title
+    }
+    Write-Host ''
+}
+
+# 开始做哪一步（出错时说它失败）。
+function Step([string]$zh, [string]$en) {
+    $State.Zh = $zh
+    $State.En = $en
+}
+
+# 这一步做完了；没做全的（$partly）印黄色的 !。
+function Write-Done([string]$name, [string]$detail = '', [switch]$Partly) {
+    Write-Host -NoNewline '  '
+    if ($Partly) { Write-Mark $Marks.Warn Yellow } else { Write-Mark $Marks.Ok Green }
+    Write-Host (' ' + (Get-Aligned $name $detail))
+}
+
+# 成功那一块下面的一行命令。
+function Write-Hint([string]$name, [string]$command) {
+    Write-Host ('  ' + (Get-Aligned $name $command))
+}
+
+# 要你知道、自己处理的，印在成功那一块下面；第一条前面空一行。
+function Write-Notice([string]$text) {
+    if (-not $State.Noted) {
+        Write-Host ''
+        $State.Noted = $true
+    }
+    Write-Host -NoNewline '  '
+    Write-Mark $Marks.Warn Yellow
+    Write-Host (' ' + $text)
+}
+
+# 最后一行（不缩进），前面空一行。
+function Write-Last([string]$text, [switch]$Warn) {
+    Write-Host ''
+    if ($Warn) { Write-Mark $Marks.Warn Yellow } else { Write-Mark $Marks.Ok Green }
+    Write-Host (' ' + $text)
+}
+
+# 装上了：成功那一块。
+function Write-Finished([string]$ver) {
+    Write-Last (Text 'Miyu {0} \u5b89\u88c5\u6210\u529f' 'Miyu {0} installed' @($ver))
+    Write-Host ''
+    Write-Hint (Text '\u5f00\u59cb\u4f7f\u7528' 'Get started' @()) 'miyu'
+    Write-Hint (Text '\u767b\u5f55\u65f6\u81ea\u52a8\u542f\u52a8' 'Start at login' @()) 'miyu service enable'
+    Write-Hint (Text '\u5347\u7ea7' 'Upgrade' @()) 'miyu upgrade'
+    Write-Hint (Text '\u5378\u8f7d' 'Uninstall' @()) '& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Uninstall'
+}
+
+# 停下：抛出去，带上标记，最外面（文件末尾）认出来印成「✗ <这一步>失败：…」。
 function Die([string]$zh, [string]$en, [object[]]$values = @()) {
-    throw ((Text 'miyu \u5b89\u88c5\uff1a' 'miyu install: ' @()) + (Text $zh $en $values))
+    $failure = New-Object Exception (Text $zh $en $values)
+    $failure.Data['miyu'] = $true
+    throw $failure
+}
+
+# 最外面接住的错：印「✗ <这一步>失败：<为什么>」。不是 Die 抛的（意料以外的）照它自己的说法。
+function Write-Failure($record) {
+    Write-Host -NoNewline '  '
+    Write-Mark $Marks.Fail Red
+    Write-Host (' ' + (Text '{0}\u5931\u8d25\uff1a{1}' '{0} failed: {1}' @((Text $State.Zh $State.En @()), $record.Exception.Message)))
 }
 
 # 跑一个外部程序，交回退出码；它往标准错误写的不算 PowerShell 的错。
@@ -96,12 +195,17 @@ function Get-HomeMiyu {
 function Stop-Home {
     $miyu = Get-HomeMiyu
     if (-not $miyu) { return }
+    $label = Text '\u505c\u6b62\u670d\u52a1\u548c\u6838\u5fc3' 'Stop service and core' @()
+    $stopped = $true
     if ((Run $miyu @('service', 'disable')) -ne 0) {
-        Say '\u65e0\u6cd5\u79fb\u9664\u5f00\u673a\u542f\u52a8\u7684\u4efb\u52a1\u8ba1\u5212\uff0c\u7ee7\u7eed\u5378\u8f7d\uff08\u4e4b\u540e\u9700\u8981\u6309 packaging/README.md \u624b\u52a8\u5220\u9664\uff09' "Couldn't remove the startup task; going on (remove it by hand as in packaging/README.md)"
+        $stopped = $false
+        Write-Done $label (Text '\u65e0\u6cd5\u79fb\u9664\u5f00\u673a\u542f\u52a8\u7684\u4efb\u52a1\u8ba1\u5212\uff0c\u7ee7\u7eed\uff08\u4e4b\u540e\u9700\u8981\u6309 packaging/README.md \u624b\u52a8\u5220\u9664\uff09' "couldn't remove the startup task; going on (remove it by hand as in packaging/README.md)" @()) -Partly
     }
     if ((Run $miyu @('core', 'stop')) -ne 0) {
-        Say '\u65e0\u6cd5\u505c\u6b62\u6838\u5fc3\uff0c\u7ee7\u7eed\u5378\u8f7d' "Couldn't stop the core; going on"
+        $stopped = $false
+        Write-Done $label (Text '\u65e0\u6cd5\u505c\u6b62\u6838\u5fc3\uff0c\u7ee7\u7eed' "couldn't stop the core; going on" @()) -Partly
     }
+    if ($stopped) { Write-Done $label }
 }
 
 # 删掉目录联接本身，不碰它指着的目录（Remove-Item -Recurse 在 5.1 上会删进联接里面）。
@@ -129,22 +233,27 @@ function Remove-Lib {
 
 function Uninstall-Miyu {
     if (-not (Test-Path $Lib)) {
-        Say '\u672a\u5b89\u88c5\uff08{0} \u4e0d\u5b58\u5728\uff09' "Not installed ({0} doesn't exist)" @($Lib)
+        Write-Mark $Marks.Warn Yellow
+        Write-Host (' ' + (Text '\u672a\u5b89\u88c5 Miyu\uff08{0} \u4e0d\u5b58\u5728\uff09' "Not installed ({0} doesn't exist)" @('%LOCALAPPDATA%\Programs\Miyu')))
         return
     }
     $marker = Join-Path $Lib 'install.toml'
     if (-not ((Test-Path $marker) -and (Select-String -Path $marker -Pattern '^channel = "script"' -Quiet))) {
         Die '{0} \u4e0d\u662f\u8fd9\u4e2a\u811a\u672c\u5b89\u88c5\u7684\uff08\u6ca1\u6709 install.toml\uff09\uff0c\u6ca1\u6709\u4fee\u6539\u5b83' "{0} wasn't installed by this script (no install.toml); leaving it alone" @($Lib)
     }
+    Step '\u505c\u6b62\u670d\u52a1\u548c\u6838\u5fc3' 'Stopping the service and core'
     Stop-Home
+    Step '\u5220\u9664' 'Removal'
     Remove-Lib
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if ($userPath) {
         [Environment]::SetEnvironmentVariable('Path', (Without-Lib $userPath), 'User')
     }
     $env:Path = Without-Lib $env:Path
+    Write-Done (Text '\u5220\u9664' 'Remove' @()) (Text '{0}\uff08\u4e5f\u4ece PATH \u91cc\u53bb\u6389\u4e86\uff09' '{0} (also taken off PATH)' @('%LOCALAPPDATA%\Programs\Miyu'))
     $data = if ($env:MIYU_HOME) { $env:MIYU_HOME } else { Join-Path $env:USERPROFILE '.miyu' }
-    Say '\u5df2\u5378\u8f7d Miyu\u3002\u6570\u636e\u4ecd\u7136\u4fdd\u7559\u5728 {0}\uff0c\u5982\u679c\u4e0d\u518d\u9700\u8981\uff0c\u53ef\u4ee5\u81ea\u884c\u5220\u9664\u3002' "Miyu is uninstalled. Your data is still in {0}; delete it yourself if you don't need it." @($data)
+    Write-Done (Text '\u4fdd\u7559\u6570\u636e' 'Keep data' @()) (Text '{0}\uff08\u5982\u679c\u4e0d\u518d\u9700\u8981\uff0c\u53ef\u4ee5\u81ea\u884c\u5220\u9664\uff09' "{0} (delete it yourself if you don't need it)" @($data))
+    Write-Last (Text '\u5df2\u5378\u8f7d Miyu' 'Miyu is uninstalled' @())
 }
 
 # 订阅里每个 entry 的标签，照订阅的先后（同 crates/miyu-cli/src/upgrade/feed.rs、install.sh 的 feed_tags）：只认每个 <entry> 里
@@ -273,11 +382,58 @@ function Fetch([string]$url, [string]$to) {
     try {
         Invoke-WebRequest -Uri $url -OutFile $to -UseBasicParsing
     } catch {
-        Die '\u4e0b\u8f7d\u5931\u8d25\uff1a{0}\uff08{1}\uff09' 'download failed: {0} ({1})' @($url, $_.Exception.Message)
+        Die '\u65e0\u6cd5\u4e0b\u8f7d {0}\uff08{1}\uff09' "can't download {0} ({1})" @($url, $_.Exception.Message)
     }
 }
 
-# 照写在这里的公钥核 SHA256SUMS 的签名。核得了却核不过的停；没有 openssl、openssl 不认 Ed25519 的说一句、接着装。
+# 下载压缩包：输出是控制台的画一行进度条，下完擦掉；被接走的不画。不用 Invoke-WebRequest 自己的进度条：5.1 上它画在窗口顶上，
+# 还让下载慢好几倍。系统代理、TLS 1.2 同 Invoke-WebRequest（都走 .NET 默认的设置）。
+function Save-Download([string]$url, [string]$to) {
+    $draw = -not $Redirected
+    $drawn = $false
+    try {
+        $request = [Net.WebRequest]::Create($url)
+        $response = $request.GetResponse()
+        try {
+            $total = $response.ContentLength
+            $in = $response.GetResponseStream()
+            $out = [IO.File]::Create($to)
+            try {
+                $buffer = New-Object byte[] 65536
+                $done = 0
+                $shown = [DateTime]::MinValue
+                while (($n = $in.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                    $out.Write($buffer, 0, $n)
+                    $done += $n
+                    if ($draw -and $total -gt 0 -and ([DateTime]::UtcNow - $shown).TotalMilliseconds -ge 100) {
+                        $filled = [int][Math]::Floor(40 * $done / $total)
+                        $bar = '    [' + ('#' * $filled) + ('.' * (40 - $filled)) + '] ' + [string][int][Math]::Floor(100 * $done / $total) + '%'
+                        Write-Host -NoNewline ("`r" + $bar)
+                        $drawn = $true
+                        $shown = [DateTime]::UtcNow
+                    }
+                }
+            } finally {
+                $out.Close()
+                $in.Close()
+            }
+        } finally {
+            $response.Close()
+        }
+    } catch {
+        Die '\u65e0\u6cd5\u4e0b\u8f7d {0}\uff08{1}\uff09' "can't download {0} ({1})" @($url, $_.Exception.Message)
+    } finally {
+        if ($drawn) { Write-Host -NoNewline ("`r" + (' ' * 60) + "`r") }
+    }
+}
+
+# 几个文件加起来多大，「28.2 MB」这样（小数点照 . 写，不跟区域设置）。
+function Get-Size([string]$path) {
+    return ((Get-Item $path).Length / 1MB).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture) + ' MB'
+}
+
+# 照写在这里的公钥核 SHA256SUMS 的签名。核得了却核不过的停；没有 openssl、openssl 不认 Ed25519 的接着装，交回为什么没核
+# （「核对」那一步印出来）；核过的交回空字符串。
 function Test-Signature([string]$sums, [string]$sigFile, [string]$work) {
     $sig = Get-Content -Raw $sigFile | ConvertFrom-Json
     if ($sig.key -ne $KeyId) {
@@ -285,9 +441,8 @@ function Test-Signature([string]$sums, [string]$sigFile, [string]$work) {
     }
     $openssl = Get-Command openssl -ErrorAction SilentlyContinue
     if (-not $openssl) {
-        Say '\u8fd9\u53f0\u673a\u5668\u6ca1\u6709 openssl\uff08Windows \u81ea\u5e26\u7684\u5de5\u5177\u4e0d\u652f\u6301 Ed25519\uff09\uff0c\u6ca1\u6709\u6838\u5bf9\u7b7e\u540d\uff08\u4e0d\u662f\u7b7e\u540d\u6709\u95ee\u9898\uff09\uff0c\u53ea\u6838\u5bf9 SHA-256\u3002\u5982\u679c\u8981\u6838\u5bf9\u7b7e\u540d\uff0c\u8fd0\u884c\uff1agh attestation verify <\u6587\u4ef6> -R {0}' `
-            "No openssl here (Windows' own tools don't support Ed25519), so the signature wasn't checked (it isn't broken); checking SHA-256 only. To check it: gh attestation verify <file> -R {0}" @($Repo)
-        return
+        return (Text '\u6ca1\u6709\u6838\u5bf9\u7b7e\u540d\uff08\u8fd9\u53f0\u673a\u5668\u6ca1\u6709 openssl\uff0cWindows \u81ea\u5e26\u7684\u5de5\u5177\u4e0d\u652f\u6301 Ed25519\uff0c\u4e0d\u662f\u7b7e\u540d\u6709\u95ee\u9898\uff09\uff0c\u53ea\u6838\u5bf9\u4e86 SHA-256' `
+            "signature not checked (no openssl here, and Windows' own tools don't support Ed25519; the signature isn't broken); checked SHA-256 only" @())
     }
     $openssl = $openssl.Source
     # Ed25519 公钥的 DER 前缀（RFC 8410）加上 32 字节的公钥。
@@ -301,14 +456,23 @@ function Test-Signature([string]$sums, [string]$sigFile, [string]$work) {
     $help = (& $openssl pkeyutl -help 2>&1 | Out-String)
     $ErrorActionPreference = 'Stop'
     if ((Run $openssl @('pkey', '-pubin', '-in', $pem, '-noout')) -ne 0 -or $help -notmatch '-rawin') {
-        Say '\u8fd9\u53f0\u673a\u5668\u7684 openssl \u4e0d\u652f\u6301 Ed25519\uff0c\u6ca1\u6709\u6838\u5bf9\u7b7e\u540d\uff08\u4e0d\u662f\u7b7e\u540d\u6709\u95ee\u9898\uff09\uff0c\u53ea\u6838\u5bf9 SHA-256\u3002\u5982\u679c\u8981\u6838\u5bf9\u7b7e\u540d\uff0c\u8fd0\u884c\uff1agh attestation verify <\u6587\u4ef6> -R {0}' `
-            "This machine's openssl doesn't support Ed25519, so the signature wasn't checked (it isn't broken); checking SHA-256 only. To check it: gh attestation verify <file> -R {0}" @($Repo)
-        return
+        return (Text '\u6ca1\u6709\u6838\u5bf9\u7b7e\u540d\uff08\u8fd9\u53f0\u673a\u5668\u7684 openssl \u4e0d\u652f\u6301 Ed25519\uff0c\u4e0d\u662f\u7b7e\u540d\u6709\u95ee\u9898\uff09\uff0c\u53ea\u6838\u5bf9\u4e86 SHA-256' `
+            "signature not checked (this machine's openssl doesn't support Ed25519; the signature isn't broken); checked SHA-256 only" @())
     }
     if ((Run $openssl @('pkeyutl', '-verify', '-pubin', '-inkey', $pem, '-rawin', '-in', $sums, '-sigfile', $raw)) -ne 0) {
         Die 'SHA256SUMS \u7684\u7b7e\u540d\u6838\u5bf9\u5931\u8d25\uff0c\u4e0d\u5b89\u88c5' "the signature on SHA256SUMS doesn't match; not installing"
     }
-    Say '\u7b7e\u540d\u6838\u5bf9\u901a\u8fc7\uff08\u53d1\u7248\u516c\u94a5 {0}\uff09' 'Signature checked (release key {0})' @($KeyId)
+    return ''
+}
+
+# 「核对」那一步做完：核过签名的打勾；没核的印「!」、为什么和怎么自己核。
+function Write-Checked([string]$unsigned) {
+    if (-not $unsigned) {
+        Write-Done (Text '\u6838\u5bf9\u7b7e\u540d\u548c\u54c8\u5e0c' 'Check signature and hash' @())
+        return
+    }
+    Write-Done (Text '\u6838\u5bf9\u54c8\u5e0c' 'Check hash' @()) $unsigned -Partly
+    Write-Host ('    ' + (Text '\u5982\u679c\u8981\u6838\u5bf9\u7b7e\u540d\uff0c\u8fd0\u884c\uff1agh attestation verify <\u6587\u4ef6> -R {0}' 'To check the signature: gh attestation verify <file> -R {0}' @($Repo)))
 }
 
 function Install-Miyu {
@@ -325,6 +489,7 @@ function Install-Miyu {
     $work = Join-Path $Programs ('.miyu-install.' + [IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory -Path $work | Out-Null
     try {
+        Step '\u67e5\u627e\u7248\u672c' 'Version lookup'
         $sums = Join-Path $work 'SHA256SUMS'
         $sigFile = Join-Path $work 'SHA256SUMS.sig'
         $wanted = $Version.TrimStart('v')
@@ -346,7 +511,9 @@ function Install-Miyu {
             }
         }
         $ver = $tag.Substring(1)
+        if ($wanted) { Write-Done (Text '\u627e\u5230\u6307\u5b9a\u7248\u672c' 'Find given version' @()) $ver } else { Write-Done (Text '\u627e\u5230\u6700\u65b0\u7248\u672c' 'Find latest version' @()) $ver }
         $bundle = if ($Core) { 'core' } else { 'agent' }
+        $what = if ($Core) { Text '\u6838\u5fc3' 'core only' @() } else { Text '\u7ec8\u7aef\u7248' 'terminal edition' @() }
         $name = if ($Core) { "miyu-core-$ver-$Target" } else { "miyu-$ver-$Target" }
         $archive = "$name.zip"
         $release = Join-Path $Releases $ver
@@ -355,24 +522,29 @@ function Install-Miyu {
         $hasTui = Test-Path (Join-Path $release 'miyu-tui.exe')
         $have = (Test-Path (Join-Path $release 'miyu.exe')) -and ($hasTui -ne [bool]$Core)
         if ($have -and $previous -eq $ver) {
-            Say '\u5df2\u5b89\u88c5 Miyu {0}\uff08{1}\uff09\uff1b\u5982\u679c\u8981\u5347\u7ea7\uff0c\u8fd0\u884c miyu upgrade' 'Miyu {0} is already installed ({1}); use miyu upgrade to upgrade' @($ver, $Lib)
+            Write-Last (Text '\u5df2\u5b89\u88c5 Miyu {0}\uff08{1}\uff09\uff1b\u5982\u679c\u8981\u5347\u7ea7\uff0c\u8fd0\u884c miyu upgrade' 'Miyu {0} is already installed ({1}); use miyu upgrade to upgrade' @($ver, '%LOCALAPPDATA%\Programs\Miyu'))
             return
         }
 
         if (-not $have) {
-            Say '\u6b63\u5728\u4e0b\u8f7d {0}' 'Downloading {0}' @($archive)
+            Step '\u6838\u5bf9\u7b7e\u540d\u548c\u54c8\u5e0c' 'Check'
             Fetch "$Base/$tag/SHA256SUMS.sig" $sigFile
-            Test-Signature $sums $sigFile $work
+            $unsigned = Test-Signature $sums $sigFile $work
             $want = ''
             foreach ($line in Get-Content $sums) {
                 $parts = $line -split '\s+', 2
                 if ($parts.Count -eq 2 -and ($parts[1] -eq $archive -or $parts[1] -eq "*$archive")) { $want = $parts[0].ToLower() }
             }
             if (-not $want) { Die 'SHA256SUMS \u91cc\u6ca1\u6709 {0}' "{0} isn't listed in SHA256SUMS" @($archive) }
+            Step '\u4e0b\u8f7d' 'Download'
             $zip = Join-Path $work $archive
-            Fetch "$Base/$tag/$archive" $zip
+            Save-Download "$Base/$tag/$archive" $zip
+            Write-Done (Text '\u4e0b\u8f7d' 'Download' @()) (Text '{0}\uff08{1}\uff09' '{0} ({1})' @($what, (Get-Size $zip)))
+            Step '\u6838\u5bf9\u7b7e\u540d\u548c\u54c8\u5e0c' 'Check'
             $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
             if ($got -ne $want) { Die '{0} \u7684 SHA-256 \u548c\u6e05\u5355\u4e0d\u4e00\u81f4\uff0c\u4e0d\u5b89\u88c5' "the SHA-256 of {0} doesn't match; not installing" @($archive) }
+            Write-Checked $unsigned
+            Step '\u5b89\u88c5' 'Install'
 
             $unpacked = Join-Path $work 'unpacked'
             try {
@@ -394,11 +566,13 @@ function Install-Miyu {
 
         # rc.5 以前平铺的旧布局：停下它的服务、核心，整个清掉（发版前不做旧兼容）。
         if ((Test-Path (Join-Path $Lib 'miyu.exe')) -and -not (Test-Path $Current)) {
-            Say '\u6e05\u6389\u4ee5\u524d\u5e73\u94fa\u5728 {0} \u4e0b\u7684\u65e7\u7248\u672c' 'Removing the earlier version laid out flat in {0}' @($Lib)
+            Step '\u6e05\u6389\u65e7\u7248\u672c' 'Old copy removal'
             Stop-Home
             Remove-Lib
             $previous = ''
+            Write-Done (Text '\u6e05\u6389\u65e7\u7248\u672c' 'Remove old copy' @()) (Text '\u4ee5\u524d\u5e73\u94fa\u5728 {0} \u4e0b\u7684\u90a3\u4e00\u4efd' 'the earlier copy laid out flat in {0}' @('%LOCALAPPDATA%\Programs\Miyu'))
         }
+        Step '\u5b89\u88c5' 'Install'
         New-Item -ItemType Directory -Force -Path $Releases | Out-Null
         if (-not $have) {
             if (Test-Path $release) { Remove-Item -Recurse -Force $release }
@@ -420,24 +594,39 @@ function Install-Miyu {
     # PATH 写 current，只写一次；rc.5 以前写的安装目录本身顺手去掉。
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $entries = @(if ($userPath) { $userPath -split ';' } else { @() }) | Where-Object { $_ -and ($_.TrimEnd('\') -ne $Lib.TrimEnd('\')) }
+    $added = $false
     if (-not ($entries | Where-Object { $_.TrimEnd('\') -eq $Current })) {
         $entries = @($entries) + $Current
-        Say '\u5df2\u628a {0} \u52a0\u5165\u4f60\u7684 PATH\uff1a\u65b0\u6253\u5f00\u7684\u7ec8\u7aef\u91cc\u53ef\u4ee5\u76f4\u63a5\u8fd0\u884c miyu' 'Added {0} to your PATH: new terminals will find miyu' @($Current)
+        $added = $true
     }
     [Environment]::SetEnvironmentVariable('Path', (@($entries) -join ';'), 'User')
     if (($env:Path -split ';') -notcontains $Current) { $env:Path = "$env:Path;$Current" }
+    if ($have) {
+        Write-Done (Text '\u5b89\u88c5' 'Install' @()) (Text '{0}\uff08\u8fd9\u4e00\u7248\u5df2\u7ecf\u4e0b\u8f7d\u8fc7\uff0c\u76f4\u63a5\u6362\u8fc7\u53bb\uff09' '{0} (this version was already downloaded; switched to it)' @('%LOCALAPPDATA%\Programs\Miyu'))
+    } else {
+        Write-Done (Text '\u5b89\u88c5' 'Install' @()) '%LOCALAPPDATA%\Programs\Miyu'
+    }
 
-    Say '\u5df2\u5b89\u88c5 Miyu {0}\uff08{1}\uff09' 'Installed Miyu {0} ({1})' @($ver, $release)
+    Write-Finished $ver
+    if ($added) {
+        Write-Notice (Text '\u5df2\u628a {0} \u52a0\u5165\u4f60\u7684 PATH\uff1a\u65b0\u6253\u5f00\u7684\u7ec8\u7aef\u91cc\u53ef\u4ee5\u76f4\u63a5\u8fd0\u884c miyu' 'Added {0} to your PATH: new terminals will find miyu' @($Current))
+    }
     if ($previous -and $previous -ne $ver) {
-        Say '\u63d0\u793a\uff1a\u4e0a\u4e00\u7248 {0} \u8fd8\u7559\u5728 {1}\uff1b\u5df2\u7ecf\u5728\u8fd0\u884c\u7684\u6838\u5fc3\u4ecd\u7136\u662f\u65e7\u7248\uff0c\u8fd0\u884c miyu core stop \u4ee5\u540e\u4e0b\u6b21\u542f\u52a8\u7684\u5c31\u662f\u65b0\u7248' 'Note: the previous version {0} is kept in {1}; a core that is already running is still the old one, so run miyu core stop and the next start uses the new one' @($previous, $Releases)
+        Write-Notice (Text '\u4e0a\u4e00\u7248 {0} \u8fd8\u7559\u5728 {1}\uff1b\u5df2\u7ecf\u5728\u8fd0\u884c\u7684\u6838\u5fc3\u4ecd\u7136\u662f\u65e7\u7248\uff0c\u8fd0\u884c miyu core stop \u4ee5\u540e\u4e0b\u6b21\u542f\u52a8\u7684\u5c31\u662f\u65b0\u7248' 'The previous version {0} is kept in {1}; a core that is already running is still the old one, so run miyu core stop and the next start uses the new one' @($previous, $Releases))
     }
     # 用 msi 装的桌面版（施工 RL-10；只装给当前用户，目录和这个脚本的错开，主人 2026-11-30 定）：不碰它，说一句。
     $desktop = Join-Path $Programs 'Miyu Desktop'
     if (Test-Path (Join-Path $desktop 'miyu.exe')) {
-        Say '\u684c\u9762\u7248\uff08msi\uff09\u88c5\u5728 {0}\uff0c\u8fd9\u4e2a\u811a\u672c\u4e0d\u4f1a\u6539\u52a8\u5b83\uff1b\u4e24\u4efd\u5404\u5e26\u4e00\u4efd\u6838\u5fc3\uff0c\u5347\u7ea7\u65f6\u4e00\u8d77\u5347\u5230\u540c\u4e00\u7248\u3002' 'The desktop edition (msi) is installed in {0}; this script leaves it alone. Each copy brings its own core; upgrade both to the same version.' @($desktop)
+        Write-Notice (Text '\u684c\u9762\u7248\uff08msi\uff09\u88c5\u5728 {0}\uff0c\u8fd9\u4e2a\u811a\u672c\u4e0d\u4f1a\u6539\u52a8\u5b83\uff1b\u4e24\u4efd\u5404\u5e26\u4e00\u4efd\u6838\u5fc3\uff0c\u5347\u7ea7\u65f6\u4e00\u8d77\u5347\u5230\u540c\u4e00\u7248\u3002' 'The desktop edition (msi) is installed in {0}; this script leaves it alone. Each copy brings its own core; upgrade both to the same version.' @($desktop))
     }
-    Say '\u4e0b\u4e00\u6b65\uff1a\u8fd0\u884c miyu \u5f00\u59cb\u4f7f\u7528\uff1b\u5982\u679c\u8981\u767b\u5f55\u65f6\u542f\u52a8\uff0c\u8fd0\u884c miyu service enable\u3002\u5347\u7ea7\u8fd0\u884c miyu upgrade\uff0c\u5378\u8f7d\u8fd0\u884c\u8fd9\u4e2a\u811a\u672c\u5e76\u52a0\u4e0a -Uninstall\u3002' `
-        'Next: run miyu to start; run miyu service enable to start it at sign-in. Upgrade with miyu upgrade; uninstall with this script and -Uninstall.'
 }
 
-if ($Uninstall) { Uninstall-Miyu } else { Install-Miyu }
+# 最外面：出错的印成「✗ <这一步>失败：…」，不印 PowerShell 自己那一大段错误记录。用 -File 跑的（$PSCommandPath 有值）退出码照旧是 1；
+# 在会话里照上面那样跑的只印出来，不 exit（exit 会关掉整个窗口）。
+Write-Title
+try {
+    if ($Uninstall) { Step '\u5378\u8f7d' 'Uninstall'; Uninstall-Miyu } else { Install-Miyu }
+} catch {
+    Write-Failure $_
+    if ($PSCommandPath) { exit 1 }
+}

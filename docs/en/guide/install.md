@@ -66,6 +66,26 @@ Without `--version` or `--prerelease`, the script installs the latest stable rel
 
 Like `miyu upgrade`, the script reads the feed of the GitHub release page, `https://github.com/miyu-agent/miyu/releases.atom`, to pick a version. The feed is an ordinary web page, so it does not count against the GitHub API limit of 60 anonymous requests an hour, and installing works even when several people share one network exit. A version whose tag contains `-` (for example `v2026.11.0-rc.6`) is a pre-release, and it counts only when you add `--prerelease`. If a release has no files uploaded, the script skips it and looks at the next older one. If what comes back is not a feed (for example, a captive portal or a proxy replaced it with a web page), the script says `can't read the release list: … isn't an Atom feed; check your network or proxy and try again`. With `--version`, the script does not read the feed and downloads that version directly.
 
+The script prints one line for each step it finishes, and the last line tells you whether the install succeeded, for example:
+
+```
+Miyu installer
+
+  ✓ Find latest version   2026.11.0
+  ✓ Download              terminal edition (28.2 MB)
+  ✓ Check signature and hash
+  ✓ Install               system packages miyu-core, miyu-tui, miyu-agent
+
+✓ Miyu 2026.11.0 installed
+
+  Get started           miyu
+  Start at login        miyu service enable
+  Upgrade               miyu upgrade
+  Uninstall             curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall
+```
+
+The output of the package manager and other commands does not appear on the screen; it goes into a log file instead. If a step fails, the script shows `✗` and the reason, for example `✗ Install failed: apt-get exited with 100`, followed by the last 10 lines of the log and where the log file is. When `sudo` needs your password, it asks in the terminal as usual. When you run the script in a terminal, downloads show a progress bar and `✓`, `✗` and `!` are in color; when the output goes to a pipe or a file, or when the environment variable `NO_COLOR` is set, the script shows no progress bar and no color.
+
 #### Installing system packages on Linux
 
 If your Linux has `apt-get`, `dnf`, `zypper` or `pacman` and you did not add `--home`, the script uses `sudo` to install the system packages from the releases page:
@@ -86,7 +106,7 @@ On macOS, on Linux without one of these package managers, or when you add `--hom
 - When you run the script again to install another version, it puts the new version into `releases/` and points `current` at it, keeping only the current version and the one before. If that version is already in `releases/`, the script does not download it again and only switches `current`.
 - If an earlier version sits directly in `~/.local/lib/miyu/` (installed by the install script of 2026.11.0-rc.5 or earlier), the script stops it, deletes the old files, and then installs as described above.
 - On Linux, the script also writes `~/.local/share/mime/packages/miyu.xml` (under `XDG_DATA_HOME` if you have set it), so that the system recognizes `.miyu` package files.
-- The script does not change your shell config. If `~/.local/bin` is not in `PATH`, the script ends with the note `Note: … isn't on PATH; add this line to your shell's config: …`; add `export PATH="$HOME/.local/bin:$PATH"` to your shell's config file and you are done. If the first `miyu` found on `PATH` is one somewhere else, the script tells you that too.
+- The script does not change your shell config. If `~/.local/bin` is not in `PATH`, the script ends with a yellow `!` and the note `… isn't on PATH; add this line to your shell's config:`, and the next line is the `export PATH="…/.local/bin:$PATH"` to add; add it to your shell's config file and you are done. If the first `miyu` found on `PATH` is one somewhere else, the script tells you that the same way.
 
 If the version to install is already in use, the script says `… is already installed (…); use miyu upgrade to upgrade` and changes nothing.
 
@@ -112,6 +132,8 @@ After installing:
 - The script adds `%LOCALAPPDATA%\Programs\Miyu\current` to the current user's `PATH`, only once, changing only your own environment variables. Terminals you open afterwards can run `miyu` directly, and so can the window you ran the install script in, right away.
 - If you also installed the desktop edition's `.msi` (in `%LOCALAPPDATA%\Programs\Miyu Desktop\`), the script leaves it alone and only notes that each copy brings its own core.
 
+The script's output looks the same as on Linux and macOS, one line for each step it finishes, and the "Install" line says it installed into `%LOCALAPPDATA%\Programs\Miyu`. If the console cannot show symbols such as `✓` (the old console of Windows PowerShell 5.1 with an output encoding that is not UTF-8), the script uses `[OK]`, `[X]` and `[!]` instead.
+
 ### What the script verifies
 
 Before installing, the install script runs three checks in order:
@@ -120,15 +142,15 @@ Before installing, the install script runs three checks in order:
 2. It downloads the archive or the system packages and checks their SHA-256.
 3. When installing into your home folder, it unpacks the archive and runs the new `miyu --version` once to confirm the version is right; when installing system packages, it runs `/usr/bin/miyu --version` once after installing.
 
-If any step fails, the script stops and installs nothing. Verifying the signature needs an `openssl` that supports Ed25519 (OpenSSL 3 or later; on Windows, the one that comes with Git for Windows works). The one that comes with macOS is LibreSSL, which cannot verify it, and the tools that come with Windows do not support Ed25519 either. When installing system packages, the script stops if it cannot verify the signature; when installing into your home folder, it checks only the SHA-256, carries on installing, and tells you so:
+If any step fails, the script stops and installs nothing. Verifying the signature needs an `openssl` that supports Ed25519 (OpenSSL 3 or later; on Windows, the one that comes with Git for Windows works). The one that comes with macOS is LibreSSL, which cannot verify it, and the tools that come with Windows do not support Ed25519 either. When installing system packages, the script stops if it cannot verify the signature; when installing into your home folder, it checks only the SHA-256 and carries on installing, and the "Check hash" line shows a yellow `!` and the reason:
 
 | Situation | What the script says |
 |---|---|
-| `openssl` does not support Ed25519 (this is the case with the one that comes with macOS) | `This machine's openssl doesn't support Ed25519, so the signature wasn't checked (it isn't broken); checking SHA-256 only. …` |
-| No `openssl` on Linux or macOS | `No openssl here, so the signature can't be checked; checking SHA-256 only. …` |
-| No `openssl` on Windows | `No openssl here (Windows' own tools don't support Ed25519), so the signature wasn't checked (it isn't broken); checking SHA-256 only. …` |
+| `openssl` does not support Ed25519 (this is the case with the one that comes with macOS) | `signature not checked (this machine's openssl doesn't support Ed25519; the signature isn't broken); checked SHA-256 only` |
+| No `openssl` on Linux or macOS | `signature not checked (no openssl here); checked SHA-256 only` |
+| No `openssl` on Windows | `signature not checked (no openssl here, and Windows' own tools don't support Ed25519; the signature isn't broken); checked SHA-256 only` |
 
-If you want to verify the signature yourself, use the `gh attestation verify <file> -R miyu-agent/miyu` that the note suggests.
+If you want to verify the signature yourself, use the `gh attestation verify <file> -R miyu-agent/miyu` on the line below the note.
 
 ### Installing from the AUR (Arch Linux)
 
@@ -323,7 +345,7 @@ Every way of installing removes only the programs when you uninstall, and keeps 
 
 On Linux, if the install script installed the terminal edition as system packages, the script with `--uninstall` removes `miyu-agent`, `miyu-tui` and `miyu-core` with the package manager and leaves the desktop edition alone.
 
-When it uninstalls a copy in your home folder, the script first stops the start-at-boot service (`miyu service disable`) and the core (`miyu core stop`), then deletes the whole install directory (including every version in `releases/`), the `~/.local/bin/miyu` link and the `.miyu` file type; on Windows it also removes the install directory from your `PATH`. If a directory was not installed by the install script, the uninstall script leaves it alone. At the end the script says `Miyu is uninstalled. Your data is still in …; delete it yourself if you don't need it.`
+When it uninstalls a copy in your home folder, the script first stops the start-at-boot service (`miyu service disable`) and the core (`miyu core stop`), then deletes the whole install directory (including every version in `releases/`), the `~/.local/bin/miyu` link and the `.miyu` file type; on Windows it also removes the install directory from your `PATH`. If a directory was not installed by the install script, the uninstall script leaves it alone. The script shows where your data is kept (delete it yourself if you don't need it), and the last line is `✓ Miyu is uninstalled`.
 
 On Windows, if a Miyu program is still open, the install directory cannot be deleted; the script then reports `can't remove … (…): close any running Miyu program and try again` and stops, and `PATH` is not changed either. Close Miyu programs such as the terminal UI and the web UI, then uninstall again.
 
