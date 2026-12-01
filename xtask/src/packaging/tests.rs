@@ -386,7 +386,7 @@ fn published_templates_carry_no_internal_references() {
 }
 
 /// cask 的系统版本要写成比较式（`">= :monterey"`）：只写 `:monterey` 在一些 Homebrew 版本里是「只能装在 Monterey 上」，主人
-/// 12-02 在别的系统版本上装，报 does not run on macOS versions other than Monterey。formula 里的 `depends_on macos:` 本来就是最低版本，不受影响。
+/// 12-02 在别的系统版本上装，报 does not run on macOS versions other than Monterey。formula 里的 `depends_on macos:` 本来就是最低版本，不受影响。Homebrew 7 的 style 要改回 `:monterey`，`test-brew.sh` 放过那一条（Homebrew/OSDependsOn）。
 #[test]
 fn the_cask_asks_for_a_minimum_macos_not_an_exact_one() {
     let cask = read(&root().join("packaging/homebrew/miyu-agent-desktop.cask.rb.in")).unwrap();

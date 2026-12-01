@@ -22,7 +22,9 @@ fail() {
   exit 1
 }
 
-brew style "${OUT}"/homebrew/Formula/*.rb "${OUT}"/homebrew/Casks/*.rb || fail "brew style 没过"
+# cask 的系统版本故意写成 ">= :monterey"：Homebrew 7 照 :monterey 读成最低版本、style 要求改回去，旧的 Homebrew 却把
+# :monterey 读成「只能装在 Monterey 上」（主人 12-02 撞上）。比较式两边都认，只放过这一条 style。
+brew style --except-cops Homebrew/OSDependsOn "${OUT}"/homebrew/Formula/*.rb "${OUT}"/homebrew/Casks/*.rb || fail "brew style 没过"
 echo "brew: static checks passed"
 [ "${MODE}" = install ] || exit 0
 
