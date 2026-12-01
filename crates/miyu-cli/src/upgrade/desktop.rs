@@ -3,8 +3,8 @@
 //! 这里照 `miyu upgrade` 现成的订阅、`SHA256SUMS` 签名、哈希那一套，只从 Tauri 的源码里抄两处做法：Windows 交给 `msiexec`、自己马上
 //! 退出；macOS 在同一块盘上暂存，两次改名换掉 `.app`。
 //!
-//! 文件名照打包施工单 v2 第一节第 2 条：`miyu-agent-desktop-<版本>-windows-x86_64-<语言>.msi`（`zh-CN`、`en-US`、`ja-JP` 三份装进去的
-//! 文件一样，只有安装界面的字不同）、`miyu-agent-desktop-<版本>-macos-aarch64.dmg`。
+//! 文件名照打包施工单 v2 第一节第 2 条：`miyu-agent-desktop-<版本>-windows-x86_64.msi`（只有一个，三种语言的安装界面做成内嵌的
+//! 语言转换，`msiexec` 照用户的界面语言自动挑，施工 RL-18）、`miyu-agent-desktop-<版本>-macos-aarch64.dmg`。
 
 pub(crate) mod macos;
 pub(crate) mod windows;

@@ -15,7 +15,6 @@ use super::net::Net;
 use super::plan::Version;
 use super::system::Host;
 use super::{Answer, Said, Step, Upgrade, check, desktop, script, system};
-use crate::language::Language;
 
 /// 压缩包最多多大。
 pub(crate) const ARCHIVE_LIMIT: usize = 1 << 30;
@@ -48,8 +47,6 @@ pub(crate) struct World<'a> {
     pub(crate) host: &'a dyn Host,
     /// 系统包下载到哪个目录下（真跑的是系统的临时目录）。
     pub(crate) temp: PathBuf,
-    /// 界面语言：Windows 上挑哪一种语言的 MSI（施工 UP-7）。
-    pub(crate) language: Language,
 }
 
 /// 走一趟，交回要说的那一句。

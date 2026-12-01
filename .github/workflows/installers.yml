@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  # 桌面版的安装包（施工 RL-10，打包施工单 v2 第四节；托盘以前在自己的仓库里打，AP-27 撤掉）：dmg、三种语言的 msi。照 dist 任务传上来的
+  # 桌面版的安装包（施工 RL-10，打包施工单 v2 第四节；托盘以前在自己的仓库里打，AP-27 撤掉）：dmg 和一个 msi（三种语言的安装界面，施工 RL-18）。照 dist 任务传上来的
   # 桌面版暂存目录（stage-desktop-<系统>），检出 heads.toml 钉的托盘，用它的 packaging/version.py 对版本、packaging/stage.py --from 摆好
   # Tauri 打包工具要的样子（托盘仓库 AP-25），再用 Tauri 的打包工具打。签名、公证不做（主人 2026-11-30 定），放行办法写在安装文档里。
   build:
@@ -89,14 +89,20 @@ jobs:
               cp "${dmgs[0]}" "out/miyu-agent-desktop-${version}-macos-aarch64.dmg"
               ;;
             windows-*)
-              for lang in zh-CN en-US ja-JP; do
-                msis=(_applet/target/release/bundle/msi/*_"${lang}".msi)
-                [ "${#msis[@]}" -eq 1 ] || { echo "::error::${lang} 该有一个 msi，有 ${#msis[@]} 个"; exit 1; }
-                cp "${msis[0]}" "out/miyu-agent-desktop-${version}-windows-x86_64-${lang}.msi"
-              done
+              # 三种语言的 msi 下一步并成一个，这里只数一数。
+              msis=(_applet/target/release/bundle/msi/*.msi)
+              [ "${#msis[@]}" -eq 3 ] || { echo "::error::Tauri 该打出三种语言的 msi，有 ${#msis[@]} 个：${msis[*]}"; exit 1; }
               ;;
           esac
-          ls -la out
+      # 一个 msi（施工 RL-18）：en-US 当基础，zh-CN、ja-JP 做成语言转换内嵌进去，msiexec 照用户的界面语言自动套。
+      - name: 三种语言并成一个 msi
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./packaging/windows/msi-languages.ps1 -Bundle _applet/target/release/bundle/msi -Out "out/miyu-agent-desktop-$($env:TAG.Substring(1))-windows-x86_64.msi"
+      - name: 列出安装包
+        run: ls -la out
       # 拆开核对（照托盘原来的发版）：dmg 挂上看 Info.plist 和里面的 miyu、miyu-applet、miyu-tui 的版本；msi 用管理员安装只解文件，看
       # install.toml、miyu.exe、miyu-tui.exe、网页和终端的包文件夹。
       - name: 拆开核对（macOS）
@@ -127,7 +133,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:TAG.Substring(1)
-          foreach ($msi in Get-ChildItem out -Filter *.msi) {
+          $all = @(Get-ChildItem out -Filter *.msi)
+          if ($all.Count -ne 1) { throw "该有一个 msi，有 $($all.Count) 个：$($all.Name -join ' ')" }
+          foreach ($msi in $all) {
             $x = Join-Path $env:RUNNER_TEMP $msi.BaseName
             $run = Start-Process msiexec.exe -ArgumentList @('/a', "`"$($msi.FullName)`"", '/qn', "TARGETDIR=`"$x`"") -Wait -PassThru
             if ($run.ExitCode -ne 0) { throw "$($msi.Name)：msiexec /a 退出码 $($run.ExitCode)" }

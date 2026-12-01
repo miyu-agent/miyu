@@ -1,5 +1,5 @@
-//! 桌面版的软件内升级（施工 UP-7）：假的 `msiexec`、`hdiutil`、`ditto`、`plutil`，假的网络、真的钥匙、真的临时目录。Windows 照
-//! 界面语言挑 MSI、交给 `msiexec` 不等；macOS 挂 dmg、核对、拷进同一块盘的暂存、两次改名换掉 `.app`，出错照原样留着旧的。真升一次
+//! 桌面版的软件内升级（施工 UP-7）：假的 `msiexec`、`hdiutil`、`ditto`、`plutil`，假的网络、真的钥匙、真的临时目录。Windows 下
+//! 那一个 MSI、交给 `msiexec` 不等；macOS 挂 dmg、核对、拷进同一块盘的暂存、两次改名换掉 `.app`，出错照原样留着旧的。真升一次
 //! 要在真机上（Mac 真机、Windows 虚拟机）。
 
 use std::cell::RefCell;
@@ -122,8 +122,8 @@ fn published(name: &str, exe: &str, marker: Option<&str>, files: &[String]) -> (
     (setup, exe)
 }
 
-/// 走一趟：程序在 `exe`，新版报 `reported`，界面语言 `language`。
-fn upgrade(setup: &Setup, exe: &Path, host: &Desktop, reported: &str, language: Language) -> Said {
+/// 走一趟：程序在 `exe`，新版报 `reported`。
+fn upgrade(setup: &Setup, exe: &Path, host: &Desktop, reported: &str) -> Said {
     let reported = reported.to_string();
     let version_of = move |_: &Path| Ok(reported.clone());
     let mut ask = |_: &Version, _: &Version| Answer::Yes;
@@ -146,21 +146,14 @@ fn upgrade(setup: &Setup, exe: &Path, host: &Desktop, reported: &str, language: 
         point: &mut point,
         host,
         temp,
-        language,
     };
     flow::run(&plain(), &mut world)
 }
 
 #[test]
 fn an_msi_install_hands_the_new_msi_to_msiexec_and_leaves() {
-    let files = [
-        windows::msi_name("1.0.0", Language::Chinese),
-        windows::msi_name("1.0.0", Language::English),
-    ];
-    assert_eq!(
-        files[0],
-        "miyu-agent-desktop-1.0.0-windows-x86_64-zh-CN.msi"
-    );
+    let files = [windows::msi_name("1.0.0")];
+    assert_eq!(files[0], "miyu-agent-desktop-1.0.0-windows-x86_64.msi");
     let (setup, exe) = published(
         "desk-msi",
         "Miyu/miyu.exe",
@@ -168,7 +161,7 @@ fn an_msi_install_hands_the_new_msi_to_msiexec_and_leaves() {
         &files,
     );
     let host = Desktop::new("");
-    let said = upgrade(&setup, &exe, &host, "", Language::English);
+    let said = upgrade(&setup, &exe, &host, "");
     assert_eq!(said, Said::MsiStarted("1.0.0".to_string()));
     assert_eq!(said.code(), 0);
     let launched = host.launched.borrow();
@@ -176,14 +169,14 @@ fn an_msi_install_hands_the_new_msi_to_msiexec_and_leaves() {
     let argv = &launched[0];
     assert!(argv[0].ends_with(r"\System32\msiexec.exe"), "{argv:?}");
     assert_eq!(argv[1], "/i");
-    assert!(argv[2].ends_with(&files[1]), "照界面语言挑：{argv:?}");
+    assert!(argv[2].ends_with(&files[0]), "{argv:?}");
     assert_eq!(
         argv[3..],
         ["/passive", "/promptrestart", "AUTOLAUNCHAPP=True"]
     );
     assert_eq!(
         fs::read(&argv[2]).unwrap(),
-        format!("desktop {}", files[1]).into_bytes()
+        format!("desktop {}", files[0]).into_bytes()
     );
     assert_eq!(fs::read_to_string(&exe).unwrap(), "old", "程序由安装程序换");
 }
@@ -216,7 +209,7 @@ fn a_dmg_install_swaps_the_app_through_a_stage_on_the_same_disk() {
     );
     let app = setup.scratch.0.join("Applications/Miyu.app");
     let host = Desktop::new("1.0.0");
-    let said = upgrade(&setup, &exe, &host, "miyu 1.0.0\n", Language::Chinese);
+    let said = upgrade(&setup, &exe, &host, "miyu 1.0.0\n");
     assert_eq!(
         said,
         Said::AppReplaced {
@@ -256,7 +249,7 @@ fn a_dmg_that_does_not_check_out_leaves_the_app_alone() {
         );
         let mut host = Desktop::new(shown);
         host.codes.extend(code);
-        let said = upgrade(&setup, &exe, &host, reported, Language::Chinese);
+        let said = upgrade(&setup, &exe, &host, reported);
         match &said {
             Said::WrongVersion { expected, .. } => assert_eq!(expected, want),
             Said::Failed(step, _) => assert_eq!(step, want),
@@ -319,7 +312,6 @@ fn a_cask_install_is_told_its_brew_command() {
         point: &mut point,
         host: &Cask,
         temp: setup.scratch.0.clone(),
-        language: Language::English,
     };
     let said = flow::run(&plain(), &mut world);
     assert_eq!(said, Said::PackageManager(Channel::Cask));

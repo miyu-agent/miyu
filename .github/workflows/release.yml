@@ -5,8 +5,8 @@
 #   - 零件：核心 miyu-core-…（四种都有，Windows 是 .zip）；终端 tui-…、网页 webui-…（Windows 没有）；托盘 miyu-applet-…（只 Linux）；
 #   - 桌面版暂存目录 target/dist/stage/desktop-<系统>/：不进 Release，打成 tar 传成构建产物 stage-desktop-<系统>，给打安装包的任务用。
 # Linux 另打 deb、rpm、pacman 包并在容器里装一遍（施工 RL-9，linux-packages.yml）。
-# macOS、Windows 另打桌面版的 dmg 和三种语言的 msi（施工 RL-10，installers.yml）。
-# 十六个压缩包、三十三个系统包、四个桌面版安装包都过了，写 SHA256SUMS、用发版钥匙签、验，加构建出处证明，建一个**草稿** Release 把这些传上去。
+# macOS、Windows 另打桌面版的 dmg 和 msi（施工 RL-10，installers.yml；三种语言的安装界面在同一个 msi 里，施工 RL-18）。
+# 十六个压缩包、三十三个系统包、两个桌面版安装包都过了，写 SHA256SUMS、用发版钥匙签、验，加构建出处证明，建一个**草稿** Release 把这些传上去。
 # 发不发由项目主人看过草稿以后自己点（公开发布要主人当面同意），这里不发布。
 #
 # 要主人自己配的两样（施工单 RL-2「要什么」）：
@@ -205,9 +205,9 @@ jobs:
           # Linux 的系统包（施工 RL-9）：deb、rpm、pacman 各 11 个。
           ls -1 *.deb *.rpm *.pkg.tar.zst >> files
           [ "$(wc -l < files)" -eq 49 ] || { echo "::error::要四十九个文件（十六个压缩包、三十三个系统包），拿到的是：$(tr '\n' ' ' < files)"; exit 1; }
-          # 桌面版的安装包（施工 RL-10）：一个 dmg、三种语言的 msi。
+          # 桌面版的安装包（施工 RL-10）：一个 dmg、一个 msi（施工 RL-18）。
           ls -1 *.dmg *.msi >> files
-          [ "$(wc -l < files)" -eq 53 ] || { echo "::error::要五十三个文件（再加一个 dmg、三个 msi），拿到的是：$(tr '\n' ' ' < files)"; exit 1; }
+          [ "$(wc -l < files)" -eq 51 ] || { echo "::error::要五十一个文件（再加一个 dmg、一个 msi），拿到的是：$(tr '\n' ' ' < files)"; exit 1; }
           sort -o files files
           xargs sha256sum < files > SHA256SUMS
           rm files

@@ -130,7 +130,7 @@ bundle = "agent"     # 只对 script 有意义：agent 是终端版（核心加�
 
 **桌面版**（施工 UP-7，打包施工单 v2 第三节）：同上第 3、4、6 条找到要升到的发布、核对，清单里要有这个安装包那一行，问一句（同第 5 条）。
 
-- **MSI**（`msi`）：照界面语言挑 `miyu-agent-desktop-<版本>-windows-x86_64-<zh-CN|en-US>.msi`（三份装进去的文件一样，日文那一份界面语言选不到），
+- **MSI**（`msi`）：下 `miyu-agent-desktop-<版本>-windows-x86_64.msi`（只有一个，三种语言的安装界面做成内嵌的语言转换，`msiexec` 照用户的界面语言自动挑，施工 RL-18，2026-12-01 项目主人定），
   下载到系统临时目录下的 `miyu-upgrade-<版本>/`、对 SHA-256，起 `%SystemRoot%\System32\msiexec.exe /i <msi> /passive /promptrestart
   AUTOLAUNCHAPP=True`（没有 `SystemRoot` 的照 `C:\Windows`），不等它，说「已开始安装 Miyu <新>」，退出码 0，马上退出：MSI 装之前停掉安装目录里的
   进程，`miyu upgrade` 自己也在里面；装完由安装程序打开托盘，`--reopen` 不再开。MSI 只装给当前用户（托盘 AP-28，2026-11-30 项目主人定），升级不要 UAC。
@@ -195,7 +195,7 @@ $ miyu upgrade
 |---|---|
 | `upgrade/marker/tests.rs`（施工 UP-6） | 标记的几种写法和写错，`bundle` 没写的是终端版、写错的报；系统包三种能自己升、命令是 `miyu upgrade`，包管理器的只说命令 |
 | `upgrade/tests/system.rs`（施工 UP-6） | 假的包管理器：deb 装着的几个一起交给 `apt-get`、只剩配置文件的不算、终端版虚包是 `linux-any`、装完删掉下载的；不是 root 经 `pkexec`，126、127、别的退出码分开说；没有 `pkexec` 的说整条 `sudo`、包留着；rpm 照 `dnf`、`zypper`、`rpm -U` 的先后，pacman 照 `pacman -U`；一个都没装的不上网、发布里少一个的问之前停、包被改过的不装、答不升的不下、已是最新的不装 |
-| `upgrade/tests/desktop.rs`、`upgrade/marker/tests.rs`（施工 UP-7） | `.app` 里的照位置认、有 cask 目录的是 cask；MSI 照界面语言挑、交给 `%SystemRoot%` 下的 `msiexec` 带 `/passive /promptrestart AUTOLAUNCHAPP=True`、不等、程序不动；dmg 挂上、核对、`ditto`、卸下、换掉 `.app`、删暂存；版本不对、挂不上、拷不成的不动 `.app`、挂上的卸下；cask 说 brew 的命令、不上网 |
+| `upgrade/tests/desktop.rs`、`upgrade/marker/tests.rs`（施工 UP-7） | `.app` 里的照位置认、有 cask 目录的是 cask；MSI 只有一个、交给 `%SystemRoot%` 下的 `msiexec` 带 `/passive /promptrestart AUTOLAUNCHAPP=True`、不等、程序不动；dmg 挂上、核对、`ditto`、卸下、换掉 `.app`、删暂存；版本不对、挂不上、拷不成的不动 `.app`、挂上的卸下；cask 说 brew 的命令、不上网 |
 | `upgrade/tests/check.rs`（施工 UP-6） | `--check` 的 JSON 五格；不要公钥、不下签名和包、不问；已是最新、AUR、没标记、只有预发布的几种；订阅没拿到报错；给人看的两行 |
 | `upgrade/plan/tests.rs` | 版本号读法、照 semver 比（预发布排在正式版前、`rc.10` 在 `rc.9` 后）；标签带 `-` 的是预发布，`--prerelease` 才算，新的在前；压缩包名同 `dist`（只有核心的那一份另起名，施工 UP-6）；清单照文件名找那一行 |
 | `upgrade/feed/tests.rs` | 照真的订阅认标签，正文里转义过的链接、订阅头上的链接不算；空的订阅没有标签；空的、网页、读到一半的、不是 UTF-8 的不是订阅 |

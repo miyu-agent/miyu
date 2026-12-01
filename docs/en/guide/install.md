@@ -199,7 +199,7 @@ The desktop edition puts the core, the web UI and the system tray together. Afte
 |---|---|
 | Linux | `miyu-agent-desktop-<version>-linux-<architecture>.deb`, `.rpm` or `.pkg.tar.zst`; needs GTK 3 |
 | macOS Apple silicon | `miyu-agent-desktop-<version>-macos-aarch64.dmg`; open it and drag `Miyu.app` into `Applications`; includes the terminal UI |
-| Windows x86_64 | `miyu-agent-desktop-<version>-windows-x86_64-<language>.msi`, in Simplified Chinese, English and Japanese; all three install the same things and only the installer's text differs; includes the terminal UI and comes with a copy of PowerShell 7 |
+| Windows x86_64 | `miyu-agent-desktop-<version>-windows-x86_64.msi`; the installer's text comes in Simplified Chinese, English and Japanese, and the installer picks one automatically by your Windows display language, using English for any other display language; includes the terminal UI and comes with a copy of PowerShell 7 |
 
 On macOS you can also install it with Homebrew:
 

@@ -127,7 +127,6 @@ fn upgrade(setup: &Setup, host: &Packages, temp: &Path, args: Upgrade, answer: A
         point: &mut point,
         host,
         temp: temp.to_path_buf(),
-        language: crate::language::Language::English,
     };
     flow::run(&args, &mut world)
 }

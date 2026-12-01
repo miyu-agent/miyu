@@ -212,7 +212,6 @@ fn run(
         point: &mut point,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
-        language: crate::language::Language::English,
     };
     let said = flow::run(&args, &mut world);
     drop(world);

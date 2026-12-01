@@ -11,6 +11,7 @@
 | `xdg/miyu.desktop` | 同上，给没有 systemd 用户会话的桌面：XDG 自启动 |
 | `macos/miyu.plist` | 同上，macOS：launchd 的用户代理 |
 | `windows/miyu.xml` | 同上，Windows：登录时启动的任务计划，不要管理员 |
+| `windows/msi-languages.ps1` | 打桌面版的 msi 时把三种语言并成一个（`installers.yml` 调它） |
 | `systemd/system/miyu.service`、`miyu-web.service` | 服务器的样例：systemd 系统服务，核心和网页软件 |
 | `init/{openrc,runit,dinit}/` | 服务器的样例：别的初始化系统 |
 
@@ -34,7 +35,10 @@
 另有桌面版暂存目录 `dist/stage/desktop-<系统>/`（不发布）：核心的程序、`miyu-web`、`miyu-applet` 放一起（macOS、Windows 的另带终端 `miyu-tui`、`packages/tui/`，dmg、msi 是全家桶，施工 RL-10），`resources/` 带网页的包文件夹，
 `licenses/` 下核心、网页、托盘三份许可证。`release.yml` 把它打成 tar 传成构建产物 `stage-desktop-<系统>`，给打 msi、dmg 的任务用。
 `.github/workflows/installers.yml`（施工 RL-10）照它用托盘仓库的 `stage.py --from` 和 Tauri 的打包工具打桌面版：
-`miyu-agent-desktop-<版本>-macos-aarch64.dmg`、`miyu-agent-desktop-<版本>-windows-x86_64-{zh-CN,en-US,ja-JP}.msi`，没签名、没公证。
+`miyu-agent-desktop-<版本>-macos-aarch64.dmg`、`miyu-agent-desktop-<版本>-windows-x86_64.msi`，没签名、没公证。Tauri 的打包工具一种语言打一个 msi，
+`windows/msi-languages.ps1`（施工 RL-18）把它们并成一个：英文那一份当基础，简体中文、日文用 Tauri 带的 WiX 3 的 `torch -t language` 比出
+语言转换，内嵌进基础的 `_Storages`（名字是 LCID 2052、1041），摘要信息的 Template 写 `x64;1033,2052,1041`，Windows Installer 照用户的
+界面语言自动套。
 
 `dist-check` 也认这几种和暂存目录：头那一份要同一目录里有核心那一份，照系统加装层放好问核心认不认得出；暂存目录要跑得起
 `miyu check` 和 `miyu-applet --version`。
@@ -52,7 +56,7 @@
 `test-install.sh`（加 `--home`）、`test-install.ps1` 照公开的预发布在干净的机器上装、核、卸一遍（`.github/workflows/install-test.yml`），
 `linux/test-install-system.sh` 在容器里用这一趟打的包测系统包那条路，别在自己的机器上跑。
 桌面版的 dmg、msi 由 `test-desktop/` 下几份在 CI 的 macOS、Windows 机器上真装真卸（`.github/workflows/desktop-install-test.yml`，施工 RL-15）：
-msi 以新建的普通用户 `/qn` 装两轮（默认加 PATH、`ADDTOPATH=0`），dmg 拷进 `~/Applications` 再起一次托盘，同样别在自己的机器上跑。
+msi 先核摘要信息和内嵌的两份语言转换，再以新建的普通用户 `/qn` 装三轮（`TRANSFORMS=:2052` 照默认加 PATH、不套转换加 `ADDTOPATH=0`、`TRANSFORMS=:1041`），dmg 拷进 `~/Applications` 再起一次托盘，同样别在自己的机器上跑。
 
 系统源：`aur/` 下六份 `PKGBUILD.in`：`miyu-core`、`miyu-tui`、`miyu-webui`、`miyu-applet`、`miyu-agent`（终端版，不带文件，
 依赖同一版的核心和终端）、`miyu-agent-desktop`（桌面版，核心、网页、托盘一个包，「提供」三个零件、和它们互斥并替换它们）；

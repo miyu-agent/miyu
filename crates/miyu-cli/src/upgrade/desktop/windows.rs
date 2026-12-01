@@ -1,4 +1,4 @@
-//! Windows 的 MSI（施工 UP-7）：照界面语言挑一份 MSI，下载到 `%TEMP%\miyu-upgrade-<版本>\`、核对，起
+//! Windows 的 MSI（施工 UP-7）：下载这一版的 MSI 到 `%TEMP%\miyu-upgrade-<版本>\`、核对，起
 //! `%SystemRoot%\System32\msiexec.exe /i <msi> /passive /promptrestart AUTOLAUNCHAPP=True`，自己马上退出。
 //!
 //! 为什么马上退出：MSI 里有一步自定义操作，装之前停掉安装目录里的托盘、`miyu core stop`、网页、`miyu` 这些进程（托盘
@@ -12,22 +12,10 @@ use std::path::Path;
 use super::super::flow::World;
 use super::super::{Said, Upgrade};
 use super::{PACKAGE, chosen, downloaded};
-use crate::language::Language;
 
-/// 照界面语言挑的那一份 MSI 的语言（MSI 装进去的文件三份一样）。
-pub(crate) fn msi_language(language: Language) -> &'static str {
-    match language {
-        Language::Chinese => "zh-CN",
-        Language::English => "en-US",
-    }
-}
-
-/// 这一版、这种语言的 MSI 的文件名。
-pub(crate) fn msi_name(version: &str, language: Language) -> String {
-    format!(
-        "{PACKAGE}-{version}-windows-x86_64-{}.msi",
-        msi_language(language)
-    )
+/// 这一版的 MSI 的文件名。只有一个（施工 RL-18）：三种语言的安装界面都在里面，`msiexec` 照用户的界面语言自动挑。
+pub(crate) fn msi_name(version: &str) -> String {
+    format!("{PACKAGE}-{version}-windows-x86_64.msi")
 }
 
 /// 起 `msiexec` 的命令：`system_root` 是 `%SystemRoot%`（没有的照 `C:\Windows`）。
@@ -47,8 +35,7 @@ pub(crate) fn msiexec(system_root: Option<&str>, msi: &Path) -> Vec<String> {
 
 /// 走一趟：找到、问、下、核对，交给 `msiexec`。
 pub(crate) fn run(args: &Upgrade, world: &mut World<'_>) -> Said {
-    let language = world.language;
-    let (verified, name) = match chosen(args, world, |version| msi_name(version, language)) {
+    let (verified, name) = match chosen(args, world, msi_name) {
         Ok(chosen) => chosen,
         Err(said) => return said,
     };

@@ -151,7 +151,6 @@ fn a_current_that_cannot_be_switched_keeps_the_installed_version() {
         point: &mut point,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
-        language: crate::language::Language::English,
     };
     let said = flow::run(&plain(), &mut world);
     assert_eq!(
@@ -207,7 +206,6 @@ fn an_unknown_system_stops_before_the_network() {
         point: &mut point,
         host: &NoHost,
         temp: setup.scratch.0.clone(),
-        language: crate::language::Language::English,
     };
     assert_eq!(
         flow::run(&plain(), &mut world),

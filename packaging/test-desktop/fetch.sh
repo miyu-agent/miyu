@@ -26,7 +26,7 @@ stop() {
 
 case "${TARGET}" in
   macos-aarch64) SUFFIXES=(macos-aarch64.dmg) ;;
-  windows-x86_64) SUFFIXES=(windows-x86_64-zh-CN.msi windows-x86_64-en-US.msi windows-x86_64-ja-JP.msi) ;;
+  windows-x86_64) SUFFIXES=(windows-x86_64.msi) ;;
   *) stop "取安装包" "不认识的系统 ${TARGET}" ;;
 esac
 
@@ -97,7 +97,7 @@ if [ -n "${TAG}" ]; then
   for suffix in "${SUFFIXES[@]}"; do
     name="miyu-agent-desktop-${VERSION}-${suffix}"
     grep -qxF "${name}" <<< "${names}" \
-      || stop "找到桌面版安装包" "发布 ${TAG} 里没有 ${name}（rc.6 起才有桌面版的 dmg、msi）"
+      || stop "找到桌面版安装包" "发布 ${TAG} 里没有 ${name}（rc.6 起才有桌面版的 dmg、msi，rc.6 以后的发布起 msi 只有一个）"
     patterns+=(-p "${name}")
   done
   row ✓ "找到桌面版安装包" "${#SUFFIXES[@]} 个"

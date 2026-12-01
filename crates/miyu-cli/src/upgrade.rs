@@ -260,7 +260,6 @@ fn real(args: &Upgrade, language: Language) -> Said {
         point: &mut point,
         host: &host,
         temp: std::env::temp_dir(),
-        language,
     };
     flow::run(args, &mut world)
 }

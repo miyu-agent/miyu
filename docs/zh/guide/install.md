@@ -199,7 +199,7 @@ brew install miyu-agent/tap/miyu-agent
 |---|---|
 | Linux | `miyu-agent-desktop-<版本>-linux-<架构>.deb`、`.rpm`、`.pkg.tar.zst`，需要 GTK 3 |
 | macOS Apple 芯片 | `miyu-agent-desktop-<版本>-macos-aarch64.dmg`，打开以后把 `Miyu.app` 拖进 `应用程序`；带终端界面 |
-| Windows x86_64 | `miyu-agent-desktop-<版本>-windows-x86_64-<语言>.msi`，有简体中文、英文、日文三种，装进去的内容相同，只有安装界面的文字不同；带终端界面，附带一份 PowerShell 7 |
+| Windows x86_64 | `miyu-agent-desktop-<版本>-windows-x86_64.msi`，安装界面有简体中文、英文、日文三种文字，安装程序会按照 Windows 的显示语言自动选择，其他显示语言使用英文；带终端界面，附带一份 PowerShell 7 |
 
 在 macOS 上也可以用 Homebrew 安装：
 
