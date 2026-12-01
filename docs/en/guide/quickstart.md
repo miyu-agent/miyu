@@ -11,18 +11,83 @@ Miyu comes in two editions; pick the one that fits how you work, one is enough:
 
 If you only use the TUI and want the most extreme lightweight design, I recommend [`litemiyu`](https://github.com/miyu-agent/litemiyu).
 
-The way to install differs by operating system, so pick the one you use. The installers mentioned below are all on the [releases page](https://github.com/miyu-agent/miyu/releases).
+The way to install differs by operating system, so pick the one you use. The installers mentioned below are all on the [releases page](https://github.com/miyu-agent/miyu/releases); for the details of each way, upgrading and uninstalling, see [Installing, upgrading and uninstalling](install.md).
 
-- Windows: for the desktop edition, download the `.msi` installer. For the terminal edition, run `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))` in PowerShell.
-- MacOS: for the desktop edition, download the `.dmg`, or run `brew install --cask miyu-agent/tap/miyu-agent-desktop` with Homebrew. For the terminal edition, run `brew install miyu-agent/tap/miyu-agent`, or run `curl -fsSL https://shorin.xyz/miyusetup | sh`.
-- Linux: for the desktop edition, download the `.deb`, `.rpm` or `.pkg.tar.zst` of `miyu-agent-desktop`. For the terminal edition, run `curl -fsSL https://shorin.xyz/miyusetup | sh`.
-- Arch Linux can also install from the AUR: `paru -S miyu-agent` for the terminal edition, `paru -S miyu-agent-desktop` for the desktop edition.
+### Windows
 
-For the details of each way, upgrading and uninstalling, see [Installing, upgrading and uninstalling](install.md).
+Desktop edition: download the `.msi` installer and double-click it.
+
+Terminal edition: run this in PowerShell:
+
+```powershell
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
+```
+
+### MacOS
+
+Desktop edition: download the `.dmg`, or install it with Homebrew:
+
+```sh
+brew install --cask miyu-agent/tap/miyu-agent-desktop
+```
+
+Terminal edition: install it with Homebrew:
+
+```sh
+brew install miyu-agent/tap/miyu-agent
+```
+
+You can also use the install script:
+
+```sh
+curl -fsSL https://shorin.xyz/miyusetup | sh
+```
+
+### Linux
+
+Desktop edition: download the `.deb`, `.rpm` or `.pkg.tar.zst` of `miyu-agent-desktop` and install it with your system's package manager.
+
+Terminal edition: run:
+
+```sh
+curl -fsSL https://shorin.xyz/miyusetup | sh
+```
+
+### Arch Linux
+
+You can also install from the AUR. Terminal edition:
+
+```sh
+paru -S miyu-agent
+```
+
+Desktop edition:
+
+```sh
+paru -S miyu-agent-desktop
+```
 
 ### Optional: custom install
 
-You can install only the core (add `--core` to the install script, or `-Core` on Windows) and then pick what to install with the `miyu pkg` command. For example, if you only want the web interface, use `miyu pkg install webui`; the package for the terminal interface is `tui`. Run `miyu pkg --help` to see how to use it.
+You can install only the core and then pick what to install with the `miyu pkg` command. To install only the core, add `--core` after the install script command:
+
+```sh
+curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --core
+```
+
+On Windows, add `-Core`:
+
+```powershell
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Core
+```
+
+For example, if you only want the web interface, run:
+
+```sh
+miyu pkg install webui
+```
+
+The package for the terminal interface is `tui`. Run `miyu pkg --help` to see how to use it.
 
 ## First launch
 

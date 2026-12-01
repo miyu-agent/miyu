@@ -11,18 +11,83 @@ Miyu 有两个版本，按你习惯的用法选一个就够了：
 
 如果你仅使用 TUI，并且想要最极致的轻量化设计，我推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
 
-不同的操作系统安装方式不同，请选择自己使用的操作系统。下面提到的安装包都在[发行版页面](https://github.com/miyu-agent/miyu/releases)。
+不同的操作系统安装方式不同，请选择自己使用的操作系统。下面提到的安装包都在[发行版页面](https://github.com/miyu-agent/miyu/releases)，每种装法的细节、升级和卸载见[安装、升级、卸载](install.md)。
 
-- Windows：桌面版下载 `.msi` 安装包。终端版在 PowerShell 里运行 `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))`。
-- MacOS：桌面版下载 `.dmg`，或者用 Homebrew 运行 `brew install --cask miyu-agent/tap/miyu-agent-desktop`。终端版运行 `brew install miyu-agent/tap/miyu-agent`，或者运行 `curl -fsSL https://shorin.xyz/miyusetup | sh`。
-- Linux：桌面版下载 `miyu-agent-desktop` 的 `.deb`、`.rpm` 或 `.pkg.tar.zst`。终端版运行 `curl -fsSL https://shorin.xyz/miyusetup | sh`。
-- Arch Linux 也可以从 AUR 安装：终端版是 `paru -S miyu-agent`，桌面版是 `paru -S miyu-agent-desktop`。
+### Windows
 
-每种装法的细节、升级和卸载见[安装、升级、卸载](install.md)。
+桌面版：下载 `.msi` 安装包，双击安装。
+
+终端版：在 PowerShell 里运行：
+
+```powershell
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
+```
+
+### MacOS
+
+桌面版：下载 `.dmg`，或者用 Homebrew 安装：
+
+```sh
+brew install --cask miyu-agent/tap/miyu-agent-desktop
+```
+
+终端版：用 Homebrew 安装：
+
+```sh
+brew install miyu-agent/tap/miyu-agent
+```
+
+也可以用安装脚本：
+
+```sh
+curl -fsSL https://shorin.xyz/miyusetup | sh
+```
+
+### Linux
+
+桌面版：下载 `miyu-agent-desktop` 的 `.deb`、`.rpm` 或 `.pkg.tar.zst`，用系统的软件包管理器安装。
+
+终端版：运行：
+
+```sh
+curl -fsSL https://shorin.xyz/miyusetup | sh
+```
+
+### Arch Linux
+
+也可以从 AUR 安装。终端版：
+
+```sh
+paru -S miyu-agent
+```
+
+桌面版：
+
+```sh
+paru -S miyu-agent-desktop
+```
 
 ### 可选：自定义安装
 
-你可以仅安装核心（安装脚本加上 `--core`，Windows 上是 `-Core`），然后使用 `miyu pkg` 命令自选要安装的东西，例如只想要网页界面的情况下就使用 `miyu pkg install webui`，终端界面对应的包是`tui`。通过`miyu pkg --help`命令查看具体使用方法。
+你可以仅安装核心，然后使用 `miyu pkg` 命令自选要安装的东西。只安装核心时，在安装脚本的命令后面加上 `--core`：
+
+```sh
+curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --core
+```
+
+Windows 上加上 `-Core`：
+
+```powershell
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Core
+```
+
+例如只想要网页界面的情况下就运行：
+
+```sh
+miyu pkg install webui
+```
+
+终端界面对应的包是`tui`。通过`miyu pkg --help`命令查看具体使用方法。
 
 ## 第一次启动
 
