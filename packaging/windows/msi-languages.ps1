@@ -26,16 +26,24 @@ $Transforms = [ordered]@{ 'zh-CN' = 2052; 'ja-JP' = 1041 }
 $Template = 'x64;1033,2052,1041'
 $Torch = Join-Path $env:LOCALAPPDATA 'tauri\WixTools314\torch.exe'
 
-# WindowsInstaller.Installer 没有给 PowerShell 的类型信息，方法、属性都照名字调。
+# WindowsInstaller.Installer 没有给 PowerShell 的类型信息，方法、属性都照名字调。参数先去掉 PowerShell 包的那一层（管道里来的数是
+# PSObject，COM 认不出，报 DISP_E_TYPEMISMATCH）。
 $Installer = New-Object -ComObject WindowsInstaller.Installer
+function Get-Plain([object[]]$arguments) {
+    $plain = [object[]]::new($arguments.Count)
+    for ($i = 0; $i -lt $arguments.Count; $i++) {
+        $plain[$i] = if ($null -eq $arguments[$i]) { $null } else { $arguments[$i].psobject.BaseObject }
+    }
+    return , $plain
+}
 function Invoke-Com($target, [string]$name, [object[]]$arguments = @()) {
-    return $target.GetType().InvokeMember($name, 'InvokeMethod', $null, $target, $arguments)
+    return $target.GetType().InvokeMember($name, 'InvokeMethod', $null, $target, (Get-Plain $arguments))
 }
 function Get-Com($target, [string]$name, [object[]]$arguments = @()) {
-    return $target.GetType().InvokeMember($name, 'GetProperty', $null, $target, $arguments)
+    return $target.GetType().InvokeMember($name, 'GetProperty', $null, $target, (Get-Plain $arguments))
 }
 function Set-Com($target, [string]$name, [object[]]$arguments) {
-    [void]$target.GetType().InvokeMember($name, 'SetProperty', $null, $target, $arguments)
+    [void]$target.GetType().InvokeMember($name, 'SetProperty', $null, $target, (Get-Plain $arguments))
 }
 # 数据库、视图不放掉就一直占着文件，torch、下一步打不开。
 function Close-Com {
@@ -53,7 +61,9 @@ function Read-Rows($database, [string]$sql, [int]$columns) {
     [void](Invoke-Com $view 'Execute')
     $rows = [Collections.Generic.List[object]]::new()
     while ($record = Invoke-Com $view 'Fetch') {
-        $rows.Add(@(1..$columns | ForEach-Object { [string](Get-Com $record 'StringData' @($_)) }))
+        $row = [string[]]::new($columns)
+        for ($column = 1; $column -le $columns; $column++) { $row[$column - 1] = [string](Get-Com $record 'StringData' @($column)) }
+        $rows.Add($row)
         Close-Com $record
     }
     [void](Invoke-Com $view 'Close')

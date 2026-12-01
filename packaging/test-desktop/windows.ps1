@@ -154,8 +154,13 @@ function Invoke-FreshShell {
 
 # WindowsInstaller.Installer 没有给 PowerShell 的类型信息，方法、属性都照名字调。
 $Installer = New-Object -ComObject WindowsInstaller.Installer
+# 参数先去掉 PowerShell 包的那一层：PSObject 交给 COM 报 DISP_E_TYPEMISMATCH。
 function Invoke-Com($target, [string]$kind, [string]$name, [object[]]$arguments = @()) {
-    return $target.GetType().InvokeMember($name, $kind, $null, $target, $arguments)
+    $plain = [object[]]::new($arguments.Count)
+    for ($i = 0; $i -lt $arguments.Count; $i++) {
+        $plain[$i] = if ($null -eq $arguments[$i]) { $null } else { $arguments[$i].psobject.BaseObject }
+    }
+    return $target.GetType().InvokeMember($name, $kind, $null, $target, $plain)
 }
 
 # Windows Installer 登记的 Miyu：编号、装法（AssignmentType 0 是只给当前用户，1 是给这台电脑）和语言（ProductLanguage）。
