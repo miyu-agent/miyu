@@ -1,93 +1,101 @@
 # 快速上手
 
-## 快速安装
+## 挑选版本
 
-Miyu 有两个版本，按你习惯的用法选一个就够了：
+Miyu 有以下两个版本，按照使用习惯挑选：
 
-- 桌面版（`miyu-agent-desktop`）：装好以后能在软件菜单里打开，包含核心、网页界面（`webui`）和系统托盘（`applet`）。Windows 和 macOS 的桌面版还带着终端界面（`tui`）。
-- 终端版（`miyu-agent`）：在终端里使用，包含核心和终端界面（`tui`）。
+- 桌面版 `miyu-agent-desktop`
+  
+  提供系统托盘和网页界面，安装后可以直接从应用菜单列表打开。为了打包便利，Windows 和 macOS 的桌面版也带着终端界面（`tui`）。
 
-> Agent 最好有两个，一个坏了还有另一个。
+- 终端版 `miyu-agent`
+  
+  提供终端界面，在终端里使用时安装此版本。
 
-如果你仅使用 TUI，并且想要最极致的轻量化设计，我推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
+  >> Agent 最好有两个，一个坏了还有另一个。如果你仅使用 TUI，并且想要最极致的轻量化设计，我推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
 
-不同的操作系统安装方式不同，请选择自己使用的操作系统。下面提到的安装包都在[发行版页面](https://github.com/miyu-agent/miyu/releases)，每种装法的细节、升级和卸载见[安装、升级、卸载](install.md)。
+## 安装
 
-### Windows
+不同操作系统的安装方式不同，注意区分。有多种安装方式的情况下任选其一即可。
 
-桌面版：下载 `.msi` 安装包，双击安装。
+>以下提到的所有包都可以在[发行版页面](https://github.com/miyu-agent/miyu/releases)的`Assets`中下载，更详细的安装相关文档看：[安装、升级、卸载](install.md)。
 
-终端版：在 PowerShell 里运行：
 
-```powershell
-& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
-```
+<details close><summary><h3>[展开/收起] 安装桌面版</h3></summary>
 
-### MacOS
+#### Windows 用户
 
-桌面版：下载 `.dmg`，或者用 Homebrew 安装：
+在[发行版页面](https://github.com/miyu-agent/miyu/releases)下载 `.msi` 安装包，双击安装。
 
-```sh
-brew install --cask miyu-agent/tap/miyu-agent-desktop
-```
+#### MacOS 用户
 
-终端版：用 Homebrew 安装：
+- [发行版页面](https://github.com/miyu-agent/miyu/releases)下载 `.dmg`
 
-```sh
-brew install miyu-agent/tap/miyu-agent
-```
+- Homebrew
 
-也可以用安装脚本：
+  ```
+  brew install --cask miyu-agent/tap/miyu-agent-desktop
+  ```
 
-```sh
-curl -fsSL https://shorin.xyz/miyusetup | sh
-```
+#### Arch Linux 用户
 
-### Linux
+- AUR
+  
+    ```
+    paru -S miyu-agent-desktop
+    ```
 
-桌面版：下载 `miyu-agent-desktop` 的 `.deb`、`.rpm` 或 `.pkg.tar.zst`，用系统的软件包管理器安装。
+#### 其他 Linux 用户
 
-终端版：运行：
+- 从[发行版页面](https://github.com/miyu-agent/miyu/releases)下载
 
-```sh
-curl -fsSL https://shorin.xyz/miyusetup | sh
-```
+  下载对应自己发行版的包。
 
-### Arch Linux
+</details>
 
-也可以从 AUR 安装。终端版：
+<details close><summary><h3>[展开/收起] 安装终端版</h3></summary>
 
-```sh
-paru -S miyu-agent
-```
+#### Windows 用户
 
-桌面版：
+- 安装脚本
+  
+    在终端里运行命令：
 
-```sh
-paru -S miyu-agent-desktop
-```
+    ```powershell
+    & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
+    ```
 
-### 可选：自定义安装
+#### MacOS 用户
 
-你可以仅安装核心，然后使用 `miyu pkg` 命令自选要安装的东西。只安装核心时，在安装脚本的命令后面加上 `--core`：
+- Homebrew 
 
-```sh
-curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --core
-```
+    ```sh
+    brew install miyu-agent/tap/miyu-agent
+    ```
 
-Windows 上加上 `-Core`：
+- 安装脚本
 
-```powershell
-& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Core
-```
+    ```sh
+    curl -fsSL https://shorin.xyz/miyusetup | sh
+    ```
 
-例如只想要网页界面的情况下就运行：
+#### Arch Linux 用户
 
-```sh
-miyu pkg install webui
-```
+- AUR
+  
+    ```
+    paru -S miyu-agent
+    ```
 
-终端界面对应的包是`tui`。通过`miyu pkg --help`命令查看具体使用方法。
+#### 其他 Linux 用户
+
+- 安装脚本
+
+  ```
+  curl -fsSL https://shorin.xyz/miyusetup | sh
+  ```
+
+</details>
 
 ## 第一次启动
 
