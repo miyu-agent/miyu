@@ -15,7 +15,7 @@ if [ -z "${NO_COLOR:-}" ]; then
 fi
 # 步骤名后面的说明对齐到哪一列，从步骤名的第一格数起（中文一个字占两格）。
 COL=15
-if [ "${ZH}" = 0 ]; then COL=22; fi
+if [ "${ZH}" = 0 ]; then COL=25; fi
 # 出错时说哪一步失败：main.sh 照装、卸设好，每一步开头 step 换掉。
 STEP_ZH=安装
 STEP_EN=Install

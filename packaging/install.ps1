@@ -77,12 +77,19 @@ $Marks = if ($Fancy) {
     @{ Ok = '[OK]'; Warn = '[!] '; Fail = '[X] ' }
 }
 # 步骤名后面的说明对齐到哪一列，从步骤名的第一格数起（中文一个字占两格）。
-$Column = if ($UseChinese) { 15 } else { 22 }
+$Column = if ($UseChinese) { 15 } else { 25 }
 # 出错时说哪一步失败（Step 换掉）；成功那一块下面的提示印过没有。用哈希表装着，函数里改得到，不碰调用者的作用域。
 $State = @{ Zh = '\u5b89\u88c5'; En = 'Install'; Noted = $false }
 
-function Write-Mark([string]$mark, [ConsoleColor]$color) {
-    if ($Colored) { Write-Host -NoNewline -ForegroundColor $color $mark } else { Write-Host -NoNewline $mark }
+# 一整行：$indent、带颜色的记号、$text。不带颜色的一次写完（输出被接走时 -NoNewline 的几段会各成一行）。
+function Write-Line([string]$indent, [string]$mark, [ConsoleColor]$color, [string]$text) {
+    if ($Colored) {
+        Write-Host -NoNewline $indent
+        Write-Host -NoNewline -ForegroundColor $color $mark
+        Write-Host (' ' + $text)
+    } else {
+        Write-Host ($indent + $mark + ' ' + $text)
+    }
 }
 
 # 一段字占几格：中文、全角标点两格，别的一格。
@@ -120,9 +127,7 @@ function Step([string]$zh, [string]$en) {
 
 # 这一步做完了；没做全的（$partly）印黄色的 !。
 function Write-Done([string]$name, [string]$detail = '', [switch]$Partly) {
-    Write-Host -NoNewline '  '
-    if ($Partly) { Write-Mark $Marks.Warn Yellow } else { Write-Mark $Marks.Ok Green }
-    Write-Host (' ' + (Get-Aligned $name $detail))
+    if ($Partly) { Write-Line '  ' $Marks.Warn Yellow (Get-Aligned $name $detail) } else { Write-Line '  ' $Marks.Ok Green (Get-Aligned $name $detail) }
 }
 
 # 成功那一块下面的一行命令。
@@ -136,16 +141,13 @@ function Write-Notice([string]$text) {
         Write-Host ''
         $State.Noted = $true
     }
-    Write-Host -NoNewline '  '
-    Write-Mark $Marks.Warn Yellow
-    Write-Host (' ' + $text)
+    Write-Line '  ' $Marks.Warn Yellow $text
 }
 
 # 最后一行（不缩进），前面空一行。
 function Write-Last([string]$text, [switch]$Warn) {
     Write-Host ''
-    if ($Warn) { Write-Mark $Marks.Warn Yellow } else { Write-Mark $Marks.Ok Green }
-    Write-Host (' ' + $text)
+    if ($Warn) { Write-Line '' $Marks.Warn Yellow $text } else { Write-Line '' $Marks.Ok Green $text }
 }
 
 # 装上了：成功那一块。
@@ -167,9 +169,7 @@ function Die([string]$zh, [string]$en, [object[]]$values = @()) {
 
 # 最外面接住的错：印「✗ <这一步>失败：<为什么>」。不是 Die 抛的（意料以外的）照它自己的说法。
 function Write-Failure($record) {
-    Write-Host -NoNewline '  '
-    Write-Mark $Marks.Fail Red
-    Write-Host (' ' + (Text '{0}\u5931\u8d25\uff1a{1}' '{0} failed: {1}' @((Text $State.Zh $State.En @()), $record.Exception.Message)))
+    Write-Line '  ' $Marks.Fail Red (Text '{0}\u5931\u8d25\uff1a{1}' '{0} failed: {1}' @((Text $State.Zh $State.En @()), $record.Exception.Message))
 }
 
 # 跑一个外部程序，交回退出码；它往标准错误写的不算 PowerShell 的错。
@@ -233,8 +233,7 @@ function Remove-Lib {
 
 function Uninstall-Miyu {
     if (-not (Test-Path $Lib)) {
-        Write-Mark $Marks.Warn Yellow
-        Write-Host (' ' + (Text '\u672a\u5b89\u88c5 Miyu\uff08{0} \u4e0d\u5b58\u5728\uff09' "Not installed ({0} doesn't exist)" @('%LOCALAPPDATA%\Programs\Miyu')))
+        Write-Line '' $Marks.Warn Yellow (Text '\u672a\u5b89\u88c5 Miyu\uff08{0} \u4e0d\u5b58\u5728\uff09' "Not installed ({0} doesn't exist)" @('%LOCALAPPDATA%\Programs\Miyu'))
         return
     }
     $marker = Join-Path $Lib 'install.toml'

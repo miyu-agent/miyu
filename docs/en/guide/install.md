@@ -71,17 +71,17 @@ The script prints one line for each step it finishes, and the last line tells yo
 ```
 Miyu installer
 
-  ✓ Find latest version   2026.11.0
-  ✓ Download              terminal edition (28.2 MB)
+  ✓ Find latest version      2026.11.0
+  ✓ Download                 terminal edition (28.2 MB)
   ✓ Check signature and hash
-  ✓ Install               system packages miyu-core, miyu-tui, miyu-agent
+  ✓ Install                  system packages miyu-core, miyu-tui, miyu-agent
 
 ✓ Miyu 2026.11.0 installed
 
-  Get started           miyu
-  Start at login        miyu service enable
-  Upgrade               miyu upgrade
-  Uninstall             curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall
+  Get started              miyu
+  Start at login           miyu service enable
+  Upgrade                  miyu upgrade
+  Uninstall                curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall
 ```
 
 The output of the package manager and other commands does not appear on the screen; it goes into a log file instead. If a step fails, the script shows `✗` and the reason, for example `✗ Install failed: apt-get exited with 100`, followed by the last 10 lines of the log and where the log file is. When `sudo` needs your password, it asks in the terminal as usual. When you run the script in a terminal, downloads show a progress bar and `✓`, `✗` and `!` are in color; when the output goes to a pipe or a file, or when the environment variable `NO_COLOR` is set, the script shows no progress bar and no color.
