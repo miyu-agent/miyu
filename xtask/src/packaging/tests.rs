@@ -384,3 +384,18 @@ fn published_templates_carry_no_internal_references() {
         }
     }
 }
+
+/// cask 的系统版本要写成比较式（`">= :monterey"`）：只写 `:monterey` 在一些 Homebrew 版本里是「只能装在 Monterey 上」，主人
+/// 12-02 在别的系统版本上装，报 does not run on macOS versions other than Monterey。formula 里的 `depends_on macos:` 本来就是最低版本，不受影响。
+#[test]
+fn the_cask_asks_for_a_minimum_macos_not_an_exact_one() {
+    let cask = read(&root().join("packaging/homebrew/miyu-agent-desktop.cask.rb.in")).unwrap();
+    let lines: Vec<&str> = cask
+        .lines()
+        .filter(|line| line.trim_start().starts_with("depends_on macos:"))
+        .collect();
+    assert!(!lines.is_empty(), "cask 要写最低系统版本");
+    for line in lines {
+        assert!(line.contains("\">= :"), "要写成比较式：{line}");
+    }
+}
