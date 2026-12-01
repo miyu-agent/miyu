@@ -134,8 +134,8 @@ async fn a_refused_command_is_one_step_and_the_exit_code_stays_zero() {
     assert_eq!(code, 0, "{err}");
     assert_eq!(out, "没跑。\n");
     assert!(
-        screen.starts_with("$ git reset --hard · 未执行"),
-        "{screen}"
+        screen.starts_with("$ git reset --hard · 未执行：会丢弃未提交的改动\n"),
+        "说法自己写着「未执行」，不再重复：{screen}"
     );
     assert!(!screen.contains("需要确认"), "不是要确认没做：{screen}");
 }

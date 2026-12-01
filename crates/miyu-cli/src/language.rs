@@ -95,6 +95,18 @@ impl Language {
         }
     }
 
+    /// 说法 `said` 自己已经写着没执行（施工 SEC-8：高危命令那几句「未执行：会删除家目录」、「只读模式，未执行」）：被拒的那一步
+    /// 不再加 [`Word::Denied`]，免得印成「未执行：未执行：…」。英文的说法写的是 `not run`。
+    pub(crate) fn says_not_run(&self, said: &str) -> bool {
+        match self {
+            Language::Chinese => said.contains("未执行"),
+            Language::English => {
+                let said = said.to_lowercase();
+                said.contains("not run") || said.contains("not done")
+            }
+        }
+    }
+
     /// 一步的结果里头自己写的词。
     pub(crate) fn word(&self, word: Word) -> &'static str {
         let (chinese, english) = match word {

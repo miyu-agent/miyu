@@ -181,8 +181,8 @@ impl Outcome {
         Outcome { status, said }
     }
 
-    /// 在标题后面写 ` · <结果那一句>`：没做成的写红的那个词，有原因的跟上原因；打断了、跳过了没有说法的照状态写；
-    /// 做成了、又没有说法的，什么都不写。
+    /// 在标题后面写 ` · <结果那一句>`：没做成的写红的那个词，有原因的跟上原因；被拒的、说法自己写着没执行的只写说法（红的，
+    /// 施工 SEC-8）；打断了、跳过了没有说法的照状态写；做成了、又没有说法的，什么都不写。
     fn tell(&self, title: &mut Line, language: &Language) {
         let failed = match self.status.as_str() {
             "error" => Some(Word::Failed),
@@ -195,6 +195,10 @@ impl Outcome {
             _ => None,
         };
         match (failed, &self.said) {
+            (Some(Word::Denied), Some(said)) if language.says_not_run(said) => {
+                title.push(Ink::Gray, " · ");
+                title.push(Ink::Red, said.as_str());
+            }
             (Some(word), said) => {
                 title.push(Ink::Gray, " · ");
                 title.push(Ink::Red, language.word(word));

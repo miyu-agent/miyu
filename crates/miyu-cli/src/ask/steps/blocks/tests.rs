@@ -41,7 +41,17 @@ fn plan(language: Language) -> Plan {
 /// 她调了 `name`（参数 `args`），结果是 `result`，`by_tool` 是不是工具自己写的。交回印出来的样子，照 `color` 上色；
 /// 第二样是标题下面有没有东西。
 fn drawn(name: &str, args: &Value, result: &Value, by_tool: bool, color: bool) -> (String, bool) {
-    let plan = plan(Language::Chinese);
+    drawn_in(Language::Chinese, (name, args, result), by_tool, color)
+}
+
+/// 同 [`drawn`]，照 `language` 说。
+fn drawn_in(
+    language: Language,
+    (name, args, result): (&str, &Value, &Value),
+    by_tool: bool,
+    color: bool,
+) -> (String, bool) {
+    let plan = plan(language);
     let mut steps = Steps::default();
     steps.reply(&json!({"blocks": [
         {"type": "tool_call", "call_id": "c1", "name": name, "args": args.to_string()},
@@ -149,6 +159,41 @@ fn a_command_not_run_says_why_on_its_title() {
         drawn("shell", &json!({}), &result, false, false).0,
         "$ · 未执行：需要确认，无人确认\n"
     );
+}
+
+/// 说法自己写着没执行的（高危命令那几句「未执行：会…」、「只读模式，未执行」，施工 SEC-8）：只写说法，不再加「未执行」。原来印成
+/// 「未执行：未执行：会删除家目录」。
+#[test]
+fn a_refusal_that_says_not_run_is_not_said_twice() {
+    let refused = |key: &str| json!({"status": "denied", "blocks": [{"type": "text", "text": "Not run."}], "human": {"key": key}});
+    let hazard = "software/basesystem/shell/hazard-delete_home";
+    let read_only = "core/tool-results/read-only";
+    for (language, key, expected) in [
+        (
+            Language::Chinese,
+            hazard,
+            "$ rm -rf ~ · 未执行：会删除家目录\n",
+        ),
+        (
+            Language::English,
+            hazard,
+            "$ rm -rf ~ · not run: would delete the home directory\n",
+        ),
+        (
+            Language::Chinese,
+            read_only,
+            "$ rm -rf ~ · 只读模式，未执行\n",
+        ),
+        (
+            Language::English,
+            read_only,
+            "$ rm -rf ~ · Read-only mode, not run\n",
+        ),
+    ] {
+        let args = json!({"command": "rm -rf ~"});
+        let (text, _) = drawn_in(language, ("shell", &args, &refused(key)), false, false);
+        assert_eq!(text, expected, "{key}");
+    }
 }
 
 #[test]
