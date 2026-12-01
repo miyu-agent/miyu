@@ -58,14 +58,16 @@ impl fmt::Display for PrepareError {
                 let path = path.display();
                 write!(
                     f,
-                    "{path} 里有别的东西，认不出是 Miyu 的数据根（顶层没有 {MARKER}），不动它。是 0.7 版的数据目录的话，先 mv {path} {path}-0.7，再 miyu pkg install migrate、miyu migrate {path}-0.7；不是的话设 MIYU_HOME 指到一个空目录"
+                    "{path} 里有别的东西，认不出是 Miyu 的数据根（顶层没有 {MARKER}），不动它。是 0.7 版的数据目录的话，先移走：mv {path} {path}-0.7，再打开 Miyu；要导入旧数据，接着 miyu pkg install migrate、miyu migrate {path}-0.7。不是的话，把它移走或者改个名字"
                 )
             }
-            PrepareError::OldLayout(path) => write!(
-                f,
-                "{} 是旧版 Miyu 的数据根（layout 2），新版不认，不动它。设 MIYU_HOME 指到一个空目录",
-                path.display()
-            ),
+            PrepareError::OldLayout(path) => {
+                let path = path.display();
+                write!(
+                    f,
+                    "{path} 是旧版 Miyu 的数据根（layout 2），新版不认，不动它。先移走：mv {path} {path}-old，再打开 Miyu"
+                )
+            }
             PrepareError::OtherLayout(path) => write!(
                 f,
                 "{} 的 {MARKER} 写的不是这一版的布局（layout 3），不动它",

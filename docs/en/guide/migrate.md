@@ -210,7 +210,7 @@ After the migration is done, a few things are left to take care of:
 
 | What you see | What to do |
 |---|---|
-| This version does not start, and shows `… isn't a Miyu data root …` or `… is an old Miyu data root, which this version doesn't read …` | The old folder is still at `~/.miyu`. Move it away as in step 2 above |
+| This version does not start, and shows `… isn't a data folder of this version of Miyu …` or `… is the data folder of an old Miyu, which this version can't use …` | The old folder is still at `~/.miyu`. Move it away as in step 2 above |
 | `old Miyu is still running (pid <pid>); stop it first` | The old version is still running. Close the old version, or run `kill <pid>` (Linux, macOS) |
 | `old Miyu is still running; stop it first` | The old version is still running, but migration cannot find its process id. On Windows this is always the message. Close the old Miyu's windows and background programs, then migrate; on Windows, you can find it in Task Manager and end it |
 | `<path> is not an old Miyu data folder` | This folder is not the old version's data folder. Check whether the path is written wrongly |

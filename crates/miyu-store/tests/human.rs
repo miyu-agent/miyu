@@ -417,6 +417,7 @@ fn old_data_roots_say_how_to_move_in_plain_words() {
     let not_ours = PrepareError::NotOurs(path.clone()).to_string();
     assert!(moves(&not_ours), "{not_ours}");
     let old = PrepareError::OldLayout(path).to_string();
+    assert!(old.contains("mv /home/a/.miyu /home/a/.miyu-old"), "{old}");
     for language in ["zh", "en", "ja"] {
         let human = load(language);
         let said = |code: &str| {
@@ -429,8 +430,18 @@ fn old_data_roots_say_how_to_move_in_plain_words() {
         };
         let not_ours = said("data_root_not_ours");
         assert!(moves(&not_ours), "{language}：{not_ours}");
-        for said in [not_ours, said("data_root_old_layout"), old.clone()] {
+        let old_layout = said("data_root_old_layout");
+        assert!(
+            old_layout.contains("mv /home/a/.miyu /home/a/.miyu-old"),
+            "{language}：{old_layout}"
+        );
+        for said in [not_ours, old_layout, old.clone()] {
             assert!(!said.contains("FH-"), "{language}：不带施工号：{said}");
+            // 施工 FH-9（主人 12-01）：照 LiteMiyu，叫人自己把旧的移走，不叫人设 MIYU_HOME。
+            assert!(
+                !said.contains("MIYU_HOME"),
+                "{language}：不提 MIYU_HOME：{said}"
+            );
         }
     }
 }

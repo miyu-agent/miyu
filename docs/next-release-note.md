@@ -4,6 +4,7 @@
 
 ## 改动
 
+- 碰到旧版 Miyu 留下的数据目录时，提示改成先把它移走（例如改名成 `~/.miyu-0.7`）再打开 Miyu，并写明移走以后怎么导入旧数据；不再提示设置 `MIYU_HOME`。（FH-9）
 - 正在安装、卸载或升级软件包的时候，网页界面上其他的操作不用再等它完成：可以接着查看别的软件包、发消息。刷新页面或者网络断开时，正在进行的安装也会完成，不会只装一半。（PK-9）
 - 出厂不再带「软件工程师」人格（`software-engineer`），软件包 `base-persona-engineer` 也去掉了。新会话和子代理没有选择人格时，照旧不使用人格。已经开着的、用过这个人格的会话照常继续；如果你把 `persona.default` 设成了它，`miyu check` 会提示它已经不存在，新会话按没有设置处理。（PE-9）
 - 安装脚本有了短链接：Linux、macOS 用 `curl -fsSL https://shorin.xyz/miyusetup | sh`，Windows 在 PowerShell 里用 `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))`。短链接跳转到仓库里的 `packaging/install.sh`、`packaging/install.ps1`，原来的地址照样能用。（DOC-34）

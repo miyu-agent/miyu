@@ -29,7 +29,7 @@ fn data_root_and_connect_errors_are_said_in_english() {
     );
     let old = PrepareError::OldLayout(PathBuf::from("/x"));
     assert!(
-        english(&old).is_some_and(|said| said.starts_with("/x is an old Miyu data root")),
+        english(&old).is_some_and(|said| said.starts_with("/x is the data folder of an old Miyu")),
         "{:?}",
         english(&old)
     );

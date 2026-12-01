@@ -67,6 +67,6 @@ fn the_reason_is_only_the_part_that_changes() {
             &PrepareError::OldLayout(PathBuf::from("/d")),
             &root
         ))
-        .starts_with("/d is an old Miyu data root"),
+        .starts_with("/d is the data folder of an old Miyu"),
     );
 }

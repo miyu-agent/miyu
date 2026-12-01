@@ -57,8 +57,8 @@ On Windows, you can set the user environment variable with `setx MIYU_HOME D:\mi
 At the top level of the data root there is a `.miyu-layout` file containing a single line, `This directory is a Miyu data root (layout 3).`. Miyu only treats a directory that has this marker as a data root:
 
 - If the directory does not exist or is empty: Miyu writes the marker and treats it as a new data root.
-- If the directory has other things in it but no marker: Miyu does not change a single byte of it, and reports `… has other things in it and isn't a Miyu data root, so it was left alone. If it's the data folder of Miyu 0.7, run mv … …-0.7, then miyu pkg install migrate and miyu migrate …-0.7. Otherwise set MIYU_HOME to an empty folder`. The data directory of the old 0.7 version falls into this case; for details, see [Migrating from the old 0.7 version](migrate.md).
-- If only the old marker `.miyu-root` is there: this is a data root left by a development build from before the official release, and Miyu reports `… is an old Miyu data root, which this version doesn't read, so it was left alone. Set MIYU_HOME to an empty folder`.
+- If the directory has other things in it but no marker: Miyu does not change a single byte of it, and reports `… has other things in it and isn't a data folder of this version of Miyu, so it was left alone. If it's the data folder of Miyu 0.7, move it away first, for example run mv … …-0.7, then open Miyu; to bring the old data into the new version, then run miyu pkg install migrate and miyu migrate …-0.7. Otherwise move it away or rename it, then open Miyu`. The data directory of the old 0.7 version falls into this case; for details, see [Migrating from the old 0.7 version](migrate.md).
+- If only the old marker `.miyu-root` is there: this is a data root left by a development build from before the official release, and Miyu reports `… is the data folder of an old Miyu, which this version can't use, so it was left alone. Move it away first, for example run mv … …-old, then open Miyu`.
 - If the layout number in the marker is not this version's: Miyu reports `… uses a layout this version doesn't know, so it was left alone`.
 
 Do not delete or edit this file.
@@ -291,7 +291,7 @@ Put the `alias` or `function` line in your shell's config file (`~/.bashrc`, `~/
 | What you see | How to fix it |
 |---|---|
 | `MIYU_HOME must be an absolute path, got …` | Write an absolute path, or a path starting with `~` |
-| `… has other things in it and isn't a Miyu data root, so it was left alone. …` | `MIYU_HOME` points at the wrong directory, or `.miyu-layout` was deleted. Point it at an empty directory; if it really is your own data root and only the marker is missing, get `.miyu-layout` back from your backup |
+| `… has other things in it and isn't a data folder of this version of Miyu, so it was left alone. …` | Something else is already at the location of the data root, or `.miyu-layout` was deleted. Move it away or rename it as the message says; if it really is your own data root and only the marker is missing, get `.miyu-layout` back from your backup |
 | `… uses a layout this version doesn't know, so it was left alone` | The restored backup was written by a newer version of Miyu; upgrade Miyu |
 | After restoring, the web UI asks you to sign in again and extensions have to be turned on again | `etc/private/` and `etc/extensions.json` were not in the backup; set them up again as prompted |
 | After changing the data root, what starts at boot still uses the old data root | Run `miyu service enable` again; turn the system tray's `Start at Login` off and on again |
