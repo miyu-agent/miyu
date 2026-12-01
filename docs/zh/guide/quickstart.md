@@ -27,15 +27,25 @@ Miyu 有以下两个版本，按照使用习惯挑选：
 
 在[发行版页面](https://github.com/miyu-agent/miyu/releases)下载 `.msi` 安装包，双击安装。
 
+> 安装包没有签名，安装时如果出现「Windows 已保护你的电脑」，点「更多信息」，再点「仍要运行」。
+
 #### MacOS 用户
 
-- [发行版页面](https://github.com/miyu-agent/miyu/releases)下载 `.dmg`
+- [发行版页面](https://github.com/miyu-agent/miyu/releases)下载 `.dmg`，打开以后把 `Miyu` 拖进「应用程序」文件夹
 
 - Homebrew
 
   ```
   brew install --cask miyu-agent/tap/miyu-agent-desktop
   ```
+
+> 安装包没有签名，第一次打开 Miyu 时，macOS 会提示无法验证开发者。打开「系统设置 → 隐私与安全性」，在下方找到 `Miyu` 那一条，点「仍要打开」。也可以在终端里运行下面这条命令放行：
+>
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/Miyu.app
+> ```
+>
+> 只需要放行一次，以后打开就不会再拦。
 
 #### Arch Linux 用户
 

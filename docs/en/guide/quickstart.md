@@ -27,15 +27,25 @@ The way to install differs by operating system, so mind which one you use. Where
 
 Download the `.msi` installer from the [releases page](https://github.com/miyu-agent/miyu/releases) and double-click it.
 
+> The installer is not signed. If "Windows protected your PC" appears while installing, click "More info" and then "Run anyway".
+
 #### MacOS users
 
-- Download the `.dmg` from the [releases page](https://github.com/miyu-agent/miyu/releases)
+- Download the `.dmg` from the [releases page](https://github.com/miyu-agent/miyu/releases), open it and drag `Miyu` into the Applications folder
 
 - Homebrew
 
   ```
   brew install --cask miyu-agent/tap/miyu-agent-desktop
   ```
+
+> The app is not signed. The first time you open Miyu, macOS says it cannot verify the developer. Open "System Settings → Privacy & Security", find the entry for `Miyu` near the bottom, and click "Open Anyway". You can also allow it by running this command in a terminal:
+>
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/Miyu.app
+> ```
+>
+> You only need to do this once; after that it opens normally.
 
 #### Arch Linux users
 
