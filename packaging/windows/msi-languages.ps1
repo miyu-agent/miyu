@@ -197,9 +197,9 @@ foreach ($language in $made.Keys) {
     # 3 是 msiViewModifyAssign：有就换、没有就加。
     [void](Invoke-Com $view 'Modify' @(3, $record))
     [void](Invoke-Com $view 'Close')
-    Close-Com $record, $view
+    Close-Com $record $view
 }
-Write-Template $database $Template.Split(';')[1]
+Write-Template $database ($Template.Split(';')[1])
 [void](Invoke-Com $database 'Commit')
 Close-Com $database
 
