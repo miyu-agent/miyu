@@ -1,10 +1,6 @@
 //! 安装标记 `install.toml`（`internal/blueprint/cli/upgrade.md`「安装标记」）：程序真实位置旁边，写谁装的（`channel`），安装脚本
 //! 装的另写装的是哪一份（`bundle`，施工 UP-6）。不认识的键跳过：老程序读到新加的键不出错。
 
-/// AUR 助手装在哪：Arch 的包都放 `/usr/bin`。
-const PARU: &str = "/usr/bin/paru";
-const YAY: &str = "/usr/bin/yay";
-
 /// 标记文件的名字：在程序真实位置的旁边。
 pub(crate) const MARKER: &str = "install.toml";
 
@@ -13,7 +9,8 @@ pub(crate) const MARKER: &str = "install.toml";
 pub(crate) enum Channel {
     /// 安装脚本装在家目录的：`miyu upgrade` 自己下载、核对、换。
     Script,
-    /// AUR 的包装的：照包管理器升。
+    /// AUR 的包装的：同 `Pacman`，下载发行页里同名的 `.pkg.tar.zst`，经 `pkexec` 交给 `pacman -U`（AUR 的 PKGBUILD 打的就是发行页
+    /// 里那几份零件，装出来一样；不要求装 paru、yay，不现编）。装完以后它是发行页的包装的，标记写 `pacman`。
     Aur,
     /// Homebrew 的配方装的：照包管理器升。
     Brew,
@@ -47,17 +44,14 @@ impl Channel {
         }
     }
 
-    /// `miyu upgrade` 自己升得了：安装脚本的、发行版里的系统包、桌面版的 MSI 和 dmg；AUR、Homebrew 的只说命令。
+    /// `miyu upgrade` 自己升得了：安装脚本的、发行版里的系统包、AUR 的、桌面版的 MSI 和 dmg；Homebrew 的只说命令。
     pub(crate) fn upgrades_itself(self) -> bool {
-        !matches!(self, Channel::Aur | Channel::Brew | Channel::Cask)
+        !matches!(self, Channel::Brew | Channel::Cask)
     }
 
-    /// 要人敲的那条命令：自己升得了的是 `miyu upgrade`，包管理器的是它的升级命令（升整套，不猜装了哪几个包）。AUR 的照这台机器
-    /// 上有的助手说（`has` 问这个程序在不在）：只有 yay 的说 yay，别的（有 paru 的、都没有的）说 paru。
-    pub(crate) fn command(self, has: &dyn Fn(&str) -> bool) -> &'static str {
+    /// 要人敲的那条命令：自己升得了的是 `miyu upgrade`，包管理器的是它的升级命令（升整套，不猜装了哪几个包）。
+    pub(crate) fn command(self) -> &'static str {
         match self {
-            Channel::Aur if !has(PARU) && has(YAY) => "yay -Syu",
-            Channel::Aur => "paru -Syu",
             Channel::Brew => "brew upgrade",
             Channel::Cask => "brew upgrade --cask miyu-agent-desktop",
             _ => "miyu upgrade",

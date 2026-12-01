@@ -41,10 +41,6 @@ impl super::system::Host for NoHost {
         panic!("不该起程序：{argv:?}")
     }
     fn has(&self, program: &str) -> bool {
-        // AUR 装的只说命令，照有没有 paru、yay 挑；这台假机器上都没有。
-        if matches!(program, "/usr/bin/paru" | "/usr/bin/yay") {
-            return false;
-        }
         panic!("不该找程序：{program}")
     }
     fn root(&self) -> bool {
@@ -325,12 +321,8 @@ fn a_script_install_upgrades_into_a_new_release_folder() {
 fn package_managers_and_unmarked_installs_are_only_told_what_to_do() {
     for (marker, said) in [
         (
-            Some("channel = \"aur\"\n"),
-            Said::PackageManager(Channel::Aur, "paru -Syu"),
-        ),
-        (
             Some("channel = \"brew\"\n"),
-            Said::PackageManager(Channel::Brew, "brew upgrade"),
+            Said::PackageManager(Channel::Brew),
         ),
         (None, Said::Unmarked(super::download_page())),
     ] {

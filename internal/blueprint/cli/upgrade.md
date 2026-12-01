@@ -64,8 +64,8 @@ bundle = "agent"     # 只对 script 有意义：agent 是终端版（核心加�
 ### 怎么走
 
 1. **认谁装的**：读标记。没有的说「不自动升级」、提示下载地址 `https://github.com/miyu-agent/miyu/releases/latest`，退出码 0；
-   `aur` 说用 `paru -Syu`（`/usr/bin` 下只有 yay、没有 paru 的说 `yay -Syu`）、`brew` 说用 `brew upgrade`（升整套，不猜装了哪几个包），退出码 0；读不懂的报错。`deb`、`rpm`、`pacman`
-   走下面「系统包」；`script` 往下走。带 `--check` 的不管哪一种都走下面「只看不升」。
+   `brew` 说用 `brew upgrade`（升整套，不猜装了哪几个包），退出码 0；读不懂的报错。`deb`、`rpm`、`pacman`
+   走下面「系统包」，`aur` 照 `pacman` 走（施工 RL-17：AUR 的 PKGBUILD 装的就是发行页那几份零件，换成发行页的 pacman 包结果一样，不要 paru、yay，升完标记写 `pacman`）；`script` 往下走。带 `--check` 的不管哪一种都走下面「只看不升」。
 2. **收拾上次的**：删掉安装目录里上次留下的 `.miyu-old-<版本>/`、`.miyu-upgrade/`（Windows 上跑着的程序删不掉，留到这一次）。
 3. **公钥**：编进来的发版公钥表（`sign::RELEASE`，施工 RL-4补 填上主人的第一把 `ca6918041857843c`）是空的时候，报「这一版没有内置
    发版公钥」，不升级、不跳过签名。系统不在发的四种里的
@@ -182,8 +182,8 @@ $ miyu upgrade --check --format json
 
 ```text
 $ miyu upgrade
-这份 Miyu 由 AUR 安装，用包管理器升级
-  paru -Syu
+这份 Miyu 由 Homebrew 安装，用包管理器升级
+  brew upgrade
 ```
 
 成了（升好了、装好了、已是最新、看过了、包管理器的、没标记的）印在标准输出上，退出码 0；别的照报错写（`miyu: <事>`、`提示：<怎么办>`），印在

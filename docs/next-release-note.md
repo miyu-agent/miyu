@@ -5,7 +5,7 @@
 ## 改动
 
 - 用安装脚本装在家目录的 Miyu 不再读系统包管理器装在 `/usr/share/miyu/packages/` 的软件包：机器上另有一份旧版的系统包时，旧的终端界面不会盖住新版自带的。`miyu pkg list` 里被盖住的那一份写出它的版本和被谁盖住。（RL-17）
-- 用 AUR 安装的，`miyu upgrade` 照机器上装的 AUR 助手提示命令：只装了 yay 的提示 `yay -Syu`。（RL-17）
+- 用 AUR 安装的，`miyu upgrade` 也能自己升级了：和发行页里的 pacman 包一样，下载新版的 `.pkg.tar.zst`、核对以后通过 `pkexec` 交给 `pacman -U`，不需要 AUR 助手。用 `paru -Syu` 这类 AUR 助手照常升级也可以。（RL-17）
 - 安装文档改成按版本选：终端版、桌面版，也可以只装核心；桌面版第一次打开时怎么放行也写在里面。Windows 上装过以前的 `.msi` 的，先在「设置 → 应用」里卸掉旧的，再装新的（新的只装给当前用户，不会替换旧的）。（RL-14）
 - 用安装脚本安装的 Miyu 每一个版本放在单独的目录里（`~/.local/lib/miyu/releases/<版本>/`，Windows 是 `%LOCALAPPDATA%\Programs\Miyu\releases\<版本>\`），`current` 指向正在使用的那一版。`miyu upgrade` 把新版放进新目录、核对以后再切换，保留当前和上一版；新加 `miyu upgrade --rollback` 回到上一版。用旧版安装脚本安装的，请重新运行一次安装脚本。（UP-8）
 - 桌面版可以在软件里升级：托盘菜单里点「检查更新…」，有新版时确认升级。Windows 上会下载新的 `.msi` 交给 Windows 安装程序，装好以后托盘自动重新打开；macOS 上会下载新的 `.dmg`，核对以后替换 `Miyu.app`。用 Homebrew 的 cask 安装的，`miyu upgrade` 会提示运行 `brew upgrade --cask miyu-agent-desktop`。（UP-7）

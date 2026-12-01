@@ -73,7 +73,7 @@ fn up_to_date_package_managers_and_unmarked_installs_are_reported_too() {
             aur["self"].as_bool(),
             aur["command"].as_str()
         ),
-        (Some("aur"), Some(false), Some("paru -Syu"))
+        (Some("aur"), Some(true), Some("miyu upgrade"))
     );
 
     fs::remove_file(setup.dir.join("install.toml")).unwrap();

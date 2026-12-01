@@ -6,9 +6,7 @@ use super::*;
 fn every_outcome_reads_in_both_languages() {
     use crate::language::Language;
     let all = [
-        Said::PackageManager(Channel::Aur, "paru -Syu"),
-        Said::PackageManager(Channel::Aur, "yay -Syu"),
-        Said::PackageManager(Channel::Brew, "brew upgrade"),
+        Said::PackageManager(Channel::Brew),
         Said::Unmarked(crate::upgrade::download_page()),
         Said::BadMarker(PathBuf::from("/x/install.toml"), "no channel".to_string()),
         Said::NoKeys,
@@ -58,14 +56,12 @@ fn every_outcome_reads_in_both_languages() {
             current: "0.9.0".to_string(),
             latest: Some("1.0.0".to_string()),
             channel: None,
-            command: None,
             json: false,
         }),
         Said::Checked(Checked {
             current: "1.0.0".to_string(),
             latest: None,
             channel: Some(Channel::Deb),
-            command: Some("miyu upgrade"),
             json: false,
         }),
     ];
@@ -82,13 +78,7 @@ fn every_outcome_reads_in_both_languages() {
         }
         assert!(
             language
-                .upgrade(&Said::PackageManager(Channel::Aur, "yay -Syu"))
-                .iter()
-                .any(|l| l.contains("yay -Syu"))
-        );
-        assert!(
-            language
-                .upgrade(&Said::PackageManager(Channel::Brew, "brew upgrade"))
+                .upgrade(&Said::PackageManager(Channel::Brew))
                 .iter()
                 .any(|l| l.contains("brew upgrade"))
         );

@@ -90,8 +90,8 @@ pub(crate) enum Step {
 /// 走完了要说的那一句。
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Said {
-    /// 包管理器装的：谁装的、说用哪条命令。
-    PackageManager(Channel, &'static str),
+    /// 包管理器装的：说用哪条命令。
+    PackageManager(Channel),
     /// 没有标记（手工解开的压缩包）：只说去哪下。
     Unmarked(String),
     /// 标记文件读不了、写得不对：在哪、为什么。
@@ -200,7 +200,7 @@ impl Said {
             | Said::AppReplaced { .. }
             | Said::Checked(_)
             | Said::UpToDate(_)
-            | Said::PackageManager(..)
+            | Said::PackageManager(_)
             | Said::Unmarked(_) => exit::OK,
             _ => exit::ERROR,
         }

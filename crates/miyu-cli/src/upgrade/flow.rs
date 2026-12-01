@@ -71,13 +71,12 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>) -> Said {
         return Said::Unmarked(found::download_page());
     };
     match marker.channel {
-        Channel::Aur | Channel::Brew | Channel::Cask => Said::PackageManager(
-            marker.channel,
-            marker.channel.command(&|path| world.host.has(path)),
-        ),
+        Channel::Brew | Channel::Cask => Said::PackageManager(marker.channel),
         Channel::Msi => desktop::windows::run(args, world),
         Channel::Dmg => desktop::macos::run(args, world),
         Channel::Deb | Channel::Rpm | Channel::Pacman => system::run(args, world, marker.channel),
+        // AUR 的 PKGBUILD 和发行页里的 pacman 包装的是同样的东西：照 pacman 的那一路升。
+        Channel::Aur => system::run(args, world, Channel::Pacman),
         Channel::Script => script::run(args, world, &dir, marker.bundle),
     }
 }

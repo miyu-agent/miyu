@@ -307,6 +307,29 @@ fn rpm_goes_to_dnf_then_zypper_then_rpm_and_pacman_to_pacman() {
     assert!(host.queried.borrow()[0].starts_with("/usr/bin/pacman -Q miyu-core"));
 }
 
+/// AUR 装的（标记 `aur`）照 pacman 那一路：下载发行页里同名的 `.pkg.tar.zst`，经 `pkexec` 交给 `pacman -U`，不要 paru、yay。
+#[test]
+fn aur_installs_upgrade_with_the_release_pacman_packages() {
+    let packages = names(&["miyu-core", "miyu-tui", "miyu-agent"], Channel::Pacman);
+    assert!(
+        packages[2].ends_with("-linux-any.pkg.tar.zst"),
+        "{packages:?}"
+    );
+    let (setup, temp) = published("sys-aur", "aur", &packages);
+    let host = Packages::new(
+        "miyu-core 2026.11.0rc6-1\nmiyu-tui 2026.11.0rc6-1\nmiyu-agent 2026.11.0rc6-1\n",
+    );
+    let said = upgrade(&setup, &host, &temp, plain(), Answer::Yes);
+    assert!(
+        matches!(&said, Said::Installed { packages, .. } if packages.len() == 3),
+        "{said:?}"
+    );
+    let ran = host.ran.borrow();
+    assert_eq!(ran[0][..3], ["/usr/bin/pacman", "-U", "--noconfirm"]);
+    assert_eq!(ran[0].len(), 6, "三个包一起装");
+    assert!(host.queried.borrow()[0].starts_with("/usr/bin/pacman -Q"));
+}
+
 #[test]
 fn nothing_is_installed_when_something_is_off() {
     let files = names(&["miyu-core"], Channel::Deb);

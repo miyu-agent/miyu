@@ -22,8 +22,6 @@ pub(crate) struct Checked {
     pub(crate) latest: Option<String>,
     /// 谁装的；没有标记的没有。
     pub(crate) channel: Option<Channel>,
-    /// 要人敲的命令：没有标记的没有。
-    pub(crate) command: Option<&'static str>,
     /// 印成 JSON。
     pub(crate) json: bool,
 }
@@ -34,6 +32,11 @@ impl Checked {
         self.channel.is_some_and(Channel::upgrades_itself)
     }
 
+    /// 要人敲的命令：没有标记的没有。
+    pub(crate) fn command(&self) -> Option<&'static str> {
+        self.channel.map(Channel::command)
+    }
+
     /// JSON 的那一行（不带换行）。
     pub(crate) fn json_line(&self) -> String {
         json!({
@@ -41,7 +44,7 @@ impl Checked {
             "latest": self.latest,
             "channel": self.channel.map(Channel::as_str),
             "self": self.upgrades_itself(),
-            "command": self.command,
+            "command": self.command(),
         })
         .to_string()
     }
@@ -58,7 +61,6 @@ pub(crate) fn run(args: &Upgrade, world: &World<'_>, channel: Option<Channel>) -
         current: world.current.to_string(),
         latest,
         channel,
-        command: channel.map(|channel| channel.command(&|path| world.host.has(path))),
         json: args.format == Format::Json,
     })
 }

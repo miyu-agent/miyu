@@ -5,7 +5,7 @@ use miyu_store::human::clean;
 
 use super::Language;
 use crate::diagnostic::{Level, Problem};
-use crate::upgrade::{Channel, Checked, NetError, Said, Step};
+use crate::upgrade::{Checked, NetError, Said, Step};
 
 impl Language {
     /// 走完了要说的几行。
@@ -72,11 +72,9 @@ impl Language {
                     format!("already up to date ({version})"),
                 )];
             }
-            Said::PackageManager(channel, command) => {
-                let manager = match channel {
-                    Channel::Aur => "AUR",
-                    _ => "Homebrew",
-                };
+            Said::PackageManager(channel) => {
+                let manager = "Homebrew";
+                let command = channel.command();
                 return vec![
                     pick(
                         format!("当前的 Miyu 由 {manager} 安装，使用包管理器升级"),
@@ -258,7 +256,7 @@ impl Language {
                 false => format!("already up to date ({current})"),
             }];
         };
-        let how = match (checked.command, zh) {
+        let how = match (checked.command(), zh) {
             (Some(command), true) => format!("提示：运行 '{command}' 升级"),
             (Some(command), false) => format!("hint: run '{command}' to upgrade"),
             (None, true) => format!("提示：从 {} 获取新版", crate::upgrade::download_page()),

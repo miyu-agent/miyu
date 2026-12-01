@@ -271,7 +271,7 @@ miyu upgrade
 | `deb`、`rpm`、`pacman` | 发行页里的系统包（安装脚本在 Linux 上装的就是它们） | 下载同名系统包的新版，核对以后交给包管理器安装；需要管理员权限时通过 `pkexec` 请求授权，没有 `pkexec` 的系统上输出一条完整的 `sudo` 命令让你自己运行 |
 | `msi` | Windows 的桌面版 | 下载新的 `.msi`，核对以后交给 Windows 安装程序，提示 `已开始安装 Miyu …：Windows 安装程序会停下正在运行的 Miyu，装好以后重新打开托盘`。因为 `.msi` 只装给当前用户，所以不会弹出管理员确认 |
 | `dmg` | macOS 的桌面版 | 下载新的 `.dmg`，核对以后换掉整个 `Miyu.app`。如果 `Miyu.app` 所在的目录没有写权限，会提示 `无法升级：没有 … 的写权限`，此时需要你自己下载 `.dmg` 安装 |
-| `aur` | AUR | 提示 `当前的 Miyu 由 AUR 安装，使用包管理器升级`，下一行是 `paru -Syu`（只装了 yay 的是 `yay -Syu`） |
+| `aur` | AUR | 和 `pacman` 一样：下载发行页里同名的 `.pkg.tar.zst`，核对以后交给 `pacman -U`。AUR 上的包装的就是发行页里的这几份文件，所以结果相同，也不需要 AUR 助手；升级以后它记作发行页的系统包（`pacman`）。用 `paru -Syu` 这类 AUR 助手照常升级也可以 |
 | `brew` | Homebrew 的 formula | 提示 `当前的 Miyu 由 Homebrew 安装，使用包管理器升级`，下一行是 `brew upgrade` |
 | `cask` | Homebrew 的 cask（桌面版） | 提示 `当前的 Miyu 由 Homebrew 安装，使用包管理器升级`，下一行是 `brew upgrade --cask miyu-agent-desktop` |
 
