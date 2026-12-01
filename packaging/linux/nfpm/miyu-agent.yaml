@@ -13,7 +13,7 @@ maintainer: SHORiN <shorin@users.noreply.github.com>
 vendor: miyu-agent
 homepage: https://github.com/miyu-agent/miyu
 license: AGPL-3.0-or-later
-description: "Miyu, an AI assistant that runs on your own computer: the core with the terminal interface"
+description: "A lightweight, user-friendly and extensible TUI agent harness."
 overrides:
   deb:
     depends:
