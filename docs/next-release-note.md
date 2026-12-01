@@ -4,6 +4,7 @@
 
 ## 改动
 
+- 安装脚本有了短链接：Linux、macOS 用 `curl -fsSL https://shorin.xyz/miyusetup | sh`，Windows 在 PowerShell 里用 `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))`。短链接跳转到仓库里的 `packaging/install.sh`、`packaging/install.ps1`，原来的地址照样能用。（DOC-34）
 - 用安装脚本装在家目录的 Miyu 不再读系统包管理器装在 `/usr/share/miyu/packages/` 的软件包：机器上另有一份旧版的系统包时，旧的终端界面不会盖住新版自带的。`miyu pkg list` 里被盖住的那一份写出它的版本和被谁盖住。（RL-17）
 - 用 AUR 安装的，`miyu upgrade` 也能自己升级了：和发行页里的 pacman 包一样，下载新版的 `.pkg.tar.zst`、核对以后通过 `pkexec` 交给 `pacman -U`，不需要 AUR 助手。用 `paru -Syu` 这类 AUR 助手照常升级也可以。（RL-17）
 - 安装文档改成按版本选：终端版、桌面版，也可以只装核心；桌面版第一次打开时怎么放行也写在里面。Windows 上装过以前的 `.msi` 的，先在「设置 → 应用」里卸掉旧的，再装新的（新的只装给当前用户，不会替换旧的）。（RL-14）

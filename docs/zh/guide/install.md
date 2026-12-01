@@ -39,10 +39,12 @@ Miyu 有两种版本，你可以按自己的用法选择：
 运行：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh | sh
+curl -fsSL https://shorin.xyz/miyusetup | sh
 ```
 
 > 需要系统里有 `curl` 和 `tar`。
+
+`https://shorin.xyz/miyusetup` 是一个短链接，打开后会跳转到仓库里的安装脚本 `packaging/install.sh`。如果你想直接使用原地址，可以把命令里的短链接换成 `https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh`，效果相同。
 
 可以在 `sh -s --` 后面加参数：
 
@@ -57,7 +59,7 @@ curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/inst
 例如只安装 2026.11.0 这一版的核心：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh | sh -s -- --version 2026.11.0 --core
+curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 ```
 
 不加 `--version` 和 `--prerelease` 时，脚本安装最新的正式版。如果还没有正式版，脚本会停下并提示 `还没有正式版；如果要安装预发布版，加上 --prerelease`，不会安装任何东西。
@@ -93,13 +95,15 @@ curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/inst
 在 PowerShell 里运行（Windows PowerShell 5.1 和 PowerShell 7 都可以）：
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1)))
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
 ```
+
+`https://shorin.xyz/miyusetupforwindows` 同样是一个短链接，会跳转到仓库里的 `packaging/install.ps1`，原地址是 `https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1`。
 
 参数加在命令的最后：`-Version <版本>`、`-Prerelease`、`-Core`、`-Uninstall`，作用和上面的表格相同。`-Home` 也可以写，但在 Windows 上不改变什么，因为脚本总是装进你的用户目录。例如：
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1))) -Version 2026.11.0
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.11.0
 ```
 
 安装完成后：
@@ -311,8 +315,8 @@ miyu web stop
 
 | 安装方式 | 卸载方法 |
 |---|---|
-| 安装脚本（Linux、macOS） | `curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh \| sh -s -- --uninstall` |
-| 安装脚本（Windows） | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1))) -Uninstall` |
+| 安装脚本（Linux、macOS） | `curl -fsSL https://shorin.xyz/miyusetup \| sh -s -- --uninstall` |
+| 安装脚本（Windows） | `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Uninstall` |
 | AUR | `sudo pacman -Rns miyu-agent miyu-tui miyu-core`；桌面版是 `sudo pacman -Rns miyu-agent-desktop` |
 | Homebrew | `brew uninstall miyu-agent miyu-tui miyu-core`；桌面版是 `brew uninstall --cask miyu-agent-desktop` |
 | 桌面版 | Linux 用包管理器卸载 `miyu-agent-desktop`，例如 `sudo apt remove miyu-agent-desktop`；Windows 在 `设置 → 应用` 里卸载；macOS 把 `Miyu.app` 拖进废纸篓 |

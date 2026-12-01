@@ -2,12 +2,12 @@
 # Miyu 的安装脚本，Linux、macOS 用（施工 RL-3；施工 RL-11 改成终端版、走系统包）。Windows 用 install.ps1。
 # 这个文件由 `cargo xtask install-script` 照 packaging/install/*.sh 拼出来，别手改；改那几份再拼（测试守着两边一样）。
 #
-#   curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh | sh
-#   curl -fsSL …/install.sh | sh -s -- --prerelease      # 也算预发布
-#   curl -fsSL …/install.sh | sh -s -- --version 2026.11.0   # 装指定的一版
-#   curl -fsSL …/install.sh | sh -s -- --core            # 只装核心
-#   curl -fsSL …/install.sh | sh -s -- --home            # 不装系统包，装进家目录（没有 sudo 的机器用）
-#   curl -fsSL …/install.sh | sh -s -- --uninstall       # 卸
+#   curl -fsSL https://shorin.xyz/miyusetup | sh
+#   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --prerelease      # 也算预发布
+#   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0   # 装指定的一版
+#   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --core            # 只装核心
+#   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --home            # 不装系统包，装进家目录（没有 sudo 的机器用）
+#   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall       # 卸
 #
 # 装的是终端版（核心加终端界面，打包施工单 v2 第一节）；要网页、托盘的到官网下载桌面版。
 #

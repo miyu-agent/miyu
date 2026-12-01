@@ -1,11 +1,11 @@
 <#
 Miyu 的安装脚本，Windows 用（施工 RL-3，设计 59 第三节第 2 条、第四节）。Linux、macOS 用 install.sh。
 
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1)))
-  & ([scriptblock]::Create((irm …/install.ps1))) -Prerelease       # 也算预发布
-  & ([scriptblock]::Create((irm …/install.ps1))) -Version 2026.11.0    # 装指定的一版
-  & ([scriptblock]::Create((irm …/install.ps1))) -Core             # 只装核心（施工 RL-11）
-  & ([scriptblock]::Create((irm …/install.ps1))) -Uninstall        # 卸
+  & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
+  & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Prerelease       # 也算预发布
+  & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.11.0    # 装指定的一版
+  & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Core             # 只装核心（施工 RL-11）
+  & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Uninstall        # 卸
 
 装的是终端版（核心加终端界面，打包施工单 v2 第一节）；要网页、托盘的到官网下载桌面版的 msi。-Home 照样认（同 install.sh 的
 --home），Windows 上这个脚本本来就装在用户目录。用 msi 装的桌面版在 %LOCALAPPDATA%\Programs\Miyu Desktop，这个脚本不碰它，只说一句两份各带一份核心。

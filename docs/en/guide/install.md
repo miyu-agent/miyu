@@ -39,10 +39,12 @@ Installing one of them is usually enough. On macOS and Windows the desktop editi
 Run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh | sh
+curl -fsSL https://shorin.xyz/miyusetup | sh
 ```
 
 > Your system needs `curl` and `tar`.
+
+`https://shorin.xyz/miyusetup` is a short link that redirects to the install script `packaging/install.sh` in the repository. If you prefer the original address, replace the short link in the command with `https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh`; it works the same way.
 
 You can add arguments after `sh -s --`:
 
@@ -57,7 +59,7 @@ You can add arguments after `sh -s --`:
 For example, to install only the core of version 2026.11.0:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh | sh -s -- --version 2026.11.0 --core
+curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 ```
 
 Without `--version` or `--prerelease`, the script installs the latest stable release. If there is no stable release yet, the script stops and says `no stable release yet; add --prerelease to install a pre-release`, and installs nothing.
@@ -93,13 +95,15 @@ If the version to install is already in use, the script says `… is already ins
 Run this in PowerShell (both Windows PowerShell 5.1 and PowerShell 7 work):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1)))
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
 ```
+
+`https://shorin.xyz/miyusetupforwindows` is also a short link; it redirects to `packaging/install.ps1` in the repository, whose original address is `https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1`.
 
 Arguments go at the end of the command: `-Version <version>`, `-Prerelease`, `-Core`, `-Uninstall`, with the same meanings as in the table above. You can also write `-Home`, but on Windows it changes nothing, because the script always installs into your user folder. For example:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1))) -Version 2026.11.0
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.11.0
 ```
 
 After installing:
@@ -311,8 +315,8 @@ Every way of installing removes only the programs when you uninstall, and keeps 
 
 | Way of installing | How to uninstall |
 |---|---|
-| Install script (Linux, macOS) | `curl -fsSL https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.sh \| sh -s -- --uninstall` |
-| Install script (Windows) | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/miyu-agent/miyu/main/packaging/install.ps1))) -Uninstall` |
+| Install script (Linux, macOS) | `curl -fsSL https://shorin.xyz/miyusetup \| sh -s -- --uninstall` |
+| Install script (Windows) | `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Uninstall` |
 | AUR | `sudo pacman -Rns miyu-agent miyu-tui miyu-core`; for the desktop edition, `sudo pacman -Rns miyu-agent-desktop` |
 | Homebrew | `brew uninstall miyu-agent miyu-tui miyu-core`; for the desktop edition, `brew uninstall --cask miyu-agent-desktop` |
 | Desktop edition | On Linux, remove `miyu-agent-desktop` with the package manager, for example `sudo apt remove miyu-agent-desktop`; on Windows, uninstall it in `Settings → Apps`; on macOS, drag `Miyu.app` into the Trash |
