@@ -19,6 +19,17 @@ pub(crate) fn listed(packages: &[Value], language: &Language) -> Vec<String> {
         .iter()
         .map(|package| {
             let package = *package;
+            let shadowed = &package["shadowed"];
+            if shadowed.is_object() {
+                let version = shadowed["version"].as_str().unwrap_or_default();
+                let mark = language.shadowed_mark(
+                    shadowed["by"].as_str().unwrap_or_default(),
+                    shadowed["over"].as_str(),
+                );
+                return format!("{:width$}  {version}{mark}", id(package))
+                    .trim_end()
+                    .to_string();
+            }
             let name = package["name"].as_str().unwrap_or_default();
             let mut row = format!("{:width$}  {name}", id(package));
             if package["removed"].as_bool() == Some(true) {

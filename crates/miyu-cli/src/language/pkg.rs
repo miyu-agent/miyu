@@ -197,6 +197,35 @@ impl Language {
         }
     }
 
+    /// 被上面一层同编号的盖住的那一份（`shadowed`）：名字那一格写它自己的版本，后面接被谁盖住。`by` 是盖住它的那一层
+    /// （`home`、`distro`、`shipped`），`over` 是那一份的版本。
+    pub(crate) fn shadowed_mark(&self, by: &str, over: Option<&str>) -> String {
+        match self {
+            Language::Chinese => {
+                let who = match by {
+                    "home" => "用户装的",
+                    "distro" => "系统包",
+                    _ => "自带的",
+                };
+                let over = over
+                    .map(|version| format!(" {version} "))
+                    .unwrap_or_default();
+                format!("（被{who}{over}盖住）")
+            }
+            Language::English => {
+                let who = match by {
+                    "home" => "the user-installed copy",
+                    "distro" => "the system package",
+                    _ => "the bundled copy",
+                };
+                let over = over
+                    .map(|version| format!(" {version}"))
+                    .unwrap_or_default();
+                format!(" (covered by {who}{over})")
+            }
+        }
+    }
+
     /// 关着的包（施工 UX-1 补：`enabled` 是 `false`）接在名字后面的那一截。
     pub(crate) fn off_mark(&self) -> &'static str {
         match self {

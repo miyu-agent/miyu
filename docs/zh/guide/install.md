@@ -234,7 +234,7 @@ miyu --version
 
 | 系统 | 系统包管理器安装的软件包的查找位置 |
 |---|---|
-| Linux | `XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/`；没有设置时使用 `/usr/local/share:/usr/share`。Linuxbrew 安装的软件包不会被自动找到，需要你自己把 Linuxbrew 的 `share` 目录加进 `XDG_DATA_DIRS` |
+| Linux | `XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/`；没有设置时使用 `/usr/local/share:/usr/share`。只认和核心装在同一个前缀下的目录（核心在 `/usr/lib/miyu/` 时认 `/usr/share`），用安装脚本装在家目录里的 Miyu 不读这一层。Linuxbrew 安装的软件包不会被自动找到，需要你自己把 Linuxbrew 的 `share` 目录加进 `XDG_DATA_DIRS` |
 | macOS | Homebrew 前缀下的 `share/miyu/packages/`，前缀是 `miyu` 所在目录的上一级 |
 | Windows | 没有这个位置，只查找安装目录和数据根里的软件包 |
 
@@ -271,7 +271,7 @@ miyu upgrade
 | `deb`、`rpm`、`pacman` | 发行页里的系统包（安装脚本在 Linux 上装的就是它们） | 下载同名系统包的新版，核对以后交给包管理器安装；需要管理员权限时通过 `pkexec` 请求授权，没有 `pkexec` 的系统上输出一条完整的 `sudo` 命令让你自己运行 |
 | `msi` | Windows 的桌面版 | 下载新的 `.msi`，核对以后交给 Windows 安装程序，提示 `已开始安装 Miyu …：Windows 安装程序会停下正在运行的 Miyu，装好以后重新打开托盘`。因为 `.msi` 只装给当前用户，所以不会弹出管理员确认 |
 | `dmg` | macOS 的桌面版 | 下载新的 `.dmg`，核对以后换掉整个 `Miyu.app`。如果 `Miyu.app` 所在的目录没有写权限，会提示 `无法升级：没有 … 的写权限`，此时需要你自己下载 `.dmg` 安装 |
-| `aur` | AUR | 提示 `当前的 Miyu 由 AUR 安装，使用包管理器升级`，下一行是 `paru -Syu` |
+| `aur` | AUR | 提示 `当前的 Miyu 由 AUR 安装，使用包管理器升级`，下一行是 `paru -Syu`（只装了 yay 的是 `yay -Syu`） |
 | `brew` | Homebrew 的 formula | 提示 `当前的 Miyu 由 Homebrew 安装，使用包管理器升级`，下一行是 `brew upgrade` |
 | `cask` | Homebrew 的 cask（桌面版） | 提示 `当前的 Miyu 由 Homebrew 安装，使用包管理器升级`，下一行是 `brew upgrade --cask miyu-agent-desktop` |
 

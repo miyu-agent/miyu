@@ -36,7 +36,7 @@ fn the_marker_names_who_installed_it() {
         );
         assert_eq!(channel.as_str(), name);
         assert!(channel.upgrades_itself());
-        assert_eq!(channel.command(), "miyu upgrade");
+        assert_eq!(channel.command(&|_| true), "miyu upgrade");
     }
     for (text, said) in [
         ("", "no channel"),
@@ -58,8 +58,18 @@ fn the_marker_names_who_installed_it() {
 /// 包管理器的只说命令，不自己升。
 #[test]
 fn package_managers_are_told_their_command() {
-    assert_eq!(Channel::Aur.command(), "paru -Syu");
-    assert_eq!(Channel::Brew.command(), "brew upgrade");
+    let none = |_: &str| false;
+    assert_eq!(Channel::Aur.command(&none), "paru -Syu");
+    assert_eq!(
+        Channel::Aur.command(&|path| path == "/usr/bin/yay"),
+        "yay -Syu",
+        "只有 yay 的说 yay"
+    );
+    assert_eq!(
+        Channel::Aur.command(&|path| path == "/usr/bin/paru" || path == "/usr/bin/yay"),
+        "paru -Syu"
+    );
+    assert_eq!(Channel::Brew.command(&none), "brew upgrade");
     assert!(!Channel::Aur.upgrades_itself() && !Channel::Brew.upgrades_itself());
     assert!(Channel::Script.upgrades_itself());
 }
@@ -74,7 +84,7 @@ fn the_desktop_app_is_told_by_its_marker_or_its_place() {
     assert!(Channel::Msi.upgrades_itself() && Channel::Dmg.upgrades_itself());
     assert!(!Channel::Cask.upgrades_itself());
     assert_eq!(
-        Channel::Cask.command(),
+        Channel::Cask.command(&|_| false),
         "brew upgrade --cask miyu-agent-desktop"
     );
     let exe = std::path::Path::new("/Applications/Miyu.app/Contents/MacOS/miyu");

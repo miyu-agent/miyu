@@ -30,6 +30,23 @@ fn a_package_is_one_aligned_line_and_only_what_people_need() {
     );
 }
 
+/// 被上面一层盖住的那一份没有名字（核心只给 `shadowed`）：写它自己的版本和被谁盖住，不印成光秃秃的编号。
+#[test]
+fn a_shadowed_copy_says_what_covers_it() {
+    let packages = [
+        json!({"package": "tui", "layer": "distro", "kind": "ui", "name": "终端界面", "version": "1.0"}),
+        json!({"package": "tui", "layer": "shipped", "shadowed": {"by": "distro", "newer": true, "over": "1.0", "version": "1.1"}}),
+    ];
+    assert_eq!(
+        shown::listed(&packages, &Language::Chinese),
+        ["tui  终端界面", "tui  1.1（被系统包 1.0 盖住）"]
+    );
+    assert_eq!(
+        shown::listed(&packages[1..], &Language::English),
+        ["tui  1.1 (covered by the system package 1.0)"]
+    );
+}
+
 #[test]
 fn a_path_is_a_package_folder_and_a_bare_word_is_a_package() {
     // 真的绝对路径：Windows 上 `/work` 不算绝对的，拼出来的样子两边不一样。

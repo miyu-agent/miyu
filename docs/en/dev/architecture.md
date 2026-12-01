@@ -205,7 +205,7 @@ The main places where the three platforms differ are listed below. When you add 
 | Signals that stop the core (`serve.rs` in `miyu-core`) | `Ctrl+C`, `SIGTERM` | `Ctrl+C`, `SIGTERM` | Only `Ctrl+C`. `miyu core stop` stops the core through the protocol, the same way on all three platforms |
 | Keeping the core running (`miyu service enable`) | A systemd user service; without systemd, it writes `~/.config/autostart/miyu.desktop` | launchd | Task Scheduler |
 | Cache directory (`root.rs` in `miyu-store`, does not change with `MIYU_HOME`) | `$XDG_CACHE_HOME/miyu`, or `~/.cache/miyu` if it is not set | `~/Library/Caches/Miyu` | `%LOCALAPPDATA%\Miyu\cache` |
-| System add-on packages (`packages/distro.rs` in `miyu-store`) | `miyu/packages/` under each entry of `$XDG_DATA_DIRS`, or under `/usr/local/share:/usr/share` if it is not set | `share/miyu/packages/` under the Homebrew prefix, which is the parent of the directory `miyu` is in | No such layer |
+| System add-on packages (`packages/distro.rs` in `miyu-store`) | `miyu/packages/` under each entry of `$XDG_DATA_DIRS`, or under `/usr/local/share:/usr/share` if it is not set; only entries under the core's own prefix | `share/miyu/packages/` under the Homebrew prefix, which is the parent of the directory `miyu` is in | No such layer |
 | Secrets file and newly created directories (`miyu-store`) | Secrets file `0600`, directories `0700` | Secrets file `0600`, directories `0700` | No permission bits are set; access control is inherited from the parent |
 | Heap (`miyu-heap`) | Limits arenas on glibc and returns memory when idle | The system allocator | The system allocator |
 

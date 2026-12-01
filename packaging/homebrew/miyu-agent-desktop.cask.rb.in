@@ -1,7 +1,7 @@
-# Miyu 的桌面版（施工 RL-12，打包施工单 v2 第一节）：装核心的 Release 上的 miyu-agent-desktop-<版本>-macos-aarch64.dmg 里那个
-# Miyu.app。它是全家桶（主人 2026-11-30 晚定）：核心、终端、网页、托盘都在里面，自带核心，不依赖哪个 formula。
+# Miyu 的桌面版：装核心的 Release 上的 miyu-agent-desktop-<版本>-macos-aarch64.dmg 里那个
+# Miyu.app。它是全家桶：核心、终端、网页、托盘都在里面，自带核心，不依赖哪个 formula。
 # 不链 bin/miyu：终端版的 formula miyu-core 也链它，两边不抢；要在终端里用包里的 miyu，从托盘菜单「安装命令行工具…」链。
-# 没签名、没公证（主人 2026-11-30 定）：第一次打开要去「系统设置 → 隐私与安全性」放行，caveats 里写着。
+# 没签名、没公证：第一次打开要去「系统设置 → 隐私与安全性」放行，caveats 里写着。
 # 这个文件是模板，由 `cargo xtask packaging <标签> --sums <SHA256SUMS>` 填好，再推到 tap 仓库 miyu-agent/homebrew-tap 的 Casks/。
 cask "miyu-agent-desktop" do
   version "@VERSION@"

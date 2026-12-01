@@ -234,7 +234,7 @@ The terminal UI and the web UI are two packages, and you can see them in `miyu p
 
 | System | Where packages installed by the system package manager are looked for |
 |---|---|
-| Linux | `miyu/packages/` under each directory in `XDG_DATA_DIRS`; if it is not set, `/usr/local/share:/usr/share` is used. Packages installed by Linuxbrew are not found automatically; you need to add Linuxbrew's `share` directory to `XDG_DATA_DIRS` yourself |
+| Linux | `miyu/packages/` under each directory in `XDG_DATA_DIRS`; if it is not set, `/usr/local/share:/usr/share` is used. Of these, only directories under the same prefix as the core count (a core in `/usr/lib/miyu/` reads `/usr/share`), so a Miyu installed into your home folder by the install script does not read this layer. Packages installed by Linuxbrew are not found automatically; you need to add Linuxbrew's `share` directory to `XDG_DATA_DIRS` yourself |
 | macOS | `share/miyu/packages/` under the Homebrew prefix, where the prefix is the parent of the directory `miyu` is in |
 | Windows | There is no such place; only packages in the install directory and the data root are looked for |
 
@@ -271,7 +271,7 @@ Arguments you can add:
 | `deb`, `rpm`, `pacman` | The system packages on the releases page (these are what the install script installs on Linux) | Downloads the new version of the same system packages, verifies them and hands them to the package manager; when administrator rights are needed it asks for authorization through `pkexec`, and on systems without `pkexec` it prints a complete `sudo` command for you to run |
 | `msi` | The Windows desktop edition | Downloads the new `.msi`, verifies it and hands it to Windows Installer, saying `started installing Miyu …: the Windows installer stops the running Miyu and opens the tray again when it is done`. Because the `.msi` installs for the current user only, no administrator prompt appears |
 | `dmg` | The macOS desktop edition | Downloads the new `.dmg`, verifies it and replaces the whole `Miyu.app`. If the folder `Miyu.app` is in is not writable, it says `cannot upgrade: no write permission for …`; in that case download the `.dmg` and install it yourself |
-| `aur` | AUR | Says `this Miyu was installed with AUR; upgrade it with the package manager`, and the next line is `paru -Syu` |
+| `aur` | AUR | Says `this Miyu was installed with AUR; upgrade it with the package manager`, and the next line is `paru -Syu` (`yay -Syu` if only yay is installed) |
 | `brew` | A Homebrew formula | Says `this Miyu was installed with Homebrew; upgrade it with the package manager`, and the next line is `brew upgrade` |
 | `cask` | The Homebrew cask (desktop edition) | Says `this Miyu was installed with Homebrew; upgrade it with the package manager`, and the next line is `brew upgrade --cask miyu-agent-desktop` |
 

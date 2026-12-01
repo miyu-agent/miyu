@@ -1,6 +1,6 @@
 # Maintainer: SHORiN <shorin@users.noreply.github.com>
 #
-# Miyu 的桌面版（施工 RL-9，打包施工单 v2 第四节）：核心、网页、托盘装在一个包里，写明「提供」三个零件，并且和它们互斥、替换它们。
+# Miyu 的桌面版：核心、网页、托盘装在一个包里，写明「提供」三个零件，并且和它们互斥、替换它们。
 # 先装了终端版（miyu-core、miyu-tui、miyu-agent）再装它，pacman 问要不要删掉 miyu-core，答「是」以后终端由它提供的核心满足，
 # 机器上只有一份核心。三个零件必须和它同一版。
 # 这个文件是模板（AUR 和 Release 里的 pacman 包共用一份），由 `cargo xtask packaging` 或者 `cargo xtask linux-packages` 填好版本、

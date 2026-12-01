@@ -205,7 +205,7 @@ miyu-sdk ──── miyu-ocr
 | 停止核心的信号（`miyu-core` 的 `serve.rs`） | `Ctrl+C`、`SIGTERM` | `Ctrl+C`、`SIGTERM` | 只有 `Ctrl+C`。`miyu core stop` 通过协议停止核心，三个平台一样 |
 | 常驻（`miyu service enable`） | systemd 用户服务；没有 systemd 时写入 `~/.config/autostart/miyu.desktop` | launchd | 任务计划 |
 | 缓存目录（`miyu-store` 的 `root.rs`，不随 `MIYU_HOME` 变化） | `$XDG_CACHE_HOME/miyu`，没有设置时是 `~/.cache/miyu` | `~/Library/Caches/Miyu` | `%LOCALAPPDATA%\Miyu\cache` |
-| 系统加装的软件包（`miyu-store` 的 `packages/distro.rs`） | `$XDG_DATA_DIRS` 每一项下的 `miyu/packages/`，没有设置时按 `/usr/local/share:/usr/share` 查找 | Homebrew 前缀下的 `share/miyu/packages/`，前缀是 `miyu` 所在目录的上一级 | 没有这一层 |
+| 系统加装的软件包（`miyu-store` 的 `packages/distro.rs`） | `$XDG_DATA_DIRS` 每一项下的 `miyu/packages/`，没有设置时按 `/usr/local/share:/usr/share` 查找；只认和核心同一个前缀的 | Homebrew 前缀下的 `share/miyu/packages/`，前缀是 `miyu` 所在目录的上一级 | 没有这一层 |
 | 密钥文件、新建的目录（`miyu-store`） | 密钥文件 `0600`，目录 `0700` | 密钥文件 `0600`，目录 `0700` | 不设置权限位，继承上一级的访问控制 |
 | 堆（`miyu-heap`） | 在 glibc 上限制 arena、空闲时归还内存 | 系统的分配器 | 系统的分配器 |
 

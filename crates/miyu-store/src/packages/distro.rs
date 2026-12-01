@@ -3,7 +3,9 @@
 //!
 //! - 设了 `MIYU_DISTRO_PACKAGES`（测试、演练用，要是绝对路径）的只看它，哪个平台都一样；
 //! - Linux（别的类 Unix 照它）：`$XDG_DATA_DIRS` 里每一处的 `miyu/packages/`，没设或是空的照 `/usr/local/share:/usr/share`，先列的
-//!   优先；不是绝对路径的那一段不算。Linuxbrew 自己的 `share` 由用户写进 `XDG_DATA_DIRS`；
+//!   优先；不是绝对路径的那一段不算。只认和核心装在同一个前缀下的那几处（`/usr/share` 的前缀是 `/usr`，核心在 `/usr/lib/miyu/`
+//!   才认它），同 macOS 只认 Homebrew 前缀：安装脚本装在家目录的、开发时编的核心不读系统包管理器装的那几样，免得机器上另有一份
+//!   旧版的系统包时，旧的终端、网页盖住核心自己带的。Linuxbrew 自己的 `share` 由用户写进 `XDG_DATA_DIRS`；
 //! - macOS：Homebrew 的 `<前缀>/share/miyu/packages/`，前缀是 `miyu` 所在目录的上一级，**不解开链接**（解开就进了 Cellar 里核心
 //!   自己那一份）；
 //! - Windows：没有这一层。
@@ -60,6 +62,7 @@ pub fn dirs(place: &Where, shipped: &Path) -> Vec<PathBuf> {
                 .map(|prefix| vec![prefix.join("share").join("miyu").join("packages")])
                 .unwrap_or_default(),
             Platform::Linux => {
+                let core = std::fs::canonicalize(shipped).unwrap_or_else(|_| shipped.to_path_buf());
                 let listed = place
                     .xdg_data_dirs
                     .as_ref()
@@ -71,6 +74,7 @@ pub fn dirs(place: &Where, shipped: &Path) -> Vec<PathBuf> {
                     .to_string_lossy()
                     .split(':')
                     .filter(|dir| !dir.is_empty())
+                    .filter(|dir| same_prefix(Path::new(dir), &core))
                     .map(|dir| Path::new(dir).join("miyu").join("packages"))
                     .collect()
             }
@@ -89,6 +93,15 @@ pub fn dirs(place: &Where, shipped: &Path) -> Vec<PathBuf> {
         dirs.push(dir);
     }
     dirs
+}
+
+/// `data`（`/usr/share` 这样的一处）的上一级是不是也是 `core`（核心出厂那一层的真实目录）的上级：同一个前缀下装的。
+fn same_prefix(data: &Path, core: &Path) -> bool {
+    let Some(prefix) = data.parent().filter(|prefix| prefix.parent().is_some()) else {
+        return false;
+    };
+    let prefix = std::fs::canonicalize(prefix).unwrap_or_else(|_| prefix.to_path_buf());
+    core.starts_with(prefix)
 }
 
 #[cfg(test)]

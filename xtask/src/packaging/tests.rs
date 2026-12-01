@@ -370,3 +370,17 @@ fn a_pkgver_has_no_dash_and_a_tight_rc() {
     assert_eq!(pkgver("2026.12.3-rc.10"), "2026.12.3rc10");
     assert_eq!(pkgver("0.1.0-beta"), "0.1.0beta");
 }
+
+/// 填出来的 PKGBUILD 在 AUR 上、formula 和 cask 在 tap 仓库里，装的人会看到（paru 装之前给人看 PKGBUILD）：注释里不写内部的施工号、
+/// 设计编号、谁哪天定的。
+#[test]
+fn published_templates_carry_no_internal_references() {
+    let internal = ["施工", "设计 ", "主人", "评审", "打包施工单"];
+    for (template, _, _) in FILES {
+        let text = read(&root().join("packaging").join(template)).unwrap();
+        for (number, line) in text.lines().enumerate() {
+            let hit = internal.iter().find(|word| line.contains(*word));
+            assert!(hit.is_none(), "{template}:{}: {line}", number + 1);
+        }
+    }
+}

@@ -106,7 +106,7 @@ hello/
 也可以通过系统的包管理器（AUR、Homebrew 等）发布，Miyu 自己的终端界面、网页界面就是这样发布的（`miyu-tui`、`miyu-webui` 两个包）。Miyu 不另外设置审核：系统源由各家自己审核，核心只负责在安装以后按规则读取、检查。
 
 1. **装到哪**：把包文件夹按原样安装到 Miyu 识别的「系统加装」那一处，成为 `<那一处>/<编号>/package.toml`：
-   - Linux：`$XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/`（没有设置时是 `/usr/local/share`、`/usr/share`，排在前面的优先），系统包安装到 `/usr/share/miyu/packages/<编号>/`；Linuxbrew 装在它自己的 `share` 下面，用户需要把它写进 `XDG_DATA_DIRS`；
+   - Linux：`$XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/`（没有设置时是 `/usr/local/share`、`/usr/share`，排在前面的优先），系统包安装到 `/usr/share/miyu/packages/<编号>/`；只认和核心装在同一个前缀下的目录（核心在 `/usr/lib/miyu/` 时认 `/usr/share`），用安装脚本装在家目录里的 Miyu 不读这一层；Linuxbrew 装在它自己的 `share` 下面，用户需要把它写进 `XDG_DATA_DIRS`；
    - macOS：Homebrew 前缀下的 `share/miyu/packages/`（前缀按 `miyu` 所在目录的上一级计算）；
    - Windows：没有这个位置，只能通过软件源发布。
 2. **包文件夹的样子**：和 `miyu pkg pack` 打进 `.miyu` 的那一份相同，清单保持原样，程序放在包文件夹的 `bin/` 里，并且带有可执行权限。不要放进核心自己的目录（`/usr/lib/miyu/`、Homebrew 的 `libexec/`）：那是核心的出厂层，归 `miyu-core` 管理。

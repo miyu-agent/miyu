@@ -292,7 +292,7 @@ miyu pkg remove --purge ocr   # 连同配置一起删除
 | 层 | 位置 | `miyu pkg info` 的 `来源` |
 |---|---|---|
 | 出厂 | 随 Miyu 一起安装的资源目录里的 `packages/<编号>/`。 | 出厂 |
-| 系统的包管理器安装的 | Linux：`$XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/<编号>/`，没有设置时是 `/usr/local/share/miyu/packages/` 和 `/usr/share/miyu/packages/`，排在前面的优先；Linuxbrew 安装的不会被自动识别，需要你自己把 Linuxbrew 的 `share` 目录写进 `XDG_DATA_DIRS`。macOS：Homebrew 前缀下的 `share/miyu/packages/<编号>/`，前缀是 `miyu` 所在目录的上一级。Windows 没有这一层，只有出厂的和你安装的。 | 系统装的 |
+| 系统的包管理器安装的 | Linux：`$XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/<编号>/`，没有设置时是 `/usr/local/share/miyu/packages/` 和 `/usr/share/miyu/packages/`，排在前面的优先；只认和核心装在同一个前缀下的目录（核心在 `/usr/lib/miyu/` 时认 `/usr/share`），用安装脚本装在家目录里的 Miyu 不读这一层；Linuxbrew 安装的不会被自动识别，需要你自己把 Linuxbrew 的 `share` 目录写进 `XDG_DATA_DIRS`。macOS：Homebrew 前缀下的 `share/miyu/packages/<编号>/`，前缀是 `miyu` 所在目录的上一级。Windows 没有这一层，只有出厂的和你安装的。 | 系统装的 |
 | 你安装的 | `~/.miyu/opt/<编号>/` | 官方、社区、本地 |
 
 如果同一个编号在几层都有，你安装的优先，其次是系统包管理器安装的，最后是出厂的；被盖住的那几份不会加载。如果系统包管理器安装的那份比你安装的新，`miyu check` 会提示一句，并说明怎么换回去。

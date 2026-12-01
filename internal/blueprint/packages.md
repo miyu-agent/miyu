@@ -201,7 +201,7 @@ window = 1000000
 **系统加装**（施工 SD-1，设计 60 第三节）：系统的包管理器另外装的 Miyu 软件包（AUR、Homebrew 发的终端、网页，别人经系统源发的扩展），一处一个 `<编号>/package.toml`。在哪（`packages/distro.rs`，不解开链接）：
 
 - 设了 `MIYU_DISTRO_PACKAGES`（测试、演练用，要是绝对路径）的只看它，哪个平台都一样；
-- Linux（别的类 Unix 照它）：`$XDG_DATA_DIRS` 里每一处的 `miyu/packages/`，没设或是空的照 `/usr/local/share:/usr/share`，先列的优先，不是绝对路径的那一段不算；Linuxbrew 自己的 `share` 由用户写进 `XDG_DATA_DIRS`，不另认；
+- Linux（别的类 Unix 照它）：`$XDG_DATA_DIRS` 里每一处的 `miyu/packages/`，没设或是空的照 `/usr/local/share:/usr/share`，先列的优先，不是绝对路径的那一段不算；只认和核心出厂那一层同一个前缀下的（`/usr/share` 的前缀是 `/usr`，核心在 `/usr/lib/miyu/` 才认它；施工 RL-17，同 macOS 只认 Homebrew 前缀），安装脚本装在家目录的、开发时编的核心不读系统包；Linuxbrew 自己的 `share` 由用户写进 `XDG_DATA_DIRS`，不另认；
 - macOS：Homebrew 的 `<前缀>/share/miyu/packages/`，前缀是 `miyu` 被叫起来的路径往上一级，不解开链接（解开就进了 Cellar 里核心自己那一份）；
 - Windows：没有这一层。
 - 和出厂那一层是同一个目录的（真实路径一样）去掉，同一处列了两次的只留第一次。

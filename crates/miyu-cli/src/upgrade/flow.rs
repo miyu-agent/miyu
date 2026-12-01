@@ -71,7 +71,10 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>) -> Said {
         return Said::Unmarked(found::download_page());
     };
     match marker.channel {
-        Channel::Aur | Channel::Brew | Channel::Cask => Said::PackageManager(marker.channel),
+        Channel::Aur | Channel::Brew | Channel::Cask => Said::PackageManager(
+            marker.channel,
+            marker.channel.command(&|path| world.host.has(path)),
+        ),
         Channel::Msi => desktop::windows::run(args, world),
         Channel::Dmg => desktop::macos::run(args, world),
         Channel::Deb | Channel::Rpm | Channel::Pacman => system::run(args, world, marker.channel),

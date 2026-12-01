@@ -30,7 +30,7 @@
 
 **谁能调用**：`package.install`、`package.remove`、`package.enable`、`package.disable`、`package.restart`、`package.sync`、`package.search`、`package.clean`、`package.upgrades`、`package.upgrade`、`package.file`、`package.page`、`extension.*`、`mcp.*`、`feature.set` 只给人调用，扩展调用时返回 `local_only`；带 `path` 的 `package.info` 也只给人调用（因为它查看的是本机任意一处的文件夹，和 `package.install` 相同）。其他方法人和扩展都能调用；扩展调用 `package.call` 时只能调用到自己（见下文）。
 
-**三层**：软件包分为三层：出厂的（随 Miyu 一起安装，`shipped`）；系统加装的（由系统的包管理器另外安装，`distro`：Linux 上是 `$XDG_DATA_DIRS` 里每一处的 `miyu/packages/`，没有设置这个变量时使用 `/usr/local/share:/usr/share`，使用 Linuxbrew 时要把它自己的 `share` 写进 `XDG_DATA_DIRS`；macOS 上是 Homebrew 前缀下的 `share/miyu/packages/`；Windows 上没有这一层；设置了 `MIYU_DISTRO_PACKAGES` 时只查看它指定的位置）；安装的（数据根的 `opt/`，`home`）。同一个编号在几层里都有时，安装的覆盖系统加装的，系统加装的覆盖出厂的；被覆盖的那一份不加载，也不算错误。在安装的那一层安装一个同编号的软件包就是升级，会替换原来的那一份；卸载出厂的、系统加装的软件包时，核心在 `etc/removed/` 里记一笔（一个名为 `<编号>` 的空文件），不改动软件包的文件，以后还可以装回来。
+**三层**：软件包分为三层：出厂的（随 Miyu 一起安装，`shipped`）；系统加装的（由系统的包管理器另外安装，`distro`：Linux 上是 `$XDG_DATA_DIRS` 里每一处的 `miyu/packages/`，没有设置这个变量时使用 `/usr/local/share:/usr/share`，只认和核心装在同一个前缀下的目录（核心在 `/usr/lib/miyu/` 时认 `/usr/share`），用安装脚本装在家目录里的 Miyu 不读这一层，使用 Linuxbrew 时要把它自己的 `share` 写进 `XDG_DATA_DIRS`；macOS 上是 Homebrew 前缀下的 `share/miyu/packages/`；Windows 上没有这一层；设置了 `MIYU_DISTRO_PACKAGES` 时只查看它指定的位置）；安装的（数据根的 `opt/`，`home`）。同一个编号在几层里都有时，安装的覆盖系统加装的，系统加装的覆盖出厂的；被覆盖的那一份不加载，也不算错误。在安装的那一层安装一个同编号的软件包就是升级，会替换原来的那一份；卸载出厂的、系统加装的软件包时，核心在 `etc/removed/` 里记一笔（一个名为 `<编号>` 的空文件），不改动软件包的文件，以后还可以装回来。
 
 ## `package.list`
 

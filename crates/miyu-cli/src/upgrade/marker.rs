@@ -1,6 +1,10 @@
 //! 安装标记 `install.toml`（`internal/blueprint/cli/upgrade.md`「安装标记」）：程序真实位置旁边，写谁装的（`channel`），安装脚本
 //! 装的另写装的是哪一份（`bundle`，施工 UP-6）。不认识的键跳过：老程序读到新加的键不出错。
 
+/// AUR 助手装在哪：Arch 的包都放 `/usr/bin`。
+const PARU: &str = "/usr/bin/paru";
+const YAY: &str = "/usr/bin/yay";
+
 /// 标记文件的名字：在程序真实位置的旁边。
 pub(crate) const MARKER: &str = "install.toml";
 
@@ -48,9 +52,11 @@ impl Channel {
         !matches!(self, Channel::Aur | Channel::Brew | Channel::Cask)
     }
 
-    /// 要人敲的那条命令：自己升得了的是 `miyu upgrade`，包管理器的是它的升级命令（升整套，不猜装了哪几个包）。
-    pub(crate) fn command(self) -> &'static str {
+    /// 要人敲的那条命令：自己升得了的是 `miyu upgrade`，包管理器的是它的升级命令（升整套，不猜装了哪几个包）。AUR 的照这台机器
+    /// 上有的助手说（`has` 问这个程序在不在）：只有 yay 的说 yay，别的（有 paru 的、都没有的）说 paru。
+    pub(crate) fn command(self, has: &dyn Fn(&str) -> bool) -> &'static str {
         match self {
+            Channel::Aur if !has(PARU) && has(YAY) => "yay -Syu",
             Channel::Aur => "paru -Syu",
             Channel::Brew => "brew upgrade",
             Channel::Cask => "brew upgrade --cask miyu-agent-desktop",

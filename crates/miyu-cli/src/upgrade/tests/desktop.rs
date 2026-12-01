@@ -322,7 +322,10 @@ fn a_cask_install_is_told_its_brew_command() {
         language: Language::English,
     };
     let said = flow::run(&plain(), &mut world);
-    assert_eq!(said, Said::PackageManager(Channel::Cask));
+    assert_eq!(
+        said,
+        Said::PackageManager(Channel::Cask, "brew upgrade --cask miyu-agent-desktop")
+    );
     assert!(setup.net.asked.borrow().is_empty(), "不上网");
     let lines = Language::English.upgrade(&said);
     assert!(
