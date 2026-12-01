@@ -333,7 +333,7 @@ To stop everything, you can use:
 
 | What you see | What to do |
 |---|---|
-| `Needs confirmation, no one to confirm` | Nobody can confirm anything in a session that a schedule opened anew. Change the task to run in a session you have open with `--session`, or turn off that kind of protected command in [Permissions and sandbox](permissions.md) |
+| `Needs confirmation, no one to confirm` | Nobody can confirm anything in a session that a schedule opened anew. Change the task to run in a session you have open with `--session`, see [Permissions and sandbox](permissions.md) |
 | A schedule in the web UI says `The session's preset turned this off; skipped` | This is a task the AI created, and that session's preset has `Scheduled tasks` or `Loop tasks` turned off. Turn it on in the preset |
 | `The session is gone; the task stopped` | The session the task was handed to has been deleted. Delete this task and create a new one |
 | `Couldn't open a new session; skipped` | The persona, preset or working directory chosen when the task was created cannot be used now. Delete the task and create it again |

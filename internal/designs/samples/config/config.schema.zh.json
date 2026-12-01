@@ -685,36 +685,6 @@
       "properties": {
         "confirm": {
           "properties": {
-            "container": {
-              "default": true,
-              "description": "容器使用宿主的设备、进程或网络命名空间之前先向你确认。取值：true 或 false。只能在系统配置中设置。下一轮生效。",
-              "title": "容器使用宿主设备",
-              "type": "boolean"
-            },
-            "delete": {
-              "default": true,
-              "description": "删除工作目录或它的上级目录、删除 Miyu 的数据、删除运行时才能确定目标的整个目录之前先向你确认。取值：true 或 false。只能在系统配置中设置。下一轮生效。",
-              "title": "递归删除",
-              "type": "boolean"
-            },
-            "git": {
-              "default": true,
-              "description": "执行强制推送、reset --hard、clean -f、丢弃改动、删除 stash 之前先向你确认。取值：true 或 false。只能在系统配置中设置。下一轮生效。",
-              "title": "破坏性 git 操作",
-              "type": "boolean"
-            },
-            "pipe_to_shell": {
-              "default": true,
-              "description": "运行 curl … | sh、irm … | iex 这类命令之前先向你确认。取值：true 或 false。只能在系统配置中设置。下一轮生效。",
-              "title": "下载后直接执行",
-              "type": "boolean"
-            },
-            "power": {
-              "default": true,
-              "description": "关机、重启之前先向你确认。取值：true 或 false。只能在系统配置中设置。下一轮生效。",
-              "title": "关机和重启",
-              "type": "boolean"
-            },
             "timeout": {
               "default": 300,
               "description": "等待你确认超过这么多秒就自动拒绝。0 表示一直等待。取值：0 到 86400 之间的整数。只能在系统配置中设置。下一轮生效。",

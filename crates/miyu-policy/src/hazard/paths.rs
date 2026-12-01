@@ -1,6 +1,7 @@
 //! 删的目标照字面换成绝对路径再判（施工 5-17；施工 AS-9 从 `rules.rs` 挪出来，加上通配和 `cd`）：`~`、`$HOME` 接家目录，
 //! 相对的接这时的当前目录（同一条命令里 `cd` 过的照 `cd` 到的，说不清的交回空的），`.`、`..` 照字面去掉。通配的照它能删到
-//! 的最大的那一个算：`dir/*`、`dir/?*`、`dir/{*,.*}` 照删 `dir`，`~/.miyu*` 照删数据根。
+//! 的最大的那一个算：`dir/*`、`dir/?*`、`dir/{*,.*}` 照删 `dir`，`~/.miyu*` 照删数据根。说不清的不报（施工 SEC-8 以前整个往下删
+//! 的照「说不清」问人）。
 
 use super::Kind;
 use super::Places;
@@ -10,17 +11,9 @@ use super::lex::Word;
 const GLOB: [char; 4] = ['*', '?', '[', '{'];
 
 /// 删一个目标：照字面换成绝对路径（通配的照它删得到的最大的那一个），再照 [`Places`] 判。`cwd` 是这时的当前目录，`cd` 到
-/// 说不清的地方以后是空的（相对的目标照说不清算）。
-pub(super) fn target(
-    word: &Word,
-    places: &Places<'_>,
-    cwd: Option<&str>,
-    recursive: bool,
-) -> Option<Kind> {
-    let Some(path) = absolute(word, places, cwd) else {
-        return recursive.then_some(Kind::DeleteUnresolved);
-    };
-    judge(&path, places, false)
+/// 说不清的地方以后是空的（相对的目标照说不清算）。说不清的不报。
+pub(super) fn target(word: &Word, places: &Places<'_>, cwd: Option<&str>) -> Option<Kind> {
+    judge(&absolute(word, places, cwd)?, places, false)
 }
 
 /// 挪走、扔进回收站一个来源（施工 RO-4补，2026-11-18 项目主人定「只管数据根」）：照字面换成绝对路径（通配的照它挪得到的最大的
@@ -59,18 +52,13 @@ pub(super) fn judge(path: &str, places: &Places<'_>, drives: bool) -> Option<Kin
     if inside(&path, places.data_root) {
         return Some(Kind::DeleteDataRoot);
     }
-    if depth == root + 1 {
-        return Some(Kind::DeleteSystem);
-    }
-    if inside(&path, places.cwd) {
-        return Some(Kind::DeleteWorkingDir);
-    }
-    None
+    (depth == root + 1).then_some(Kind::DeleteSystem)
 }
 
 /// 通配的路径删得到的最大的那一个（施工 AS-9）：通配只在最后一段才看。整段都是通配（`*`、`.*`、`?*`、`{*,.*}`）的照删它
-/// 所在的目录；`前缀*`（后面只有 `*`）的照删同一层里要保护的那几个（家目录、数据根、工作目录，或者通往它们的那一级）里名字
-/// 合前缀的。别的（`*.o`、通配在中间那一段）照原样：根下面的照原样也是根下一级（系统目录），别处的认不出什么。
+/// 所在的目录；`前缀*`（后面只有 `*`）的照删同一层里要保护的那几个（家目录、数据根，或者通往它们的那一级）里名字合前缀的
+/// （工作目录施工 SEC-8 起不算：删它不再拦）。别的（`*.o`、通配在中间那一段）照原样：根下面的照原样也是根下一级（系统目录），
+/// 别处的认不出什么。
 fn widest(path: &str, places: &Places<'_>) -> String {
     let Some(glob) = path.find(GLOB) else {
         return path.to_string();
@@ -102,7 +90,7 @@ fn widest(path: &str, places: &Places<'_>) -> String {
         name.starts_with(prefix)
             .then(|| format!("{}/{name}", dir.trim_end_matches('/')))
     };
-    let guarded = [places.home, Some(places.data_root), Some(places.cwd)];
+    let guarded = [places.home, Some(places.data_root)];
     // 根下面的不用另算：照原样就是根下一级，照系统目录判。
     guarded
         .into_iter()

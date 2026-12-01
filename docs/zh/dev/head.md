@@ -236,7 +236,7 @@ AI 回答时，核心会推送下面这些消息：
 
 ## 确认和提问
 
-AI 要做受保护的操作时（例如开放权限下的危险命令、只读模式下的写操作），会停下来等待确认；AI 用 `ask_user` 提问时也会等待。这两种情况都记录在会话状态里：`status.state` 是 `waiting`，`status.waiting` 里每件事一项 `{what, entry, call}`，其中 `what` 是 `approve`（确认）或 `ask`（提问），`entry` 指向那一步工具的条目。
+AI 要做需要确认的操作时（例如开放权限下安装软件包、只读模式下沙盒用不了时运行命令），会停下来等待确认；AI 用 `ask_user` 提问时也会等待。这两种情况都记录在会话状态里：`status.state` 是 `waiting`，`status.waiting` 里每件事一项 `{what, entry, call}`，其中 `what` 是 `approve`（确认）或 `ask`（提问），`entry` 指向那一步工具的条目。
 
 处理确认：
 

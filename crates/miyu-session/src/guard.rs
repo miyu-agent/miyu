@@ -5,10 +5,10 @@
 //! 施工 5-4 上起：读哪儿都放行（沙盒整盘能读，文件工具跟它一样），施工 RO-2 起数据根也是；施工 RO-3 起完全放开下数据根也写得进
 //! （同别的目录），只读哪儿都不写。A16 起（施工 LV-1）只剩完全放开、只读两级：
 //! 完全放开执行命令不进沙盒；只读时这台机器的沙盒能用就放行、在沙盒里跑（执行器写规格，`crate::sandbox`），用不了的问人。
-//! 高危命令、装包卸包在完全放开下也问人；高危的里面，本人的会话在设置页「受保护的命令」关掉的那几类不问（施工 HZ-1，A18）。
+//! 装包卸包在完全放开下也问人。毁灭性的命令哪一级都直接拒，不问人（施工 SEC-8，设计 11 的 A19）。
 //!
 //! 报路径的调用只判拒不拒，不问人（施工 PV-RM，2026-11-16 项目主人定去掉私密目录：只读就是完全放开减去写）：问人的只剩不报
-//! 路径的命令（沙盒用不了）、高危命令、装包卸包，这几种都不提放行规则，所以本会话放行过的规则（内核交来的 `grants`）这里不看。
+//! 路径的命令（沙盒用不了）、装包卸包，这几种都不提放行规则，所以本会话放行过的规则（内核交来的 `grants`）这里不看。
 //!
 //! 问人时的说明并进工具交的几格（`Tool::asking`），执行类的写明 `sandbox: false`。
 //!
@@ -73,9 +73,6 @@ pub(crate) struct Guard {
     attachments: Option<PathBuf>,
     /// 工作目录太宽时退回哪（施工 5-14）：没有的工作区就是工作目录。
     workplace: Option<DefaultWorkspace>,
-    /// 受保护的命令里关掉的那几类（施工 HZ-1，`permission.confirm.*`）：造的时候是空的（都问），回合开始照这一轮的配置换。
-    /// 只有本人的会话看它，外部身份的会话照旧都问。
-    waived: RwLock<Vec<&'static str>>,
 }
 
 /// 会话在哪（施工 O-31 前，`session/guard.md` 第四条）：在场所里做的事（访问类别 `venue`）只在场所会话里放行。
@@ -124,7 +121,6 @@ impl Guard {
             shelves: RwLock::default(),
             attachments: None,
             workplace: None,
-            waived: RwLock::default(),
         }
     }
 
@@ -174,15 +170,6 @@ impl Guard {
             .shelves
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = shelves;
-    }
-
-    /// 换上这一轮关掉的那几类受保护的命令（施工 HZ-1，[`crate::settings::ConfirmSettings::waived`]）：回合开始照配置换，下
-    /// 一次判照新的。
-    pub(crate) fn set_waived(&self, waived: Vec<&'static str>) {
-        *self
-            .waived
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = waived;
     }
 
     /// 判一次调用：工具名 `name`，修正过的参数 `args`，这一轮的工作目录 `cwd`，加进来的目录 `dirs`，实际生效的级别
@@ -270,27 +257,13 @@ impl Guard {
         {
             return deny(confined.no_commands());
         }
-        // 高危的（施工 5-17）：灭顶的拒、别的问人，先于别的放行；只读本来就拒一切写。A16 起完全放开也照问（施工 LV-1，
-        // 2026-11-09 项目主人定：不做沙盒不等于不做保护），改掉 5-17 再补的「完全放开只拦灭顶的」。本人的会话里设置页关掉的那
-        // 几类不问（施工 HZ-1，A18）；外部身份的会话不看开关。
-        if level != Effective::ReadOnly
-            && let Some(hazard) = tool.hazard(&call)
-        {
-            let waived = match self.confined {
-                Some(_) => Vec::new(),
-                None => self
-                    .waived
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .clone(),
-            };
-            let tool = (name, access.clone());
-            if let Some(verdict) = hazardous(&verdict, tool, hazard, &waived, &asking) {
-                return verdict;
-            }
+        // 毁灭性的命令（施工 5-17、SEC-8）：哪一级都拒，先于别的放行，不问人。只读也拒（2026-12-01 项目主人定）：只读、沙盒
+        // 用不了时执行命令要问人，人点了允许就在沙盒外跑。
+        if let Some(refusal) = tool.hazard(&call) {
+            return hazardous(verdict, refusal);
         }
         // 装包、卸包照报的路径判（施工 F-10 下）：只读拒；完全放开也每次问人，不提规则（施工 LV-1，2026-11-09 定：装扩展等于在
-        // 这台机器上跑别人的程序，同 `curl | sh` 归高危）。没人能确认的地方，内核照问人拒。
+        // 这台机器上跑别人的程序）。没人能确认的地方，内核照问人拒。
         match (verdict, access, level) {
             (denied @ Verdict::Deny { .. }, _, _) => denied,
             (_, Access::Install, Effective::ReadOnly) => deny(self.lettering.guard().read_only()),

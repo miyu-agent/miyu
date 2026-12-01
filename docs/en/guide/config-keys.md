@@ -91,15 +91,10 @@ These keys are the information that lets the AI get to know you. They are on the
 
 ## Permissions
 
-These keys decide which commands ask you first. They are on the settings page under `Privacy & security`. For the details of each item, see [Permissions and sandbox](permissions.md). The five switches `permission.confirm.git`, `delete`, `power`, `pipe_to_shell` and `container` work on all three platforms; on Windows the rules recognize PowerShell and cmd syntax, see [How it is written on Windows](permissions.md#how-it-is-written-on-windows).
+These keys are on the settings page under `Privacy & security`. For the details of each item, see [Permissions and sandbox](permissions.md).
 
 | Key | Type | Default | Allowed values | Description | Takes effect | Project config |
 |---|---|---|---|---|---|---|
-| `permission.confirm.git` | Switch | `true` | | A destructive git operation asks you first. | Next turn | No |
-| `permission.confirm.delete` | Switch | `true` | | A recursive delete asks you first. | Next turn | No |
-| `permission.confirm.power` | Switch | `true` | | A shutdown or reboot asks you first. | Next turn | No |
-| `permission.confirm.pipe_to_shell` | Switch | `true` | | A command that downloads something and runs it directly asks you first. | Next turn | No |
-| `permission.confirm.container` | Switch | `true` | | A container that wants the host's devices, processes or network namespace asks you first. | Next turn | No |
 | `permission.confirm.timeout` | Integer | `300` | `0` to `86400`, seconds | If you take longer than this to confirm, the request is denied automatically. `0` means it waits forever. | Next turn | No |
 
 ## Commands, tools and feature switches

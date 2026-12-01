@@ -20,7 +20,6 @@ mod search_source;
 mod serve;
 mod settings;
 mod settings_names;
-mod settings_protected;
 mod settings_removed;
 mod tools;
 mod workers;

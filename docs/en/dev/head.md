@@ -236,7 +236,7 @@ The view stream is for drawing the interface; if you want the raw events (for ex
 
 ## Confirmations and questions
 
-When the AI is about to do something protected (for example a dangerous command under full access, or a write under read-only), it stops and waits for confirmation; it also waits when it asks a question with `ask_user`. Both are recorded in the session state: `status.state` is `waiting`, and `status.waiting` has one item `{what, entry, call}` for each, where `what` is `approve` (a confirmation) or `ask` (a question) and `entry` points to the entry of that tool step.
+When the AI is about to do something that needs confirmation (for example installing a package under full access, or running a command under read-only when the sandbox cannot be used), it stops and waits for confirmation; it also waits when it asks a question with `ask_user`. Both are recorded in the session state: `status.state` is `waiting`, and `status.waiting` has one item `{what, entry, call}` for each, where `what` is `approve` (a confirmation) or `ask` (a question) and `entry` points to the entry of that tool step.
 
 Handling confirmations:
 

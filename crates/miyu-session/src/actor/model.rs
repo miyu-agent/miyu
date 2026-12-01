@@ -190,9 +190,8 @@ impl Actor {
             self.announce(ChangeWhy::Turn);
         }
         let values = self.config.current().resolved.values();
-        // 受保护的命令哪几类不问、等确认等多久也照这一轮的配置（施工 HZ-1、CD-1）。
+        // 等确认等多久也照这一轮的配置（施工 CD-1）。
         let confirm = crate::settings::ConfirmSettings::from(&values);
-        self.guard.set_waived(confirm.waived());
         let prepare = CompactionSettings::from(&values).prepare;
         // 技能照这一刻的快照先找起来，和刷新人格并着等（施工 PERF-2）：两样都在阻塞线程里读盘，原来技能排在人格后面干等。
         // 人格、预设真换了的（交回新快照的哈希，很少见），工具面跟着变，照新的再找一次。

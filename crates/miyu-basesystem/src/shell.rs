@@ -33,11 +33,11 @@ use serde::Deserialize;
 use miyu_fs::tilde;
 use miyu_kernel::event::{JobKind, JobStarted};
 use miyu_kernel::template::Template;
-use miyu_kernel::tool::Access;
+use miyu_kernel::tool::{Access, Worded};
 use miyu_policy::hazard::Kind;
 use miyu_tool::{
-    Background, Call, Done, Effect, Halt, Hazard, PersonCommand, PersonRunning, Process as _,
-    Progress, Running, Spec, Tool,
+    Background, Call, Done, Effect, Halt, PersonCommand, PersonRunning, Process as _, Progress,
+    Running, Spec, Tool,
 };
 
 use crate::blocking::blocking;
@@ -85,7 +85,7 @@ struct Texts {
     started_watch: Template,
     /// 认出灭顶的高危、直接拒时写给她的一句（施工 5-17），字段 `reason`。
     hazard: Template,
-    /// 直接拒的那几种各自说它做了什么（`shell/hazard/<种类>.txt`），填进 `hazard`。
+    /// 拒的每一种各自说它做了什么（`shell/hazard/<种类>.txt`），填进 `hazard`。
     reasons: Vec<(Kind, Template)>,
 }
 
@@ -130,7 +130,6 @@ impl Shell {
                 hazard: text("hazard", &["reason"])?,
                 reasons: Kind::ALL
                     .into_iter()
-                    .filter(|kind| kind.refused())
                     .map(|kind| {
                         Ok((
                             kind,
@@ -310,8 +309,8 @@ impl Tool for Shell {
         vec![miyu_tool::RUN_IN_BACKGROUND, WATCH]
     }
 
-    /// 照命令的字面认高危（施工 5-17，`shell/hazard.rs`）。
-    fn hazard(&self, call: &Call) -> Option<Hazard> {
+    /// 照命令的字面认毁灭性的命令（施工 5-17，`shell/hazard.rs`）。
+    fn hazard(&self, call: &Call) -> Option<Worded> {
         self.assessed(call)
     }
 

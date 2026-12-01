@@ -1,11 +1,12 @@
-//! 挪走、扔进回收站照删认（施工 RO-4）：整个数据根、装着它的照删数据根问；数据根里面的单个文件不问，`rm` 和回收站一个口径。
+//! 挪走、扔进回收站照删认（施工 RO-4）：整个数据根、装着它的照删数据根拒（施工 SEC-8 以前问人）；数据根里面的单个文件不管，
+//! `rm` 和回收站一个口径。
 
 use super::super::*;
-use super::{PLACES, first, kind};
+use super::{PLACES, kind};
 
-/// 文档会话实测 `gio trash ~/.miyu` 不问、整个数据根进了回收站；同类的几种一起认，照删数据根问、归删除那一类。
+/// 文档会话实测 `gio trash ~/.miyu` 不问、整个数据根进了回收站；同类的几种一起认，照删数据根拒。
 #[test]
-fn trashing_or_moving_the_whole_data_root_asks_as_deleting_it() {
+fn trashing_or_moving_the_whole_data_root_is_refused_as_deleting_it() {
     for command in [
         "gio trash ~/.miyu",
         "gio trash -f /home/me/.miyu/",
@@ -30,9 +31,6 @@ fn trashing_or_moving_the_whole_data_root_asks_as_deleting_it() {
         "cd ~ && mv .miyu .miyu-old",
     ] {
         assert_eq!(kind(command), Some("delete_data_root"), "{command}");
-        let found = first(command, &PLACES).expect("认得出");
-        assert!(!found.refused(), "{command}：问人，不是拦");
-        assert_eq!(found.group(), Some(Group::Delete), "{command}");
     }
     // 数据根不在家目录里：挪走装着它的那一层也算。
     let places = Places {
@@ -40,15 +38,15 @@ fn trashing_or_moving_the_whole_data_root_asks_as_deleting_it() {
         ..PLACES
     };
     assert_eq!(
-        first("gio trash /srv/miyu", &places).map(Kind::code),
+        assess("gio trash /srv/miyu", &places).map(Kind::code),
         Some("delete_data_root")
     );
 }
 
-/// 挪走、扔进回收站只管数据根（施工 RO-4补，2026-11-18 项目主人定）：目标是整个数据根或装着它的才问，别的照 RO-4 以前，
-/// 不因为挪走另拒、另问。数据根不在家目录里的时候，挪走家目录、系统目录、工作目录都不报（根总是装着数据根的）。
+/// 挪走、扔进回收站只管数据根（施工 RO-4补，2026-11-18 项目主人定）：目标是整个数据根或装着它的才拒，别的照 RO-4 以前，
+/// 不因为挪走另拒。数据根不在家目录里的时候，挪走家目录、系统目录、工作目录都不报（根总是装着数据根的）。
 #[test]
-fn trashing_or_moving_only_the_data_root_asks() {
+fn trashing_or_moving_only_the_data_root_is_refused() {
     let elsewhere = Places {
         data_root: "/srv/miyu/data",
         ..PLACES
@@ -63,12 +61,12 @@ fn trashing_or_moving_only_the_data_root_asks() {
         "mv ../proj ../proj2",
     ] {
         assert_eq!(
-            first(command, &elsewhere).map(Kind::code),
+            assess(command, &elsewhere).map(Kind::code),
             None,
             "{command}"
         );
     }
-    // 数据根在家目录里（`~/.miyu`）：挪走家目录、根就是挪走装着数据根的，照删数据根问；系统目录、工作目录照旧不报。
+    // 数据根在家目录里（`~/.miyu`）：挪走家目录、根就是挪走装着数据根的，照删数据根拒；系统目录、工作目录照旧不报。
     for (command, expected) in [
         ("gio trash ~", Some("delete_data_root")),
         ("trash-put /home/me", Some("delete_data_root")),
@@ -81,9 +79,9 @@ fn trashing_or_moving_only_the_data_root_asks() {
     }
 }
 
-/// 不报的：数据根里面的单个文件、目录（`rm` 也不再问），挪进数据根的，不挪走的 `rsync`，别的子命令，来源说不清的。
+/// 不报的：数据根里面的单个文件、目录（`rm` 也不管），挪进数据根的，不挪走的 `rsync`，别的子命令，来源说不清的。
 #[test]
-fn files_inside_the_data_root_and_ordinary_moves_do_not_ask() {
+fn files_inside_the_data_root_and_ordinary_moves_are_left_alone() {
     for command in [
         "rm ~/.miyu/sessions/s1/log.jsonl",
         "rm -rf ~/.miyu/sessions/s1",

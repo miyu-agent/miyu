@@ -91,15 +91,10 @@
 
 ## 权限
 
-这一组键决定哪些命令要先问你，对应设置页的 `隐私与安全`。每一项的细节见[权限和沙盒](permissions.md)。`permission.confirm.git`、`delete`、`power`、`pipe_to_shell`、`container` 五个开关在三个平台上都有效；Windows 上按 PowerShell、cmd 的写法识别，见 [Windows 上的写法](permissions.md#windows-上的写法)。
+这一组键对应设置页的 `隐私与安全`。每一项的细节见[权限和沙盒](permissions.md)。
 
 | 键 | 类型 | 默认 | 能写 | 说明 | 生效 | 项目配置 |
 |---|---|---|---|---|---|---|
-| `permission.confirm.git` | 开关 | `true` | | 破坏性的 git 操作会先问你。 | 下一轮 | 不能 |
-| `permission.confirm.delete` | 开关 | `true` | | 递归删除会先问你。 | 下一轮 | 不能 |
-| `permission.confirm.power` | 开关 | `true` | | 关机、重启会先问你。 | 下一轮 | 不能 |
-| `permission.confirm.pipe_to_shell` | 开关 | `true` | | 下载下来直接执行的命令会先问你。 | 下一轮 | 不能 |
-| `permission.confirm.container` | 开关 | `true` | | 容器要使用宿主的设备、进程或网络命名空间时会先问你。 | 下一轮 | 不能 |
 | `permission.confirm.timeout` | 整数 | `300` | `0` 到 `86400`，秒 | 等你确认的时间超过这个值就自动拒绝。`0` 表示一直等。 | 下一轮 | 不能 |
 
 ## 命令、工具和功能开关

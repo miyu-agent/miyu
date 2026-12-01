@@ -213,26 +213,6 @@ source = "https://miyu-agent.github.io/packages/"
 start_read_only = false
 
 [permission.confirm]
-# 容器使用宿主设备：容器使用宿主的设备、进程或网络命名空间之前先向你确认。
-# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
-container = true
-
-# 递归删除：删除工作目录或它的上级目录、删除 Miyu 的数据、删除运行时才能确定目标的整个目录之前先向你确认。
-# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
-delete = true
-
-# 破坏性 git 操作：执行强制推送、reset --hard、clean -f、丢弃改动、删除 stash 之前先向你确认。
-# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
-git = true
-
-# 下载后直接执行：运行 curl … | sh、irm … | iex 这类命令之前先向你确认。
-# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
-pipe_to_shell = true
-
-# 关机和重启：关机、重启之前先向你确认。
-# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
-power = true
-
 # 确认超时：等待你确认超过这么多秒就自动拒绝。0 表示一直等待。
 # 取值：0 到 86400 之间的整数。只能在系统配置中设置。下一轮生效。
 timeout = 300

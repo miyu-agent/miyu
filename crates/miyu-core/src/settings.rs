@@ -52,8 +52,8 @@ const MODULES: [&[Item]; 41] = [
     miyu_session::switches::ITEMS,
     CommandSettings::ITEMS,
     ProfileSettings::ITEMS,
-    // 「隐私与安全」那一页排在「用户」下面（施工 5-15 下，项目主人定）：页照先出现的项排；组照先出现的项排：受保护的命令
-    // （施工 HZ-1，2026-11-11 项目主人定排最上面）、权限。私密目录那一组施工 PV-RM 去掉了。
+    // 「隐私与安全」那一页排在「用户」下面（施工 5-15 下，项目主人定）：页照先出现的项排，这一页只有「权限」一组。私密目录
+    // 那一组施工 PV-RM 去掉了，受保护的命令那一组（施工 HZ-1）施工 SEC-8 去掉了。
     ConfirmSettings::ITEMS,
     PermissionSettings::ITEMS,
     EXTERNAL_BINDINGS,

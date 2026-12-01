@@ -249,9 +249,6 @@ impl Human {
         config.items.extend(parsed.config.items);
         config.pages.extend(parsed.config.pages);
         config.groups.extend(parsed.config.groups);
-        config
-            .group_descriptions
-            .extend(parsed.config.group_descriptions);
         Ok(())
     }
 
@@ -369,11 +366,6 @@ impl Human {
             .get(id)
             .or_else(|| self.config.groups.get(id))
             .map(String::as_str)
-    }
-
-    /// 设置页编号 `id` 那一组的说明（施工 HZ-1，`config.schema` 那一组的 `description`）；没写的是空的。
-    pub fn group_description(&self, id: &str) -> Option<&str> {
-        self.config.group_descriptions.get(id).map(String::as_str)
     }
 
     /// 说法 `key` 这一句要哪些字段；没有这一句的是空的。

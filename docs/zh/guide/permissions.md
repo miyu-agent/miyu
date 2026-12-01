@@ -12,14 +12,14 @@
 |---|---|---|
 | 文件工具读取 | 可以读取任何位置，包括 Miyu 自己的数据根。 | 和开放权限相同。 |
 | 文件工具写入 | 可以写入任何位置，包括 Miyu 自己的数据根。 | 不写入，时间线上会记录 `只读模式，未执行`。 |
-| 命令 | 不在沙盒里运行；受保护的命令会先问你，几类危险命令会被直接拒绝。 | 在沙盒里运行，任何位置都写不进（见下文）。 |
+| 命令 | 不在沙盒里运行；几类毁灭性的命令会被直接拒绝（见下文）。 | 在沙盒里运行，任何位置都写不进（见下文）；直接拒绝的那几类同样会被拒绝。 |
 | 扩展里联网的工具 | 直接使用。 | 直接使用。 |
 | MCP 服务里没有标成只读的工具，以及扩展里对外发消息的工具 | 直接使用。 | 每次使用前都会问你。 |
 | 安装、卸载软件包，打开扩展 | 每次都会先问你。 | 不执行。 |
 
-数据根是 Miyu 存放自己数据的目录，默认是 `~/.miyu`，Windows 上是 `%USERPROFILE%\.miyu`；如果设置了 `MIYU_HOME`，数据根就是它指向的目录。Miyu 不会对数据根做额外的保护：开放权限下，文件工具和命令读写数据根和读写其他目录一样，存放密钥的 `~/.miyu/etc/private/secrets.toml` 也读得到；只读下，数据根和其他位置一样读得到、写不进。只有删除整个数据根、把它移走或者扔进回收站时才会先问你，见下面的「要确认的命令」；数据根里面的文件和目录和其他位置一样，不会问你。`glob`、`grep` 从上级目录往下搜索时会跳过数据根，道理和跳过 `.git` 一样；如果搜索的起点就在数据根里，会照常搜索。
+数据根是 Miyu 存放自己数据的目录，默认是 `~/.miyu`，Windows 上是 `%USERPROFILE%\.miyu`；如果设置了 `MIYU_HOME`，数据根就是它指向的目录。Miyu 不会对数据根做额外的保护：开放权限下，文件工具和命令读写数据根和读写其他目录一样，存放密钥的 `~/.miyu/etc/private/secrets.toml` 也读得到；只读下，数据根和其他位置一样读得到、写不进。只有删除整个数据根、把它移走或者扔进回收站的命令会被直接拒绝，见下面的「直接拒绝的命令」；数据根里面的文件和目录和其他位置一样，不受影响。`glob`、`grep` 从上级目录往下搜索时会跳过数据根，道理和跳过 `.git` 一样；如果搜索的起点就在数据根里，会照常搜索。
 
-开放权限下，命令能做你这个系统用户能做的一切事情。Miyu 只根据命令的字面写法识别几类危险的写法（见下面的「要确认的命令」），目的是防止 AI 一时糊涂，挡不住故意绕开的写法。如果要让 AI 什么都改不了，就使用只读。
+开放权限下，命令能做你这个系统用户能做的一切事情。Miyu 只根据命令的字面写法识别几类毁灭性的写法（见下面的「直接拒绝的命令」），目的是防止 AI 一时糊涂，挡不住故意绕开的写法。如果要让 AI 什么都改不了，就使用只读。
 
 只读只是不允许写入，不会替你隐藏任何东西：`~/.ssh`、浏览器的数据、其他程序的登录信息这些，在只读下 AI 照样读得到，读到的内容会进入上下文，并且发送给模型供应商。如果不想让 AI 读到这些内容，需要你自己把 Miyu 关进另一层沙盒，或者换一个系统用户运行 Miyu。Miyu 自己的数据根也是这样：两种权限级别下都读得到，包括存放密钥的密钥文件；开放权限下还写得进。
 
@@ -53,60 +53,39 @@
 
 AI 正在工作时也可以切换。切换到只读会立即生效，这一步里还没有执行的写操作会被直接拒绝；切换回开放权限，要从 AI 下一次请求模型时开始生效。
 
-## 要确认的命令
+## 直接拒绝的命令
 
-开放权限下，下面五类命令会先问你。设置页（在终端界面或网页界面里输入 `/settings` 打开）的 `隐私与安全 → 受保护的命令` 里每一类有一个开关，默认全部打开。
-
-| 设置页上的名字 | 配置键 | 拦截哪些命令 |
-|---|---|---|
-| `破坏性 git 操作` | `permission.confirm.git` | 包括 `git push --force`（`-f`、`+分支` 也算）、`git reset --hard`、`git clean -f`、`git checkout .`、`git restore .`、`git stash drop`、`git stash clear`。 |
-| `递归删除` | `permission.confirm.delete` | 删除工作目录或它的上级目录，例如在 `~/src/app` 里运行 `rm -rf ..`；删除整个 Miyu 数据根或者包含它的目录、把它们移走或扔进回收站，无论用的是哪个命令，例如 `rm -rf ~/.miyu`、`mv ~/.miyu ~/x`、`gio trash ~/.miyu`、`trash-put ~/.miyu`、带 `--remove-source-files` 的 `rsync`，AI 用 `trash` 工具删除也算在内，但数据根里面的文件、目录不会问你；递归删除整个目录、并且目标要到运行时才能确定的命令，例如 `rm -rf "$OUT"`、`… \| xargs rm -r`。带 `-delete` 的 `find` 同样算在内。 |
-| `关机和重启` | `permission.confirm.power` | 包括 `shutdown`、`reboot`、`halt`、`poweroff`、`init 0`、`init 6`，以及 `systemctl` 的 `poweroff`、`reboot`、`halt`、`suspend`、`hibernate`、`kexec`。 |
-| `下载后直接执行` | `permission.confirm.pipe_to_shell` | 用 `curl` 或 `wget` 下载内容，再交给 shell、`python`、`python3`、`perl`、`ruby`、`node` 运行的命令，例如 `curl … \| sh`、`bash <(curl …)`、`sh -c "$(curl …)"`。 |
-| `容器使用宿主设备` | `permission.confirm.container` | `docker`、`podman`、`nerdctl` 的 `run`、`create` 命令带了 `--device`、`--device-cgroup-rule`，或者 `--pid`、`--net`、`--network`、`--ipc` 的值写成 `host`，或者挂载了 `/dev`、`/sys` 下面的某一个路径，例如 `-v /dev/snd:/dev/snd`。 |
-
-命令前面套了 `sudo`、`doas`、`env`、`nice`、`nohup`、`timeout`、`time`、`stdbuf`、`command`、`exec`、`xargs`、`setsid`、`pkexec`、`run0`、`busybox`、`ionice`，或者写在 `sh -c '…'`、`bash -lc '…'`、`eval`、`env -S '…'`、`su -c '…'` 里面，Miyu 照样能认出来。交给 shell 从标准输入读的脚本也一样，例如 `bash <<'EOF'` 的正文、`sh <<< '…'`、`echo '…' | sh`。命令替换嵌套得太深，或者变量展开以后长得离谱（比如一串 `x=$x$x` 每一句都把它翻倍），Miyu 看不透这样的命令，也会先问你，这一条没有开关。
-
-如果要关掉其中一类，在设置页把对应的开关关掉，或者运行：
-
-```sh
-miyu config set permission.confirm.git false
-```
-
-修改从下一轮开始生效。
-
-下面几类命令会被直接拒绝，即使你同意了也不会执行，也没有开关：
+下面几类命令在开放权限和只读下都会被直接拒绝：不会弹出确认框，也没有开关，AI 拿到的结果是这条命令没有执行。Miyu 只根据命令的字面写法识别这些命令，目的是防止 AI 一时糊涂，挡不住故意绕开的写法。如果确实要运行其中一条，需要你自己在终端里运行。
 
 - 删除根目录 `/`、家目录或它的上级目录、根目录下一级的目录（例如 `/usr`、`/etc`）。
+- 删除整个 Miyu 数据根或者包含它的目录，把它们移走或者扔进回收站，无论用的是哪个命令，例如 `rm -rf ~/.miyu`、`mv ~/.miyu ~/x`、`gio trash ~/.miyu`、`trash-put ~/.miyu`、带 `--remove-source-files` 的 `rsync`；AI 用 `trash` 工具删除也一样。数据根里面的文件、目录和其他位置一样，不受影响。
+- 破坏性的 git 操作：`git push --force`（`-f`、`+分支` 也算）、`git reset --hard`、`git clean -f`、`git checkout .`、`git restore .`、`git stash drop`、`git stash clear`。
 - 格式化磁盘：以 `mkfs` 开头的命令，以及 `wipefs`、`mke2fs`、`blkdiscard`、`mkswap`、`sgdisk -Z`（`--zap-all`）。
 - 直接写入磁盘设备：`dd of=/dev/…`、`> /dev/…`，以及用 `tee`、`shred`、`cp` 写入设备。这里的设备指 `/dev/` 下以 `sd`、`nvme`、`mmcblk`、`disk`、`rdisk`、`vd`、`hd`、`xvd`、`mapper/`、`dm-`、`md`、`loop`、`nbd` 开头的设备。
 - 让容器接管整台电脑：`--privileged`，`--cap-add` 加上 `ALL` 或 `SYS_ADMIN`，挂载宿主的 `/`、`/dev`、`/sys`。
 
+命令前面套了 `sudo`、`doas`、`env`、`nice`、`nohup`、`timeout`、`time`、`stdbuf`、`command`、`exec`、`xargs`、`setsid`、`pkexec`、`run0`、`busybox`、`ionice`，或者写在 `sh -c '…'`、`bash -lc '…'`、`eval`、`env -S '…'`、`su -c '…'` 里面，Miyu 照样能认出来。交给 shell 从标准输入读的脚本也一样，例如 `bash <<'EOF'` 的正文、`sh <<< '…'`、`echo '…' | sh`。删除的目标要到运行时才能确定的命令，例如 `rm -rf "$OUT"`、`… | xargs rm -r`，Miyu 不会拒绝，因为从字面上看不出它删的是什么。
+
 ### Windows 上的写法
 
-Windows 上 AI 用 PowerShell 运行命令（见 [工具](tools.md#shell)）。上面这些规则在 Windows 上按 PowerShell 和 cmd 的写法识别，哪些先问、哪些直接拒绝和 Linux、macOS 相同，五个开关同样有效：
+Windows 上 AI 用 PowerShell 运行命令（见 [工具](tools.md#shell)）。上面这些规则在 Windows 上按 PowerShell 和 cmd 的写法识别，拒绝的范围和 Linux、macOS 相同：
 
 | 类别 | Windows 上识别的写法 |
 |---|---|
-| 破坏性 git 操作、容器使用宿主设备（先问） | 和上面的表相同；`git.exe` 和带路径的 `git.exe` 也能识别。 |
-| 递归删除（先问） | 用 `Remove-Item -Recurse`（别名 `rm`、`del`、`erase`、`rd`、`rmdir`、`ri`，以及 cmd 的 `rd /s`、`del /s`）删除工作目录，例如 `Remove-Item -Recurse -Force .`；删除或移走整个数据根或者包含它的目录，移走的命令识别 `Move-Item`（别名 `mi`、`mv`、`move`，以及 cmd 的 `move`）和 `Rename-Item`（`rni`、`ren`）；目标要到运行时才能确定的删除，例如 `Remove-Item -Recurse $target`、`… \| Remove-Item -Recurse`。 |
-| 关机和重启（先问） | 包括 `Stop-Computer`、`Restart-Computer`；`shutdown` 带任何开关都算（`/s`、`/r`、`/h`，注销用的 `/l` 也算），只有 `/a`、`/?` 不算。 |
-| 下载后直接执行（先问） | 用 `irm`、`iwr`、`curl`、`wget` 下载内容，再交给 `iex`（`Invoke-Expression`）、`powershell`、`pwsh`、`cmd` 运行，例如 `irm … \| iex`、`iex (irm …)`。 |
-| 删除根目录、家目录、系统目录（直接拒绝） | 盘符本身（`C:\`）算作根目录；盘符下一级的目录（`C:\Windows`、`C:\Users`、`C:\Program Files`，你自己建的 `C:\dev` 也算）和根目录下一级的目录同样处理；`~`、`$HOME`、`$env:USERPROFILE`、`%USERPROFILE%` 都算作家目录。 |
-| 格式化磁盘（直接拒绝） | 包括 `Format-Volume`、`Clear-Disk`、`Remove-Partition`、`format D:`。 |
-| 容器接管整台电脑（直接拒绝） | 和上面的列表相同。 |
+| 破坏性 git 操作、让容器接管整台电脑 | 和上面的列表相同；`git.exe` 和带路径的 `git.exe` 也能识别。 |
+| 删除根目录、家目录、系统目录 | 删除的命令识别 `Remove-Item`（别名 `rm`、`del`、`erase`、`rd`、`rmdir`、`ri`，以及 cmd 的 `rd`、`del`）。盘符本身（`C:\`）算作根目录；盘符下一级的目录（`C:\Windows`、`C:\Users`、`C:\Program Files`，你自己建的 `C:\dev` 也算）和根目录下一级的目录同样处理；`~`、`$HOME`、`$env:USERPROFILE`、`%USERPROFILE%` 都算作家目录。 |
+| 删除或移走数据根 | 删除整个数据根或者包含它的目录，或者用 `Move-Item`（别名 `mi`、`mv`、`move`，以及 cmd 的 `move`）、`Rename-Item`（`rni`、`ren`）把它们移走。 |
+| 格式化磁盘 | 包括 `Format-Volume`、`Clear-Disk`、`Remove-Partition`、`format D:`。 |
 
 - 写在 `cmd /c "…"`、`powershell -Command "…"`、`iex '…'` 里面的命令同样能识别出来。程序名、参数名、路径不区分大小写，参数名只写了开头几个字母的（`-r`、`-rec`）也能识别。带 `-WhatIf` 的删除不算。
-- Windows 上不识别的写法有：`-EncodedCommand` 里经过编码的命令，直接写入磁盘设备（`\\.\PhysicalDrive0`），`Set-ExecutionPolicy`，删除注册表（`reg delete`、`Remove-Item HKLM:\…`），以及网络路径（`\\server\share`）上的删除。开放权限下，这些命令既不会先问你，也不会被拒绝。
+- Windows 上不识别的写法有：`-EncodedCommand` 里经过编码的命令，直接写入磁盘设备（`\\.\PhysicalDrive0`），`Set-ExecutionPolicy`，删除注册表（`reg delete`、`Remove-Item HKLM:\…`），以及网络路径（`\\server\share`）上的删除。这些命令不会被拒绝。
 
-### 确认框
+## 确认框
 
-确认框上有两个选项：
+需要你确认的事情（见上面的表：只读下沙盒用不了时运行的命令，只读下 MCP 服务和扩展里对外发消息的工具，安装、卸载软件包和打开扩展）会弹出确认框。确认框上有两个选项：
 
 1. `允许本次`。
 2. `不允许`：可以写一句理由，AI 能看到这句理由。
-
-受保护的命令弹出的确认框会标上 `高危命令`。
 
 确认框最多等待 `permission.confirm.timeout` 秒，默认是 `300`，可以设置为 `0` 到 `86400`，设置为 `0` 时会一直等待。确认框上会显示 `… 后自动拒绝`；如果到时间没有人回答，时间线上会记录 `无人确认，已自动拒绝`，AI 会换其他办法继续工作。AI 向你提出的问题不受这个时限限制。
 
@@ -114,7 +93,7 @@ Windows 上 AI 用 PowerShell 运行命令（见 [工具](tools.md#shell)）。�
 
 ## 项目配置
 
-仓库里的 `.miyu/config.toml`（项目配置的用法见 [配置](config.md)）对这一页的设置只能收紧：项目配置里只认 `permission.start_read_only = true`，写 `false` 不生效。`permission.confirm.*` 只认你自己的配置，写进项目配置不生效，用 `miyu config explain <键>` 可以看到它没有生效。
+仓库里的 `.miyu/config.toml`（项目配置的用法见 [配置](config.md)）对这一页的设置只能收紧：项目配置里只认 `permission.start_read_only = true`，写 `false` 不生效。`permission.confirm.timeout` 只认你自己的配置，写进项目配置不生效，用 `miyu config explain <键>` 可以看到它没有生效。
 
 ## 三个平台
 
@@ -145,14 +124,13 @@ Windows 上 AI 用 PowerShell 运行命令（见 [工具](tools.md#shell)）。�
 - 文件工具只能访问这个会话的工作区，开启的技能文件夹只能读取。
 - 命令在一个连读取也限制在工作区里的沙盒中运行。Windows 上不能运行命令；在沙盒管不住 Unix 套接字的 Linux 上也不能。
 - 不能安装、卸载软件包。
-- 受保护的命令的开关对这些会话不起作用。
 
 ## 常见问题
 
 | 看到的提示 | 解决方法 |
 |---|---|
 | `只读模式，未执行` | 切换回开放权限即可。 |
-| `需要确认，无人确认`，`miyu ask` 的退出码是 `4` | 到终端界面或网页界面里做这件事，或者关掉对应的那一类受保护的命令。 |
+| `需要确认，无人确认`，`miyu ask` 的退出码是 `4` | 到终端界面或网页界面里做这件事。 |
 | `无人确认，已自动拒绝` | 调大 `permission.confirm.timeout`，设置为 `0` 时会一直等待。 |
 | `未执行：会删除家目录` 这类提示 | 这几类命令无法放行，如果确实要做，需要你自己在终端里操作。 |
 | `miyu-sandbox: cannot confine: no desktop session, programs in the sandbox cannot start here; use Miyu from the desktop, or turn the sandbox off`（退出码 `125`） | 在 Windows 上从已登录的桌面启动 Miyu，或者切换到开放权限。 |

@@ -6,9 +6,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-#[cfg(unix)]
-use crate::support::shipped_tools;
-use crate::support::{Asked, Home, plan};
+use crate::support::{Asked, Home, asking_tools, install, plan};
 use miyu_cli::{Output, Plan, Target};
 use miyu_session::testkit::{Play, Script};
 
@@ -129,18 +127,12 @@ async fn without_a_model_the_turn_has_the_error_and_done_says_why() {
 }
 
 /// 每一步开始、结束各一行：工具名、标题，做成了没有、结果那一句；要确认没做的最后是一句告警，退出码 4。
-#[cfg(unix)]
-// Windows 上 `shell` 是 PowerShell，高危命令第一版只认 bash、zsh 的写法（施工 5-17），`git reset --hard` 不会要确认：只在 Unix 上跑。
 #[tokio::test]
 async fn steps_start_and_finish_and_skipped_ones_warn() {
-    // 高危的命令完全放开下也要确认（同 `steps.rs`，施工 5-17、LV-1）。
-    let reset = json!({"command": "git reset --hard", "description": "Reset"}).to_string();
+    // 装包完全放开下也要确认（同 `steps.rs`，施工 LV-1、SEC-8）。
     let home = Home::with_tools(
-        Arc::new(Script::new([
-            Play::calls(&[("shell", &reset)]),
-            Play::Says("没跑成。"),
-        ])),
-        shipped_tools(),
+        Arc::new(Script::new([install(), Play::Says("没跑成。")])),
+        asking_tools(),
     );
     let Asked { code, out, err, .. } = streamed(&home, "写一下", Target::New).await;
     assert_eq!(code, 4, "{err}");
@@ -160,12 +152,8 @@ async fn steps_start_and_finish_and_skipped_ones_warn() {
             "done"
         ]
     );
-    assert_eq!(lines[2]["tool"], "shell");
-    assert_eq!(
-        lines[2]["title"], "执行命令 git reset --hard",
-        "{}",
-        lines[2]
-    );
+    assert_eq!(lines[2]["tool"], "package");
+    assert_eq!(lines[2]["title"], "管理软件包 kit", "{}", lines[2]);
     assert_eq!(lines[3]["id"], lines[2]["id"]);
     assert_eq!(lines[3]["ok"], false);
     assert_eq!(lines[3]["summary"], "需要确认，无人确认");

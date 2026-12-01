@@ -4,10 +4,6 @@ use miyu_kernel::event::Level;
 
 use super::*;
 
-// 高危的规则只认 bash、zsh 的写法（施工 5-17），Windows 上的 PowerShell 不认。
-#[cfg(not(windows))]
-mod protected;
-
 /// 判法表（施工 RO-3 起不看在哪一片）：读都放行，完全放开写也放行（数据根也是），只读的写拒。
 #[test]
 fn every_cell_of_the_table() {
@@ -162,50 +158,23 @@ fn a_venue_action_runs_only_in_a_venue() {
     );
 }
 
-/// 高危的（施工 5-17）：路径已经判拒的照拒，不被改成问人；灭顶的拒，拿的是它那一句；别的问人，不提规则。
+/// 毁灭性的命令（施工 5-17、SEC-8）：路径已经判拒的照拒，那一句不换；别的拒，拿的是工具交的那一句，问人的、放行的都一样。
 #[test]
 fn a_hazard_never_softens_a_refusal() {
     let worded = |text: &str| Worded {
         text: text.to_string(),
         said: None,
     };
-    let asks = || {
-        miyu_tool::Hazard::Asks(vec![miyu_tool::HazardAsk {
-            code: "git_force_push",
-            class: Some("git"),
-        }])
-    };
-    let shell = ("shell", Access::Execute);
     let refused = deny(worded("forbidden"));
+    assert_eq!(hazardous(refused.clone(), worded("never")), refused);
     assert_eq!(
-        hazardous(&refused, shell.clone(), asks(), &[], &[]),
-        Some(refused.clone())
+        hazardous(Verdict::Allow, worded("never")),
+        deny(worded("never"))
     );
-    // 路径拒了的，这一类关掉了也照拒。
-    assert_eq!(
-        hazardous(&refused, shell.clone(), asks(), &["git"], &[]),
-        Some(refused)
-    );
-    assert_eq!(
-        hazardous(
-            &Verdict::Allow,
-            shell.clone(),
-            miyu_tool::Hazard::Refused(worded("never")),
-            &[],
-            &[]
-        ),
-        Some(deny(worded("never")))
-    );
-    let Some(Verdict::Ask { rule, detail, .. }) =
-        hazardous(&Verdict::Allow, shell, asks(), &[], &[])
-    else {
-        panic!("该问人");
-    };
-    assert_eq!(rule, None);
+    let asking = untargeted(Effective::ReadOnly, "shell", Access::Execute, false, &[]);
     assert!(
-        detail
-            .expect("有说明")
-            .get()
-            .contains(r#""hazard":"git_force_push""#)
+        matches!(asking, Verdict::Ask { .. }),
+        "沙盒用不了，只读问人"
     );
+    assert_eq!(hazardous(asking, worded("never")), deny(worded("never")));
 }

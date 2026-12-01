@@ -126,26 +126,6 @@
           "off": "停用"
         }
       },
-      "permission.confirm.git": {
-        "name": "破坏性 git 操作",
-        "description": "执行强制推送、reset --hard、clean -f、丢弃改动、删除 stash 之前先向你确认。"
-      },
-      "permission.confirm.delete": {
-        "name": "递归删除",
-        "description": "删除工作目录或它的上级目录、删除 Miyu 的数据、删除运行时才能确定目标的整个目录之前先向你确认。"
-      },
-      "permission.confirm.power": {
-        "name": "关机和重启",
-        "description": "关机、重启之前先向你确认。"
-      },
-      "permission.confirm.pipe_to_shell": {
-        "name": "下载后直接执行",
-        "description": "运行 curl … | sh、irm … | iex 这类命令之前先向你确认。"
-      },
-      "permission.confirm.container": {
-        "name": "容器使用宿主设备",
-        "description": "容器使用宿主的设备、进程或网络命名空间之前先向你确认。"
-      },
       "permission.confirm.timeout": {
         "name": "确认超时",
         "description": "等待你确认超过这么多秒就自动拒绝。0 表示一直等待。"
@@ -410,7 +390,6 @@
       "models": "模型"
     },
     "groups": {
-      "protected": "受保护的命令",
       "permission": "权限",
       "commands": "命令",
       "display": "显示",
@@ -434,9 +413,6 @@
       "base-net": "网络搜索",
       "net_keys": "API 密钥和地址",
       "source": "软件源"
-    },
-    "group_descriptions": {
-      "protected": "下面几类命令即使在完全放开时，执行之前也会先向你确认，关闭后不再确认。另外有几类命令始终拒绝，不能关闭：删除根目录、家目录、系统目录，格式化磁盘，向裸设备写入，容器接管整个宿主。"
     }
   },
   "said": {

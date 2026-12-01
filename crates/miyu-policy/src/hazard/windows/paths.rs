@@ -62,12 +62,11 @@ pub(super) fn moved_away(word: &Word, tidy: &Tidy, cwd: Option<&str>) -> Option<
     }
 }
 
-/// 删一个目标：落在盘上的照判法判，说不清的整个目录往下删才问，不是盘上的不判。
-pub(super) fn target(word: &Word, tidy: &Tidy, cwd: Option<&str>, recursive: bool) -> Option<Kind> {
+/// 删一个目标：落在盘上的照判法判，说不清的、不是盘上的不判。
+pub(super) fn target(word: &Word, tidy: &Tidy, cwd: Option<&str>) -> Option<Kind> {
     match absolute(word, tidy, cwd) {
         Where::Path(path) => judge(&path, &tidy.places(), true),
-        Where::Unknown => recursive.then_some(Kind::DeleteUnresolved),
-        Where::Elsewhere => None,
+        Where::Unknown | Where::Elsewhere => None,
     }
 }
 

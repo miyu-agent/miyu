@@ -685,36 +685,6 @@
       "properties": {
         "confirm": {
           "properties": {
-            "container": {
-              "default": true,
-              "description": "Ask before a container takes the host's devices, process or network namespace. Allowed values: true or false. Can be set only in the system config. Takes effect next turn.",
-              "title": "Containers using host devices",
-              "type": "boolean"
-            },
-            "delete": {
-              "default": true,
-              "description": "Ask before deleting the working directory or a parent of it, Miyu's data, or a whole directory whose target is only known at run time. Allowed values: true or false. Can be set only in the system config. Takes effect next turn.",
-              "title": "Recursive deletes",
-              "type": "boolean"
-            },
-            "git": {
-              "default": true,
-              "description": "Ask before a force push, reset --hard, clean -f, discarding changes or dropping a stash. Allowed values: true or false. Can be set only in the system config. Takes effect next turn.",
-              "title": "Destructive git operations",
-              "type": "boolean"
-            },
-            "pipe_to_shell": {
-              "default": true,
-              "description": "Ask before commands like curl … | sh or irm … | iex. Allowed values: true or false. Can be set only in the system config. Takes effect next turn.",
-              "title": "Running a download directly",
-              "type": "boolean"
-            },
-            "power": {
-              "default": true,
-              "description": "Ask before shutting down or restarting. Allowed values: true or false. Can be set only in the system config. Takes effect next turn.",
-              "title": "Shutdown and restart",
-              "type": "boolean"
-            },
             "timeout": {
               "default": 300,
               "description": "Anything waiting for your confirmation is denied after this many seconds. 0 waits forever. Allowed values: a whole number from 0 to 86400. Can be set only in the system config. Takes effect next turn.",

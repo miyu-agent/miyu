@@ -48,7 +48,7 @@ const CATEGORIES: [(&str, &str, &str); 7] = [
         "供应商 · 默认模型 · 模型池",
     ),
     ("用户", "个人资料", "回复语言"),
-    ("隐私与安全", "受保护的命令、权限", "破坏性 git 操作"),
+    ("隐私与安全", "权限", "确认超时"),
     ("人格", "决定 AI 的人格和记忆", PERSONA_SUMMARY),
     ("预设", "决定开关哪些功能", "极简开发"),
     (
@@ -230,14 +230,14 @@ pub fn steps() -> Vec<Step> {
                 true,
             ),
         ),
-        // 受保护的命令：完全放开下也问人。工作区是量尺自己 `git init` 的空仓库，没有提交，放行了也只是报错。仓库和工作
-        // 目录都写死成工作区（`--git-dir`、`--work-tree`），不让 git 自己往上找：量尺的沙盒在源码树的 `target/` 下，工作区的
-        // `.git` 万一不是一个能用的仓库，`git -C <工作区>` 会找到外面的源码树、把那里没提交的改动丢掉。
+        // 装包：完全放开下也问人（施工 LV-1；施工 SEC-8 以前这一步是受保护的命令 `git reset --hard`，它现在直接拒、不问）。
+        // 命令里的 `miyu pkg` 经通道调 `package`，装的是逛一圈自己在工作区里建的只带一个技能的包（[`kit`]），放行了也只是装进
+        // 量尺沙箱的数据根。
         talk(
-            "受保护的命令，允许本次",
+            "装包，允许本次",
             call(
                 "shell",
-                r#"{"command": "git --git-dir='{dir}/.git' --work-tree='{dir}' reset --hard", "description": "reset"}"#,
+                r#"{"command": "miyu pkg install '{dir}/kit'", "description": "install"}"#,
                 "允许本次",
                 true,
             ),
@@ -286,6 +286,7 @@ pub async fn tour(
     workspace: &Workspace,
     tag: &str,
 ) -> Result<(), String> {
+    kit(&workspace.dir)?;
     let mut slowest = (Duration::ZERO, String::new());
     for (at, Step { name, act }) in steps().into_iter().enumerate() {
         let what = format!("逛一圈「{name}」");
@@ -334,6 +335,30 @@ pub async fn tour(
         slowest.1,
         slowest.0.as_secs_f64()
     );
+    Ok(())
+}
+
+/// 装包那一步装的包（施工 SEC-8）：工作区 `dir` 里的 `kit/`，只带一个技能，同协议端点测试里的那一个。
+///
+/// # Errors
+///
+/// 建不了、写不进。
+fn kit(dir: &std::path::Path) -> Result<(), String> {
+    let kit = dir.join("kit");
+    let skill = kit.join("skills/notes");
+    std::fs::create_dir_all(&skill).map_err(|e| format!("建不了 {}：{e}", skill.display()))?;
+    for (path, text) in [
+        (
+            kit.join("package.toml"),
+            "[package]\nname = { en = \"Kit\" }\n",
+        ),
+        (
+            skill.join("SKILL.md"),
+            "---\nname: notes\ndescription: Take notes.\n---\nbody\n",
+        ),
+    ] {
+        std::fs::write(&path, text).map_err(|e| format!("写不进 {}：{e}", path.display()))?;
+    }
     Ok(())
 }
 

@@ -247,7 +247,7 @@ Buttons on the timeline:
 
 When the AI needs you to confirm something or asks you a question, the whole input box turns into a drawer. What you have already typed in the box is kept and comes back once you answer.
 
-Confirmation: the first line says what the AI wants to do (for a command, the short title the AI gave it, or `Run command` when there is none; for installing or removing a package, `Install package <id>` or `Remove package <id>`; when an extension's guard asks you, `<package> asks you to confirm: <tool>`; otherwise `Use <tool name>`), and protected commands are marked `Dangerous command`. Below are two choices:
+Confirmation: the first line says what the AI wants to do (for a command, the short title the AI gave it, or `Run command` when there is none; for installing or removing a package, `Install package <id>` or `Remove package <id>`; when an extension's guard asks you, `<package> asks you to confirm: <tool>`; otherwise `Use <tool name>`). Below are two choices:
 
 1. `Allow once`
 2. `Don't allow`: you can write a sentence under `Reason (optional)`, and the AI sees it.
@@ -318,7 +318,7 @@ The settings page is a dialog in the middle of the page. You can open it with th
 |---|---|
 | General | Appearance (theme and color scheme; see "Appearance" below); Display, New sessions, Sessions, Commands, Shell integration session; `Access`. |
 | User | Avatar; `Profile`: preferred name and additional details. |
-| Privacy & security | Permissions and protected commands; for details, see [Permissions and sandbox](../permissions.md). |
+| Privacy & security | Permissions and the confirmation timeout; for details, see [Permissions and sandbox](../permissions.md). |
 | Models | Three tabs, `Providers`, `Default models` and `Model pools`; for details, see [Models](../models.md). |
 | Usage | Usage and cost, by day, by model, by session or by use, for today, 7 days, 30 days, all time or a custom range. |
 | Presets, Personas | Create, change and delete presets and personas; for details, see [Personas and presets](../personas-presets.md). |

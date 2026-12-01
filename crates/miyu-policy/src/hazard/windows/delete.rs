@@ -1,13 +1,12 @@
 //! PowerShell、cmd 的删除（施工 WN-1）：`Remove-Item` 和它的别名（`rm`、`del`、`erase`、`rd`、`rmdir`、`ri`），cmd 的
-//! `rd`、`del`。整个目录往下删的是 `-Recurse`（参数名可以只写开头，`-r`、`-rec`）、cmd 的 `/s`；bash 习惯的 `-rf` 也算。
-//! 目标照 `-Path`、`-LiteralPath`（`-Path:值` 也认）和不带名字的参数，`-Filter`、`-Include` 这类的值不是目标；cmd 的单字母
-//! 开关（`/s`、`/q`、`/f`）不是目标。写了 `-WhatIf` 的只是说会删什么，不判。
+//! `rd`、`del`。目标照 `-Path`、`-LiteralPath`（`-Path:值` 也认）和不带名字的参数，`-Filter`、`-Include` 这类的值不是目标；
+//! cmd 的单字母开关（`/s`、`/q`、`/f`）不是目标。写了 `-WhatIf` 的只是说会删什么，不判。
 //!
-//! 管道喂进来的（`Get-ChildItem … | Remove-Item`）照 bash 的 `find … -delete`：删那几个起点；前面不是列目录的、目标说不清的
-//! 整个目录往下删，照 `xargs rm -rf` 问。
+//! 管道喂进来的（`Get-ChildItem … | Remove-Item`）照 bash 的 `find … -delete`：删那几个起点；前面不是列目录的目标说不清，不报
+//! （施工 SEC-8 以前整个目录往下删的照 `xargs rm -rf` 问）。
 //!
 //! 挪走的（施工 RO-4，同 bash 那一路的 `mv`）：`Move-Item`（`mi`、`mv`、`move`）、`Rename-Item`（`rni`、`ren`），cmd 的 `move`、
-//! `ren`，只管数据根（施工 RO-4补）：来源是整个数据根或装着它的问，别的不报。来源是 `-Path`、`-LiteralPath`，没写的是第一个不带名字的参数（第二个是去处、新名字）。
+//! `ren`，只管数据根（施工 RO-4补）：来源是整个数据根或装着它的拒，别的不报。来源是 `-Path`、`-LiteralPath`，没写的是第一个不带名字的参数（第二个是去处、新名字）。
 
 use super::super::Kind;
 use super::super::lex::{Simple, Word};
@@ -119,18 +118,6 @@ fn switch(text: &str) -> bool {
         && chars.next().is_none()
 }
 
-/// 整个目录往下删。
-fn recursive(rest: &[Word]) -> bool {
-    rest.iter().any(|word| {
-        let lower = word.text.to_lowercase();
-        lower == "/s"
-            || parameter(&word.text).is_some_and(|(name, _)| {
-                names(&name, "recurse", 1)
-                    || (name.contains('r') && name.chars().all(|c| matches!(c, 'r' | 'f')))
-            })
-    })
-}
-
 /// 一个命令的目标：带名字的照 [`path_parameter`]，不带名字的、不是开关的都算。
 fn targets(rest: &[Word]) -> Vec<Word> {
     let mut found = Vec::new();
@@ -174,10 +161,9 @@ pub(super) fn deleting(
     {
         return;
     }
-    let recursive = recursive(rest);
     let named = targets(rest);
     for word in &named {
-        found.extend(target(word, tidy, cwd, recursive));
+        found.extend(target(word, tidy, cwd));
     }
     if !named.is_empty() || fed.is_empty() {
         return;
@@ -194,9 +180,6 @@ pub(super) fn deleting(
         })
         .collect();
     if listed.is_empty() {
-        if recursive {
-            found.push(Kind::DeleteUnresolved);
-        }
         return;
     }
     let here = Word {
@@ -211,7 +194,7 @@ pub(super) fn deleting(
             starts
         };
         for word in &starts {
-            found.extend(target(word, tidy, cwd, true));
+            found.extend(target(word, tidy, cwd));
         }
     }
 }

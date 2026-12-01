@@ -126,21 +126,14 @@ fn config(
             .pages
             .values()
             .chain(words.groups.values())
-            .chain(words.group_descriptions.values())
             .all(|name| filled(name)),
-        "页、组的名字，组的说明"
+        "页、组的名字"
     );
     let described = words
-        .group_descriptions
-        .keys()
-        .map(|id| format!("{id} 的说明"))
-        .chain(
-            words
-                .items
-                .iter()
-                .filter(|(_, said)| !filled(&said.description))
-                .map(|(key, _)| format!("{key} 没有说明")),
-        );
+        .items
+        .iter()
+        .filter(|(_, said)| !filled(&said.description))
+        .map(|(key, _)| format!("{key} 没有说明"));
     (
         items,
         words.pages.keys().cloned().collect(),

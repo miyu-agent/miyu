@@ -86,8 +86,7 @@ pub use packages::{Looking, PACKAGE, PACKAGES, PackageConflict, PackageRefusal, 
 pub use person::{Halt, PersonCommand, PersonEnd, PersonRun, PersonRunning};
 pub use questions::{ASK_USER, Answering, QuestionPort};
 pub use run::{
-    Call, CallIds, Done, Effect, Hazard, HazardAsk, Picture, Previewing, Progress, Running, Seen,
-    ShownFile, Target,
+    Call, CallIds, Done, Effect, Picture, Previewing, Progress, Running, Seen, ShownFile, Target,
 };
 pub use schedules::{
     CRON_CREATE, CRON_DELETE, CRON_LIST, IN_ALL, PER_SESSION, RENAMED, SCHEDULE_NEXT,
@@ -209,9 +208,9 @@ pub trait Tool: Send + Sync {
         None
     }
 
-    /// 这次调用认出来的高危（施工 5-17）：照参数算，不碰磁盘。权限策略照它在完全放开下问人（说明多 `hazard`，不提规则；本人
-    /// 的会话里关掉的那几类不问，施工 HZ-1），灭顶的直接拒；只读不看它。默认没有。
-    fn hazard(&self, _call: &Call) -> Option<Hazard> {
+    /// 这次调用是毁灭性的命令（施工 5-17、SEC-8，`internal/designs/11-权限与沙盒.md` 的 A19）：照参数算，不碰磁盘，交回拒的时候
+    /// 写给她的一句（连同给人看的说法）。权限策略每一级都照它直接拒，不问人。默认不是。
+    fn hazard(&self, _call: &Call) -> Option<miyu_kernel::tool::Worded> {
         None
     }
 

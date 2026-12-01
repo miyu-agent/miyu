@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 
 use crate::support::outside::Outside;
-use crate::support::{Asked, Bare, Home, ask_at, dirs, plan, shipped_tools};
+use crate::support::{Asked, Bare, Home, ask_at, asking_tools, dirs, install, plan, shipped_tools};
 use miyu_cli::{Output, Plan, Target};
 use miyu_ipc::Listener;
 use miyu_session::testkit::{Play, Script};
@@ -32,26 +32,24 @@ fn write(file_path: &str) -> Play {
     Play::calls(&[("write", &args.to_string())])
 }
 
-/// 调一次 `shell` 跑 `git reset --hard`：高危，完全放开下也要确认（施工 5-17、LV-1），`miyu ask` 没人能确认，不跑。
-#[cfg(unix)]
-fn reset() -> Play {
-    let args = json!({ "command": "git reset --hard", "description": "Reset" });
-    Play::calls(&[("shell", &args.to_string())])
+/// 起一个核心：请求模型照 `plays`，工具是出厂的，装包的那一件换成上工具面的假的（[`asking_tools`]）。
+fn asking(plays: impl IntoIterator<Item = Play>) -> Home {
+    Home::with_tools(Arc::new(Script::new(plays)), asking_tools())
 }
 
 #[cfg(unix)]
-// Windows 上 `shell` 是 PowerShell，高危命令第一版只认 bash、zsh 的写法（施工 5-17），`git reset --hard` 不会要确认：只在 Unix 上跑。
 #[tokio::test]
 async fn each_step_is_one_line_before_the_answer() {
     let work = Outside::new();
     let notes = work.file("notes.md", "一\n二\n三\n");
     let elsewhere = Outside::new();
     let plan_md = elsewhere.file("plan.md", "别处\n");
-    let home = home([
+    // 装包完全放开下也要确认（施工 LV-1），`miyu ask` 没人能确认，不装（施工 SEC-8 以前用的是 `git reset --hard`，它现在直接拒）。
+    let home = asking([
         read(&notes.to_string_lossy()),
         read("missing.md"),
         write(&plan_md.to_string_lossy()),
-        reset(),
+        install(),
         Play::Says("读完了。"),
     ]);
     let asked = home
@@ -78,7 +76,7 @@ async fn each_step_is_one_line_before_the_answer() {
     assert_eq!(
         screen,
         format!(
-            "→ 读取 notes.md · 3 行\n→ 读取 missing.md · 出错：文件不存在\n← 写入 {outside} · 覆盖，1 行\n$ git reset --hard · 未执行：需要确认，无人确认\n\n读完了。\n· 输入 500 · 命中缓存 200（40%）· 输出 50\nmiyu: 警告：1 步需要确认，已跳过\n提示：在终端界面中运行可以确认\n"
+            "→ 读取 notes.md · 3 行\n→ 读取 missing.md · 出错：文件不存在\n← 写入 {outside} · 覆盖，1 行\n≡ 管理软件包 kit · 未执行：需要确认，无人确认\n\n读完了。\n· 输入 500 · 命中缓存 200（40%）· 输出 50\nmiyu: 警告：1 步需要确认，已跳过\n提示：在终端界面中运行可以确认\n"
         ),
         "工作区里的写相对的，外面的照原样；最后说有几步因为要确认没做（施工 4-9）"
     );
@@ -110,6 +108,36 @@ async fn a_command_and_an_edit_print_what_happened_under_them() {
         screen,
         "→ 读取 notes.md · 3 行\n\n$ echo hi\nhi\n\n← 编辑 notes.md · 编辑了 1 处\n-二\n+贰\n\n改好了。\n· 输入 400 · 命中缓存 160（40%）· 输出 40\n"
     );
+}
+
+/// 毁灭性的命令（施工 SEC-8）：`git reset --hard` 直接拒，不问人；那一步照拒绝印，不算「要确认没做」，退出码照常是 0、没有告警。
+/// 真的核心、真的 `shell`：拒在跑之前，碰不到哪个仓库。
+#[tokio::test]
+async fn a_refused_command_is_one_step_and_the_exit_code_stays_zero() {
+    let work = Outside::new();
+    let reset = json!({ "command": "git reset --hard", "description": "Reset" });
+    let home = home([
+        Play::calls(&[("shell", &reset.to_string())]),
+        Play::Says("没跑。"),
+    ]);
+    let Asked {
+        code,
+        out,
+        err,
+        screen,
+    } = home
+        .ask(&Plan {
+            cwd: work.text(),
+            ..plan("重置一下")
+        })
+        .await;
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(out, "没跑。\n");
+    assert!(
+        screen.starts_with("$ git reset --hard · 未执行"),
+        "{screen}"
+    );
+    assert!(!screen.contains("需要确认"), "不是要确认没做：{screen}");
 }
 
 #[tokio::test]
@@ -194,12 +222,10 @@ async fn json_prints_no_steps() {
 }
 
 /// 给脚本的：有一步因为要确认没做，只看退出码 4，标准错误上照旧只印出错（施工 4-9）。
-#[cfg(unix)]
-// Windows 上 `shell` 是 PowerShell，高危命令第一版只认 bash、zsh 的写法（施工 5-17），`git reset --hard` 不会要确认：只在 Unix 上跑。
 #[tokio::test]
 async fn json_says_a_step_needed_approval_only_by_the_exit_code() {
     let work = Outside::new();
-    let home = home([reset(), Play::Says("跑不了。")]);
+    let home = asking([install(), Play::Says("跑不了。")]);
     let Asked { code, out, err, .. } = home
         .ask(&Plan {
             cwd: work.text(),

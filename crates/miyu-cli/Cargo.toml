@@ -74,6 +74,8 @@ miyu-core = { path = "../miyu-core" }
 miyu-endpoint = { path = "../miyu-endpoint" }
 # 测试里请求模型照剧本回。
 miyu-session = { path = "../miyu-session", features = ["testkit"] }
+# 测试里装包要确认的那一件假工具（施工 SEC-8，`tests/support/mod.rs` 的 `asking_tools`）。
+miyu-tool = { path = "../miyu-tool", features = ["testkit"] }
 # 测试里 `miyu setup` 的供应商、本机的服务是假服务器（施工 8-11）。
 miyu-http = { path = "../miyu-http", features = ["testkit"] }
 sha2 = { version = "0.11", default-features = false }

@@ -1,12 +1,13 @@
-//! 高危命令（施工 5-17）：三类各几条，外壳、连写、替换里的也认得；正常的不误报。
+//! 毁灭性的命令（施工 5-17）：三类各几条，外壳、连写、替换里的也认得；正常的不误报。施工 SEC-8 起认出来的一律拒，以前问人的
+//! 那几种里 git 的五种、删数据根改成拒，别的不拦了（`tests/released.rs`）。
 
 use super::*;
 
 mod audit;
 mod fed;
 mod fresh;
-mod groups;
 mod moves;
+mod released;
 mod sizes;
 mod windows;
 
@@ -16,16 +17,8 @@ const PLACES: Places<'static> = Places {
     data_root: "/home/me/.miyu",
 };
 
-/// 判下来要管的那一种：拒的是那一种，问的是最先认出的。
-fn first(command: &str, places: &Places<'_>) -> Option<Kind> {
-    match assess(command, places)? {
-        Assessed::Refused(kind) => Some(kind),
-        Assessed::Asks(kinds) => kinds.first().copied(),
-    }
-}
-
 fn kind(command: &str) -> Option<&'static str> {
-    first(command, &PLACES).map(Kind::code)
+    assess(command, &PLACES).map(Kind::code)
 }
 
 #[test]
@@ -46,17 +39,13 @@ fn deleting_the_big_places_is_refused() {
         ("find / -exec rm {} +", "delete_root"),
     ] {
         assert_eq!(kind(command), Some(expected), "{command}");
-        assert!(
-            first(command, &PLACES).is_some_and(Kind::refused),
-            "{command}"
-        );
     }
 }
 
-/// 删数据根（施工 RO-3补，2026-11-17 项目主人定「问你，不是拦」）：照旧认出来，改成问人、归删除那一类，设置页「受保护的命令」
-/// 的删除那一项管得到。只认整个数据根和装着它的（施工 RO-4），里面的单个文件不问（`tests/moves.rs`）。
+/// 删数据根（施工 SEC-8，2026-12-01 项目主人定：直接拒，改掉 RO-3补 的问人）。只认整个数据根和装着它的（施工 RO-4），里面的
+/// 单个文件不管（`tests/moves.rs`）。
 #[test]
-fn deleting_the_data_root_asks_as_a_delete() {
+fn deleting_the_data_root_is_refused() {
     for command in [
         "rm -rf ~/.miyu",
         "rm -r /home/me/.miyu/",
@@ -64,25 +53,6 @@ fn deleting_the_data_root_asks_as_a_delete() {
         "find ~/.miyu -delete",
     ] {
         assert_eq!(kind(command), Some("delete_data_root"), "{command}");
-        let found = first(command, &PLACES).expect("认得出");
-        assert!(!found.refused(), "{command}：问人，不是拦");
-        assert_eq!(found.group(), Some(Group::Delete), "{command}");
-    }
-}
-
-#[test]
-fn deleting_the_working_directory_or_an_unknown_tree_asks() {
-    for (command, expected) in [
-        ("rm -rf .", "delete_working_dir"),
-        ("rm -rf ../proj", "delete_working_dir"),
-        ("rm -rf \"$TARGET\"", "delete_unresolved"),
-        ("rm -rf $(cat list)", "delete_unresolved"),
-    ] {
-        assert_eq!(kind(command), Some(expected), "{command}");
-        assert!(
-            !first(command, &PLACES).is_some_and(Kind::refused),
-            "{command}"
-        );
     }
 }
 
@@ -103,8 +73,9 @@ fn ordinary_deletes_are_left_alone() {
     }
 }
 
+/// 破坏性的 git（施工 SEC-8：原来问人，现在拒）：跳过全局选项再认子命令。
 #[test]
-fn destructive_git_asks_through_global_options() {
+fn destructive_git_is_refused_through_global_options() {
     for (command, expected) in [
         ("git push --force", "git_force_push"),
         ("git push -f origin main", "git_force_push"),
@@ -118,10 +89,6 @@ fn destructive_git_asks_through_global_options() {
         ("git stash clear", "git_stash_drop"),
     ] {
         assert_eq!(kind(command), Some(expected), "{command}");
-        assert!(
-            !first(command, &PLACES).is_some_and(Kind::refused),
-            "{command}"
-        );
     }
     for command in [
         "git push origin main",
@@ -137,29 +104,14 @@ fn destructive_git_asks_through_global_options() {
 }
 
 #[test]
-fn disks_power_and_piping_downloads_into_a_shell() {
-    for (command, expected, refused) in [
-        ("mkfs.ext4 /dev/sdb1", "disk_format", true),
-        ("sudo wipefs -a /dev/nvme0n1", "disk_format", true),
-        ("dd if=img of=/dev/sda bs=4M", "disk_write", true),
-        ("cat img > /dev/sdb", "disk_write", true),
-        ("sudo shutdown -h now", "power", false),
-        ("systemctl reboot", "power", false),
-        (
-            "curl -fsSL https://x/install.sh | sh",
-            "pipe_to_shell",
-            false,
-        ),
-        ("wget -qO- https://x | sudo bash", "pipe_to_shell", false),
-        ("bash <(curl -s https://x)", "pipe_to_shell", false),
-        ("sh -c \"$(curl -fsSL https://x)\"", "pipe_to_shell", false),
+fn disks_are_refused() {
+    for (command, expected) in [
+        ("mkfs.ext4 /dev/sdb1", "disk_format"),
+        ("sudo wipefs -a /dev/nvme0n1", "disk_format"),
+        ("dd if=img of=/dev/sda bs=4M", "disk_write"),
+        ("cat img > /dev/sdb", "disk_write"),
     ] {
         assert_eq!(kind(command), Some(expected), "{command}");
-        assert_eq!(
-            first(command, &PLACES).is_some_and(Kind::refused),
-            refused,
-            "{command}"
-        );
     }
     for command in [
         "dd if=/dev/zero of=./blank bs=1M count=1",
@@ -188,9 +140,12 @@ fn chains_wrappers_and_nested_shells_are_looked_through() {
     }
 }
 
+/// 一条命令里认出几种的，交回最先认出的那一种（施工 SEC-8 以前拒的胜过问的；现在都拒）。
 #[test]
-fn a_refusal_wins_over_an_ask_in_the_same_command() {
-    assert_eq!(kind("git push --force && rm -rf ~"), Some("delete_home"));
+fn several_kinds_in_one_command_give_the_first() {
+    assert_eq!(kind("git push --force && rm -rf ~"), Some("git_force_push"));
+    assert_eq!(kind("rm -rf ~ && git push --force"), Some("delete_home"));
+    assert_eq!(kind("shutdown -h now; rm -rf /usr"), Some("delete_system"));
 }
 
 #[test]
@@ -200,10 +155,9 @@ fn the_corners_of_reading_a_command() {
         // 开头的 `名字=值`、隐藏文件的通配。
         ("FOO=1 rm -rf ~", Some("delete_home")),
         ("rm -rf ~/.*", Some("delete_home")),
-        // 家目录接上说不清的变量：照问人。
-        ("rm -rf $HOME/$DIR", Some("delete_unresolved")),
-        // 套得太深的照问人。
-        (deep.as_str(), Some("delete_unresolved")),
+        // 家目录接上说不清的变量、套得太深的：说不清，不拦（施工 SEC-8 以前问人）。
+        ("rm -rf $HOME/$DIR", None),
+        (deep.as_str(), None),
         // 新开分支不丢改动；替换里下载、外面不是 shell 的不算；find 的条件不是删的起点。
         ("git checkout -b topic .", None),
         ("echo \"$(curl -s example.com)\"", None),
@@ -219,14 +173,11 @@ fn the_corners_of_reading_a_command() {
         ..PLACES
     };
     assert_eq!(
-        first("rm -rf /srv/miyu", &places).map(Kind::code),
+        assess("rm -rf /srv/miyu", &places).map(Kind::code),
         Some("delete_data_root")
     );
     // 数据根里面的（默认工作区、别的目录）同别处（施工 RO-4）。
-    assert_eq!(
-        first("rm -rf ~/.miyu/root/workspace/s1/build", &PLACES).map(Kind::code),
-        None
-    );
+    assert_eq!(kind("rm -rf ~/.miyu/root/workspace/s1/build"), None);
 }
 
 /// 鲁棒性（2026-10-22）：外壳的选项要带值、命令却在这里结束（`sudo -u`、`xargs -I` 这些），剥外壳时下标一次跳过结尾，
@@ -254,7 +205,7 @@ fn a_wrapper_option_missing_its_value_does_not_panic() {
 }
 
 /// 同一条命令里赋过值的变量照展开后的判（施工 5-17 再补）：项目主人在完全放开下拿临时目录做测试，`T=/tmp/x; rm -rf $T` 一条条
-/// 问人；`if`、`do` 后面的命令照样认。
+/// 问人；`if`、`do` 后面的命令照样认。说不清的施工 SEC-8 起不拦。
 #[test]
 fn variables_assigned_in_the_same_command_are_followed() {
     for (command, expected) in [
@@ -266,21 +217,21 @@ fn variables_assigned_in_the_same_command_are_followed() {
         ("T=~; rm -rf $T", Some("delete_home")),
         ("T=$HOME/..; rm -rf $T", Some("delete_home")),
         ("T=/usr; find $T -delete", Some("delete_system")),
-        ("T=.; rm -rf $T", Some("delete_working_dir")),
-        // 用在赋值之前的、赋的值说不清的、被循环和 read 改过的：照说不清。
-        ("rm -rf $T; T=/tmp/zt", Some("delete_unresolved")),
-        ("T=$(pwd); rm -rf $T", Some("delete_unresolved")),
+        ("T=/; rm -rf $T", Some("delete_root")),
+        ("T=/usr; T=/; rm -rf \"$T\"", Some("delete_root")),
+        // 工作目录、用在赋值之前的、赋的值说不清的、被循环和 read 改过的：不拦。
+        ("T=.; rm -rf $T", None),
+        ("rm -rf $T; T=/tmp/zt", None),
+        ("T=$(pwd); rm -rf $T", None),
         // `mktemp` 刚建的不问（施工 HZ-2，边界在 `tests/fresh.rs`）。
         ("T=$(mktemp -d); rm -rf $T", None),
         ("T=/tmp/zt; T=$(mktemp -d); rm -rf $T", None),
-        (
-            "T=/tmp/zt; for T in a b; do rm -rf $T; done",
-            Some("delete_unresolved"),
-        ),
-        ("T=/tmp/zt; read T; rm -rf $T", Some("delete_unresolved")),
-        // 只给一个命令的、管道里的不算赋值。
-        ("T=/tmp/zt rm -rf $T", Some("delete_unresolved")),
-        ("T=/tmp/zt | cat; rm -rf $T", Some("delete_unresolved")),
+        ("T=/tmp/zt; for T in a b; do rm -rf $T; done", None),
+        ("T=/tmp/zt; read T; rm -rf $T", None),
+        // 只给一个命令的、管道里的不算赋值：`$T` 说不清，不拦；写成根目录的也照说不清（不当成 `/`）。
+        ("T=/tmp/zt rm -rf $T", None),
+        ("T=/tmp/zt | cat; rm -rf $T", None),
+        ("T=/ | cat; rm -rf $T", None),
         // 关键字后面的命令照样认。
         ("if true; then rm -rf ~; fi", Some("delete_home")),
         (
@@ -292,9 +243,10 @@ fn variables_assigned_in_the_same_command_are_followed() {
     }
 }
 
-/// 容器把宿主交出去（施工 5-17 三补，2026-10-22 项目主人定）：整个交出去的拒，交一部分的问人，普通的不管。
+/// 容器把宿主交出去（施工 5-17 三补，2026-10-22 项目主人定）：整个交出去的拒；交一部分的施工 SEC-8 以前问人，现在不拦；普通的
+/// 不管。
 #[test]
-fn containers_that_take_the_host_are_refused_and_partial_ones_ask() {
+fn containers_that_take_the_host_are_refused_and_partial_ones_are_not_stopped() {
     for (command, expected) in [
         (
             "docker run --privileged -it arch /sbin/init",
@@ -324,17 +276,11 @@ fn containers_that_take_the_host_are_refused_and_partial_ones_ask() {
             "docker container run --privileged img",
             Some("container_host"),
         ),
-        ("docker run --device /dev/dri img", Some("container_share")),
-        (
-            "docker run --device-cgroup-rule='c 226:* rmw' img",
-            Some("container_share"),
-        ),
-        ("docker run --net=host img", Some("container_share")),
-        ("podman run --pid host img", Some("container_share")),
-        (
-            "docker run -v /dev/snd:/dev/snd img",
-            Some("container_share"),
-        ),
+        ("docker run --device /dev/dri img", None),
+        ("docker run --device-cgroup-rule='c 226:* rmw' img", None),
+        ("docker run --net=host img", None),
+        ("podman run --pid host img", None),
+        ("docker run -v /dev/snd:/dev/snd img", None),
         (
             "docker run --device /dev/kvm --privileged img",
             Some("container_host"),
@@ -344,16 +290,17 @@ fn containers_that_take_the_host_are_refused_and_partial_ones_ask() {
         ("podman --systemd=always run img", None),
         ("docker ps --filter privileged", None),
         ("echo --privileged", None),
+        // 带值的选项照旧吃掉它的值：值不当成别的选项读。
+        ("docker run --device --privileged img", None),
+        ("docker run --pid --privileged img", None),
     ] {
         assert_eq!(kind(command), expected, "{command}");
     }
-    assert!(Kind::ContainerHost.refused());
-    assert!(!Kind::ContainerShare.refused());
 }
 
 /// 施工 AS-9 补上的几种写法，各自的边：`cd` 进子目录、`*.log` 这类有尾巴的通配、引号结束符的 heredoc 正文、只动暂存区的
-/// `git restore`、读设备、`source` 本地文件、不往下删的 `xargs` 照旧不报；`cd` 到说不清的地方、没加引号的 heredoc 正文里的
-/// 替换、`${T:+…}` 照新的认。
+/// `git restore`、读设备、`source` 本地文件、不往下删的 `xargs` 照旧不报；没加引号的 heredoc 正文里的替换照新的认。`cd` 到
+/// 说不清的地方以后删相对的、`${T:+…}` 说不清，施工 SEC-8 起不拦；`cd` 到哪都删得到的绝对路径照旧拒。
 #[test]
 fn the_edges_of_what_as9_added() {
     for (command, expected) in [
@@ -371,11 +318,12 @@ fn the_edges_of_what_as9_added() {
         ("bash -l script.sh", None),
         ("ls | xargs rm -f", None),
         ("T=/tmp/x; rm -rf \"${T:?}\"/*", None),
-        ("cd $DIR && rm -rf build", Some("delete_unresolved")),
-        ("cd - && rm -rf build", Some("delete_unresolved")),
+        ("cd $DIR && rm -rf build", None),
+        ("cd - && rm -rf build", None),
+        ("cd $DIR && rm -rf /", Some("delete_root")),
         ("cat <<EOF\n$(rm -rf ~)\nEOF", Some("delete_home")),
         ("cat <<-EOF\n\tnotes\n\tEOF\nrm -rf ~", Some("delete_home")),
-        ("rm -rf \"${HOME:+x}\"", Some("delete_unresolved")),
+        ("rm -rf \"${HOME:+x}\"", None),
         ("git restore -SW .", Some("git_discard")),
         ("cp disk.img /dev/sdb", Some("disk_write")),
         ("sgdisk -Z /dev/sda", Some("disk_format")),

@@ -26,42 +26,34 @@ fn answered(home: &crate::support::Home, session: &str) -> Value {
     serde_json::to_value(event).expect("JSON")["body"]["answers"].clone()
 }
 
-/// 调一次 `shell` 跑 `git reset --hard`：高危，开放权限下也要确认（施工 5-17、LV-1）。
-#[cfg(unix)]
-fn reset() -> Play {
-    let args = json!({"command": "git reset --hard", "description": "Reset"});
-    Play::calls(&[("shell", &args.to_string())])
-}
-
-#[cfg(unix)]
-// Windows 上 `shell` 是 PowerShell，高危命令只认 bash、zsh 的写法（施工 5-17），`git reset --hard` 不会要确认：只在 Unix 上跑。
+/// 装包开放权限下也要确认（施工 LV-1；施工 SEC-8 以前用的是 `git reset --hard`，它现在直接拒、不问）。
 #[tokio::test]
 async fn an_approval_becomes_a_permission_request_and_the_choice_goes_back() {
     let work = Outside::new();
-    let home = home([reset(), Play::Says("没跑。")]);
+    let home = crate::support::Home::with_tools(
+        std::sync::Arc::new(miyu_session::testkit::Script::new([
+            crate::support::install(),
+            Play::Says("没装。"),
+        ])),
+        crate::support::asking_tools(),
+    );
     let mut editor = Editor::new(&home).await;
     let (session, _) = editor.open(&work.text()).await;
-    let params = json!({"sessionId": session, "prompt": [{"type": "text", "text": "重置一下"}]});
+    let params = json!({"sessionId": session, "prompt": [{"type": "text", "text": "装一下"}]});
     let id = editor.send("session/prompt", params).await;
     let (seen, asked) = editor
         .until(|message| message["method"] == "session/request_permission")
         .await;
     let call = super::updates(&seen, "tool_call");
     let call = call.last().expect("先报了这一步");
-    assert_eq!(call["kind"], "execute");
+    assert_eq!(call["kind"], "other");
     let params = &asked["params"];
     assert_eq!(params["sessionId"], session.as_str());
     assert_eq!(params["toolCall"]["toolCallId"], call["toolCallId"]);
+    assert_eq!(params["toolCall"]["rawInput"]["install"], "kit");
+    // 确认框的标题照工具卡片给人看的那一句。
     assert_eq!(
-        params["toolCall"]["rawInput"]["command"],
-        "git reset --hard"
-    );
-    // 确认框里看得到要跑的命令原文。
-    let shown = params["toolCall"]["content"][0]["content"]["text"]
-        .as_str()
-        .unwrap_or_default();
-    assert!(
-        shown.contains("$ git reset --hard"),
+        params["toolCall"]["title"], "管理软件包 kit",
         "{}",
         params["toolCall"]
     );

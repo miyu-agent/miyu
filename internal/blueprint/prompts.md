@@ -1423,13 +1423,13 @@ Shown to the user.
 
 #### `software/basesystem/trash/protected.txt`
 
-- 什么时候加进来：要删的是工作目录、它的上级、家目录、根目录
-- token：约 24（估的）
-- 为什么加：说清为什么不能删，她好改路径
-- 指纹：`74a2791a`
+- 什么时候加进来：要删的是工作目录、它的上级、家目录、根目录，或者数据根自己、装着它的（施工 SEC-8）
+- token：36（o200k 数，`{path}` 不填；填 `/home/me/.miyu` 41）；SEC-8 前 26
+- 为什么加：说清为什么不能删，她好改路径。施工 SEC-8（2026-12-01）：删数据根从问人改成拒，并进这一句，加「Miyu's data or a folder holding it」（字同 RO-3 加、RO-3补 退回以前那一份）
+- 指纹：`99fa2e2a`
 
 ```text
-"{path}" cannot be deleted: it is the working directory, one of its parents, the home directory, or the root.
+"{path}" cannot be deleted: it is the working directory, one of its parents, the home directory, Miyu's data or a folder holding it, or the root.
 ```
 
 #### `software/basesystem/trash/lost.txt`
@@ -1621,7 +1621,7 @@ The sandbox blocks WMI. Commands that need it work outside the sandbox.
 
 #### `software/basesystem/shell/hazard.txt`
 
-- 什么时候加进来：`shell` 的命令认出灭顶的高危（删根、家目录、系统目录、数据根，格式化、写裸磁盘），完全放开下直接拒，只读不看高危（施工 5-17；A16 起只剩这两级，施工 LV-1；字段 `reason` 填下面七份之一，第七份施工 5-17 三补）
+- 什么时候加进来：`shell` 的命令认出毁灭性的命令（删根、家目录、系统目录、数据根，破坏性 git，格式化、写裸磁盘，容器拿走整个宿主），完全放开、只读都直接拒（施工 5-17；施工 SEC-8 起只读也拒，git 的五种、删数据根从问人改成拒；字段 `reason` 填下面十二份之一，第七份施工 5-17 三补，后六份施工 SEC-8）
 - token：TX-1 后 13（o200k 数，改前 19）；原来 整句 22 到 25，模板 20（2026-10-20 量）
 - 为什么加：拒了要告诉她为什么、换个办法：不说的话她会换个写法再试同一件事；说「never allowed」免得她以为点了就行。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法
 - 指纹：`3bb44575`
@@ -4093,6 +4093,72 @@ would write to a raw disk device
 
 ```text
 would give a container full access to this machine's devices
+```
+
+#### `software/basesystem/shell/hazard/delete-data-root.txt`
+
+- 什么时候加进来：删、挪走、扔进回收站整个数据根或装着它的（施工 SEC-8；字同 RO-3补 删掉以前那一份）
+- token：8（o200k 数）
+- 为什么加：同上
+- 指纹：`a8d194b2`
+
+```text
+would delete Miyu's own data
+```
+
+#### `software/basesystem/shell/hazard/git-force-push.txt`
+
+- 什么时候加进来：`git push --force` 这类改写远端的（施工 SEC-8，字照 LiteMiyu）
+- token：8（o200k 数）
+- 为什么加：同上
+- 指纹：`db4b4b23`
+
+```text
+would overwrite commit history on the remote
+```
+
+#### `software/basesystem/shell/hazard/git-reset-hard.txt`
+
+- 什么时候加进来：`git reset --hard`（施工 SEC-8，字照 LiteMiyu）
+- token：16（o200k 数）
+- 为什么加：同上
+- 指纹：`358df404`
+
+```text
+would reset the index and the working tree, discarding uncommitted changes
+```
+
+#### `software/basesystem/shell/hazard/git-clean.txt`
+
+- 什么时候加进来：`git clean -f`（施工 SEC-8，字照 LiteMiyu）
+- token：6（o200k 数）
+- 为什么加：同上
+- 指纹：`c2862d24`
+
+```text
+would delete untracked files
+```
+
+#### `software/basesystem/shell/hazard/git-discard.txt`
+
+- 什么时候加进来：`git checkout .`、`git restore .` 这类丢掉改动的（施工 SEC-8，字照 LiteMiyu）
+- token：13（o200k 数）
+- 为什么加：同上
+- 指纹：`718b957e`
+
+```text
+would discard uncommitted changes to files in the working tree
+```
+
+#### `software/basesystem/shell/hazard/git-stash-drop.txt`
+
+- 什么时候加进来：`git stash drop`、`git stash clear`（施工 SEC-8，字照 LiteMiyu）
+- token：7（o200k 数）
+- 为什么加：同上
+- 指纹：`d5e87dde`
+
+```text
+would permanently delete stashed changes
 ```
 
 #### `software/memory/memory_search/where-group-unnamed.txt`

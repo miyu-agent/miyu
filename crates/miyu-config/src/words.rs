@@ -37,10 +37,6 @@ pub struct ConfigWords {
     /// 设置页每一组的名字：编号到名字。
     #[serde(default)]
     pub groups: BTreeMap<String, String>,
-    /// 设置页组的说明（施工 HZ-1）：编号到一句或几句，带句末的标点；`config.schema` 里那一组带 `description`，头写在组名
-    /// 下面。哪一组都能写，没写的不在里面。
-    #[serde(default)]
-    pub group_descriptions: BTreeMap<String, String>,
 }
 
 /// 一项给人看的字。不认识的格不管，同 [`ConfigWords`]（施工 FX-7：接入通讯平台钉着旧核心，读到施工 DSR-2 加的
@@ -150,14 +146,6 @@ pub fn check(items: &[Item], words: &ConfigWords) -> Vec<String> {
     let groups: BTreeSet<&str> = items.iter().map(|item| item.ui.group).collect();
     problems.extend(named("页", &pages, &words.pages));
     problems.extend(named("组", &groups, &words.groups));
-    // 组的说明（施工 HZ-1）可以不写；写了的不是空的，写给的组清单里用到了。
-    for (id, said) in &words.group_descriptions {
-        if !groups.contains(id.as_str()) {
-            problems.push(format!("组 {id}：资源里多了说明，清单里没有用到这一组"));
-        } else if said.trim().is_empty() {
-            problems.push(format!("组 {id}：说明是空的"));
-        }
-    }
     problems
 }
 

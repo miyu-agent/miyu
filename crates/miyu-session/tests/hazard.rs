@@ -1,17 +1,15 @@
-//! 高危命令（施工 5-17，`internal/blueprint/session/guard.md`）：真的 `shell`，完全放开里灭顶的直接拒（她拿到那一句，人看不到
-//! 确认）；别的问人（说明多 `hazard`，不提规则），没人能确认的拒（A16 起完全放开也照问，施工 LV-1，改掉 5-17 再补的「完全放开
-//! 不问」）；只读不看它。设置页「受保护的命令」关掉的那一类不问、直接跑，下一轮生效（施工 HZ-1，设计 11 的 A18）。
+//! 毁灭性的命令（施工 5-17、SEC-8，`internal/blueprint/session/guard.md`）：真的 `shell`，认出来的直接拒（她拿到那一句，人看
+//! 不到确认），完全放开、只读都拒，有没有人能确认都一样。施工 SEC-8（2026-12-01 项目主人定）以前问人的那几种里，git 的五种
+//! 改成拒，别的不再拦、照普通命令跑。
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use miyu_kernel::event::{
     ApprovalRequested, Body, Event, Level, Permission, ToolResult, ToolStatus,
 };
+use miyu_session::Handle;
 use miyu_session::testkit::{Play, Script};
-use miyu_session::{ConfigSource, Handle};
 use miyu_tool::Catalog;
-use tokio::sync::watch;
 
 use crate::support::*;
 
@@ -21,20 +19,34 @@ fn tools() -> Catalog {
     Catalog::new(miyu_basesystem::tools(&resources).expect("出厂的资源读得出来")).expect("合写法")
 }
 
-/// 在完全放开、只读 `read_only`、有没有人能确认 `attended` 的会话里让她跑一次 `command`（沙盒能用：假的助手，拒了、问了都走
-/// 不到它）。
-async fn ran(home: &Home, (read_only, attended): (bool, bool), command: &str) -> Handle {
+/// 会话的几样：只读、有没有人能确认、这台机器上的沙盒能不能用。
+#[derive(Clone, Copy)]
+struct Setting {
+    read_only: bool,
+    attended: bool,
+    sandboxed: bool,
+}
+
+/// 完全放开、有人能确认、沙盒能用（假的助手，拒了、问了都走不到它）。
+const FULL: Setting = Setting {
+    read_only: false,
+    attended: true,
+    sandboxed: true,
+};
+
+/// 在 `setting` 的会话里让她跑一次 `command`。
+async fn ran(home: &Home, setting: Setting, command: &str) -> Handle {
     let args = serde_json::json!({ "command": command, "description": "Test" }).to_string();
     let script = Script::new([Play::calls(&[("shell", args.as_str())]), Play::Says("好。")]);
     let opening = Opening {
         permission: Permission {
             level: Level::Full,
-            read_only,
+            read_only: setting.read_only,
         },
-        attended,
+        attended: setting.attended,
         cwd: home.home.to_string_lossy().into_owned(),
         dirs: Vec::new(),
-        sandbox: Some(PathBuf::from("miyu-sandbox")),
+        sandbox: setting.sandboxed.then(|| PathBuf::from("miyu-sandbox")),
     };
     let handle = home.create_as(&script, &tools(), opening).await;
     ask(&handle, "cmd-1", say("hi")).await.expect("会话在跑");
@@ -64,143 +76,104 @@ fn results(log: &[Event]) -> Vec<ToolResult> {
         .collect()
 }
 
+/// 在 `setting` 的会话里跑 `command`：不问人，拒了，她拿到的那一句说的是 `reason`。
+async fn refused(setting: Setting, command: &str, reason: &str) {
+    let home = Home::outside_temp();
+    let handle = ran(&home, setting, command).await;
+    let log = home.log(handle.id());
+    assert!(requests(&log).is_empty(), "{command}：不问，{log:#?}");
+    let result = results(&log).remove(0);
+    assert_eq!(result.status, ToolStatus::Denied, "{command}");
+    let text = format!("{:?}", result.blocks);
+    let expected = format!("Not run: this command {reason}, which is never allowed.");
+    assert!(text.contains(&expected), "{command}：{text}");
+}
+
 #[tokio::test]
 async fn wiping_out_home_is_refused_even_with_full_access() {
-    let home = Home::outside_temp();
-    let handle = ran(&home, (false, true), "rm -rf ~").await;
-    let log = home.log(handle.id());
-    assert!(requests(&log).is_empty(), "不问");
-    let result = results(&log).remove(0);
-    assert_eq!(result.status, ToolStatus::Denied);
-    let text = format!("{:?}", result.blocks);
-    assert!(
-        text.contains(
-            "Not run: this command would delete the home directory, which is never allowed."
+    refused(FULL, "rm -rf ~", "would delete the home directory").await;
+}
+
+/// git 的五种（施工 SEC-8）：原来完全放开下问人，现在直接拒，不出确认。
+#[tokio::test]
+async fn destructive_git_is_refused_without_asking() {
+    for (command, reason) in [
+        (
+            "git push --force",
+            "would overwrite commit history on the remote",
         ),
-        "{text}"
-    );
+        (
+            "git reset --hard",
+            "would reset the index and the working tree, discarding uncommitted changes",
+        ),
+        ("git clean -fdx", "would delete untracked files"),
+        (
+            "git checkout -- .",
+            "would discard uncommitted changes to files in the working tree",
+        ),
+        ("git stash drop", "would permanently delete stashed changes"),
+    ] {
+        refused(FULL, command, reason).await;
+    }
 }
 
+/// 拒在每一档都生效（施工 SEC-8）：只读、沙盒用不了的时候原来照「执行命令问人」，人点了允许 `rm -rf ~` 就在沙盒外跑了；没人能
+/// 确认的一样拒，说的是同一句。
 #[tokio::test]
-async fn a_force_push_asks_without_a_rule_with_full_access() {
-    let home = Home::outside_temp();
-    let handle = ran(&home, (false, true), "git push --force").await;
-    let request = requests(&home.log(handle.id())).remove(0);
-    assert_eq!(request.rule, None, "高危的不该一劳永逸");
-    let detail = request
-        .detail
-        .as_ref()
-        .map(|detail| detail.get().to_string())
-        .unwrap_or_default();
-    assert!(detail.contains(r#""hazard":"git_force_push""#), "{detail}");
-    assert!(
-        detail.contains(r#""command":"git push --force""#),
-        "{detail}"
-    );
+async fn read_only_and_unattended_sessions_refuse_it_too() {
+    let reason = "would delete the home directory";
+    for setting in [
+        Setting {
+            read_only: true,
+            sandboxed: false,
+            ..FULL
+        },
+        Setting {
+            read_only: true,
+            ..FULL
+        },
+        Setting {
+            attended: false,
+            ..FULL
+        },
+    ] {
+        refused(setting, "rm -rf ~", reason).await;
+    }
+    refused(
+        Setting {
+            read_only: true,
+            sandboxed: false,
+            ..FULL
+        },
+        "git push --force",
+        "would overwrite commit history on the remote",
+    )
+    .await;
 }
 
-/// 完全放开也问问人的那几种（A16，施工 LV-1，2026-11-09 项目主人定：不做沙盒不等于不做保护，改掉 5-17 再补的「完全放开只拦
-/// 灭顶的」）：有人能确认的问、不提规则；没人能确认的拒，没跑。
+/// 不再拦的（施工 SEC-8）：原来照「删的目标说不清」问人的，完全放开下照普通命令跑。删的是工作目录下一个没有的目录，真跑了也
+/// 碰不到什么。
 #[tokio::test]
-async fn full_asks_for_the_asking_kinds_too() {
+async fn what_is_no_longer_stopped_runs_without_asking() {
     let home = Home::outside_temp();
-    let handle = ran(&home, (false, true), "git stash drop").await;
+    let handle = ran(&home, FULL, "rm -rf \"$(printf no-such-dir)\"").await;
     let log = home.log(handle.id());
-    let request = requests(&log).remove(0);
-    assert_eq!(request.rule, None, "高危的不该一劳永逸");
-    let detail = request
-        .detail
-        .as_ref()
-        .map(|detail| detail.get().to_string())
-        .unwrap_or_default();
-    assert!(detail.contains(r#""hazard":"git_stash_drop""#), "{detail}");
-    assert!(results(&log).is_empty(), "还没回答，没跑：{log:#?}");
-    let home = Home::outside_temp();
-    let handle = ran(&home, (false, false), "git stash drop").await;
-    let log = home.log(handle.id());
-    assert!(requests(&log).is_empty(), "没人能确认：不问");
-    assert_eq!(results(&log).remove(0).status, ToolStatus::Denied);
-}
-
-#[tokio::test]
-async fn read_only_leaves_it_to_the_read_only_sandbox() {
-    let home = Home::outside_temp();
-    let handle = ran(&home, (true, true), "git push --force").await;
-    assert!(requests(&home.log(handle.id())).is_empty(), "只读不看高危");
+    assert!(requests(&log).is_empty(), "不问：{log:#?}");
+    let result = results(&log).remove(0);
+    assert_eq!(result.status, ToolStatus::Ok, "跑了：{result:?}");
 }
 
 #[tokio::test]
 async fn ordinary_commands_are_not_held_up() {
     let home = Home::outside_temp();
-    let handle = ran(&home, (false, true), "git status").await;
+    let handle = ran(&home, FULL, "git status").await;
     assert!(
         requests(&home.log(handle.id())).is_empty(),
         "完全放开照旧不问"
     );
 }
 
-/// 受保护的命令一类一个开关（施工 HZ-1，设计 11 的 A18）：`permission.confirm.git` 关着的那一轮，`git reset --hard` 不问就跑；
-/// 改回开着，下一轮又问。命令指着一个没有的目录：真跑了也只是报错，碰不到谁的仓库。
-#[tokio::test]
-async fn a_group_switched_off_runs_without_asking_until_it_is_back_on() {
-    let source = |text: &str| -> Arc<dyn ConfigSource> {
-        Arc::clone(&*crate::support::routing::configs(text, &[]).borrow())
-    };
-    let (switch, receiving) = watch::channel(source("[permission.confirm]\ngit = false\n"));
-    let mut home = Home::outside_temp();
-    home.configs = receiving;
-    let command = format!(
-        "git -C {} reset --hard",
-        home.home.join("no-such-repo").to_string_lossy()
-    );
-    let args = serde_json::json!({ "command": command, "description": "Test" }).to_string();
-    let call = || Play::calls(&[("shell", args.as_str())]);
-    let script = Script::new([call(), Play::Says("好。"), call(), Play::Says("好。")]);
-    let opening = Opening {
-        permission: Permission {
-            level: Level::Full,
-            read_only: false,
-        },
-        attended: true,
-        cwd: home.home.to_string_lossy().into_owned(),
-        dirs: Vec::new(),
-        sandbox: Some(PathBuf::from("miyu-sandbox")),
-    };
-    let handle = home.create_as(&script, &tools(), opening).await;
-    ask(&handle, "cmd-1", say("hi")).await.expect("会话在跑");
-    until_logged(&home, handle.id(), |log| {
-        kinds(log).contains(&"tool.approval_requested") || kinds(log).contains(&"turn.ended")
-    })
-    .await;
-    let log = home.log(handle.id());
-    assert!(requests(&log).is_empty(), "关了这一类：不问，{log:#?}");
-    let result = results(&log).remove(0);
-    assert_ne!(result.status, ToolStatus::Denied, "跑了：{result:?}");
-
-    // 改回开着：下一轮又问。
-    switch.send_replace(source("[permission.confirm]\ngit = true\n"));
-    ask(&handle, "cmd-2", say("again")).await.expect("会话在跑");
-    until_logged(&home, handle.id(), |log| {
-        kinds(log).contains(&"tool.approval_requested")
-            || kinds(log)
-                .iter()
-                .filter(|kind| **kind == "turn.ended")
-                .count()
-                > 1
-    })
-    .await;
-    let log = home.log(handle.id());
-    let request = requests(&log).pop().expect("改回来以后问了");
-    let detail = request
-        .detail
-        .as_ref()
-        .map(|detail| detail.get().to_string())
-        .unwrap_or_default();
-    assert!(detail.contains(r#""hazard":"git_reset_hard""#), "{detail}");
-    assert_eq!(results(&log).len(), 1, "第二次还没回答，没跑");
-}
-
-/// 施工 FX-25：`target/tmp` 底下跑 git 找不到真的仓库，测试放行的 `git push --force` 推不出去。
+/// 施工 FX-25：`target/tmp` 底下跑 git 找不到真的仓库，测试里的 git 命令碰不到真的仓库。
 #[test]
 fn git_under_the_test_scratch_finds_no_repository() {
     let home = Home::outside_temp();

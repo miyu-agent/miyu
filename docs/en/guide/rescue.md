@@ -74,7 +74,7 @@ In the following cases where the variables cannot be filled in, `miyu rescue` fi
 - It writes nothing to disk: no session is recorded, no config is changed and no input history is kept. So it works even when the disk is full or the directory is read-only. Once you close it, nothing is left behind.
 - The AI has only five tools: `read`, `write`, `edit`, `shell` and `jobs`. There is no web access, no subagents, no memory, no skills and no MCP.
 - The AI has no special instructions about Miyu, so you need to say clearly in your first message what to fix and where the files are.
-- There is no permission level to switch; files and commands are acted on directly, and Miyu's data root can be changed too. Dangerous commands are recognized the same way as in Miyu (see [Permissions and sandbox](permissions.md#commands-that-need-confirmation)): the kinds that are refused outright are still refused; the kinds that need confirmation ask you first, and you can only allow this one time or refuse, with no switch to change that.
+- There is no permission level to switch; files and commands are acted on directly, and Miyu's data root can be changed too. Dangerous commands are recognized the same way as in Miyu (see [Permissions and sandbox](permissions.md#commands-that-are-refused-outright)), and every command recognized this way is refused outright without asking you.
 - The right side of the input box's top border shows `rescue mode`. The command list has no `/sessions`, `/config`, `/loop`, `/model` or `/effort`, and the external editor on `Ctrl+G` cannot be used.
 
 ## A repair example

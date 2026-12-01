@@ -75,7 +75,7 @@ Each key has a registered time at which changes to it take effect, and both `miy
 | What it prints | Meaning | Examples |
 |---|---|---|
 | `Takes effect immediately` | The new value is used right after the change | `ui.language`, `log.level`, `core.idle_exit`, model cooldowns |
-| `Takes effect next turn` | Open sessions use the new value from the next turn on; the turn running now still uses the old value | Provider addresses and keys, protected commands, compaction |
+| `Takes effect next turn` | Open sessions use the new value from the next turn on; the turn running now still uses the old value | Provider addresses and keys, the confirmation timeout, compaction |
 | `Applies to new sessions` | Sessions started from now on use the new value; sessions already open do not change | `models.chat`, `persona.default`, `permission.start_read_only` |
 | `Takes effect after restart` | The interface (terminal UI, web UI) reads it only the next time it starts | `ui.startup`, and keys in packages that do not declare when they take effect |
 | `Takes effect after the core restarts` | The core reads it only the next time it starts | `core.workers` |

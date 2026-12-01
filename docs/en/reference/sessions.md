@@ -297,7 +297,7 @@ When the AI does something that needs approval, it stops and asks (pushed as `to
 
 Give exactly one of `decision` and `answers`. **Response**: `{"events": [numbers…]}`.
 
-**What choosing `session` remembers**: it remembers the pushed request's `rule` (without a `rule`, `session` can't be chosen, and choosing it returns `no_rule`). The approval requests the core sends now never carry a `rule` (this covers commands, risky commands, installing packages and extension guards), so they can only be allowed once or denied. Reading another program's private folder in read-only mode used to carry one (the folders allowed for reading), and that went away together with private folders. Heads offer "allow for this session" only when there is a `rule`.
+**What choosing `session` remembers**: it remembers the pushed request's `rule` (without a `rule`, `session` can't be chosen, and choosing it returns `no_rule`). The approval requests the core sends now never carry a `rule` (this covers commands, installing packages and extension guards), so they can only be allowed once or denied. Reading another program's private folder in read-only mode used to carry one (the folders allowed for reading), and that went away together with private folders. Heads offer "allow for this session" only when there is a `rule`.
 
 ```json
 {"read":["/home/me/.ssh"],"tool":"read"}
@@ -381,7 +381,7 @@ When the recap is written, every head subscribed to the session first receives `
 
 **Params**: `session`; `level`: only `full` (fully open); `read_only`: the read-only switch. Write the one you want to change, and give at least one.
 
-Both modes can read the same things, the data root included (`etc/private/secrets.toml` too); read-only mode adds only one rule: nothing can be written anywhere, and commands run in a read-only sandbox. In fully open mode, the data root can be written like any other folder; only deleting the whole data root (by a command or by `trash`, including commands that move the whole data root away or into the trash) makes the core ask the person first, as the delete kind of "protected commands", and the deletion runs only once the person allows it; files inside the data root are handled like files anywhere else.
+Both modes can read the same things, the data root included (`etc/private/secrets.toml` too); read-only mode adds only one rule: nothing can be written anywhere, and commands run in a read-only sandbox. In fully open mode, the data root can be written like any other folder; only deleting the whole data root (by a command or by `trash`, including commands that move the whole data root away or into the trash) is refused outright by the core, in both modes and without asking the person; files inside the data root are handled like files anywhere else.
 
 **Response**: `{}`. A change is pushed as `session.policy_changed`: `permission` is the new setting and `from` the setting before it, so a head can draw the messages before this event without reading further back (older logs have no `from`). Tightening takes effect at once; loosening takes effect from the next request. Whether to ask the person before switching to fully open is up to the head.
 

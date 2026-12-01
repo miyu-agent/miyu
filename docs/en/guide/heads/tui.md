@@ -443,7 +443,7 @@ Run `/settings` (`/config` is the same command) to open the full-screen settings
 | Appearance | Theme, Color scheme, Figure, Icons |
 | Providers & models | Split into three pages: Providers, Default models, Pools; for details, see [Models](../models.md) |
 | User | Profile: preferred name, reply language, additional details |
-| Privacy & security | Permissions and protected commands; for details, see [Permissions and sandbox](../permissions.md) |
+| Privacy & security | Permissions and the confirmation timeout; for details, see [Permissions and sandbox](../permissions.md) |
 | Personas | Create, edit and delete personas; for details, see [Personas and presets](../personas-presets.md) |
 | Presets | Create, edit and delete presets |
 | MCP | The status of MCP servers, and logging in and out. This page is listed only when MCP servers are configured |

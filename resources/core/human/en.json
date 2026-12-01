@@ -126,26 +126,6 @@
           "off": "Off"
         }
       },
-      "permission.confirm.git": {
-        "name": "Destructive git operations",
-        "description": "Ask before a force push, reset --hard, clean -f, discarding changes or dropping a stash."
-      },
-      "permission.confirm.delete": {
-        "name": "Recursive deletes",
-        "description": "Ask before deleting the working directory or a parent of it, Miyu's data, or a whole directory whose target is only known at run time."
-      },
-      "permission.confirm.power": {
-        "name": "Shutdown and restart",
-        "description": "Ask before shutting down or restarting."
-      },
-      "permission.confirm.pipe_to_shell": {
-        "name": "Running a download directly",
-        "description": "Ask before commands like curl … | sh or irm … | iex."
-      },
-      "permission.confirm.container": {
-        "name": "Containers using host devices",
-        "description": "Ask before a container takes the host's devices, process or network namespace."
-      },
       "permission.confirm.timeout": {
         "name": "Confirmation timeout",
         "description": "Anything waiting for your confirmation is denied after this many seconds. 0 waits forever."
@@ -410,7 +390,6 @@
       "models": "Models"
     },
     "groups": {
-      "protected": "Protected commands",
       "permission": "Permissions",
       "commands": "Commands",
       "display": "Display",
@@ -434,9 +413,6 @@
       "base-net": "Web search",
       "net_keys": "API keys and addresses",
       "source": "Package source"
-    },
-    "group_descriptions": {
-      "protected": "These kinds of commands ask you first even with full access. Turn one off to stop asking. Some are always refused and can't be turned off: deleting the root, home or system directories, formatting a disk or writing to a raw device, and giving a container the whole host."
     }
   },
   "said": {

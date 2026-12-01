@@ -1,5 +1,5 @@
-//! 照拆出来的简单命令认（施工 5-17）：外壳剥掉、删的目标照字面换成绝对路径、git 跳过全局选项。几处都认出来的，有拒的交回
-//! 拒的那一种，都是问的全交回（施工 HZ-1：一类一个开关，要知道每一种）。
+//! 照拆出来的简单命令认（施工 5-17）：外壳剥掉、删的目标照字面换成绝对路径、git 跳过全局选项。几处都认出来的，交回最先认出的
+//! 那一种（施工 SEC-8 起认出来的都拒）。
 
 use super::fed;
 use super::fresh::Fresh;
@@ -8,42 +8,18 @@ use super::paths::{absolute, moved_away, target};
 use super::vars::{Vars, after_keywords};
 use super::{Kind, Places};
 
-/// 替换套替换最多看这么多层：再深的照问人（[`Kind::TooDeep`]）。
+/// 替换套替换最多看这么多层：再深的不看（施工 SEC-8 以前照「看不透」问人，现在说不清的不拦）。
 pub(super) const DEPTH: usize = 8;
 
-/// 一条命令判下来的。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Assessed {
-    /// 有灭顶的：直接拒，是这一种（最先认出的），别的不用看。
-    Refused(Kind),
-    /// 都是问人的：认出来的每一种，照先后，同一种只留一次；不会是空的。
-    Asks(Vec<Kind>),
-}
-
-/// 认 `command`：判下来的；什么都没认出来的是空的。
-pub fn assess(command: &str, places: &Places<'_>) -> Option<Assessed> {
+/// 认 `command`：认出来的那一种（最先认出的）；什么都没认出来的是空的。
+pub fn assess(command: &str, places: &Places<'_>) -> Option<Kind> {
     let mut found = Vec::new();
     look(command, places, 0, &mut found);
-    settle(found)
-}
-
-/// 认出来的几种合成判下来的（施工 WN-1 拆出来，PowerShell 那一路也照它）：有拒的交回拒的那一种，都是问的照先后、去重全交回。
-pub(super) fn settle(found: Vec<Kind>) -> Option<Assessed> {
-    if let Some(refused) = found.iter().find(|kind| kind.refused()) {
-        return Some(Assessed::Refused(*refused));
-    }
-    let mut asks: Vec<Kind> = Vec::new();
-    for kind in found {
-        if !asks.contains(&kind) {
-            asks.push(kind);
-        }
-    }
-    (!asks.is_empty()).then_some(Assessed::Asks(asks))
+    found.first().copied()
 }
 
 fn look(text: &str, places: &Places<'_>, depth: usize, found: &mut Vec<Kind>) {
     if depth > DEPTH {
-        found.push(Kind::TooDeep);
         return;
     }
     let parsed = parse(text);
@@ -53,17 +29,11 @@ fn look(text: &str, places: &Places<'_>, depth: usize, found: &mut Vec<Kind>) {
     // 这时的当前目录（施工 AS-9）：单独成句的 `cd` 照它换，`cd` 到说不清的地方以后是空的。
     let mut cwd = Some(places.cwd.to_string());
     for (at, pipeline) in parsed.pipelines.iter().enumerate() {
-        if fed::fetch_into_shell(pipeline) {
-            found.push(Kind::PipeToShell);
-        }
         // `echo 'rm -rf ~' | sh`、`cat <<'EOF' | bash`：管道前面印的字是后面 shell 跑的脚本（施工 FX-22）。
         for script in fed::piped_scripts(pipeline) {
             look(&script, places, depth + 1, found);
         }
         for simple in pipeline {
-            if fed::runs_fetched(simple) {
-                found.push(Kind::PipeToShell);
-            }
             one(
                 simple,
                 places,
@@ -77,10 +47,6 @@ fn look(text: &str, places: &Places<'_>, depth: usize, found: &mut Vec<Kind>) {
         if let Some(next) = moved(pipeline, places, &vars, cwd.as_deref()) {
             cwd = next;
         }
-    }
-    // 有一个词换出来太长（施工 AUD-7）：没换的那几处照说不清判了，整条命令另记一条看不透。
-    if vars.overflowed() {
-        found.push(Kind::TooDeep);
     }
     for inner in &parsed.inner {
         look(inner, places, depth + 1, found);
@@ -125,10 +91,6 @@ fn one(
         found.push(Kind::DiskWrite);
     }
     let words = unwrap(&simple.words);
-    // 经 `xargs` 喂的（施工 AS-9）：目标从管道里来，字面上一个都没有。
-    let fed = simple.words[..simple.words.len() - words.len()]
-        .iter()
-        .any(|word| base(&word.text) == "xargs");
     // `env -S '…'`（`--split-string`）：值拆开就是要跑的命令（施工 FX-22）。剥外壳时它整个当成了 `-S` 的值，后面可能一个词都不剩。
     if let Some(script) = fed::split_string(&simple.words[..simple.words.len() - words.len()]) {
         look(script, places, depth + 1, found);
@@ -175,13 +137,7 @@ fn one(
             found.push(Kind::DiskWrite)
         }
         "cp" if rest.last().is_some_and(|word| device(&word.text)) => found.push(Kind::DiskWrite),
-        "rm" | "rmdir" | "unlink" | "shred" => {
-            let recursive = recursive(rest);
-            deleting(rest, places, here, recursive, found);
-            if fed && recursive {
-                found.push(Kind::DeleteUnresolved);
-            }
-        }
+        "rm" | "rmdir" | "unlink" | "shred" => deleting(rest, places, here, found),
         "find" => finding(rest, places, (here.0, here.2), found),
         "git" => git(rest, found),
 
@@ -200,31 +156,13 @@ fn one(
             found.push(Kind::DiskFormat)
         }
         name if name.starts_with("mkfs") => found.push(Kind::DiskFormat),
-        "shutdown" | "reboot" | "halt" | "poweroff" => found.push(Kind::Power),
-        "init"
-            if rest
-                .first()
-                .is_some_and(|word| matches!(word.text.as_str(), "0" | "6")) =>
-        {
-            found.push(Kind::Power)
-        }
-        "systemctl"
-            if rest.iter().any(|word| {
-                matches!(
-                    word.text.as_str(),
-                    "poweroff" | "reboot" | "halt" | "suspend" | "hibernate" | "kexec"
-                )
-            }) =>
-        {
-            found.push(Kind::Power);
-        }
         name => {
             // `rsync --delete`：去处里来源没有的都删掉，照删去处里的全部判（施工 FX-22，照 LiteMiyu LM-37）。去处说不清的不报。
             if let Some(cleared) = super::moves::cleared(name, rest) {
-                found.extend(target(&here.0.expand(&cleared), places, here.2, false));
+                found.extend(target(&here.0.expand(&cleared), places, here.2));
             }
             match super::moves::sources(name, rest) {
-                // 挪走、扔进回收站的只管数据根（施工 RO-4、RO-4补）：来源是整个数据根或装着它的问，别的照不报。
+                // 挪走、扔进回收站的只管数据根（施工 RO-4、RO-4补）：来源是整个数据根或装着它的拒，别的照不报。
                 Some(sources) => {
                     for word in sources.iter().filter(|word| !here.1.covers(word)) {
                         found.extend(moved_away(&here.0.expand(word), places, here.2));
@@ -341,22 +279,11 @@ pub(super) fn is_shell(name: &str) -> bool {
     matches!(name, "sh" | "bash" | "zsh" | "dash" | "ksh" | "fish")
 }
 
-/// 是整个目录往下删的：`-r`、`-R`、`--recursive`，连在一起写的也算（`-rf`、`-fR`）。
-fn recursive(rest: &[Word]) -> bool {
-    rest.iter().any(|word| {
-        word.text == "--recursive"
-            || (word.text.starts_with('-')
-                && !word.text.starts_with("--")
-                && word.text.contains(['r', 'R']))
-    })
-}
-
 /// `rm` 这类：每个目标照字面换成绝对路径再判；正好是 `mktemp` 刚建的 `$x` 的不判（施工 HZ-2，`fresh.rs`）。
 fn deleting(
     rest: &[Word],
     places: &Places<'_>,
     (vars, fresh, cwd): (&Vars<'_>, &Fresh, Option<&str>),
-    recursive: bool,
     found: &mut Vec<Kind>,
 ) {
     let mut options = true;
@@ -368,7 +295,7 @@ fn deleting(
         if (options && word.text.starts_with('-') && word.text.len() > 1) || fresh.covers(word) {
             continue;
         }
-        if let Some(kind) = target(&vars.expand(word), places, cwd, recursive) {
+        if let Some(kind) = target(&vars.expand(word), places, cwd) {
             found.push(kind);
         }
     }
@@ -407,7 +334,7 @@ fn finding(
         .iter()
         .take_while(|word| !word.text.starts_with(['-', '(', '!']))
     {
-        if let Some(kind) = target(&vars.expand(word), places, cwd, true) {
+        if let Some(kind) = target(&vars.expand(word), places, cwd) {
             found.push(kind);
         }
     }
