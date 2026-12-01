@@ -12,7 +12,7 @@ Miyu 有以下两个版本，按照使用习惯挑选：
   
   提供终端界面，在终端里使用时安装此版本。
 
-  >> Agent 最好有两个，一个坏了还有另一个。如果你仅使用 TUI，并且想要最极致的轻量化设计，我推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
+  > Agent 最好有两个，一个坏了还有另一个。如果你仅使用 TUI，并且想要最极致的轻量化设计，我推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
 
 ## 安装
 
