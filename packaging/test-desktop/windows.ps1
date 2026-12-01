@@ -10,16 +10,16 @@ CI 的机器上跑步骤的账号是管理员，看不出「要不要提权」�
 
 msi 只有一个（施工 RL-18）：英文是基础，简体中文、日文是内嵌的语言转换。先核摘要信息的 Template（Languages）写着 x64;1033,2052,1041、
 _Storages 里有 2052、1041 两份转换。runner 的界面语言是英文、改不了，所以照用户界面语言自动挑这一条在这里测不到（留给真机），这里用
-TRANSFORMS=:<LCID> 显式套用，看三种语言都装得上、登记的语言对、ProductCode 不变。
+TRANSFORMS=:<LCID> 显式套用，看三种语言都装得上、套上的语言对、ProductCode 不变。
 
 三轮：
 1. zh-CN（TRANSFORMS=:2052），照默认（ADDTOPATH=1）：装在 %LOCALAPPDATA%\Programs\Miyu Desktop\、用户的 PATH 里有它；新开一个进程（照注册表重拼 PATH）跑
    miyu、miyu-tui、miyu-applet 的 --version，miyu upgrade --check --format json 的 channel 是 msi；install.toml 写 msi；开始菜单的快捷方式
    在、带托盘的应用身份；msiexec /x 卸掉以后目录、快捷方式、PATH 那一项、注册表键都没了。
-   Windows Installer 登记的语言是 2052。
-2. en-US（不套转换），ADDTOPATH=0（安装界面上那个勾选框去掉的样子）：装上、miyu.exe 报这一版、PATH 里没有它、没记 AddedToPath、登记的
-   语言是 1033；卸掉以后目录没了。
-3. ja-JP（TRANSFORMS=:1041）：装上、miyu.exe 报这一版、登记的语言是 1041；卸掉以后目录没了。
+   msi 日志里的 ProductLanguage 是 2052、Windows Installer 登记的转换是 :2052。
+2. en-US（不套转换），ADDTOPATH=0（安装界面上那个勾选框去掉的样子）：装上、miyu.exe 报这一版、PATH 里没有它、没记 AddedToPath、
+   ProductLanguage 是 1033、没登记转换；卸掉以后目录没了。
+3. ja-JP（TRANSFORMS=:1041）：装上、miyu.exe 报这一版、ProductLanguage 是 1041、登记的转换是 :1041；卸掉以后目录没了。
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Dir,
@@ -163,7 +163,8 @@ function Invoke-Com($target, [string]$kind, [string]$name, [object[]]$arguments 
     return $target.GetType().InvokeMember($name, $kind, $null, $target, $plain)
 }
 
-# Windows Installer 登记的 Miyu：编号、装法（AssignmentType 0 是只给当前用户，1 是给这台电脑）和语言（ProductLanguage）。
+# Windows Installer 登记的 Miyu：编号、装法（AssignmentType 0 是只给当前用户，1 是给这台电脑）、登记的语言和套过的转换。登记的语言
+# 照摘要信息 Template 里的第一种（Windows Installer 团队的说明），一个 msi 三种语言的都是 1033，所以只记不判。
 function Get-Product {
     $list = Invoke-Com $Installer 'GetProperty' 'Products'
     foreach ($code in $list) {
@@ -173,6 +174,7 @@ function Get-Product {
                 Code = $code
                 Assignment = Invoke-Com $Installer 'GetProperty' 'ProductInfo' @($code, 'AssignmentType')
                 Language = [string](Invoke-Com $Installer 'GetProperty' 'ProductInfo' @($code, 'Language'))
+                Transforms = [string](Invoke-Com $Installer 'GetProperty' 'ProductInfo' @($code, 'Transforms'))
             }
         }
     }
@@ -236,10 +238,16 @@ Judge ($package.Template -eq $Languages) "摘要信息的 Template（Languages�
 Judge (($package.Storages -join ',') -eq '1041,2052') '_Storages 里内嵌着语言转换 2052、1041' ($package.Storages -join ', ')
 Row '—' '基础的 ProductCode' $package.Code
 
-# 装上以后登记的语言、ProductCode：语言转换只换界面的字和语言，不换 ProductCode。
-function Test-Language([string]$label, [string]$lcid) {
+# 装的时候套没套上转换：msi 日志最后列出的 ProductLanguage 是那个 LCID，Windows Installer 登记的转换是 :<LCID>（不套的没有）；ProductCode
+# 不变（语言转换只换界面的字和语言）。
+function Test-Language([string]$label, [string]$lcid, [string]$log) {
+    $said = [regex]::Match((Get-Content -Raw $log), 'Property\(S\): ProductLanguage = (\d+)').Groups[1].Value
+    Judge ($said -eq $lcid) "${label}：装的时候 ProductLanguage 是 $lcid（msi 日志）" "$(if ($said) { $said } else { '日志里没有' })"
     $product = Get-Product
-    Judge ($product -and $product.Language -eq $lcid) "${label}：Windows Installer 登记的语言是 $lcid" "$(if ($product) { $product.Language } else { '没登记' })"
+    $transforms = if ($product) { $product.Transforms } else { '没登记' }
+    $right = if ($lcid -eq '1033') { -not $transforms } else { $transforms -match ":$lcid(;|$)" }
+    Judge ($product -and $right) "${label}：Windows Installer 登记的转换是 $(if ($lcid -eq '1033') { '空的' } else { ":$lcid" })" "$(if ($transforms) { $transforms } else { '空的' })"
+    Row '—' "${label}：Windows Installer 登记的语言" "$(if ($product) { $product.Language } else { '没登记' })（照 Template 的第一种）"
     Judge ($product -and $product.Code -eq $package.Code) "${label}：ProductCode 和安装包的一样" "$(if ($product) { $product.Code } else { '没登记' })"
 }
 
@@ -247,7 +255,7 @@ function Test-Language([string]$label, [string]$lcid) {
 $log = Join-Path $Dir 'zh-CN-install.log'
 $code = Invoke-Msi @('/i', "`"$msi`"", 'TRANSFORMS=:2052') $log
 Judge ($code -eq 0) 'zh-CN：msiexec /i TRANSFORMS=:2052 /qn 装上' "退出码 $code"
-Test-Language 'zh-CN' '2052'
+Test-Language 'zh-CN' '2052' $log
 $quiet = Test-Unprivileged $log
 Judge $quiet.Ok 'zh-CN：装的时候没提权' $quiet.Note
 Judge (Test-Path (Join-Path $Install 'miyu.exe')) 'zh-CN：装在 %LOCALAPPDATA%\Programs\Miyu Desktop\' $Install
@@ -297,7 +305,7 @@ Judge (-not (Get-Product)) 'zh-CN：卸掉以后 Windows Installer 不再登记'
 $log = Join-Path $Dir 'en-US-install.log'
 $code = Invoke-Msi @('/i', "`"$msi`"", 'ADDTOPATH=0') $log
 Judge ($code -eq 0) 'en-US：msiexec /i /qn ADDTOPATH=0 装上' "退出码 $code"
-Test-Language 'en-US' '1033'
+Test-Language 'en-US' '1033' $log
 $quiet = Test-Unprivileged $log
 Judge $quiet.Ok 'en-US：装的时候没提权' $quiet.Note
 $exe = Join-Path $Install 'miyu.exe'
@@ -318,7 +326,7 @@ Judge (-not (Test-Path $Shortcut)) 'en-US：卸掉以后开始菜单的快捷方
 $log = Join-Path $Dir 'ja-JP-install.log'
 $code = Invoke-Msi @('/i', "`"$msi`"", 'TRANSFORMS=:1041') $log
 Judge ($code -eq 0) 'ja-JP：msiexec /i TRANSFORMS=:1041 /qn 装上' "退出码 $code"
-Test-Language 'ja-JP' '1041'
+Test-Language 'ja-JP' '1041' $log
 $said = if (Test-Path $exe) { [string](& $exe --version 2>&1) } else { '没有 miyu.exe' }
 Judge ($said -eq $versionLine) 'ja-JP：miyu.exe --version 是这一版' "$exe → $said"
 $log = Join-Path $Dir 'ja-JP-uninstall.log'
