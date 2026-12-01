@@ -13,7 +13,7 @@ maintainer: SHORiN <shorin@users.noreply.github.com>
 vendor: miyu-agent
 homepage: https://github.com/miyu-agent/miyu
 license: AGPL-3.0-or-later
-description: "A lightweight, user-friendly and extensible TUI agent harness."
+description: "A TUI agent harness that's user-friendly, RAM-efficient, good-looking and extensible."
 overrides:
   deb:
     depends:
