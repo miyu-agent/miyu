@@ -7,6 +7,8 @@
 
 use super::super::lex::{Simple, Word};
 
+mod escape;
+
 /// 拆出来的：几条管道，加上替换、括号、脚本块里面的那几段原文（另拆一遍）。
 #[derive(Debug, Default)]
 pub(super) struct Parsed {
@@ -199,7 +201,8 @@ impl Lexer {
         }
     }
 
-    /// 双引号：反引号转义，`""` 是一个 `"`，`$( )` 另拆，`$` 说不清。
+    /// 双引号：反引号转义（`` `n ``、`` `u{…} `` 这类特殊字照解，施工 SEC-8，`lex/escape.rs`），`""` 是一个 `"`，`$( )` 另拆，
+    /// `$` 说不清。
     fn double(&mut self) {
         self.at += 1;
         self.word();
@@ -215,7 +218,10 @@ impl Lexer {
                 }
                 '`' => {
                     self.at += 1;
-                    self.escaped();
+                    match escape::special(&self.chars, &mut self.at) {
+                        Some(decoded) => self.word().text.push(decoded),
+                        None => self.escaped(),
+                    }
                 }
                 '$' if self.next_is('(') => {
                     self.at += 1;

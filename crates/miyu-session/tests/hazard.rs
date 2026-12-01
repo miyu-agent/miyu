@@ -118,7 +118,7 @@ async fn destructive_git_is_refused_without_asking() {
 }
 
 /// 拒在每一档都生效（施工 SEC-8）：只读、沙盒用不了的时候原来照「执行命令问人」，人点了允许 `rm -rf ~` 就在沙盒外跑了；没人能
-/// 确认的一样拒，说的是同一句。
+/// 确认的一样拒，说的是同一句。命令以 `..` 收尾：万一规则坏了，完全放开、没人确认的那一档会真跑，`rm` 不删 `..` 结尾的。
 #[tokio::test]
 async fn read_only_and_unattended_sessions_refuse_it_too() {
     let reason = "would delete the home directory";
@@ -137,7 +137,7 @@ async fn read_only_and_unattended_sessions_refuse_it_too() {
             ..FULL
         },
     ] {
-        refused(setting, "rm -rf ~", reason).await;
+        refused(setting, "rm -rf ~/no-such-dir/..", reason).await;
     }
     refused(
         Setting {
@@ -149,6 +149,26 @@ async fn read_only_and_unattended_sessions_refuse_it_too() {
         "would overwrite commit history on the remote",
     )
     .await;
+}
+
+/// 解开 `$'…'`、接上 `~名字` 以后照字面判（施工 SEC-8）：真的 `shell`，`$'\x2f'tmp/..` 照删根目录拒，当前用户的
+/// `~名字/x/..` 照删家目录拒（照这次调用带的家目录，测试里是场地的假家目录）。两条都以 `..` 收尾：万一规则坏了真跑起来，`rm`
+/// 不删 `..` 结尾的，碰不到根目录和真的家目录（shell 照 `/etc/passwd` 展开 `~名字`，那是跑测试的人真的家目录）。PowerShell
+/// 没有这两种写法，只在 Unix 上跑。
+#[cfg(unix)]
+#[tokio::test]
+async fn escapes_and_user_homes_are_read_before_judging() {
+    refused(
+        FULL,
+        "rm -rf $'\\x2f'tmp/..",
+        "would delete the root directory",
+    )
+    .await;
+    let user = std::env::var("USER").unwrap_or_default();
+    if !user.is_empty() {
+        let command = format!("rm -rf ~{user}/no-such-dir/..");
+        refused(FULL, &command, "would delete the home directory").await;
+    }
 }
 
 /// 不再拦的（施工 SEC-8）：原来照「删的目标说不清」问人的，完全放开下照普通命令跑。删的是工作目录下一个没有的目录，真跑了也

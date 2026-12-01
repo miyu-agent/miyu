@@ -92,6 +92,10 @@ pub struct Places<'a> {
     pub cwd: &'a str,
     /// 系统的家目录：`~`、`$HOME` 照它接。
     pub home: Option<&'a str>,
+    /// 这台机器上的用户和他们的家目录（施工 SEC-8）：`~名字` 照它接，当前用户的照 [`Places::home`]。没有的名字 shell 不展开，
+    /// 照字面是当前目录下一个叫 `~名字` 的文件。照 `/etc/passwd` 读（基础系统读好交来，这一层不碰磁盘）；Windows 上没有
+    /// `~名字` 这种写法，空的。
+    pub users: &'a [(&'a str, &'a str)],
     /// Miyu 的数据根：删它自己、装着它的拒；里面的同别处（施工 RO-4：原来另交放默认工作区的目录，那里面的不算，随里面的都
     /// 不算拿掉了）。
     pub data_root: &'a str,

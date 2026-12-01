@@ -192,10 +192,10 @@ A16 起只剩这两级（`11-权限与沙盒.md` A16，施工 LV-1），代码�
 | 测试 | 守哪几条 |
 |---|---|
 | `crates/miyu-session/src/guard/tests.rs` | 判法表的每一格（边界以外的读哪一级都放行）；实际生效的那一级，不认识的按只读（以前的 `workspace` 也是不认识的，施工 AUD-4）；不报路径的：执行命令沙盒能用时两级都放行，用不了时完全放开照样放行、只读问人、不提规则、说明是 `{"sandbox":false,"tool":"shell"}`（施工 D-4 起），读写放行，联网两级都放行（施工 PV-RM，原来只读问人）、对外发消息只读问人、完全放开放行（施工 5-4 上）；说明并进工具交的几格、工具名盖不过、执行类才写 `sandbox`，沙盒用不了时也带标题和命令（施工 D-4） |
-| `crates/miyu-session/tests/hazard.rs`（施工 5-17、SEC-8） | 真的 `shell`：完全放开删家目录拒、不问，结果是拒绝、带那一句；git 的五种不问、直接拒，各带它那一句（施工 SEC-8，改之前问人，这条是红的）；只读（沙盒用不了、能用）、没人能确认的照样拒、不问（改之前只读沙盒用不了时问人）；原来照「说不清」问人的删除不问、照常跑；平常的命令完全放开照旧不问 |
+| `crates/miyu-session/tests/hazard.rs`（施工 5-17、SEC-8） | 真的 `shell`：完全放开删家目录拒、不问，结果是拒绝、带那一句；git 的五种不问、直接拒，各带它那一句（施工 SEC-8，改之前问人，这条是红的）；只读（沙盒用不了、能用）、没人能确认的照样拒、不问（改之前只读沙盒用不了时问人）；原来照「说不清」问人的删除不问、照常跑；`$'\x2f'`、当前用户的 `~名字` 解开以后照删根目录、删家目录拒（施工 SEC-8，只在 Unix 上）；平常的命令完全放开照旧不问 |
 | `crates/miyu-session/src/guard/tests.rs` 的 `a_hazard_never_softens_a_refusal`（施工 5-17） | 报的路径已经拒了的照拒、那一句不换；放行的、要问人的（只读、沙盒用不了）都改成拒，拿工具交的那一句 |
 | `crates/miyu-session/src/settings/tests.rs` 的 `confirmations_have_only_the_timeout_left`（施工 SEC-8） | 「确认」那一组配置只剩 `permission.confirm.timeout` 一项 |
-| `crates/miyu-policy/src/hazard/tests.rs`、`hazard/lex/tests.rs`（施工 5-17） | 三类各几条认得出（删根、家目录、系统目录、数据根，破坏性 git，格式化、写裸磁盘，容器拿走整个宿主）；连写、外壳、`sh -c`、`eval`、替换里的认得出；一条命令里几种的交回最先认出的；平常的删、git 不误报；拆命令的边界、引号、反斜杠、注释、替换、重定向（读进来的、文件描述符不是参数） |
+| `crates/miyu-policy/src/hazard/tests.rs`、`hazard/lex/tests.rs`（施工 5-17） | 三类各几条认得出（删根、家目录、系统目录、数据根，破坏性 git，格式化、写裸磁盘，容器拿走整个宿主）；连写、外壳、`sh -c`、`eval`、替换里的认得出；一条命令里几种的交回最先认出的；`$'…'` 的转义照 bash 解（解不开的照 bash 的结果照字面，NUL 两种读法都判），`~名字` 照那个用户的家目录接、删它照删家目录拒，`~+`、没有的用户、`~-` 各自的读法，macOS 的 `/var/root`（施工 SEC-8，改之前都是红的）；平常的删、git 不误报；拆命令的边界、引号、反斜杠、注释、替换、重定向（读进来的、文件描述符不是参数） |
 | `crates/miyu-policy/src/hazard/tests/fresh.rs`（施工 HZ-2） | `x=$(mktemp …)` 以后删 `$x`、`"$x"`、`${x}`、`"${x}"` 不拦，几种 `mktemp` 写法、反引号、`-u` 都认；施工 SEC-8 起还分得出的只剩名字是 `HOME` 的：刚建的 `$HOME` 删、挪走都不拦，带后缀的、赋值不止一条 `mktemp` 的、不一定跑到的、中间改过的、跨命令的、别的命令替换照系统的家目录换、照删家目录拒；别的名字认不准的不拦，写死成危险位置的照旧拒 |
 | `crates/miyu-policy/src/hazard/tests/fed.rs`（施工 FX-22） | 喂给 shell 跑的脚本（heredoc、here-string、管道前面 `echo`、`printf`、`cat` 印的字，`env -S`、`su -c` 的值）里面的照样另认；不是 shell 读的、shell 跑的是脚本文件的不报。下载即执行的那两条（施工 SH-3）随施工 SEC-8 去掉 |
 | `crates/miyu-policy/src/hazard/tests/released.rs`（施工 SEC-8） | 原来问人的五种不拦了：删工作目录或它的上级、删的目标说不清（变量、命令替换、`xargs` 喂的、套得太深的）、关机重启、下载下来直接执行、容器拿到宿主的一部分，一种几条；照字面解得出的根目录、家目录、系统目录、数据根、git、容器照旧拒，和不拦的连在一起时也认得出 |

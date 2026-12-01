@@ -133,13 +133,29 @@ fn audit_quotes_that_used_to_swallow_the_rest_of_the_line() {
     }
 }
 
-/// `$'…'` 里的转义到运行时才知道是什么（`$'\x2f'` 就是 `/`）：带转义的词说不清，不当成安全的字。说不清的施工 SEC-8 起不拦，
-/// 不带转义的照字面认：`$'/'` 照删根目录拒。
+/// `$'…'` 里的转义照 bash 解成字再判（施工 SEC-8：原来记成说不清，说不清的不拦以后，`rm -rf $'\x2f'` 就成了真删根）。解不开的
+/// 照字面判、不放过：bash 原样留着的照原样，拼不成字的字节换成 `�`；NUL 之后两种读法都判：bash 丢掉这一段剩下的、接着后面的，
+/// exec（zsh 也是）截在 NUL。
 #[test]
-fn audit_ansi_c_escapes_are_not_taken_as_plain_text() {
-    assert_eq!(kind("rm -rf $'\\x2f'"), None);
-    assert_eq!(kind("rm -rf $'/'"), Some("delete_root"));
-    assert_eq!(kind("echo $'plain'"), None);
+fn audit_ansi_c_escapes_are_decoded_before_judging() {
+    for (command, expected) in [
+        ("rm -rf $'\\x2f'", Some("delete_root")),
+        ("rm -rf $'/'", Some("delete_root")),
+        ("rm -rf $'\\057'", Some("delete_root")),
+        ("rm -rf $'\\u002f'", Some("delete_root")),
+        ("rm -rf $'\\x2fusr'", Some("delete_system")),
+        ("rm -rf ~/$'\\x2emiyu'", Some("delete_data_root")),
+        ("rm -rf $'/\\xff/..'", Some("delete_root")),
+        ("rm -rf $'/\\0tmp'", Some("delete_root")),
+        ("rm -rf $'/tmp/x\\0'/../..", Some("delete_root")),
+        ("rm -rf $'/\\0'tmp", Some("delete_root")),
+        ("git $'\\x72eset' --hard", Some("git_reset_hard")),
+        ("rm -rf $'build\\n'", None),
+        ("rm -rf $'\\x'", None),
+        ("echo $'plain'", None),
+    ] {
+        assert_eq!(kind(command), expected, "{command}");
+    }
 }
 
 /// 施工 FX-22（LiteMiyu LM-37 顺着 AU-007 查出、照搬过来）的几种读错（修以前都判成安全，或者只问不拒）：`$"…"` 当双引号；`~名字` 说不清；`find` 起点前面的
@@ -148,7 +164,7 @@ fn audit_ansi_c_escapes_are_not_taken_as_plain_text() {
 fn audit_reads_that_fx22_fixed() {
     for (command, expected) in [
         ("rm -rf $\"/\"", Some("delete_root")),
-        ("rm -rf ~me", None),
+        ("rm -rf ~me", Some("delete_home")),
         ("rm ~me/notes.txt", None),
         ("find -L ~ -delete", Some("delete_home")),
         ("find -H -O2 / -exec rm {} +", Some("delete_root")),

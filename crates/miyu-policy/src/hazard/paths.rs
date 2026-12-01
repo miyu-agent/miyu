@@ -1,7 +1,8 @@
 //! 删的目标照字面换成绝对路径再判（施工 5-17；施工 AS-9 从 `rules.rs` 挪出来，加上通配和 `cd`）：`~`、`$HOME` 接家目录，
 //! 相对的接这时的当前目录（同一条命令里 `cd` 过的照 `cd` 到的，说不清的交回空的），`.`、`..` 照字面去掉。通配的照它能删到
 //! 的最大的那一个算：`dir/*`、`dir/?*`、`dir/{*,.*}` 照删 `dir`，`~/.miyu*` 照删数据根。说不清的不报（施工 SEC-8 以前整个往下删
-//! 的照「说不清」问人）。
+//! 的照「说不清」问人）。`~名字` 照那个用户的家目录接，删它照删家目录判（施工 SEC-8，[`Places::users`]）；词里有 NUL 的
+//! （`$'…\0…'`，`lex/ansi.rs`）照两种读法各判一次（[`readings`]）。
 
 use super::Kind;
 use super::Places;
@@ -11,16 +12,52 @@ use super::lex::Word;
 const GLOB: [char; 4] = ['*', '?', '[', '{'];
 
 /// 删一个目标：照字面换成绝对路径（通配的照它删得到的最大的那一个），再照 [`Places`] 判。`cwd` 是这时的当前目录，`cd` 到
-/// 说不清的地方以后是空的（相对的目标照说不清算）。说不清的不报。
+/// 说不清的地方以后是空的（相对的目标照说不清算）。说不清的不报。写成 `~名字` 的，删的是那个用户的家目录或者它上面的，照删家
+/// 目录判（施工 SEC-8：macOS 上 root 的家目录 `/var/root` 不在根下一层）。
 pub(super) fn target(word: &Word, places: &Places<'_>, cwd: Option<&str>) -> Option<Kind> {
-    judge(&absolute(word, places, cwd)?, places, false)
+    readings(word).iter().find_map(|word| {
+        let path = absolute(word, places, cwd)?;
+        judge(&path, places, false).or_else(|| {
+            named(word, places)
+                .filter(|home| inside(&widest(&path, places), home))
+                .map(|_| Kind::DeleteHome)
+        })
+    })
 }
 
 /// 挪走、扔进回收站一个来源（施工 RO-4补，2026-11-18 项目主人定「只管数据根」）：照字面换成绝对路径（通配的照它挪得到的最大的
 /// 那一个），是数据根自己或装着它的报删数据根，别的（家目录、根、系统目录、工作目录也在内）不报，同 RO-4 以前。说不清的不报。
 pub(super) fn moved_away(word: &Word, places: &Places<'_>, cwd: Option<&str>) -> Option<Kind> {
-    let path = absolute(word, places, cwd)?;
-    holds_data_root(&path, places).then_some(Kind::DeleteDataRoot)
+    readings(word).iter().find_map(|word| {
+        let path = absolute(word, places, cwd)?;
+        holds_data_root(&path, places).then_some(Kind::DeleteDataRoot)
+    })
+}
+
+/// 一个词的几种读法（施工 SEC-8）：没有 NUL 的就是它自己；有 NUL 的（`$'…\0…'` 解出来的，`lex/ansi.rs`）两种：截在第一个 NUL
+/// （exec、zsh 拿到的参数），和去掉 NUL 接着读（bash 只丢那一段里 NUL 后面的）。判的时候哪一种危险都算。
+pub(super) fn readings(word: &Word) -> Vec<Word> {
+    let Some(at) = word.text.find('\0') else {
+        return vec![word.clone()];
+    };
+    let with = |text: String| Word {
+        text,
+        ..word.clone()
+    };
+    vec![
+        with(word.text[..at].to_string()),
+        with(word.text.replace('\0', "")),
+    ]
+}
+
+/// 写成 `~名字` 的词（施工 SEC-8）：那个用户的家目录（[`Places::users`]）。`~` 自己、`~+`、`~-`、没有这个用户的没有。
+fn named<'a>(word: &Word, places: &Places<'a>) -> Option<&'a str> {
+    let name = word.text.strip_prefix('~')?.split('/').next()?;
+    places
+        .users
+        .iter()
+        .find(|(user, _)| !name.is_empty() && *user == name)
+        .map(|(_, home)| *home)
 }
 
 /// 规整过的绝对路径 `path`（通配的照它的最大的那一个）是数据根自己或装着它的。
@@ -99,8 +136,8 @@ fn widest(path: &str, places: &Places<'_>) -> String {
         .unwrap_or_else(|| path.to_string())
 }
 
-/// 照字面换成绝对路径，去掉 `.`、`..`、多余的 `/`：`~`、`$HOME`、`${HOME}` 开头的接家目录，相对的接 `cwd`（空的交回空的）。
-/// 别的变量、命令替换说不清，交回空的。
+/// 照字面换成绝对路径，去掉 `.`、`..`、多余的 `/`：`~`、`$HOME`、`${HOME}` 开头的接家目录，`~名字` 接那个用户的家目录，
+/// `~+` 接 `cwd`，相对的接 `cwd`（空的交回空的）。别的变量、命令替换、`~-` 说不清，交回空的。
 pub(super) fn absolute(word: &Word, places: &Places<'_>, cwd: Option<&str>) -> Option<String> {
     let text = word.text.as_str();
     let (base, rest) = if let Some(rest) = text
@@ -112,10 +149,20 @@ pub(super) fn absolute(word: &Word, places: &Places<'_>, cwd: Option<&str>) -> O
         return None;
     } else if text == "~" || text.starts_with("~/") {
         (places.home?, &text[1..])
-    } else if text.starts_with('~') {
-        // `~名字`（施工 FX-22）：那个用户的家目录，不知道在哪，说不清。原来当成工作目录下一个叫 `~名字` 的文件，`rm -rf ~me`
-        // 删的是自己的家目录却判成安全。
-        return None;
+    } else if let Some(named) = text.strip_prefix('~') {
+        // `~名字`（施工 FX-22、SEC-8）：那个用户的家目录（[`Places::users`]）。施工 FX-22 起说不清（原来当成工作目录下一个叫
+        // `~名字` 的文件，`rm -rf ~me` 删的是自己的家目录却判成安全），施工 SEC-8 起照 `/etc/passwd` 那一套接上：说不清的不拦
+        // 以后，`rm -rf ~root` 就成了真删。`~+` 是这时的当前目录，`~-` 是上一个（说不清）。没有这个用户的，shell 不展开，照字面
+        // 是当前目录下一个叫 `~名字` 的文件。
+        let (name, after) = named.split_at(named.find('/').unwrap_or(named.len()));
+        match name {
+            "+" => (cwd?, after),
+            "-" => return None,
+            _ => match places.users.iter().find(|(user, _)| *user == name) {
+                Some((_, home)) => (*home, after),
+                None => (cwd?, text),
+            },
+        }
     } else if text.starts_with('/') {
         ("/", text)
     } else {

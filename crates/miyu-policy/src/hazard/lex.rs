@@ -7,6 +7,7 @@
 //! 施工 HZ-2 多记两样，认 `x=$(mktemp …)` 用（`fresh.rs`）：每个词里的替换各是什么（[`Word::substitutions`]），每条管道是不是
 //! 一定在这个 shell 里跑到（[`Parsed::plain`]）。
 
+mod ansi;
 mod heredoc;
 
 /// 一个词：引号、反斜杠去掉以后的样子。
@@ -259,33 +260,15 @@ impl Lexer {
         }
     }
 
-    /// `$'…'`（施工 AU-007）：反斜杠转义下一个字（`\'` 不收尾）。带转义的词说不清（`$'\x2f'` 到运行时才是 `/`），
-    /// 转义的地方同变量一样留一个 `$`，后面照字面留下转义后面那个字。
+    /// `$'…'`（施工 AU-007）：反斜杠转义下一个字（`\'` 不收尾）。转义照 bash 解成字（施工 SEC-8，`ansi.rs`）：`$'\x2f'` 是 `/`，
+    /// 词不说不清；解不开的照 bash 的结果照字面接上。
     fn ansi_c(&mut self) {
         self.at += 1;
-        self.word.get_or_insert_with(Word::default);
-        loop {
-            match self.peek(0) {
-                None => return,
-                Some('\'') => {
-                    self.at += 1;
-                    return;
-                }
-                Some('\\') => {
-                    self.at += 1;
-                    if let Some(next) = self.peek(0) {
-                        self.at += 1;
-                        // 同变量一样记一个 `$`：照字面换变量的那一步（`vars.rs`）认得出它说不清。
-                        self.mark('$');
-                        self.push(next);
-                    }
-                }
-                Some(c) => {
-                    self.at += 1;
-                    self.push(c);
-                }
-            }
-        }
+        let decoded = ansi::decode(&self.chars, &mut self.at);
+        self.word
+            .get_or_insert_with(Word::default)
+            .text
+            .push_str(&decoded);
     }
 
     fn double(&mut self) {

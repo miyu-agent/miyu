@@ -64,7 +64,7 @@ The kinds of commands below are refused outright under both full access and read
 - Writing directly to a disk device: `dd of=/dev/…`, `> /dev/…`, and `tee`, `shred` or `cp` writing to a device. A device here means anything under `/dev/` that starts with `sd`, `nvme`, `mmcblk`, `disk`, `rdisk`, `vd`, `hd`, `xvd`, `mapper/`, `dm-`, `md`, `loop` or `nbd`.
 - Letting a container take over the whole computer: `--privileged`, `--cap-add` with `ALL` or `SYS_ADMIN`, and mounting the host's `/`, `/dev` or `/sys`.
 
-Miyu still recognizes these when the command is prefixed with `sudo`, `doas`, `env`, `nice`, `nohup`, `timeout`, `time`, `stdbuf`, `command`, `exec`, `xargs`, `setsid`, `pkexec`, `run0`, `busybox` or `ionice`, or written inside `sh -c '…'`, `bash -lc '…'`, `eval`, `env -S '…'` or `su -c '…'`. The same goes for a script a shell reads from its standard input, such as the body of `bash <<'EOF'`, `sh <<< '…'` or `echo '…' | sh`. A delete whose target is only known at run time, for example `rm -rf "$OUT"` or `… | xargs rm -r`, is not refused, because its literal text does not say what it deletes.
+Miyu still recognizes these when the command is prefixed with `sudo`, `doas`, `env`, `nice`, `nohup`, `timeout`, `time`, `stdbuf`, `command`, `exec`, `xargs`, `setsid`, `pkexec`, `run0`, `busybox` or `ionice`, or written inside `sh -c '…'`, `bash -lc '…'`, `eval`, `env -S '…'` or `su -c '…'`. The same goes for a script a shell reads from its standard input, such as the body of `bash <<'EOF'`, `sh <<< '…'` or `echo '…' | sh`. Escapes such as `$'\x2f'` and `~username` are expanded before the check, so `rm -rf $'\x2f'` counts as deleting the root and `rm -rf ~root` as deleting root's home directory. A delete whose target is only known at run time, for example `rm -rf "$OUT"` or `… | xargs rm -r`, is not refused, because its literal text does not say what it deletes.
 
 ### How it is written on Windows
 
@@ -77,7 +77,7 @@ On Windows the AI runs commands in PowerShell (see [Tools the AI can use](tools.
 | Deleting or moving away the data root | Deleting the whole data root or a folder that contains it, or moving them away with `Move-Item` (aliases `mi`, `mv`, `move`, and cmd's `move`) or `Rename-Item` (`rni`, `ren`). |
 | Formatting disks | This covers `Format-Volume`, `Clear-Disk`, `Remove-Partition` and `format D:`. |
 
-- Commands written inside `cmd /c "…"`, `powershell -Command "…"` or `iex '…'` are recognized all the same. Program names, parameter names and paths are not case-sensitive, and parameter names shortened to their first letters (`-r`, `-rec`) are recognized too. A delete with `-WhatIf` does not count.
+- Commands written inside `cmd /c "…"`, `powershell -Command "…"` or `iex '…'` are recognized all the same. Program names, parameter names and paths are not case-sensitive, and parameter names shortened to their first letters (`-r`, `-rec`) are recognized too. Escapes such as `` `u{5c} `` inside double quotes are expanded before the check. A delete with `-WhatIf` does not count.
 - These are not recognized on Windows: commands encoded in `-EncodedCommand`, writing directly to disk devices (`\\.\PhysicalDrive0`), `Set-ExecutionPolicy`, deleting from the registry (`reg delete`, `Remove-Item HKLM:\…`), and deletes on network paths (`\\server\share`). These commands are not refused.
 
 ## The confirmation box

@@ -6,6 +6,7 @@ use super::super::*;
 const WINDOWS: Places<'static> = Places {
     cwd: r"C:\Users\me\proj",
     home: Some(r"C:\Users\me"),
+    users: &[],
     data_root: r"C:\Users\me\.miyu",
 };
 
@@ -226,6 +227,7 @@ fn places_in_the_extended_length_form_are_read() {
     let extended = Places {
         cwd: r"\\?\C:\Users\me\proj",
         home: Some(r"\\?\C:\Users\me"),
+        users: &[],
         data_root: r"\\?\C:\Users\me\.miyu",
     };
     assert_eq!(
@@ -237,4 +239,22 @@ fn places_in_the_extended_length_form_are_read() {
         Some("delete_data_root")
     );
     assert_eq!(kind_at("Remove-Item -Recurse build", &extended), None);
+}
+
+/// 双引号里的转义（施工 SEC-8）：`` `u{…} `` 照码点解成字，`` `0 `` 记一个 NUL（截在那里判），`` `n `` 这类控制字照解；双引号外面
+/// 反引号只是让下一个字照原样（PowerShell 的规矩），`` `u{5c} `` 就是字面的 `u{5c}`。
+#[test]
+fn escapes_in_double_quotes_are_decoded() {
+    for (command, expected) in [
+        ("Remove-Item -Recurse \"C:`u{5c}\"", Some("delete_root")),
+        (
+            "Remove-Item -Recurse \"`u{43}:\\Windows\"",
+            Some("delete_system"),
+        ),
+        ("Remove-Item -Recurse \"C:\\`0x\"", Some("delete_root")),
+        ("Remove-Item -Recurse \"build`n\"", None),
+        ("Remove-Item -Recurse C:`u{5c}", None),
+    ] {
+        assert_eq!(kind(command), expected, "{command}");
+    }
 }

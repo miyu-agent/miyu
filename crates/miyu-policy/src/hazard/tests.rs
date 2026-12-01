@@ -14,6 +14,7 @@ mod windows;
 const PLACES: Places<'static> = Places {
     cwd: "/home/me/proj",
     home: Some("/home/me"),
+    users: &[("me", "/home/me"), ("root", "/root"), ("bob", "/home/bob")],
     data_root: "/home/me/.miyu",
 };
 
@@ -331,4 +332,42 @@ fn the_edges_of_what_as9_added() {
     ] {
         assert_eq!(kind(command), expected, "{command}");
     }
+}
+
+/// `~名字`（施工 SEC-8）：当前用户的、别的用户的照 `/etc/passwd` 那一套接到家目录再判（原来说不清，说不清的不拦以后
+/// `rm -rf ~root` 就成了真删）。删某个用户的家目录或者它上面的照删家目录拒；`~+` 是这时的当前目录；没有这个用户的 shell 不展开，
+/// 照字面是当前目录下的一个文件。
+#[test]
+fn a_tilde_with_a_user_name_is_that_users_home() {
+    for (command, expected) in [
+        ("rm -rf ~me", Some("delete_home")),
+        ("rm -rf ~me/", Some("delete_home")),
+        ("rm -rf ~me/.miyu", Some("delete_data_root")),
+        ("rm -rf ~root", Some("delete_system")),
+        ("rm -rf ~bob", Some("delete_home")),
+        ("rm -rf ~bob/*", Some("delete_home")),
+        ("rm -rf ~bob/..", Some("delete_home")),
+        ("T=~bob; rm -rf $T", Some("delete_home")),
+        ("find ~bob -delete", Some("delete_home")),
+        ("cd ~bob/.. && rm -rf *", Some("delete_home")),
+        ("cd ~ && rm -rf ~+", Some("delete_home")),
+        ("rm -rf ~bob/proj/build", None),
+        ("rm ~me/notes.txt", None),
+        ("rm -rf ~nosuch", None),
+        ("rm -rf ~-", None),
+    ] {
+        assert_eq!(kind(command), expected, "{command}");
+    }
+    // macOS 上 root 的家目录在 `/var/root`：不在根下一层，照删用户的家目录拒。
+    let mac = Places {
+        cwd: "/Users/me/proj",
+        home: Some("/Users/me"),
+        users: &[("me", "/Users/me"), ("root", "/var/root")],
+        data_root: "/Users/me/.miyu",
+    };
+    assert_eq!(
+        assess("rm -rf ~root", &mac).map(Kind::code),
+        Some("delete_home")
+    );
+    assert_eq!(assess("rm -rf /var/root/x", &mac).map(Kind::code), None);
 }

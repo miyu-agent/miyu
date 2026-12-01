@@ -80,7 +80,8 @@ fn escaped_quotes_do_not_lose_track_of_the_line() {
     assert_eq!(
         words("echo $'\\'' 'b'; rm -rf /"),
         vec![
-            vec![vec!["echo".to_string(), "$'".to_string(), "b".to_string()]],
+            // `\'` 解成一个撇号（施工 SEC-8 起 `$'…'` 的转义照 bash 解，原来记成说不清的 `$` 加那个字）。
+            vec![vec!["echo".to_string(), "'".to_string(), "b".to_string()]],
             vec![vec!["rm".to_string(), "-rf".to_string(), "/".to_string()]],
         ]
     );
@@ -90,4 +91,45 @@ fn escaped_quotes_do_not_lose_track_of_the_line() {
     let inside = parse("x $(echo $'it\\'s )'); rm -rf ~");
     assert_eq!(inside.pipelines.len(), 2, "{:?}", inside.inner);
     assert_eq!(parse("echo `a \\` b`; rm x").pipelines.len(), 2);
+}
+
+/// `$'…'` 的转义照 bash 解成字（施工 SEC-8，`lex/ansi.rs`，照 LiteMiyu）：解得出的照字面、词不再说不清。解不开的也照字面判，
+/// 不当说不清放过：bash 原样留着的（`\x`、`\u` 后面没有数字，`\q` 这类不认的，末尾的 `\c`）照原样，拼不成字的字节、码点换成
+/// `�`，NUL（`\0`、`\u0000`、`\c@`）记一个 NUL、这一段里后面的丢掉（同 bash）。几种都照 2026-12-01 在 bash 5.3 上实测的。
+#[test]
+fn ansi_c_quotes_are_decoded() {
+    let word = |text: &str| {
+        let parsed = parse(text);
+        let w = parsed.pipelines[0][0].words[1].clone();
+        (w.text, w.unresolved)
+    };
+    for (text, expected) in [
+        ("x $'\\x2f'", "/"),
+        ("x $'\\057'", "/"),
+        ("x $'\\57'", "/"),
+        ("x $'\\1234'", "S4"),
+        ("x $'\\u002F'", "/"),
+        ("x $'\\u2f'", "/"),
+        ("x $'\\U0000002f'", "/"),
+        ("x $'a\\tb\\n'", "a\tb\n"),
+        ("x $'\\x2fhome'", "/home"),
+        ("x $'中\\x2f文'", "中/文"),
+        ("x $'\\xe4\\xb8\\xad'", "中"),
+        ("x $'\\u4e2d😀'", "中😀"),
+        ("x $'\\cA'", "\x01"),
+        ("x $'it\\'s'", "it's"),
+        ("x $'plain'", "plain"),
+        ("x $'\\q'", "\\q"),
+        ("x $'\\x'", "\\x"),
+        ("x $'\\u'", "\\u"),
+        ("x $'a\\c'", "a\\c"),
+        ("x $'\\xff'", "\u{fffd}"),
+        ("x $'\\ud800'", "\u{fffd}"),
+        ("x $'a\\0b'c", "a\0c"),
+        ("x $'/\\0tmp'", "/\0"),
+        ("x $'a\\u0000b'", "a\0"),
+        ("x $'a\\c@b'", "a\0"),
+    ] {
+        assert_eq!(word(text), (expected.to_string(), false), "{text}");
+    }
 }

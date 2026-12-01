@@ -7,7 +7,7 @@
 //! 别的变量说不清；网络路径（`\\server\share`）、注册表这类别的提供程序（`HKLM:\…`）不是这台机器的盘，不判。
 
 use super::super::lex::Word;
-use super::super::paths::{holds_data_root, judge};
+use super::super::paths::{holds_data_root, judge, readings};
 use super::super::{Kind, Places};
 
 /// 规整过的 [`Places`]：都照 [`tidy`] 写。
@@ -33,6 +33,7 @@ impl Tidy {
         Places {
             cwd: &self.cwd,
             home: self.home.as_deref(),
+            users: &[],
             data_root: &self.data_root,
         }
     }
@@ -56,18 +57,25 @@ pub(super) enum Where {
 
 /// 挪走一个来源（施工 RO-4补）：落在盘上的、是数据根自己或装着它的报删数据根，别的不报。
 pub(super) fn moved_away(word: &Word, tidy: &Tidy, cwd: Option<&str>) -> Option<Kind> {
-    match absolute(word, tidy, cwd) {
-        Where::Path(path) => holds_data_root(&path, &tidy.places()).then_some(Kind::DeleteDataRoot),
-        Where::Unknown | Where::Elsewhere => None,
-    }
+    readings(word)
+        .iter()
+        .find_map(|word| match absolute(word, tidy, cwd) {
+            Where::Path(path) => {
+                holds_data_root(&path, &tidy.places()).then_some(Kind::DeleteDataRoot)
+            }
+            Where::Unknown | Where::Elsewhere => None,
+        })
 }
 
-/// 删一个目标：落在盘上的照判法判，说不清的、不是盘上的不判。
+/// 删一个目标：落在盘上的照判法判，说不清的、不是盘上的不判。词里有 NUL 的（双引号里的 `` `0 ``，`lex/escape.rs`）照两种读法
+/// 各判一次（同 bash 那一路，`paths::readings`）。
 pub(super) fn target(word: &Word, tidy: &Tidy, cwd: Option<&str>) -> Option<Kind> {
-    match absolute(word, tidy, cwd) {
-        Where::Path(path) => judge(&path, &tidy.places(), true),
-        Where::Unknown | Where::Elsewhere => None,
-    }
+    readings(word)
+        .iter()
+        .find_map(|word| match absolute(word, tidy, cwd) {
+            Where::Path(path) => judge(&path, &tidy.places(), true),
+            Where::Unknown | Where::Elsewhere => None,
+        })
 }
 
 /// 照字面换成规整的绝对路径：认得的变量照家目录换，盘符开头的照原样，`\` 开头的接当前目录的盘，相对的接 `cwd`（空的是

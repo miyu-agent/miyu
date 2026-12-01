@@ -64,7 +64,7 @@ AI 正在工作时也可以切换。切换到只读会立即生效，这一步�
 - 直接写入磁盘设备：`dd of=/dev/…`、`> /dev/…`，以及用 `tee`、`shred`、`cp` 写入设备。这里的设备指 `/dev/` 下以 `sd`、`nvme`、`mmcblk`、`disk`、`rdisk`、`vd`、`hd`、`xvd`、`mapper/`、`dm-`、`md`、`loop`、`nbd` 开头的设备。
 - 让容器接管整台电脑：`--privileged`，`--cap-add` 加上 `ALL` 或 `SYS_ADMIN`，挂载宿主的 `/`、`/dev`、`/sys`。
 
-命令前面套了 `sudo`、`doas`、`env`、`nice`、`nohup`、`timeout`、`time`、`stdbuf`、`command`、`exec`、`xargs`、`setsid`、`pkexec`、`run0`、`busybox`、`ionice`，或者写在 `sh -c '…'`、`bash -lc '…'`、`eval`、`env -S '…'`、`su -c '…'` 里面，Miyu 照样能认出来。交给 shell 从标准输入读的脚本也一样，例如 `bash <<'EOF'` 的正文、`sh <<< '…'`、`echo '…' | sh`。删除的目标要到运行时才能确定的命令，例如 `rm -rf "$OUT"`、`… | xargs rm -r`，Miyu 不会拒绝，因为从字面上看不出它删的是什么。
+命令前面套了 `sudo`、`doas`、`env`、`nice`、`nohup`、`timeout`、`time`、`stdbuf`、`command`、`exec`、`xargs`、`setsid`、`pkexec`、`run0`、`busybox`、`ionice`，或者写在 `sh -c '…'`、`bash -lc '…'`、`eval`、`env -S '…'`、`su -c '…'` 里面，Miyu 照样能认出来。交给 shell 从标准输入读的脚本也一样，例如 `bash <<'EOF'` 的正文、`sh <<< '…'`、`echo '…' | sh`。`$'\x2f'` 这类转义写法、`~用户名` 也会先解开再判断，例如 `rm -rf $'\x2f'` 就是删除根目录，`rm -rf ~root` 就是删除 root 的家目录。删除的目标要到运行时才能确定的命令，例如 `rm -rf "$OUT"`、`… | xargs rm -r`，Miyu 不会拒绝，因为从字面上看不出它删的是什么。
 
 ### Windows 上的写法
 
@@ -77,7 +77,7 @@ Windows 上 AI 用 PowerShell 运行命令（见 [工具](tools.md#shell)）。�
 | 删除或移走数据根 | 删除整个数据根或者包含它的目录，或者用 `Move-Item`（别名 `mi`、`mv`、`move`，以及 cmd 的 `move`）、`Rename-Item`（`rni`、`ren`）把它们移走。 |
 | 格式化磁盘 | 包括 `Format-Volume`、`Clear-Disk`、`Remove-Partition`、`format D:`。 |
 
-- 写在 `cmd /c "…"`、`powershell -Command "…"`、`iex '…'` 里面的命令同样能识别出来。程序名、参数名、路径不区分大小写，参数名只写了开头几个字母的（`-r`、`-rec`）也能识别。带 `-WhatIf` 的删除不算。
+- 写在 `cmd /c "…"`、`powershell -Command "…"`、`iex '…'` 里面的命令同样能识别出来。程序名、参数名、路径不区分大小写，参数名只写了开头几个字母的（`-r`、`-rec`）也能识别。双引号里的 `` `u{5c} `` 这类转义会先解开再判断。带 `-WhatIf` 的删除不算。
 - Windows 上不识别的写法有：`-EncodedCommand` 里经过编码的命令，直接写入磁盘设备（`\\.\PhysicalDrive0`），`Set-ExecutionPolicy`，删除注册表（`reg delete`、`Remove-Item HKLM:\…`），以及网络路径（`\\server\share`）上的删除。这些命令不会被拒绝。
 
 ## 确认框
