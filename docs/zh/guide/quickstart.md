@@ -21,7 +21,7 @@ Miyu 有以下两个版本，按照使用习惯挑选：
 >以下提到的所有包都可以在[发行版页面](https://github.com/miyu-agent/miyu/releases)的`Assets`中下载，更详细的安装相关文档看：[安装、升级、卸载](install.md)。
 
 
-<details close><summary><h3>[展开/收起] 安装桌面版</h3></summary>
+<details><summary><h3>[展开/收起] 安装桌面版</h3></summary>
 
 #### Windows 用户
 
@@ -53,13 +53,13 @@ Miyu 有以下两个版本，按照使用习惯挑选：
 
 </details>
 
-<details close><summary><h3>[展开/收起] 安装终端版</h3></summary>
+<details><summary><h3>[展开/收起] 安装终端版</h3></summary>
 
 #### Windows 用户
 
 - 安装脚本
   
-    在终端里运行命令：
+    在 PowerShell 里运行命令（Windows Terminal 默认打开的就是它；命令提示符 `cmd` 里不能用）：
 
     ```powershell
     & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
@@ -99,7 +99,7 @@ Miyu 有以下两个版本，按照使用习惯挑选：
 
 ## 第一次启动
 
-安装桌面版后，Miyu 会出现在你的软件菜单中，启动后会在系统托盘中看到 Miyu 的图标，右键图标可以看到操作菜单，选择`打开网页界面`即可打开 `webui`。如果你安装的是终端版，在终端运行 `miyu` 或者`miyu tui`命令就能使用 TUI。Windows、macOS 的桌面版也带着 TUI，macOS 上要先在托盘菜单里选择`安装命令行工具…`，之后才能在终端运行 `miyu`。如果你仅安装了核心和 `webui`，可以在终端运行 `miyu web` 命令打开 `webui`。
+安装桌面版后，Miyu 会出现在你的软件菜单中，启动后会在系统托盘中看到 Miyu 的图标，右键图标可以看到操作菜单，选择`打开网页界面`即可打开 `webui`。如果你安装的是终端版，在终端运行 `miyu` 或者`miyu tui`命令就能使用 TUI。Windows、macOS 的桌面版也带着 TUI，macOS 上要先在托盘菜单里选择`安装命令行工具…`，之后才能在终端运行 `miyu`。装了网页界面的，也可以不经过托盘，在终端运行 `miyu web` 命令打开 `webui`。
 
 第一次启动会进入新手引导，点击`开始`之后会进入以下几步：
 

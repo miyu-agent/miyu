@@ -21,7 +21,7 @@ The way to install differs by operating system, so mind which one you use. Where
 >Every package mentioned below can be downloaded from `Assets` on the [releases page](https://github.com/miyu-agent/miyu/releases). For more detailed installation docs, see [Installing, upgrading and uninstalling](install.md).
 
 
-<details close><summary><h3>[Expand/collapse] Install the desktop edition</h3></summary>
+<details><summary><h3>[Expand/collapse] Install the desktop edition</h3></summary>
 
 #### Windows users
 
@@ -53,13 +53,13 @@ Download the `.msi` installer from the [releases page](https://github.com/miyu-a
 
 </details>
 
-<details close><summary><h3>[Expand/collapse] Install the terminal edition</h3></summary>
+<details><summary><h3>[Expand/collapse] Install the terminal edition</h3></summary>
 
 #### Windows users
 
 - Install script
   
-    Run this command in a terminal:
+    Run this command in PowerShell (Windows Terminal opens it by default; it does not work in Command Prompt, `cmd`):
 
     ```powershell
     & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
@@ -99,7 +99,7 @@ Download the `.msi` installer from the [releases page](https://github.com/miyu-a
 
 ## First launch
 
-After you install the desktop edition, Miyu appears in your application menu. Once it is started you see the Miyu icon in the system tray; right-click the icon for the menu and choose `Open Web Interface` to open `webui`. If you installed the terminal edition, run `miyu` or `miyu tui` in a terminal to use the TUI. The desktop edition on Windows and macOS includes the TUI too; on macOS, first choose `Install Command Line Tool…` in the tray menu, and after that you can run `miyu` in a terminal. If you installed only the core and `webui`, run `miyu web` in a terminal to open `webui`.
+After you install the desktop edition, Miyu appears in your application menu. Once it is started you see the Miyu icon in the system tray; right-click the icon for the menu and choose `Open Web Interface` to open `webui`. If you installed the terminal edition, run `miyu` or `miyu tui` in a terminal to use the TUI. The desktop edition on Windows and macOS includes the TUI too; on macOS, first choose `Install Command Line Tool…` in the tray menu, and after that you can run `miyu` in a terminal. If the web interface is installed, you can also open `webui` without the tray by running `miyu web` in a terminal.
 
 The first launch starts the first-run guide. After you click `Start`, it goes through these steps:
 
