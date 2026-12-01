@@ -113,6 +113,8 @@ STEP_ZH=安装
 STEP_EN=Install
 LOG=""
 NOTED=0
+# die 在「✗」那一行下面接着印的说明和命令（advise、advise_run 攒的）。
+ADVICE=""
 
 # pick <中文> <英文>：照语言挑一句，不换行。
 pick() {
@@ -173,14 +175,48 @@ hint() {
   printf '  %s\n' "$(aligned "$1" "$2")"
 }
 
-# notice <一句> [<要加的那一行>]：要你知道、自己处理的，印在成功那一块下面；第一条前面空一行。
+# notice <一句> [<命令或者要加的那一行>]…：要你知道、自己处理的，印在成功那一块下面，后面每一条命令一行、比那一句多缩进两格；
+# 第一条前面空一行。
 notice() {
   if [ "${NOTED}" = 0 ]; then
     echo
     NOTED=1
   fi
   printf '  %s %s\n' "$(paint "${OUT_COLOR}" 33 '!')" "$1"
-  if [ -n "${2:-}" ]; then printf '    %s\n' "$2"; fi
+  shift
+  for each in "$@"; do printf '      %s\n' "${each}"; done
+}
+
+# setup_command [<参数>]…：运行这个安装脚本的完整命令，照 README 里的写法，能直接复制运行。
+setup_command() {
+  if [ $# = 0 ]; then
+    printf '%s' "curl -fsSL https://shorin.xyz/miyusetup | sh"
+  else
+    printf '%s' "curl -fsSL https://shorin.xyz/miyusetup | sh -s -- $*"
+  fi
+}
+
+# again [<参数>]…：照这一次的参数（--prerelease、--version、--core、--home）再加上这几个，重新运行的完整命令。
+again() {
+  given=""
+  if [ "${PRE}" = 1 ]; then given="${given} --prerelease"; fi
+  if [ -n "${WANT}" ]; then given="${given} --version ${WANT}"; fi
+  if [ "${CORE}" = 1 ]; then given="${given} --core"; fi
+  if [ "${HOME_ONLY}" = 1 ]; then given="${given} --home"; fi
+  # shellcheck disable=SC2086
+  setup_command ${given} "$@"
+}
+
+# advise <中文> <英文>：die 在「✗」那一行下面接着印的一句（怎么办）。
+advise() {
+  ADVICE="${ADVICE}    $(pick "$1" "$2")
+"
+}
+
+# advise_run <命令>：接着印一条能直接复制运行的命令，比上一句多缩进两格。
+advise_run() {
+  ADVICE="${ADVICE}      $1
+"
 }
 
 # finished <版本>：装上了，印成功那一块。
@@ -189,7 +225,7 @@ finished() {
   hint "$(pick 开始使用 'Get started')" "miyu"
   hint "$(pick 登录时自动启动 'Start at login')" "miyu service enable"
   hint "$(pick 升级 Upgrade)" "miyu upgrade"
-  hint "$(pick 卸载 Uninstall)" "curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall"
+  hint "$(pick 卸载 Uninstall)" "$(setup_command --uninstall)"
 }
 
 # last_line <记号 ok 或 warn> <中文> <英文>：最后一行（不缩进）。
@@ -199,9 +235,11 @@ last_line() {
   printf '\n%s %s\n' "${mark}" "$(pick "$2" "$3")"
 }
 
-# die <中文> <英文>：印「✗ <这一步>失败：…」到标准错误，日志里有东西的接着印最后 10 行和日志在哪；退出码 1。
+# die <中文> <英文>：印「✗ <这一步>失败：…」到标准错误，接着印 advise 攒下的怎么办和命令；日志里有东西的再印最后 10 行和日志
+# 在哪；退出码 1。
 die() {
   printf '  %s %s\n' "$(paint "${ERR_COLOR}" 31 '✗')" "$(pick "${STEP_ZH}失败：$1" "${STEP_EN} failed: $2")" >&2
+  if [ -n "${ADVICE}" ]; then printf '%s' "${ADVICE}" >&2; fi
   if [ -n "${LOG}" ] && [ -s "${LOG}" ]; then
     tail -n 10 "${LOG}" | sed 's/^/    /' >&2
     printf '    %s%s\n' "$(pick '完整日志：' 'Full log: ')" "${LOG}" >&2
@@ -438,8 +476,12 @@ found() {
 
 # 装系统包时核不了签名：停下（D-7，主人 2026-11-30 定）。
 unverifiable() {
-  die "用 sudo 安装系统包之前必须核对 SHA256SUMS 的签名，这台机器没有支持 Ed25519 的 openssl（需要 OpenSSL 3）。先安装 openssl 再运行；或者加上 --home 装进家目录（只核对 SHA-256）" \
-      "the signature on SHA256SUMS must be checked before installing system packages with sudo, and this machine has no openssl that supports Ed25519 (OpenSSL 3 is needed). Install openssl and run again, or add --home to install into your home folder (SHA-256 only)"
+  advise "先安装 openssl（OpenSSL 3），再重新运行：" "Install openssl (OpenSSL 3), then run again:"
+  advise_run "$(again)"
+  advise "或者装进家目录（只核对 SHA-256）：" "Or install into your home folder (SHA-256 only):"
+  advise_run "$(again --home)"
+  die "用 sudo 安装系统包之前必须核对 SHA256SUMS 的签名，这台机器没有支持 Ed25519 的 openssl" \
+      "the signature on SHA256SUMS must be checked before installing system packages with sudo, and this machine has no openssl that supports Ed25519"
 }
 
 # 照 --version、--prerelease 挑一版，印出标签；它的 SHA256SUMS 留在 ${WORK}/SHA256SUMS。
@@ -457,7 +499,9 @@ choose_release() {
     if [ -z "${tag}" ]; then
       # 订阅里有预发布的提示加 --prerelease（同 plan::has_pre）。
       if candidates any < "${WORK}/tags" | grep -q -- '-'; then
-        die "还没有正式版；如果要安装预发布版，加上 --prerelease" "no stable release yet; add --prerelease to install a pre-release"
+        advise "如果要安装预发布版，运行：" "To install a pre-release, run:"
+        advise_run "$(again --prerelease)"
+        die "还没有正式版" "no stable release yet"
       fi
       die "未找到可用的发行版" "no release found"
     fi
@@ -767,11 +811,17 @@ install_system() {
   pm="$1"
   arch="${2#linux-}"
   if [ "$(id -u)" != 0 ] && ! command -v sudo >/dev/null 2>&1; then
-    die "安装系统包需要 root 或者 sudo；没有的话加上 --home 装进家目录" "installing system packages needs root or sudo; add --home to install into your home folder instead"
+    advise "没有的话可以装进家目录，不需要 sudo：" "Without them, you can install into your home folder, with no sudo:"
+    advise_run "$(again --home)"
+    die "安装系统包需要 root 或者 sudo" "installing system packages needs root or sudo"
   fi
   if [ -n "$(home_miyu)" ]; then
-    die "已经用这个脚本装在 ${LIB}（家目录）。先运行这个脚本并加上 --uninstall 卸掉它，再装系统包；或者加上 --home，继续用家目录那一份（升级运行 miyu upgrade）" \
-        "Miyu is already installed in ${LIB} (your home folder) by this script. Run this script with --uninstall first, then install the system packages; or add --home to keep the home-folder copy (upgrade it with miyu upgrade)"
+    advise "如果要改装系统包，先卸掉家目录的那一份，再重新安装：" "To switch to the system packages, uninstall the home-folder copy first, then install again:"
+    advise_run "$(setup_command --uninstall)"
+    advise_run "$(again)"
+    advise "如果要继续用家目录的那一份：" "To keep using the home-folder copy:"
+    advise_run "$(again --home)"
+    die "已经用这个脚本装在 $(tilde "${LIB}")（家目录）" "Miyu is already installed in $(tilde "${LIB}") (your home folder) by this script"
   fi
 
   # 放在别人也读得到的临时目录里：apt 照它的沙箱用户 _apt 读本地的包，读不了家目录。main.sh 的 finish 退出时删掉它。
@@ -871,7 +921,11 @@ while [ $# -gt 0 ]; do
     --core) CORE=1 ;;
     --home) HOME_ONLY=1 ;;
     --version)
-      [ $# -ge 2 ] || die "--version 后面需要写明版本" "--version needs a version"
+      if [ $# -lt 2 ]; then
+        advise "例如：" "For example:"
+        advise_run "$(setup_command --version 2026.11.0)"
+        die "--version 后面需要写明版本" "--version needs a version"
+      fi
       WANT="$2"
       shift
       ;;

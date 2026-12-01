@@ -84,11 +84,17 @@ install_system() {
   pm="$1"
   arch="${2#linux-}"
   if [ "$(id -u)" != 0 ] && ! command -v sudo >/dev/null 2>&1; then
-    die "安装系统包需要 root 或者 sudo；没有的话加上 --home 装进家目录" "installing system packages needs root or sudo; add --home to install into your home folder instead"
+    advise "没有的话可以装进家目录，不需要 sudo：" "Without them, you can install into your home folder, with no sudo:"
+    advise_run "$(again --home)"
+    die "安装系统包需要 root 或者 sudo" "installing system packages needs root or sudo"
   fi
   if [ -n "$(home_miyu)" ]; then
-    die "已经用这个脚本装在 ${LIB}（家目录）。先运行这个脚本并加上 --uninstall 卸掉它，再装系统包；或者加上 --home，继续用家目录那一份（升级运行 miyu upgrade）" \
-        "Miyu is already installed in ${LIB} (your home folder) by this script. Run this script with --uninstall first, then install the system packages; or add --home to keep the home-folder copy (upgrade it with miyu upgrade)"
+    advise "如果要改装系统包，先卸掉家目录的那一份，再重新安装：" "To switch to the system packages, uninstall the home-folder copy first, then install again:"
+    advise_run "$(setup_command --uninstall)"
+    advise_run "$(again)"
+    advise "如果要继续用家目录的那一份：" "To keep using the home-folder copy:"
+    advise_run "$(again --home)"
+    die "已经用这个脚本装在 $(tilde "${LIB}")（家目录）" "Miyu is already installed in $(tilde "${LIB}") (your home folder) by this script"
   fi
 
   # 放在别人也读得到的临时目录里：apt 照它的沙箱用户 _apt 读本地的包，读不了家目录。main.sh 的 finish 退出时删掉它。

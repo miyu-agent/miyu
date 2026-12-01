@@ -62,7 +62,7 @@ For example, to install only the core of version 2026.11.0:
 curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 ```
 
-Without `--version` or `--prerelease`, the script installs the latest stable release. If there is no stable release yet, the script stops and says `no stable release yet; add --prerelease to install a pre-release`, and installs nothing.
+Without `--version` or `--prerelease`, the script installs the latest stable release. If there is no stable release yet, the script stops and says `no stable release yet`, installs nothing, and below that gives the complete command with `--prerelease` added; copy and run it to install the pre-release. Whenever the script asks you to run it again with other parameters, it gives a complete command like this that you can copy and run directly.
 
 Like `miyu upgrade`, the script reads the feed of the GitHub release page, `https://github.com/miyu-agent/miyu/releases.atom`, to pick a version. The feed is an ordinary web page, so it does not count against the GitHub API limit of 60 anonymous requests an hour, and installing works even when several people share one network exit. A version whose tag contains `-` (for example `v2026.11.0-rc.6`) is a pre-release, and it counts only when you add `--prerelease`. If a release has no files uploaded, the script skips it and looks at the next older one. If what comes back is not a feed (for example, a captive portal or a proxy replaced it with a web page), the script says `can't read the release list: … isn't an Atom feed; check your network or proxy and try again`. With `--version`, the script does not read the feed and downloads that version directly.
 
@@ -94,7 +94,7 @@ If your Linux has `apt-get`, `dnf`, `zypper` or `pacman` and you did not add `--
 - The core goes into `/usr/lib/miyu/`, with `/usr/bin/miyu` as a link to it, and the terminal UI goes into `/usr/share/miyu/packages/tui/`.
 - Before installing, the script always verifies the signature. If this machine has no `openssl` that supports Ed25519 (OpenSSL 3 is needed), the script stops and asks you to install `openssl` first, because anything installed with `sudo` must have its source confirmed first.
 - If the desktop edition is already installed, the script installs only `miyu-tui` and `miyu-agent`, and the core comes from the desktop edition; if the desktop edition is a different version, the script switches it to this version too.
-- If you installed Miyu into your home folder with this script before, the script stops and tells you what to do: uninstall the home-folder copy with `--uninstall` first and then install the system packages, or add `--home` to keep using the home-folder copy.
+- If you installed Miyu into your home folder with this script before, the script stops and gives you complete commands: to switch to the system packages, run the one with `--uninstall` to remove the home-folder copy first, then install again; to keep using the home-folder copy, run the one with `--home`.
 
 #### Installing into your home folder
 
@@ -347,7 +347,7 @@ On Linux, if the install script installed the terminal edition as system package
 
 When it uninstalls a copy in your home folder, the script first stops the start-at-boot service (`miyu service disable`) and the core (`miyu core stop`), then deletes the whole install directory (including every version in `releases/`), the `~/.local/bin/miyu` link and the `.miyu` file type; on Windows it also removes the install directory from your `PATH`. If a directory was not installed by the install script, the uninstall script leaves it alone. The script shows where your data is kept (delete it yourself if you don't need it), and the last line is `✓ Miyu is uninstalled`.
 
-On Windows, if a Miyu program is still open, the install directory cannot be deleted; the script then reports `can't remove … (…): close any running Miyu program and try again` and stops, and `PATH` is not changed either. Close Miyu programs such as the terminal UI and the web UI, then uninstall again.
+On Windows, if a Miyu program is still open, the install directory cannot be deleted; the script then reports `can't remove … (…): a Miyu program is still running` and stops, and `PATH` is not changed either. Close Miyu programs such as the terminal UI and the web UI, then run the command the script gives below that line again.
 
 For the other ways of installing, stop the service and the core yourself before uninstalling:
 

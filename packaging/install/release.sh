@@ -184,8 +184,12 @@ found() {
 
 # 装系统包时核不了签名：停下（D-7，主人 2026-11-30 定）。
 unverifiable() {
-  die "用 sudo 安装系统包之前必须核对 SHA256SUMS 的签名，这台机器没有支持 Ed25519 的 openssl（需要 OpenSSL 3）。先安装 openssl 再运行；或者加上 --home 装进家目录（只核对 SHA-256）" \
-      "the signature on SHA256SUMS must be checked before installing system packages with sudo, and this machine has no openssl that supports Ed25519 (OpenSSL 3 is needed). Install openssl and run again, or add --home to install into your home folder (SHA-256 only)"
+  advise "先安装 openssl（OpenSSL 3），再重新运行：" "Install openssl (OpenSSL 3), then run again:"
+  advise_run "$(again)"
+  advise "或者装进家目录（只核对 SHA-256）：" "Or install into your home folder (SHA-256 only):"
+  advise_run "$(again --home)"
+  die "用 sudo 安装系统包之前必须核对 SHA256SUMS 的签名，这台机器没有支持 Ed25519 的 openssl" \
+      "the signature on SHA256SUMS must be checked before installing system packages with sudo, and this machine has no openssl that supports Ed25519"
 }
 
 # 照 --version、--prerelease 挑一版，印出标签；它的 SHA256SUMS 留在 ${WORK}/SHA256SUMS。
@@ -203,7 +207,9 @@ choose_release() {
     if [ -z "${tag}" ]; then
       # 订阅里有预发布的提示加 --prerelease（同 plan::has_pre）。
       if candidates any < "${WORK}/tags" | grep -q -- '-'; then
-        die "还没有正式版；如果要安装预发布版，加上 --prerelease" "no stable release yet; add --prerelease to install a pre-release"
+        advise "如果要安装预发布版，运行：" "To install a pre-release, run:"
+        advise_run "$(again --prerelease)"
+        die "还没有正式版" "no stable release yet"
       fi
       die "未找到可用的发行版" "no release found"
     fi

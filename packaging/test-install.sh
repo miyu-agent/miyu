@@ -43,6 +43,7 @@ if out=$(sh "${SCRIPT}" --home 2>&1); then
   sh "${SCRIPT}" --home --uninstall
 else
   printf '%s\n' "${out}" | grep -q 'no stable release yet' || fail "没有正式版时该说加 --prerelease：${out}"
+  printf '%s\n' "${out}" | grep -q 'miyusetup | sh -s -- --home --prerelease$' || fail "该给出加 --prerelease 的完整命令：${out}"
 fi
 [ ! -e "${HOME}/.local/lib/miyu" ] || fail "停下的不该留东西"
 

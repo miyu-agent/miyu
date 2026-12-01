@@ -11,7 +11,7 @@
 #   4. --core：只装 miyu-core；
 #   5. 核不了签名（不认 Ed25519 的 openssl）：停下、说先装 openssl，什么都不装；
 #   6. 认不出包管理器（PATH 里只放要用的几样）：退回家目录，装终端版的压缩包；
-#   7. 先用 --home 装在家目录、再不加 --home 装：停下、说怎么办。
+#   7. 先用 --home 装在家目录、再不加 --home 装：停下、给出卸掉它和继续用它的完整命令。
 set -eu
 
 KIND="$1"
@@ -132,6 +132,7 @@ printf '#!/bin/sh\ncase "$1" in base64) exec %s "$@" ;; esac\nexit 1\n' "$(comma
 chmod +x "${fake}/openssl"
 out=$(PATH="${fake}:${PATH}" sh "${SCRIPT}" --prerelease 2>&1) && fail "核不了签名却装上了：${out}"
 printf '%s\n' "${out}" | grep -q 'must be checked before installing system packages' || fail "该说先装 openssl：${out}"
+printf '%s\n' "${out}" | grep -q 'miyusetup | sh -s -- --prerelease --home$' || fail "该给出加 --home 的完整命令：${out}"
 installed miyu-core && fail "停下的不该装东西"
 
 echo "== 6. no package manager: the home folder"
@@ -147,6 +148,8 @@ grep -q '^bundle = "agent"' "${HOME}/.local/lib/miyu/install.toml" || fail "inst
 echo "== 7. already in the home folder"
 out=$(sh "${SCRIPT}" --prerelease 2>&1) && fail "家目录有一份时不该装系统包：${out}"
 printf '%s\n' "${out}" | grep -q 'already installed in' || fail "该说家目录已经有一份：${out}"
+printf '%s\n' "${out}" | grep -q 'miyusetup | sh -s -- --uninstall$' || fail "该给出卸掉家目录那一份的完整命令：${out}"
+printf '%s\n' "${out}" | grep -q 'miyusetup | sh -s -- --prerelease --home$' || fail "该给出继续用家目录那一份的完整命令：${out}"
 PATH="${fake}" sh "${SCRIPT}" --uninstall >/dev/null
 rm -rf "${fake}" "${srv}"
 echo "install.sh with ${KIND}: all checks passed"

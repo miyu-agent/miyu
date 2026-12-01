@@ -135,6 +135,7 @@ if ($python) {
     Write-Feed @('v2099.1.0-rc.1', 'v0.7.4')
     $bad = Invoke-Install 'powershell' @() $served
     if ($bad.Code -eq 0 -or $bad.Out -notmatch 'no stable release yet') { Fail "没有正式版时该说加 -Prerelease：$($bad.Out)" }
+    if ($bad.Out -notmatch [regex]::Escape('& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Prerelease')) { Fail "该给出加 -Prerelease 的完整命令：$($bad.Out)" }
     # 有正式版、没传包，也没有预发布：说没找到。
     Write-Feed @('v2099.1.0')
     $bad = Invoke-Install 'powershell' @() $served

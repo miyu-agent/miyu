@@ -21,6 +21,8 @@ STEP_ZH=安装
 STEP_EN=Install
 LOG=""
 NOTED=0
+# die 在「✗」那一行下面接着印的说明和命令（advise、advise_run 攒的）。
+ADVICE=""
 
 # pick <中文> <英文>：照语言挑一句，不换行。
 pick() {
@@ -81,14 +83,48 @@ hint() {
   printf '  %s\n' "$(aligned "$1" "$2")"
 }
 
-# notice <一句> [<要加的那一行>]：要你知道、自己处理的，印在成功那一块下面；第一条前面空一行。
+# notice <一句> [<命令或者要加的那一行>]…：要你知道、自己处理的，印在成功那一块下面，后面每一条命令一行、比那一句多缩进两格；
+# 第一条前面空一行。
 notice() {
   if [ "${NOTED}" = 0 ]; then
     echo
     NOTED=1
   fi
   printf '  %s %s\n' "$(paint "${OUT_COLOR}" 33 '!')" "$1"
-  if [ -n "${2:-}" ]; then printf '    %s\n' "$2"; fi
+  shift
+  for each in "$@"; do printf '      %s\n' "${each}"; done
+}
+
+# setup_command [<参数>]…：运行这个安装脚本的完整命令，照 README 里的写法，能直接复制运行。
+setup_command() {
+  if [ $# = 0 ]; then
+    printf '%s' "curl -fsSL https://shorin.xyz/miyusetup | sh"
+  else
+    printf '%s' "curl -fsSL https://shorin.xyz/miyusetup | sh -s -- $*"
+  fi
+}
+
+# again [<参数>]…：照这一次的参数（--prerelease、--version、--core、--home）再加上这几个，重新运行的完整命令。
+again() {
+  given=""
+  if [ "${PRE}" = 1 ]; then given="${given} --prerelease"; fi
+  if [ -n "${WANT}" ]; then given="${given} --version ${WANT}"; fi
+  if [ "${CORE}" = 1 ]; then given="${given} --core"; fi
+  if [ "${HOME_ONLY}" = 1 ]; then given="${given} --home"; fi
+  # shellcheck disable=SC2086
+  setup_command ${given} "$@"
+}
+
+# advise <中文> <英文>：die 在「✗」那一行下面接着印的一句（怎么办）。
+advise() {
+  ADVICE="${ADVICE}    $(pick "$1" "$2")
+"
+}
+
+# advise_run <命令>：接着印一条能直接复制运行的命令，比上一句多缩进两格。
+advise_run() {
+  ADVICE="${ADVICE}      $1
+"
 }
 
 # finished <版本>：装上了，印成功那一块。
@@ -97,7 +133,7 @@ finished() {
   hint "$(pick 开始使用 'Get started')" "miyu"
   hint "$(pick 登录时自动启动 'Start at login')" "miyu service enable"
   hint "$(pick 升级 Upgrade)" "miyu upgrade"
-  hint "$(pick 卸载 Uninstall)" "curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall"
+  hint "$(pick 卸载 Uninstall)" "$(setup_command --uninstall)"
 }
 
 # last_line <记号 ok 或 warn> <中文> <英文>：最后一行（不缩进）。
@@ -107,9 +143,11 @@ last_line() {
   printf '\n%s %s\n' "${mark}" "$(pick "$2" "$3")"
 }
 
-# die <中文> <英文>：印「✗ <这一步>失败：…」到标准错误，日志里有东西的接着印最后 10 行和日志在哪；退出码 1。
+# die <中文> <英文>：印「✗ <这一步>失败：…」到标准错误，接着印 advise 攒下的怎么办和命令；日志里有东西的再印最后 10 行和日志
+# 在哪；退出码 1。
 die() {
   printf '  %s %s\n' "$(paint "${ERR_COLOR}" 31 '✗')" "$(pick "${STEP_ZH}失败：$1" "${STEP_EN} failed: $2")" >&2
+  if [ -n "${ADVICE}" ]; then printf '%s' "${ADVICE}" >&2; fi
   if [ -n "${LOG}" ] && [ -s "${LOG}" ]; then
     tail -n 10 "${LOG}" | sed 's/^/    /' >&2
     printf '    %s%s\n' "$(pick '完整日志：' 'Full log: ')" "${LOG}" >&2

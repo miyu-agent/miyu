@@ -11,7 +11,11 @@ while [ $# -gt 0 ]; do
     --core) CORE=1 ;;
     --home) HOME_ONLY=1 ;;
     --version)
-      [ $# -ge 2 ] || die "--version 后面需要写明版本" "--version needs a version"
+      if [ $# -lt 2 ]; then
+        advise "例如：" "For example:"
+        advise_run "$(setup_command --version 2026.11.0)"
+        die "--version 后面需要写明版本" "--version needs a version"
+      fi
       WANT="$2"
       shift
       ;;

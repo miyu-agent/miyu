@@ -135,13 +135,14 @@ function Write-Hint([string]$name, [string]$command) {
     Write-Host ('  ' + (Get-Aligned $name $command))
 }
 
-# 要你知道、自己处理的，印在成功那一块下面；第一条前面空一行。
-function Write-Notice([string]$text) {
+# 要你知道、自己处理的，印在成功那一块下面，后面的命令一条一行、比那一句多缩进两格；第一条前面空一行。
+function Write-Notice([string]$text, [string[]]$commands = @()) {
     if (-not $State.Noted) {
         Write-Host ''
         $State.Noted = $true
     }
     Write-Line '  ' $Marks.Warn Yellow $text
+    foreach ($command in $commands) { Write-Host ('      ' + $command) }
 }
 
 # 最后一行（不缩进），前面空一行。
@@ -157,19 +158,39 @@ function Write-Finished([string]$ver) {
     Write-Hint (Text '\u5f00\u59cb\u4f7f\u7528' 'Get started' @()) 'miyu'
     Write-Hint (Text '\u767b\u5f55\u65f6\u81ea\u52a8\u542f\u52a8' 'Start at login' @()) 'miyu service enable'
     Write-Hint (Text '\u5347\u7ea7' 'Upgrade' @()) 'miyu upgrade'
-    Write-Hint (Text '\u5378\u8f7d' 'Uninstall' @()) '& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Uninstall'
+    Write-Hint (Text '\u5378\u8f7d' 'Uninstall' @()) (Get-SetupCommand @('-Uninstall'))
 }
 
-# 停下：抛出去，带上标记，最外面（文件末尾）认出来印成「✗ <这一步>失败：…」。
-function Die([string]$zh, [string]$en, [object[]]$values = @()) {
+# 运行这个安装脚本的完整命令，照 README 里的写法，能直接复制运行；$extra 是加在后面的参数。
+function Get-SetupCommand([string[]]$extra = @()) {
+    return (@('& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))') + $extra) -join ' '
+}
+
+# 照这一次的参数（-Prerelease、-Version、-Core）再加上 $extra，重新运行的完整命令。
+function Get-Again([string[]]$extra = @()) {
+    $given = @()
+    if ($Prerelease) { $given += '-Prerelease' }
+    if ($Version) { $given += @('-Version', $Version.TrimStart('v')) }
+    if ($Core) { $given += '-Core' }
+    return Get-SetupCommand ($given + $extra)
+}
+
+# 停下：抛出去，最外面（文件末尾）印成「✗ <这一步>失败：…」。$advice 是接着印的怎么办（Get-Advice 拼的几行）。
+function Die([string]$zh, [string]$en, [object[]]$values = @(), [string[]]$advice = @()) {
     $failure = New-Object Exception (Text $zh $en $values)
-    $failure.Data['miyu'] = $true
+    $failure.Data['advice'] = $advice
     throw $failure
+}
+
+# 「✗」那一行下面的一句怎么办，和几条能直接复制运行的命令（比那一句多缩进两格）。
+function Get-Advice([string]$text, [string[]]$commands) {
+    return @('    ' + $text) + @($commands | ForEach-Object { '      ' + $_ })
 }
 
 # 最外面接住的错：印「✗ <这一步>失败：<为什么>」。不是 Die 抛的（意料以外的）照它自己的说法。
 function Write-Failure($record) {
     Write-Line '  ' $Marks.Fail Red (Text '{0}\u5931\u8d25\uff1a{1}' '{0} failed: {1}' @((Text $State.Zh $State.En @()), $record.Exception.Message))
+    foreach ($line in @($record.Exception.Data['advice'])) { if ($line) { Write-Host $line } }
 }
 
 # 跑一个外部程序，交回退出码；它往标准错误写的不算 PowerShell 的错。
@@ -227,7 +248,9 @@ function Remove-Lib {
         Remove-Junction $Current
         Remove-Item -Recurse -Force $Lib
     } catch {
-        Die '\u65e0\u6cd5\u5220\u9664 {0}\uff08{1}\uff09\uff1a\u8fd8\u6709 Miyu \u7684\u7a0b\u5e8f\u6b63\u5728\u8fd0\u884c\uff0c\u5173\u95ed\u4ee5\u540e\u518d\u5378\u8f7d' "can't remove {0} ({1}): close any running Miyu program and try again" @($Lib, $_.Exception.Message)
+        $rerun = if ($Uninstall) { Get-SetupCommand @('-Uninstall') } else { Get-Again }
+        Die '\u65e0\u6cd5\u5220\u9664 {0}\uff08{1}\uff09\uff1a\u8fd8\u6709 Miyu \u7684\u7a0b\u5e8f\u6b63\u5728\u8fd0\u884c' "can't remove {0} ({1}): a Miyu program is still running" @($Lib, $_.Exception.Message) `
+            (Get-Advice (Text '\u5173\u6389\u7ec8\u7aef\u754c\u9762\u3001\u7f51\u9875\u754c\u9762\u8fd9\u4e9b Miyu \u7684\u7a0b\u5e8f\uff0c\u518d\u91cd\u65b0\u8fd0\u884c\uff1a' 'Close Miyu programs such as the terminal UI and the web UI, then run again:' @()) @($rerun))
     }
 }
 
@@ -505,7 +528,9 @@ function Install-Miyu {
             if (-not $tag) {
                 # 订阅里有预发布的提示加 -Prerelease（同 plan::has_pre）。
                 $pres = @((Get-Candidates $found.Tags $true) | Where-Object { $_.Contains('-') })
-                if ($pres.Count -gt 0) { Die '\u8fd8\u6ca1\u6709\u6b63\u5f0f\u7248\uff1b\u5982\u679c\u8981\u5b89\u88c5\u9884\u53d1\u5e03\u7248\uff0c\u52a0\u4e0a -Prerelease' 'no stable release yet; add -Prerelease to install a pre-release' }
+                if ($pres.Count -gt 0) {
+                    Die '\u8fd8\u6ca1\u6709\u6b63\u5f0f\u7248' 'no stable release yet' @() (Get-Advice (Text '\u5982\u679c\u8981\u5b89\u88c5\u9884\u53d1\u5e03\u7248\uff0c\u8fd0\u884c\uff1a' 'To install a pre-release, run:' @()) @(Get-Again @('-Prerelease')))
+                }
                 Die '\u672a\u627e\u5230\u53ef\u7528\u7684\u53d1\u884c\u7248' 'no release found'
             }
         }
