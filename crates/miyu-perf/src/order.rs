@@ -32,6 +32,8 @@ mod head;
 mod heavy;
 mod listing;
 mod pages;
+#[cfg(unix)]
+mod persona;
 mod remember;
 #[cfg(unix)]
 mod screen;

@@ -21,7 +21,7 @@ pub const BRIDGE_SAYS: &str = "perf-heavy-bridge-says";
 
 /// 重场景用的人格：同第三段写进沙盒的那一个，原生先起的那一遍再照 `persona.set` 写一遍（[`make_persona`]），场所会话、
 /// 记忆、网页那样的头都用它。出厂不带人格。
-pub(crate) use super::super::head::PERSONA;
+pub(crate) use super::super::persona::PERSONA;
 
 /// 等一样状态、一轮结束最多多久：核心在模拟器里。
 pub const PATIENCE: Duration = Duration::from_secs(600);

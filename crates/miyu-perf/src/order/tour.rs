@@ -11,7 +11,8 @@
 
 use std::time::{Duration, Instant};
 
-use super::head::{PERSONA_SUMMARY, Turns};
+use super::head::Turns;
+use super::persona::PERSONA_SUMMARY;
 use super::terminal::Terminal;
 use crate::fake::Fake;
 use crate::fake::script::PREAMBLE;

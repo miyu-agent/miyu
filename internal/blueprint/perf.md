@@ -163,6 +163,7 @@
 | `crates/miyu-perf/src/order/pages.rs` | 读一段的页探针记录（施工 MO-2）：挑旁注里写着被测程序的那几份，照进程号、照记录的先后交给清单；一份都没有、执行的记录是 0 的报错；读完删掉。另把这一遍碰过的代码页写在清单旁边（`<清单>.pages`，施工 MO-4）。`pages/mac.rs` 是只在 macOS 上跑、默认忽略的真探针测试 |
 | `crates/miyu-perf/src/order/script.rs` | 剧本：沙箱怎么配、连上以后照先后做哪几样 |
 | `crates/miyu-perf/src/order/head.rs` | 配着真的终端界面录的第三、四段（施工 LW-6）：沙箱加的配置、给终端界面的环境、看主程序怎么拉起终端界面、两段共用的剧本、照会话日志等一轮结束 |
+| `crates/miyu-perf/src/order/persona.rs`（施工 PE-9） | 量尺建的人格 `perf-persona`：第三段起以前写进沙箱你那一层，逛一圈等它的简单描述，重场景也用它（出厂不带人格） |
 | `crates/miyu-perf/src/order/remember.rs` | 抽记忆那一段里等的几样（施工 LW-14）：这一段的沙箱配置加的门槛，等抽取、写关键词、合并三样的请求和记忆日志里记下的那一条 |
 | `crates/miyu-perf/src/order/heavy.rs` | 重场景的九段（施工 LW-30，下面「怎么走」第 5 条第 10 款）：布置、原生先起一遍、照先后一段段录，每段说一行用了多久 |
 | `crates/miyu-perf/src/order/heavy/setup.rs`、`heavy/plans.rs` | 重场景的布置：两个扩展（一个是平台桥）的清单和剧本、批能力、开关；系统配置加三个 MCP 服务、SearXNG、主人对应表；知识库的文件、挂载的目录、本机的软件包文件夹 |
