@@ -2,28 +2,31 @@
 
 ## Quick install
 
-A quick install gives you the Miyu bundle: the core, the basic features, the terminal interface (`tui`), the web interface (`webui`) and the system tray (`applet`).
+Miyu comes in two editions; pick the one that fits how you work, one is enough:
+
+- Desktop edition (`miyu-agent-desktop`): once installed you can open it from your application menu. It contains the core, the web interface (`webui`) and the system tray (`applet`). On Windows and macOS the desktop edition also includes the terminal interface (`tui`).
+- Terminal edition (`miyu-agent`): used in a terminal. It contains the core and the terminal interface (`tui`).
 
 > It is best to have two agents: when one breaks, there is still the other.
 
 If you only use the TUI and want the most extreme lightweight design, I recommend [`litemiyu`](https://github.com/miyu-agent/litemiyu).
 
-The installer differs by operating system, so pick the one you use
+The way to install differs by operating system, so pick the one you use. The installers mentioned below are all on the [releases page](https://github.com/miyu-agent/miyu/releases).
 
-- Windows: download the `.msi` installer from the [releases page](https://github.com/miyu-agent/miyu-applet/releases).
-- Linux: download the `.deb` or `.rpm` from the same releases page; or use one install command: `curl -fsSL https://shorin.xyz/miyusetup | sh`.
-- MacOS: with Homebrew, run `brew tap miyu-agent/tap`, `brew install miyu-agent/tap/miyu-agent` and `brew install --cask miyu-agent/tap/miyu-applet` in turn; or download the `.dmg` from the same releases page.
-- Arch Linux can install from the AUR: `paru -S miyu-agent`.
+- Windows: for the desktop edition, download the `.msi` installer. For the terminal edition, run `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))` in PowerShell.
+- MacOS: for the desktop edition, download the `.dmg`, or run `brew install --cask miyu-agent/tap/miyu-agent-desktop` with Homebrew. For the terminal edition, run `brew install miyu-agent/tap/miyu-agent`, or run `curl -fsSL https://shorin.xyz/miyusetup | sh`.
+- Linux: for the desktop edition, download the `.deb`, `.rpm` or `.pkg.tar.zst` of `miyu-agent-desktop`. For the terminal edition, run `curl -fsSL https://shorin.xyz/miyusetup | sh`.
+- Arch Linux can also install from the AUR: `paru -S miyu-agent` for the terminal edition, `paru -S miyu-agent-desktop` for the desktop edition.
 
 For the details of each way, upgrading and uninstalling, see [Installing, upgrading and uninstalling](install.md).
 
 ### Optional: custom install
 
-If you use Linux or MacOS, you can install only the core and then pick what to install with the `miyu pkg` command. For example, if you only want the web interface, use `miyu pkg install webui`; the package for the terminal interface is `tui`. Run `miyu pkg --help` to see how to use it.
+You can install only the core (add `--core` to the install script, or `-Core` on Windows) and then pick what to install with the `miyu pkg` command. For example, if you only want the web interface, use `miyu pkg install webui`; the package for the terminal interface is `tui`. Run `miyu pkg --help` to see how to use it.
 
 ## First launch
 
-After a quick install, Miyu appears in your application menu. Once it is started you see the Miyu icon in the system tray; right-click the icon for the menu and choose `Open Web Interface` to open `webui`. If you want the TUI, run `miyu` or `miyu tui` in a terminal. If you installed only the core and `webui`, run `miyu web` in a terminal to open `webui`.
+After you install the desktop edition, Miyu appears in your application menu. Once it is started you see the Miyu icon in the system tray; right-click the icon for the menu and choose `Open Web Interface` to open `webui`. If you installed the terminal edition, run `miyu` or `miyu tui` in a terminal to use the TUI. The desktop edition on Windows and macOS includes the TUI too; on macOS, first choose `Install Command Line Tool…` in the tray menu, and after that you can run `miyu` in a terminal. If you installed only the core and `webui`, run `miyu web` in a terminal to open `webui`.
 
 The first launch starts the first-run guide. After you click `Start`, it goes through these steps:
 

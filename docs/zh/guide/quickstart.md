@@ -2,28 +2,31 @@
 
 ## 快速安装
 
-快速安装会帮你装上 Miyu 的整合包，包含核心、基本功能、终端界面（`tui`）、网页界面（`webui`）和系统托盘（`applet`）。
+Miyu 有两个版本，按你习惯的用法选一个就够了：
+
+- 桌面版（`miyu-agent-desktop`）：装好以后能在软件菜单里打开，包含核心、网页界面（`webui`）和系统托盘（`applet`）。Windows 和 macOS 的桌面版还带着终端界面（`tui`）。
+- 终端版（`miyu-agent`）：在终端里使用，包含核心和终端界面（`tui`）。
 
 > Agent 最好有两个，一个坏了还有另一个。
 
 如果你仅使用 TUI，并且想要最极致的轻量化设计，我推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
 
-不同的操作系统安装包不同，请选择自己使用的操作系统
+不同的操作系统安装方式不同，请选择自己使用的操作系统。下面提到的安装包都在[发行版页面](https://github.com/miyu-agent/miyu/releases)。
 
-- Windows：到[发行版页面](https://github.com/miyu-agent/miyu-applet/releases)下载 `.msi` 安装包。
-- Linux：到同一个发行版页面下载 `.deb` 或 `.rpm`；或者用一条安装命令：`curl -fsSL https://shorin.xyz/miyusetup | sh`。
-- MacOS：用 Homebrew，依次运行 `brew tap miyu-agent/tap`、`brew install miyu-agent/tap/miyu-agent`、`brew install --cask miyu-agent/tap/miyu-applet`；或者到同一个发行版页面下载 `.dmg`。
-- Arch Linux 可以从 AUR 安装：`paru -S miyu-agent`。
+- Windows：桌面版下载 `.msi` 安装包。终端版在 PowerShell 里运行 `& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))`。
+- MacOS：桌面版下载 `.dmg`，或者用 Homebrew 运行 `brew install --cask miyu-agent/tap/miyu-agent-desktop`。终端版运行 `brew install miyu-agent/tap/miyu-agent`，或者运行 `curl -fsSL https://shorin.xyz/miyusetup | sh`。
+- Linux：桌面版下载 `miyu-agent-desktop` 的 `.deb`、`.rpm` 或 `.pkg.tar.zst`。终端版运行 `curl -fsSL https://shorin.xyz/miyusetup | sh`。
+- Arch Linux 也可以从 AUR 安装：终端版是 `paru -S miyu-agent`，桌面版是 `paru -S miyu-agent-desktop`。
 
 每种装法的细节、升级和卸载见[安装、升级、卸载](install.md)。
 
 ### 可选：自定义安装
 
-如果你使用的是 Linux 或者 MacOS，可以仅安装核心，然后使用 `miyu pkg` 命令自选要安装的东西，例如只想要网页界面的情况下就使用 `miyu pkg install webui`，终端界面对应的包是`tui`。通过`miyu pkg --help`命令查看具体使用方法。
+你可以仅安装核心（安装脚本加上 `--core`，Windows 上是 `-Core`），然后使用 `miyu pkg` 命令自选要安装的东西，例如只想要网页界面的情况下就使用 `miyu pkg install webui`，终端界面对应的包是`tui`。通过`miyu pkg --help`命令查看具体使用方法。
 
 ## 第一次启动
 
-快速安装后，Miyu 会出现在你的软件菜单中，启动后会在系统托盘中看到 Miyu 的图标，右键图标可以看到操作菜单，选择`打开网页界面`即可打开 `webui`。如果你想使用 TUI，可以直接终端运行 `miyu` 或者`miyu tui`命令。如果你仅安装了核心和 `webui`，可以在终端运行 `miyu web` 命令打开 `webui`。
+安装桌面版后，Miyu 会出现在你的软件菜单中，启动后会在系统托盘中看到 Miyu 的图标，右键图标可以看到操作菜单，选择`打开网页界面`即可打开 `webui`。如果你安装的是终端版，在终端运行 `miyu` 或者`miyu tui`命令就能使用 TUI。Windows、macOS 的桌面版也带着 TUI，macOS 上要先在托盘菜单里选择`安装命令行工具…`，之后才能在终端运行 `miyu`。如果你仅安装了核心和 `webui`，可以在终端运行 `miyu web` 命令打开 `webui`。
 
 第一次启动会进入新手引导，点击`开始`之后会进入以下几步：
 
