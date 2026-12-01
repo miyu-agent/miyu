@@ -57,7 +57,7 @@ mod later;
 mod params;
 mod session;
 
-pub(crate) use later::{answered_later, call_later};
+pub(crate) use later::{answered_later, call_later, hand_off, outlives_connection};
 use params::*;
 
 /// 照方法办一条请求：交回办它的 future（[`answer`] 放在堆上），出来的是回应的 `result`，或者拒绝。

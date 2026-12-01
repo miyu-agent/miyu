@@ -279,3 +279,41 @@ async fn a_source_file_holding_another_package_id_is_refused() {
     );
     assert!(!installed(&home, "foo"));
 }
+
+/// 装包在后台办（施工 PK-9）：下载卡着的时候，同一个连接上后面的请求照样回。原来同一个连接上的请求一条办完才办下一条，
+/// 网页正在装一个包时点开别的包的详情一直是「正在读软件源…」，发消息也要等装完。
+#[tokio::test]
+async fn an_install_in_progress_does_not_hold_up_the_next_request() {
+    use miyu_http::testkit::{Piece, Reply};
+
+    let home = Home::new();
+    let (secret, trusted) = keys();
+    let app = package(&home, "app", &[]);
+    let pair = signed(vec![entry("app", &[], &app)], &secret);
+    // 索引、签名照常回；包文件那一下停住不动，装包就一直卡在下载。
+    let mut replies = serving(&pair);
+    replies.push(Reply::stream(vec![Piece::Stall]));
+    let server = Server::start(replies).await;
+    let mirror = format!("{}/m", server.base_url);
+    let mut client = Client::connect(core(
+        &home,
+        "https://unreachable.invalid/",
+        &[&mirror],
+        trusted,
+    ));
+    client.hello().await;
+
+    let install = json!({"jsonrpc": "2.0", "id": "install", "method": "package.install", "params": {"source": "app"}});
+    client.line(&install.to_string()).await;
+    server.wait_stalled(1).await;
+    let list = json!({"jsonrpc": "2.0", "id": "list", "method": "package.list", "params": {}});
+    client.line(&list.to_string()).await;
+    let replied = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        client.until_reply("list"),
+    )
+    .await;
+    let (_, reply) = replied.expect("装包卡在下载时，同一个连接上的 package.list 照样回");
+    assert!(reply["result"]["packages"].is_array(), "{reply}");
+    assert!(!installed(&home, "app"), "下载还卡着，没装上");
+}

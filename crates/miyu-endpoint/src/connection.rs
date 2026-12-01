@@ -244,15 +244,17 @@ async fn read_all<R: AsyncRead + Unpin>(
             && methods::answered_later(&core, &request)
         {
             let later = subscriptions.later();
+            let outlives = methods::outlives_connection(&request);
             // 装箱再交（施工 LW-21）：没装箱的 future 在交进任务的路上要在栈上拷好几份。
-            background.spawn(Box::pin(call_later(
+            let task = Box::pin(call_later(
                 Arc::clone(&core),
                 peer,
                 caller.clone(),
                 request,
                 later,
                 out.clone(),
-            )));
+            ));
+            methods::hand_off(&mut background, outlives, task);
             continue;
         }
         // 扩展驱动进行中要人确认（施工 ACP-8，`models/approve.rs`）：在后台等人，不挡这个连接上别的请求。

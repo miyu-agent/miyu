@@ -22,7 +22,34 @@ pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
         "fs.find" | "job.output" => {
             request.params.get("wait").and_then(Value::as_bool) == Some(true)
         }
+        // 装、卸、升级软件包（施工 PK-9）：从软件源下载、解包要几秒到几分钟，原来同一个连接后面的请求（网页点开别的包看详情、
+        // 发消息）都等它装完。看一眼（`preview`）很快，照旧按顺序答。几个装包之间照旧由 `Core::packaging` 排队。
+        "package.install" => request.params.get("preview").and_then(Value::as_bool) != Some(true),
+        "package.remove" | "package.upgrade" => true,
         _ => false,
+    }
+}
+
+/// [`answered_later`] 认的请求里，连接断了也要办完的（施工 PK-9）：装、卸、升级软件包。网页刷新、断网时砍在下载、解包的
+/// 中途会留下装了一半的目录、半截的本地库记录；办完了回应发不出去就丢掉。
+pub(crate) fn outlives_connection(request: &Request) -> bool {
+    OUTLIVING.contains(&request.method.as_str())
+}
+
+/// 装卸软件包这几种（[`outlives_connection`]）。
+const OUTLIVING: [&str; 3] = ["package.install", "package.remove", "package.upgrade"];
+
+/// 把一条在后台答的请求交出去：一般的进这个连接的任务组，连接断了一起停；`outlives` 的（[`outlives_connection`]）单独起，
+/// 连接断了 `abort_all` 砍不到它，办完为止。
+pub(crate) fn hand_off(
+    background: &mut tokio::task::JoinSet<()>,
+    outlives: bool,
+    task: impl std::future::Future<Output = ()> + Send + 'static,
+) {
+    if outlives {
+        tokio::spawn(task);
+    } else {
+        background.spawn(task);
     }
 }
 
@@ -47,6 +74,9 @@ pub(crate) async fn call_later(
         "fs.find" => files::find(core, params(request)?).await,
         "job.output" => job_output::read(core, params(request)?).await,
         "job.stop" => super::session::stop_job(core, request).await,
+        "package.install" | "package.remove" | "package.upgrade" => {
+            crate::packages::methods::call(core, peer, caller, request).await
+        }
         _ => Err(Refusal::UNKNOWN_METHOD),
     }
 }
