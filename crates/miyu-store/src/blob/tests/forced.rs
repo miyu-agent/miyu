@@ -33,6 +33,8 @@ fn a_policy_snapshot_is_forced_to_disk_even_when_it_is_already_there() {
     // 连同它的目录：Unix 上同步前两位的目录，Windows 上不用同步目录（`store.md` 第 4 条第 6 款）。
     #[cfg(unix)]
     assert_eq!(forced_under(path.parent().unwrap()), 2);
+    // 已经有了的那一份：Windows 上只读打开去同步报拒绝访问，同样设置的第二个会话就造不出来（施工 WIN-7，改前 Windows 上
+    // 这一行红）。
     assert_eq!(blobs.put_durable(b"{\"snapshot\":1}").unwrap(), hash);
     assert_eq!(forced_under(&path), 2, "已经有了的也强制写一遍");
 }

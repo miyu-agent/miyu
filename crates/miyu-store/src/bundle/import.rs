@@ -24,7 +24,7 @@ use miyu_kernel::id::{ContentHash, Hasher, SessionId};
 
 use super::{FORMAT, MANIFEST, Manifest, ManifestSession, TRANSCRIPT, hashes_in, segment_names};
 use crate::blob::Blobs;
-use crate::durable::{sync_all, sync_data, sync_dir};
+use crate::durable::{sync_all, sync_data_at, sync_dir};
 
 /// 导进来的会话目录里放的标记：从哪个包来、是不是存档。日志一个字节不改：人格、场所照日志里写的。
 pub const MARKER: &str = "imported.json";
@@ -376,8 +376,9 @@ fn put_blob(
         )));
     }
     // 导入是很少的事，照旧强制写盘（施工 IO-1）：`put_file` 平常不强制，导进来的段引用的 blob 断电没了，导进来的会话就缺图。
+    // 能写地打开再同步：只读打开的 Windows 上报拒绝访问（施工 WIN-7）。
     let kept = blobs.path(&stored);
-    sync_data(&File::open(&kept)?, &kept)?;
+    sync_data_at(&kept)?;
     kept.parent().map_or(Ok(()), sync_dir)?;
     Ok(())
 }

@@ -119,6 +119,9 @@ fn make_one(dir: &Path) -> io::Result<bool> {
 /// 改密钥、信任、建数据根、导入导出、策略快照、日志换段……，`store.md` 第 4 条）都经这里、[`sync_all`]、[`sync_dir`]：打开
 /// `testkit` 的构建记下强制写的是哪个文件（`testkit::forced_under`），测试照它数平常的写有没有强制写盘。
 ///
+/// `file` 要是能写地打开的：Windows 上同步（`FlushFileBuffers`）要写权限，只读打开的报「拒绝访问」（施工 WIN-7）。已经
+/// 写好、关上了的文件用 [`sync_data_at`]。
+///
 /// # Errors
 ///
 /// 同步不了。
@@ -127,7 +130,18 @@ pub(crate) fn sync_data(file: &File, path: &Path) -> io::Result<()> {
     file.sync_data()
 }
 
-/// 同 [`sync_data`]，连同文件的元数据（`sync_all`）。
+/// 同 [`sync_data`]，文件自己打开：已经写好、关上了的（已经有了的策略快照、导入时存好的 blob）。照能写的打开，不截短、
+/// 不改内容：只读打开的 Windows 上同步不了（施工 WIN-7：rc.8 起同样设置的第二个会话在 Windows 上造不出来）。
+///
+/// # Errors
+///
+/// 打不开（没有这个文件、没有写权限），或者同步不了。
+pub(crate) fn sync_data_at(path: &Path) -> io::Result<()> {
+    let file = OpenOptions::new().write(true).open(path)?;
+    sync_data(&file, path)
+}
+
+/// 同 [`sync_data`]，连同文件的元数据（`sync_all`）。`file` 同样要是能写地打开的。
 ///
 /// # Errors
 ///

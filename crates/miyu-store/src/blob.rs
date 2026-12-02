@@ -31,7 +31,7 @@ use std::time::SystemTime;
 
 use miyu_kernel::id::{ContentHash, Hasher};
 
-use crate::durable::{create_dir, create_temp, discard, sync_data, sync_dir};
+use crate::durable::{create_dir, create_temp, discard, sync_data, sync_data_at, sync_dir};
 
 pub mod grants;
 mod upload;
@@ -98,7 +98,8 @@ impl Blobs {
         if whole(&path, content.len()) {
             freshen(&path)?;
             if durable {
-                sync_data(&File::open(&path)?, &path)?;
+                // 能写地打开再同步：只读打开的 Windows 上报拒绝访问（施工 WIN-7）。
+                sync_data_at(&path)?;
                 sync_dir(&fan)?;
             }
             return Ok(hash);

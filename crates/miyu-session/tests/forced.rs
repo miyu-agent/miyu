@@ -2,12 +2,14 @@
 //! 会话目录里一次都没有强制写盘。原来造会话、每一条带工具调用的回复、一轮收尾都要同步会话日志。
 //!
 //! blob 也不再先于引用它的事件强制写盘：断电以后日志里引用的 blob 可能没了。载入只取策略快照（它照旧强制写盘），别的
-//! 引用的 blob 没了的会话照样载入、接着用。
+//! 引用的 blob 没了的会话照样载入、接着用。同样设置的第二个会话存的快照已经在了，照旧强制写一遍、造得出来（施工 WIN-7）。
 
 use std::sync::Arc;
 
+use miyu_kernel::event::Body;
 use miyu_kernel::id::ContentHash;
 use miyu_kernel::tool::Access;
+use miyu_session::Handle;
 use miyu_session::testkit::{Play, Script};
 use miyu_store::blob::Blobs;
 use miyu_store::testkit::forced_under;
@@ -61,4 +63,26 @@ async fn a_session_whose_picture_was_lost_still_loads_and_goes_on() {
         .expect("载入了、在跑");
     until_turn_ends(&mut pushes).await;
     assert_eq!(again.requests().len(), 1, "接着发了请求");
+}
+
+#[tokio::test]
+async fn a_second_session_with_the_same_settings_is_created_on_the_same_snapshot() {
+    // 同样的设置拼出来的策略快照一个字节不差，第二个会话存它时它已经在了，照旧强制写一遍（`put_durable`）。Windows 上原来
+    // 只读打开去同步，报拒绝访问，第二个会话造不出来（施工 WIN-7，改前 Windows 上红）。
+    let home = Home::new();
+    let first = home.create(&Script::new([])).await;
+    let second = home.create(&Script::new([])).await;
+    let policy = |handle: &Handle| {
+        let log = home.log(handle.id());
+        let Body::SessionCreated(created) = &log[0].body else {
+            panic!("第 1 条是造会话");
+        };
+        created.policy.clone()
+    };
+    let snapshot = policy(&first);
+    assert_eq!(policy(&second), snapshot, "两个会话是同一份快照");
+    let path = Blobs::new(home.root.blobs()).path(&snapshot);
+    assert_eq!(forced_under(&path), 2, "每造一个都强制写了一遍快照");
+    stop(&first).await;
+    stop(&second).await;
 }
