@@ -16,7 +16,7 @@ const DESIGN: &str = "\
 | 冷启动到能打字 | 150 ms | 一两百毫秒以内的等待，人不大察觉 |
 | 按键到上屏 | p50 5 ms | jcode 实测 3.5 ms |
 | 切会话 | 一帧之内（p95 16 ms） | 要近乎秒切 |
-| 追加一步的事件并同步 | p99 20 ms（固态硬盘） | 先落盘后推送 |
+| 追加一步的事件 | p99 20 ms（固态硬盘） | 先落盘后推送 |
 | 核心空闲 | 30 MB | 常驻时这是底 |
 | 扩展驱动的首字 | 中位数 1.5 倍 | 成对比 |
 | 重型 worker | 用完就退，不算常驻 | 只在用的时候占 |
@@ -38,7 +38,7 @@ fn the_second_section_is_read() {
     assert_eq!(budgets["冷启动到能打字"], ms(50, 150.0));
     assert_eq!(budgets["按键到上屏"], ms(50, 5.0));
     assert_eq!(budgets["切会话"], ms(95, 16.0));
-    assert_eq!(budgets["追加一步的事件并同步"], ms(99, 20.0));
+    assert_eq!(budgets["追加一步的事件"], ms(99, 20.0));
     assert_eq!(
         budgets["核心空闲"],
         Budget {

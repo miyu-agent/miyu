@@ -12,7 +12,7 @@ use crate::stats::{paired_median, percentile, spread};
 const HOT: &str = "热启动到能提交第一轮";
 const PROJECTION: &str = "一次请求的投影（增量，一万条事件的会话）";
 const FROM_SCRATCH: &str = "同一个会话从头投影一次";
-const APPEND: &str = "追加一步的事件并同步";
+const APPEND: &str = "追加一步的事件";
 const IDLE: &str = "核心空闲、没有会话载入";
 const HEADED: &str = "核心空闲、连着一个头";
 const PER_SESSION: &str = "核心里每多一个活动会话";
@@ -80,7 +80,7 @@ pub fn checks(results: &Results, budgets: &BTreeMap<String, Budget>) -> Result<V
             budget(FROM_SCRATCH)?,
         ),
         (
-            "追加一条事件并同步".to_string(),
+            "追加一条事件".to_string(),
             &results.appends[..],
             budget(APPEND)?,
         ),

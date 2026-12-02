@@ -49,8 +49,8 @@ async fn pushes_come_before_the_reply() {
             .all(|push| push["params"]["session"] == json!(session))
     );
 
-    // 接着是增量、她的回复、回合结束。回应等后台同步（施工 V-19），会话不等它：后面这几样可能有的已经排在回应前面了，同步慢的
-    // 连回合结束都在前面，那就不用再等（再等是空等，macOS 上等满六十秒红过）。
+    // 接着是增量、她的回复、回合结束。会话不等回应送到就往下走：后面这几样可能有的已经排在回应前面了，连回合结束都可能在
+    // 前面，那就不用再等（再等是空等，macOS 上等满六十秒红过；那时回应还要等后台同步，施工 IO-1 撤了）。
     let ended = before
         .iter()
         .any(|push| push["params"]["event"]["kind"] == json!("turn.ended"));
@@ -143,8 +143,8 @@ async fn a_slow_reader_gets_a_resync_and_every_reply() {
     client.line(&send("c4", "again")).await;
     home.until_turns(&session, 2).await;
     let (mut resynced, mut after, mut replies) = (false, 0, Vec::new());
-    // 该到的（`resync`、两条回应）到齐之前一直等：回应等后台同步，同步慢的时候隔了不止半秒才到，拿半秒没动静当到齐了会少数
-    // 一条（施工 FL-2）。到齐以后再看半秒，没有多出来的。
+    // 该到的（`resync`、两条回应）到齐之前一直等：机器忙的时候回应隔了不止半秒才到，拿半秒没动静当到齐了会少数一条（施工
+    // FL-2，那时回应还要等后台同步）。到齐以后再看半秒，没有多出来的。
     loop {
         let next = if resynced && replies.len() == 2 {
             match client.next_within(Duration::from_millis(500)).await {

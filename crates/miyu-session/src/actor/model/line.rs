@@ -40,7 +40,7 @@ impl Actor {
             let new = Box::new(old.with_line(Some(wanted)));
             let policy = Box::new(new.policy().map_err(|error| error.to_string())?);
             let hash = blobs
-                .put(&new.to_bytes())
+                .put_durable(&new.to_bytes())
                 .map_err(|error| error.to_string())?;
             Ok((new, policy, hash))
         })

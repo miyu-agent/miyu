@@ -2,13 +2,14 @@
 //! 内容哈希存成单独的文件，事件里只放引用（`03-事件模型.md` E4）。数据根里一份：
 //! `blobs/<前两位>/<64 位十六进制>`。
 //!
-//! 存：先写进 `tmp/` 里的临时文件、同步，再改名成它的哈希、同步目录。返回时它已经落了盘，这才能
-//! 写引用它的事件（07 第四节「先落 blob，再写引用它的事件」）。改名是原子的，所以磁盘上不会有
-//! 写了一半的 blob；崩溃留在 `tmp/` 里的，回收的时候再清。
+//! 存：先写进 `tmp/` 里的临时文件，再改名成它的哈希，不强制写盘（施工 IO-1：平常不强制写盘）。返回时它交给了系统，程序
+//! 崩了照样在；改名是原子的，程序崩了也不会在最终的名字上留下写了一半的，崩溃留在 `tmp/` 里的，回收的时候再清。断电、
+//! 死机以后，引用它的事件可能还在、它却没了或者不全（系统还没写到盘上）：取的时候照没有、对不上报，用的一方照缺了办；
+//! 再存一遍同样的内容时，最终的名字上那一份长短对不上的重写。只有策略快照照旧强制写盘（[`Blobs::put_durable`]）：会话
+//! 日志里引用的快照没了，这个会话就载入不了。
 //!
-//! 分块上传（`web-module.md`「六、分块上传」，施工 W-5）：暂存文件也在 `tmp/` 里，叫 `upload-<编号>`，和
-//! [`Blobs::put`] 自己的临时文件名（`<进程号>-<计数>`）撞不上；`blob.write` 一块一块写进去，`blob.close` 照
-//! [`Blobs::put`] 同一个办法改名进位置。崩了、被杀留下的，核心起来时照 [`Blobs::clear_uploads`] 清一遍。
+//! 分块上传（`web-module.md`「六、分块上传」，施工 W-5）在 `blob/upload.rs`：暂存文件也在 `tmp/` 里，收齐了照
+//! [`Blobs::put`] 同一个办法改名进位置。
 //!
 //! 分块读（`web-module.md`「七、分块读」，施工 W-6）：[`Blobs::read_range`] 一块一块读出来，不用整份先取
 //! 进内存。
@@ -30,9 +31,10 @@ use std::time::SystemTime;
 
 use miyu_kernel::id::{ContentHash, Hasher};
 
-use crate::durable::{create_dir, create_temp, discard, sync_dir};
+use crate::durable::{create_dir, create_temp, discard, sync_data, sync_dir};
 
 pub mod grants;
+mod upload;
 
 /// 放临时文件的目录。和前两位的目录（两位十六进制）撞不上。
 const TMP: &str = "tmp";
@@ -66,26 +68,45 @@ impl Blobs {
         self.fan(hash).join(hash.hex())
     }
 
-    /// 存一份内容，返回它的哈希。返回时它已经落了盘。已经有了的不重写，只把修改时间刷成现在：
-    /// 回收的宽限期按修改时间算，刚又传了一遍的不能当成旧的删掉（07 第五节）。
+    /// 存一份内容，返回它的哈希。返回时它交给了系统，不强制写盘（施工 IO-1）。已经有了、长短对得上的不重写，只把修改时间
+    /// 刷成现在：回收的宽限期按修改时间算，刚又传了一遍的不能当成旧的删掉（07 第五节）。长短对不上的（断电时还没写全的）
+    /// 照没有重写，盖掉它。
+    ///
+    /// # Errors
+    ///
+    /// 建不了目录、写不进、改不了名。
+    pub fn put(&self, content: &[u8]) -> io::Result<ContentHash> {
+        self.put_with(content, false)
+    }
+
+    /// 同 [`Blobs::put`]，只是返回时它已经强制写到了盘上：写完 `sync_data`、改名以后同步前两位的目录；已经有了的也同步一遍
+    /// 它和它的目录（可能是别处刚存、还没写到盘上的）。只给策略快照用（`store.md` 第 9 条）：会话日志里引用的快照断电没了，
+    /// 这个会话就载入不了；快照只在造会话、换策略时存，内容一样的不重写。
     ///
     /// # Errors
     ///
     /// 建不了目录、写不进、同步不了、改不了名。
-    pub fn put(&self, content: &[u8]) -> io::Result<ContentHash> {
+    pub fn put_durable(&self, content: &[u8]) -> io::Result<ContentHash> {
+        self.put_with(content, true)
+    }
+
+    /// 存一份内容，`durable` 的强制写盘。
+    fn put_with(&self, content: &[u8], durable: bool) -> io::Result<ContentHash> {
         let hash = ContentHash::of(content);
         let fan = self.fan(&hash);
         let path = fan.join(hash.hex());
-        if path.is_file() {
+        if whole(&path, content.len()) {
             freshen(&path)?;
-            // 它可能是同一时刻别处刚改好名、还没同步目录的。
-            sync_dir(&fan)?;
+            if durable {
+                sync_data(&File::open(&path)?, &path)?;
+                sync_dir(&fan)?;
+            }
             return Ok(hash);
         }
         let tmp = self.dir.join(TMP);
         create_dir(&tmp)?;
         let (temp, file) = create_temp(&tmp, temp_name)?;
-        let stored = store(file, content, &temp, &fan, &path);
+        let stored = store(file, content, &temp, (&fan, &path), durable);
         if stored.is_err() {
             discard(&temp);
         }
@@ -98,18 +119,15 @@ impl Blobs {
     ///
     /// # Errors
     ///
-    /// 读不了 `source`；建不了目录、写不进、同步不了、改不了名。
+    /// 读不了 `source`；建不了目录、写不进、改不了名。
     pub fn put_file(&self, source: &Path, each: impl FnMut(&[u8])) -> io::Result<ContentHash> {
         let tmp = self.dir.join(TMP);
         create_dir(&tmp)?;
         let (temp, mut file) = create_temp(&tmp, temp_name)?;
-        let copied = copy(source, &mut file, each).and_then(|hash| {
-            file.sync_data()?;
-            Ok(hash)
-        });
+        let copied = copy(source, &mut file, each);
         drop(file);
-        let hash = match copied {
-            Ok(hash) => hash,
+        let (hash, size) = match copied {
+            Ok(copied) => copied,
             Err(error) => {
                 discard(&temp);
                 return Err(error);
@@ -117,15 +135,12 @@ impl Blobs {
         };
         let fan = self.fan(&hash);
         let path = fan.join(hash.hex());
-        if path.is_file() {
+        if whole_at(&path, size) {
             discard(&temp);
             freshen(&path)?;
-            sync_dir(&fan)?;
             return Ok(hash);
         }
-        let stored = create_dir(&fan)
-            .and_then(|()| settle(&temp, &path))
-            .and_then(|()| sync_dir(&fan));
+        let stored = create_dir(&fan).and_then(|()| settle(&temp, &path));
         if stored.is_err() {
             discard(&temp);
         }
@@ -288,95 +303,6 @@ impl Blobs {
         let hex = hash.hex();
         self.dir.join(hex.get(..2).unwrap_or(hex))
     }
-
-    /// 一个分块上传的暂存文件在哪：`tmp/upload-<编号>`（施工 W-5）。
-    pub fn upload_path(&self, upload: &str) -> PathBuf {
-        self.dir.join(TMP).join(format!("{UPLOAD}{upload}"))
-    }
-
-    /// 开一个新的分块上传：建好 `tmp/`，新建它的暂存文件（只许新建），交回在哪（施工 W-5）。`upload`
-    /// 撞了名字算不该走到的状态：编号是 `uploads.rs` 现造的，撞上要么是随机数坏了，要么是重用了没清
-    /// 掉的编号，两种都往上报成 `io::Error`，不在这里猜。
-    ///
-    /// # Errors
-    ///
-    /// 建不了 `tmp/`；这个文件已经在、或者新建不了。
-    pub fn create_upload(&self, upload: &str) -> io::Result<PathBuf> {
-        let tmp = self.dir.join(TMP);
-        create_dir(&tmp)?;
-        let path = self.upload_path(upload);
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)?;
-        Ok(path)
-    }
-
-    /// 写一块进暂存文件：从 `offset` 开始写 `data`（施工 W-5，`blob.write`）。重开文件写，不是一直占着：
-    /// 一块一个来回，之间可以隔好一会儿。
-    ///
-    /// # Errors
-    ///
-    /// 打不开、定位不了、写不进。
-    pub fn write_upload_chunk(&self, path: &Path, offset: u64, data: &[u8]) -> io::Result<()> {
-        let mut file = OpenOptions::new().write(true).open(path)?;
-        file.seek(SeekFrom::Start(offset))?;
-        file.write_all(data)
-    }
-
-    /// 收齐了：同步、关上（Windows 上开着的文件改不了名），改名进位置；已经有这份内容的，删掉暂存的，
-    /// 还是那一个 blob（施工 W-5，`blob.close`，照 [`Blobs::put`] 第 5 条同一个办法，`hash` 是边写边算好的）。
-    ///
-    /// # Errors
-    ///
-    /// 打不开、同步不了、建不了目录、改不了名。
-    pub fn finish_upload(&self, path: &Path, hash: &ContentHash) -> io::Result<()> {
-        let file = OpenOptions::new().write(true).open(path)?;
-        file.sync_data()?;
-        drop(file);
-        let fan = self.fan(hash);
-        let dest = fan.join(hash.hex());
-        if dest.is_file() {
-            freshen(&dest)?;
-            sync_dir(&fan)?;
-            discard(path);
-            return Ok(());
-        }
-        create_dir(&fan)?;
-        settle(path, &dest)?;
-        sync_dir(&fan)
-    }
-
-    /// 扔掉一个分块上传的暂存文件：作废了、连接断了（施工 W-5）。删不掉就留着，下次核心起来照
-    /// [`Blobs::clear_uploads`] 清。
-    pub fn discard_upload(&self, path: &Path) {
-        discard(path);
-    }
-
-    /// 核心起来时清掉 `tmp/` 里分块上传留下的暂存：`upload-*`，崩了、被杀留下的（施工 W-5，
-    /// `web-module.md`「怎么走」第六条第 6 款）。交回删了几个；`tmp/` 还没建过（还没传过东西）
-    /// 当没有，交回 0。单个文件删不掉的跳过，接着清别的，不整个停下。
-    ///
-    /// # Errors
-    ///
-    /// 读不了 `tmp/`（不是「没有这个目录」的那种）。
-    pub fn clear_uploads(&self) -> io::Result<usize> {
-        let tmp = self.dir.join(TMP);
-        let entries = match fs::read_dir(&tmp) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
-            Err(error) => return Err(error),
-        };
-        let mut removed = 0;
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let left_over = name.to_str().is_some_and(|name| name.starts_with(UPLOAD));
-            if left_over && fs::remove_file(entry.path()).is_ok() {
-                removed += 1;
-            }
-        }
-        Ok(removed)
-    }
 }
 
 /// 取不出来。
@@ -404,20 +330,47 @@ impl fmt::Display for BlobError {
 
 impl std::error::Error for BlobError {}
 
-/// 写进临时文件、同步、关上（Windows 上开着的文件改不了名），改名成它的哈希，再同步目录。
-fn store(mut file: File, content: &[u8], temp: &Path, fan: &Path, path: &Path) -> io::Result<()> {
+/// 写进临时文件、关上（Windows 上开着的文件改不了名），改名成它的哈希（`at` 是前两位的目录和最终的名字）。`durable` 的
+/// 写完先 `sync_data`，改名以后同步前两位的目录。
+fn store(
+    mut file: File,
+    content: &[u8],
+    temp: &Path,
+    (fan, path): (&Path, &Path),
+    durable: bool,
+) -> io::Result<()> {
     file.write_all(content)?;
-    file.sync_data()?;
+    if durable {
+        sync_data(&file, path)?;
+    }
     drop(file);
     create_dir(fan)?;
     settle(temp, path)?;
-    sync_dir(fan)
+    match durable {
+        true => sync_dir(fan),
+        false => Ok(()),
+    }
 }
 
-/// 把 `source` 一段段抄进 `file`，边抄边算哈希，每一段也交给 `each`。
-fn copy(source: &Path, file: &mut File, mut each: impl FnMut(&[u8])) -> io::Result<ContentHash> {
+/// 最终的名字上已经有一份 `size` 个字节的文件：长短对不上的（断电时还没写全的）当没有，重写。
+fn whole(path: &Path, size: usize) -> bool {
+    whole_at(path, u64::try_from(size).unwrap_or(u64::MAX))
+}
+
+/// 同 [`whole`]，长短照字节数。
+fn whole_at(path: &Path, size: u64) -> bool {
+    fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == size)
+}
+
+/// 把 `source` 一段段抄进 `file`，边抄边算哈希，每一段也交给 `each`；交回哈希和抄了多少个字节。
+fn copy(
+    source: &Path,
+    file: &mut File,
+    mut each: impl FnMut(&[u8]),
+) -> io::Result<(ContentHash, u64)> {
     let mut source = File::open(source)?;
     let mut hasher = Hasher::default();
+    let mut total: u64 = 0;
     let mut buffer = vec![0u8; 64 * 1024];
     loop {
         let count = match source.read(&mut buffer) {
@@ -430,8 +383,9 @@ fn copy(source: &Path, file: &mut File, mut each: impl FnMut(&[u8])) -> io::Resu
         hasher.update(chunk);
         each(chunk);
         file.write_all(chunk)?;
+        total = total.saturating_add(u64::try_from(count).unwrap_or(u64::MAX));
     }
-    Ok(hasher.finish())
+    Ok((hasher.finish(), total))
 }
 
 /// 改名成它的哈希。改名失败、可目标已经有了，算成功：两个会话同时存同一份，Windows 上后改名的

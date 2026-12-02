@@ -22,6 +22,7 @@ mod display_name;
 mod embed;
 mod embed_replace;
 mod end_turn;
+mod forced;
 mod fork_streamed;
 mod fork_subagent;
 mod forward;

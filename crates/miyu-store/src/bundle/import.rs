@@ -24,7 +24,7 @@ use miyu_kernel::id::{ContentHash, Hasher, SessionId};
 
 use super::{FORMAT, MANIFEST, Manifest, ManifestSession, TRANSCRIPT, hashes_in, segment_names};
 use crate::blob::Blobs;
-use crate::durable::sync_dir;
+use crate::durable::{sync_all, sync_data, sync_dir};
 
 /// 导进来的会话目录里放的标记：从哪个包来、是不是存档。日志一个字节不改：人格、场所照日志里写的。
 pub const MARKER: &str = "imported.json";
@@ -171,9 +171,10 @@ fn stage_and_place(
         let text = serde_json::to_vec_pretty(&one).map_err(io::Error::other)?;
         // 写完先关上再改名：Windows 上目录里有开着的文件就挪不动（Access is denied）。
         {
-            let mut file = File::create(staged.join(MARKER))?;
+            let written = staged.join(MARKER);
+            let mut file = File::create(&written)?;
             file.write_all(&text)?;
-            file.sync_all()?;
+            sync_all(&file, &written)?;
         }
         sync_dir(&staged)?;
         fs::rename(&staged, sessions.join(session.id.as_str()))?;
@@ -235,9 +236,10 @@ fn stage_session(
         }
         let last = check_lines(&bytes, first, &name, referenced)?;
         next = Some(last + 1);
-        let mut file = File::create(dir.join(&segment.name))?;
+        let written = dir.join(&segment.name);
+        let mut file = File::create(&written)?;
         file.write_all(&bytes)?;
-        file.sync_all()?;
+        sync_all(&file, &written)?;
     }
     if session.upto.is_some_and(|upto| next != Some(upto + 1)) {
         return Err(ImportError::Mismatch(format!(
@@ -373,6 +375,10 @@ fn put_blob(
             "{name}: does not match its hash"
         )));
     }
+    // 导入是很少的事，照旧强制写盘（施工 IO-1）：`put_file` 平常不强制，导进来的段引用的 blob 断电没了，导进来的会话就缺图。
+    let kept = blobs.path(&stored);
+    sync_data(&File::open(&kept)?, &kept)?;
+    kept.parent().map_or(Ok(()), sync_dir)?;
     Ok(())
 }
 

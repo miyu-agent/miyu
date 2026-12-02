@@ -15,6 +15,8 @@ Almost all of Miyu's data lives in one directory, called the "data root" (`~/.mi
 
 Installing, upgrading and uninstalling Miyu never change the data root.
 
+When Miyu writes sessions, memories and attachments, it hands them to the operating system to write to disk and does not wait until they are actually written. So if Miyu itself crashes or is killed, nothing it wrote is lost; after a power cut, a system crash or a freeze, what was written in the last few tens of seconds may be lost, and the turn in progress at that moment is marked as not finished. Rare writes, such as changes to settings or secrets, are written to disk right away.
+
 ### Changing the data root location
 
 If you want to put the data root somewhere else, set the environment variable `MIYU_HOME` to point at another directory. For example:

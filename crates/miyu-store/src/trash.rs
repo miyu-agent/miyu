@@ -19,7 +19,7 @@ use miyu_kernel::origin::By;
 use miyu_kernel::raw::RawJson;
 use miyu_kernel::time::Timestamp;
 
-use crate::durable::{create_dir, sync_dir};
+use crate::durable::{create_dir, sync_all, sync_dir};
 
 pub mod personas;
 use crate::journal::{self, Entry};
@@ -39,9 +39,10 @@ pub const DELETED_AT: &str = "deleted_at";
 pub fn discard(root: &DataRoot, session: &SessionId, at: Timestamp) -> io::Result<()> {
     let from = root.session_dir(session);
     let trash = root.trashed_sessions();
-    let mut stamp = File::create(from.join(DELETED_AT))?;
+    let stamped = from.join(DELETED_AT);
+    let mut stamp = File::create(&stamped)?;
     stamp.write_all(format!("{at}\n").as_bytes())?;
-    stamp.sync_all()?;
+    sync_all(&stamp, &stamped)?;
     drop(stamp);
     create_dir(&trash)?;
     fs::rename(&from, trash.join(session.as_str()))?;
@@ -142,7 +143,7 @@ fn keep_usage(
         kind: EventKind::parse(usage::PURGED).map_err(|error| error.to_string())?,
         body,
     };
-    journal::append(&root.journal_file(), entry)
+    journal::append_unsynced(&root.journal_file(), entry)
         .map(|_| ())
         .map_err(|error| error.to_string())
 }

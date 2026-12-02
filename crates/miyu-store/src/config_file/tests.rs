@@ -399,3 +399,14 @@ fn the_temporary_file_is_never_more_open_than_the_original() {
         0o600
     );
 }
+
+#[test]
+fn writing_a_config_file_forces_it_to_disk() {
+    // 施工 IO-1：平常不强制写盘，改配置、改密钥、信任这几处（都经这里写）照旧强制写，回应到的时候文件已经在盘上。
+    let scratch = Scratch::new();
+    let path = scratch.path().join("etc").join("config.toml");
+    write(&path, b"a = 1\n", None).unwrap();
+    let real = fs::canonicalize(&path).unwrap();
+    let forced = crate::testkit::forced_under(&path) + crate::testkit::forced_under(&real);
+    assert!(forced >= 1, "写的这一份强制写了盘");
+}

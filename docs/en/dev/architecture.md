@@ -63,7 +63,7 @@ From the moment a message is sent until the answer appears in the interface, it 
    - Built-in tools are registered in the tool catalog (`miyu-tool`); the tools that read and write files and run commands are in `miyu-basesystem`, and memory, the knowledge base, goals and schedules each have their own crate;
    - For commands in read-only mode, `sandbox.rs` in `miyu-session` writes a spec, and the command runs wrapped by `miyu-sandbox`;
    - An extension's tools are called by the core sending `tool.call` to the extension; an MCP server's tools are called through `miyu-mcp`.
-7. Writing to disk: events are appended to the session log (`log.rs` in `miyu-store`), with one write and one sync per batch. Only after the events are on disk does the core answer the command and push it to heads.
+7. Writing to disk: events are appended to the session log (`log.rs` in `miyu-store`), with one write per batch, and the operating system writes them to disk; the core does not force a sync. Only after the events are in the log does the core answer the command and push it to heads. If the core crashes, the events it wrote are still there; after a power cut or a system crash, the last few tens of seconds of writes may be lost. Rare writes such as changes to the config or secrets are synced to disk right away.
 8. Pushing to heads: `miyu-view` turns events into entries a head can draw directly, and the endpoint pushes them to connections subscribed to `view` (`view.add`, `view.update`, `view.append` and so on); connections subscribed to `events` receive the events as they are.
 
 ## Crate map

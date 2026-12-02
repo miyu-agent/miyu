@@ -6,8 +6,10 @@
 //! `usage.oneshot`，一个核心里追加照一把锁一条一条来（[`append`]），不然两个同时读最后一行会撞号。用量汇总从记下的字节
 //! 往后读（[`read_from`]）。
 //!
-//! 每追加一条都重新打开：照会话日志的规矩截掉最后那半行（`store.md` 第 6 条），读最后一行拿 `seq`，追加一行、
-//! `sync_data`。改配置是很少的事，一次读整份换来不用在内存里留一个开着的文件、手改过的也认得。
+//! 每追加一条都重新打开：照会话日志的规矩截掉最后那半行（`store.md` 第 6 条），读最后一行拿 `seq`，追加一行。改配置是
+//! 很少的事，一次读整份换来不用在内存里留一个开着的文件、手改过的也认得。配置、密钥、信任的改动写完 `sync_data`
+//! （[`append`]）；用量记账（`usage.oneshot` 每一次一次性调用都写一条，`usage.purged`）不强制写盘（[`append_unsynced`]，
+//! 施工 IO-1）：断电丢了最后几条，少记几次用量。
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -20,7 +22,7 @@ use miyu_kernel::origin::By;
 use miyu_kernel::raw::RawJson;
 use miyu_kernel::time::Timestamp;
 
-use crate::durable::{create_dir, sync_dir};
+use crate::durable::{create_dir, sync_all, sync_data, sync_dir};
 
 /// 文件名：在数据根下。
 pub const FILE: &str = "journal.jsonl";
@@ -43,12 +45,27 @@ pub struct Entry {
 /// 追加照它一条一条来（施工 8-15）：一个核心里几个写的共用。
 static WRITING: Mutex<()> = Mutex::new(());
 
-/// 在 `path` 这一份日志末尾追加 `entry`，交回它的序号。文件、目录没有的建上。一个核心里同时追加的排着队来。
+/// 在 `path` 这一份日志末尾追加 `entry`、强制写到盘上，交回它的序号：配置、密钥、信任的改动。文件、目录没有的建上。
+/// 一个核心里同时追加的排着队来。
 ///
 /// # Errors
 ///
 /// 建不了、读不了、写不进、同步不了；最后一行完整、却读不懂（手改坏了），不往后写，报是哪一行。
 pub fn append(path: &Path, entry: Entry) -> io::Result<Seq> {
+    write(path, entry, true)
+}
+
+/// 同 [`append`]，只是追加的这一行不强制写盘（施工 IO-1）：用量记账，跟着每一次一次性调用走。
+///
+/// # Errors
+///
+/// 同 [`append`]。
+pub fn append_unsynced(path: &Path, entry: Entry) -> io::Result<Seq> {
+    write(path, entry, false)
+}
+
+/// 追加一条，`durable` 的写完 `sync_data`。截半行、新建文件时同步目录照旧（很少发生）。
+fn write(path: &Path, entry: Entry, durable: bool) -> io::Result<Seq> {
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let dir = path.parent().unwrap_or(Path::new("."));
     create_dir(dir)?;
@@ -65,7 +82,7 @@ pub fn append(path: &Path, entry: Entry) -> io::Result<Seq> {
         // 截另开一个能写的：Windows 上只能追加的打开方式改不了长短。
         let file = OpenOptions::new().write(true).open(path)?;
         file.set_len(complete as u64)?;
-        file.sync_all()?;
+        sync_all(&file, path)?;
     }
     let seq = match last_line(&bytes[..complete]) {
         None => Seq::FIRST,
@@ -108,7 +125,9 @@ pub fn append(path: &Path, entry: Entry) -> io::Result<Seq> {
         },
     };
     file.write_all(format!("{}\n", event.to_line()).as_bytes())?;
-    file.sync_data()?;
+    if durable {
+        sync_data(&file, path)?;
+    }
     Ok(seq)
 }
 

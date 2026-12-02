@@ -26,7 +26,7 @@ impl Write for Half {
     }
 }
 
-/// 拼好的一批：照 [`SessionLog::write`] 的写法，一行一条。
+/// 拼好的一批：照 [`SessionLog::append`] 的写法，一行一条。
 fn batch(events: &[Event]) -> Vec<u8> {
     events
         .iter()
@@ -39,7 +39,7 @@ fn tear(log: &SessionLog, events: &[Event]) -> (u64, u64) {
     let mark = log.mark();
     let path = log.dir().join(segment_name_of(mark.segment));
     let mut half = Half {
-        file: log.sync_handle().unwrap(),
+        file: fs::OpenOptions::new().append(true).open(&path).unwrap(),
         failed: false,
     };
     let error = put(

@@ -174,7 +174,7 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 
 - 路径都是换成真实位置以后的，写成字；不是 UTF-8 的地方换成 `�`。
 - 存不成的（磁盘满了之类）：照样算出哈希记下，记一行 `WARN` `effect content not stored`（`error`）。看差异时取不出来，说 `missing`（`protocol.md` 的 `view.detail`）。
-- 先落 blob，再写引用它的事件（`store.md`）。写进事件的那两格跟着工具结果落盘，不单独同步（`session/actor.md` 第 5 条第 1 款）：一次真任务存的十来个 blob 几乎都是这种，每个要同步两三次（施工 V-18 量的）。32 KiB 照常见的源文件定：一次改动最多给日志多写两份。
+- 先存 blob，再写引用它的事件（`store.md`）；施工 IO-1 起 blob、日志都不强制写盘，断电以后引用它的事件可能还在、它却没了，照缺了办（`store.md` 第 9 条第 4 款）。写进事件的那两格跟着工具结果写进日志，不建 blob：一次真任务存的十来个 blob 几乎都是这种，那时每个要同步两三次（施工 V-18 量的）。32 KiB 照常见的源文件定：一次改动最多给日志多写两份。
 - 工具交回的图片（施工 4-13）：同一个阻塞线程里存成 blob，换成图片块（`blob`、`media_type`、`width`、`height`；不带名字，`kernel/blocks.md` 第 14 条），照先后接在内容块后面。存不成的：这次调用照崩了算（第 7 条），记一行 `ERROR` `image not stored`（`error`）：少了字节的图，以后每次请求都发不出去。
 
 **3. 她看过的**

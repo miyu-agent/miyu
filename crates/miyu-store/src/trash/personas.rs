@@ -13,7 +13,7 @@ use std::time::Duration;
 use miyu_kernel::time::Timestamp;
 
 use super::{DELETED_AT, deleted_at};
-use crate::durable::{create_dir, sync_dir};
+use crate::durable::{create_dir, sync_all, sync_dir};
 use crate::root::DataRoot;
 
 /// 把人格目录 `from`（编号 `id`）挪进回收处，删的时刻是 `at`：先在目录里写下 `deleted_at`、同步，再改名，
@@ -24,9 +24,10 @@ use crate::root::DataRoot;
 /// 目录不在；写不了 `deleted_at`；建不了回收处；改不了名；同步不了。
 pub fn discard(root: &DataRoot, from: &Path, id: &str, at: Timestamp) -> io::Result<()> {
     let trash = root.trashed_personas();
-    let mut stamp = File::create(from.join(DELETED_AT))?;
+    let stamped = from.join(DELETED_AT);
+    let mut stamp = File::create(&stamped)?;
     stamp.write_all(format!("{at}\n").as_bytes())?;
-    stamp.sync_all()?;
+    sync_all(&stamp, &stamped)?;
     drop(stamp);
     create_dir(&trash)?;
     fs::rename(from, trash.join(format!("{id}.{}", at.unix_millis())))?;

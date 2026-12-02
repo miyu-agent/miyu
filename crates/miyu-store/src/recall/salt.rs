@@ -49,7 +49,9 @@ impl LogSalt {
         durable::create_dir(&state)?;
         let (temp, mut file) =
             durable::create_temp_with(&state, || durable::temp_name(FILE), Some(0o600))?;
-        let written = file.write_all(&bytes).and_then(|()| file.sync_all());
+        let written = file
+            .write_all(&bytes)
+            .and_then(|()| durable::sync_all(&file, &temp));
         drop(file);
         if let Err(error) = written {
             durable::discard(&temp);

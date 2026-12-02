@@ -31,7 +31,7 @@ fn budgets() -> BTreeMap<String, Budget> {
         ("热启动到能提交第一轮", ms(50, 200.0)),
         ("一次请求的投影（增量，一万条事件的会话）", ms(95, 5.0)),
         ("同一个会话从头投影一次", ms(50, 100.0)),
-        ("追加一步的事件并同步", ms(99, 20.0)),
+        ("追加一步的事件", ms(99, 20.0)),
         (
             "扩展提供的模型驱动比内置驱动多的首字时延（1 MB 的请求）",
             Budget {
@@ -177,7 +177,7 @@ fn the_table_judges_against_the_budgets() {
         "含同步的另列一行"
     );
     assert!(row("重启、打开大会话后头一次说").contains("| 120.0 / 120.0 ms |"));
-    assert!(row("追加一条事件并同步").ends_with("| p99 20 ms | 超 |"));
+    assert!(row("追加一条事件").ends_with("| p99 20 ms | 超 |"));
     assert!(row("核心空闲").contains("| PSS 20.0 MB，匿名 10.0 MB | 30 MB | 过 |"));
     assert!(row("核心里每多一个活动会话").contains("| 2.00 MB | 5 MB | 过 |"));
     assert!(
@@ -315,7 +315,7 @@ fn the_gate_names_only_the_rows_past_the_factor() {
     // 追加的 p99 约 30 ms，预算 20 ms：一倍拦下它一行，两倍都放过（施工 V-3）。
     let over = gate::over(&results(true), &budgets(), 1.0).unwrap();
     assert_eq!(over.len(), 1, "{over:?}");
-    assert!(over[0].starts_with("追加一条事件并同步：量到 "), "{over:?}");
+    assert!(over[0].starts_with("追加一条事件：量到 "), "{over:?}");
     assert!(
         over[0].contains("预算 p99 20 ms，闸门是它的 1 倍（20.0 ms）"),
         "{over:?}"
@@ -358,10 +358,7 @@ fn the_gate_fails_the_run_only_when_asked_and_over() {
     assert_eq!(gate::enforce(&results(true), &budgets(), None), Ok(()));
     assert_eq!(gate::enforce(&results(true), &budgets(), Some(2.0)), Ok(()));
     let error = gate::enforce(&results(true), &budgets(), Some(1.0)).unwrap_err();
-    assert!(
-        error.starts_with("闸门没过：\n追加一条事件并同步："),
-        "{error}"
-    );
+    assert!(error.starts_with("闸门没过：\n追加一条事件："), "{error}");
 }
 
 #[test]

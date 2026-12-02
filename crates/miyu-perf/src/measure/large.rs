@@ -45,7 +45,7 @@ pub struct Large {
     pub events: u64,
     /// 日志占几个字节。
     pub log_bytes: u64,
-    /// 会话目录：追加并同步照它的事件量。
+    /// 会话目录：追加照它的事件量。
     pub dir: PathBuf,
     /// 载着它的内存。
     pub loaded: Vec<Process>,

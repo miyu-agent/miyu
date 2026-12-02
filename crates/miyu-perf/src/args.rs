@@ -42,7 +42,7 @@ pub struct Args {
     pub tail: usize,
     /// 重启核心再打开大会话几次。
     pub reloads: usize,
-    /// 追加并同步：追加几条。
+    /// 追加：追加几条。
     pub appends: usize,
     /// 假模型每次回多少字节的正文。
     pub reply_bytes: usize,

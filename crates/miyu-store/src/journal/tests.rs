@@ -112,3 +112,26 @@ fn a_broken_last_line_stops_the_write() {
     assert!(error.to_string().contains("line 1"), "{error}");
     assert_eq!(fs::read_to_string(&path).unwrap(), "not json\n", "没往后写");
 }
+
+#[test]
+fn config_entries_are_forced_to_disk_and_usage_entries_are_not() {
+    // 施工 IO-1：配置、密钥、信任的改动写完强制写盘；一次性调用的用量记账（每次调用一条）只交给系统。
+    let scratch = Scratch::new();
+    let config = scratch.path().join("config").join(FILE);
+    append(&config, entry(1)).unwrap();
+    append(&config, entry(2)).unwrap();
+    assert_eq!(
+        crate::testkit::forced_under(&config),
+        2,
+        "两条各强制写了一次"
+    );
+    let usage = scratch.path().join("usage").join(FILE);
+    append_unsynced(&usage, entry(1)).unwrap();
+    append_unsynced(&usage, entry(2)).unwrap();
+    assert_eq!(
+        crate::testkit::forced_under(&usage),
+        0,
+        "用量的一次都没强制写"
+    );
+    assert_eq!(lines(&usage).len(), 2, "照样写进去了");
+}

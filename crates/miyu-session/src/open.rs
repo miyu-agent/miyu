@@ -208,7 +208,9 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
         let run = snapshot.run_texts().map_err(CreateError::Policy)?;
         let guard = snapshot.guard_texts().map_err(CreateError::Policy)?;
         let place = place(&place_venue, &place_resources, shut_in).map_err(CreateError::Shipped)?;
-        store.put(&snapshot.to_bytes()).map_err(CreateError::Disk)?;
+        store
+            .put_durable(&snapshot.to_bytes())
+            .map_err(CreateError::Disk)?;
         let log = SessionLog::create(&dir, SEGMENT_LIMIT).map_err(CreateError::Disk)?;
         let turns = connect(
             memory.as_ref(),
@@ -434,7 +436,7 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
     let on_person = actor.waiting();
     let onlookers = actor.onlookers();
     let (reply, answer) = oneshot::channel();
-    actor.wait_for(command, reply, false);
+    actor.wait_for(command, reply);
     span.in_scope(|| {
         tracing::info!(target: TARGET, persona, venue = venue.as_str(), tools = count, "created");
     });

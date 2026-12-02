@@ -1,5 +1,5 @@
 //! 会话日志（`internal/designs/07-存储.md` 第三节「事件日志」、第四节「写入与崩溃」）：一个会话一个
-//! 目录，按段存成 JSONL；一批事件一次写入、一次同步，同步完了才算落盘；打开时自检（`log/open.rs`）。
+//! 目录，按段存成 JSONL；一批事件一次写入，交给系统写，不强制写盘（施工 IO-1）；打开时自检（`log/open.rs`）。
 //!
 //! 一个会话只有一个写者，就是它的 actor，所以不加锁。内核的「追加事件」动作落到这里，写完了
 //! 执行器送一条「落盘了」回去（`02-内核.md` 第四节「执行器怎么回动作」）。
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use miyu_kernel::event::Event;
 use miyu_kernel::id::Seq;
 
-use crate::durable::{create_dir, sync_dir};
+use crate::durable::{create_dir, sync_data};
 
 /// 一段的上限，初值，实测再定（07 第三节）：写一批之前这一段已经到了它，就开下一段。
 pub const SEGMENT_LIMIT: u64 = 64 * 1024 * 1024;
@@ -100,44 +100,14 @@ impl SessionLog {
         }
     }
 
-    /// 追加一批，再同步：[`SessionLog::write`] 加 [`SessionLog::sync`]。返回时这一批都落了盘。
+    /// 追加一批（`store.md` 第 5 条第 4 款）：拼成一块，一次写入，不强制写盘（施工 IO-1）。返回时这一批交给了系统：
+    /// 程序崩了照样在，系统自己过一会儿写到盘上；断电、死机丢了的最后一截，打开时照截掉半行、「崩在回合里」收尾。写之前
+    /// 这一段已经到了上限，先把这一段强制写盘、再开下一段；一批不拆到两段里。
     ///
     /// # Errors
     ///
-    /// 序号接不上（调用的一方的 bug，不写进去）；写不进、同步不了。
+    /// 序号接不上（调用的一方的 bug，不写进去）；写不进；换段时前一段写不到盘上。
     pub fn append(&mut self, events: &[Event]) -> io::Result<()> {
-        self.write(events)?;
-        self.sync()
-    }
-
-    /// 同步正在写的那一段（`sync_data`：数据和读得出数据要的文件长度，施工 V-18）。之前 [`SessionLog::write`] 的
-    /// 都落了盘：换段时前一段在那一刻已经同步过，新的一段只许新建地建、建好同步了目录。
-    ///
-    /// # Errors
-    ///
-    /// 同步不了。
-    pub fn sync(&mut self) -> io::Result<()> {
-        self.file.sync_data()
-    }
-
-    /// 正在写的那一段的另一个句柄（施工 V-19，`store.md`「对外的样子」）：别的线程对它 `sync_data`，同步的是那一刻以前
-    /// 写进去的，不占着日志。换了段以后要再拿：旧的句柄同步不到新的一段（换段时前一段已经同步过）。
-    ///
-    /// # Errors
-    ///
-    /// 系统给不出新的句柄（文件描述符用完了这类）。
-    pub fn sync_handle(&self) -> io::Result<File> {
-        self.file.try_clone()
-    }
-
-    /// 追加一批，不同步（施工 V-18，`store.md` 第 5 条第 4 款）：拼成一块，一次写入。返回时这一批交给了系统：
-    /// 程序崩了照样在，断电要等下一次 [`SessionLog::sync`] 才保得住。写之前这一段已经到了上限，先同步这一段、
-    /// 再开下一段；一批不拆到两段里。
-    ///
-    /// # Errors
-    ///
-    /// 序号接不上（调用的一方的 bug，不写进去）；写不进；换段时同步不了。
-    pub fn write(&mut self, events: &[Event]) -> io::Result<()> {
         let Some(first) = events.first() else {
             return Ok(());
         };
@@ -158,8 +128,10 @@ impl SessionLog {
             expected = expected.next();
         }
         if self.size > 0 && self.size >= self.limit {
-            // 前一段不再写了：先落盘，断电时不会有后一段、前一段却缺了一截。
-            self.file.sync_data()?;
+            // 前一段不再写了：先强制写盘（一段几十 MB 才一次），断电时不会有后一段、前一段却缺了一截：那样打开时前一段
+            // 末尾是半行、后一段的名字接不上，整个会话报坏了。
+            let full = self.dir.join(segment_name_of(self.segment));
+            sync_data(&self.file, &full)?;
             self.file = new_segment(&self.dir, first.seq)?;
             self.segment = first.seq.get();
             self.size = 0;
@@ -227,8 +199,8 @@ fn segment_name_of(first: u64) -> String {
     format!("{first:012}.jsonl")
 }
 
-/// 建一段新的，只许新建；建好了同步所在目录，新文件本身才算落盘。新建的只给自己读写（施工 AUD-5）：里面是人和她说的话，
-/// 同数据根里别的日志；已经在的段不动它的权限。
+/// 建一段新的，只许新建，不强制写盘（施工 IO-1：断电丢了刚建的这一段，前一段是完整的，同丢了最后一截）。新建的只给自己
+/// 读写（施工 AUD-5）：里面是人和她说的话，同数据根里别的日志；已经在的段不动它的权限。
 fn new_segment(dir: &Path, first: Seq) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.append(true).create_new(true);
@@ -237,9 +209,7 @@ fn new_segment(dir: &Path, first: Seq) -> io::Result<File> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let file = options.open(dir.join(segment_name(first)))?;
-    sync_dir(dir)?;
-    Ok(file)
+    options.open(dir.join(segment_name(first)))
 }
 
 #[cfg(test)]

@@ -4,7 +4,6 @@
 //! （落盘了、挂接点跑完了）放进本地的队列，先于收件箱里的送：和执行器替身（`miyu-kernel` 的 `testkit`）一个先后。
 
 use std::collections::{BTreeMap, VecDeque};
-use std::io;
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
 use std::time::Instant;
 
@@ -29,12 +28,10 @@ use crate::report::Reporter;
 use crate::shown::{Next, Shown};
 use crate::store::Store;
 use crate::tools::{ToolKit, Tools};
-use durable::Syncing;
 
 mod after;
 mod back;
 mod driver_asks;
-mod durable;
 mod extract;
 mod goal;
 mod guarding;
@@ -75,14 +72,8 @@ pub(crate) struct Actor {
     /// 交给执行器、往 `back` 里送的那一头。actor 自己拿着一份，`back` 不会自己关。
     backs: mpsc::UnboundedSender<Back>,
     pushes: broadcast::Sender<Arc<Pushed>>,
-    /// 等着回应的命令：同一个编号来了几次，照先后排着；每一个记着回应要不要扣着等同步（施工 V-19，`durable::outside`）。
-    replies: BTreeMap<CommandId, VecDeque<(oneshot::Sender<Outcome>, bool)>>,
-    /// 后台同步的账、句柄、扣着的回应（施工 V-19，`actor/durable.rs`）：和后台同步的阻塞线程共用，那边一同步完就放回应。
-    sync: Arc<Mutex<Syncing>>,
-    /// 一串后台同步做完、出错报回来的。actor 自己拿着送的那一头，通道不会自己关。
-    synced: mpsc::UnboundedReceiver<Synced>,
-    /// 交给后台同步、往 `synced` 里送的那一头。
-    syncs: mpsc::UnboundedSender<Synced>,
+    /// 等着回应的命令：同一个编号来了几次，照先后排着。
+    replies: BTreeMap<CommandId, VecDeque<oneshot::Sender<Outcome>>>,
     /// 还没说完的请求：叫停它的那一头、交给端口的那一刻（算用时）。出下一次主请求的那一步内核的用时（施工 YC-14，`timing.rs`）。
     calls: BTreeMap<Seq, (oneshot::Sender<()>, Instant)>,
     asked: Option<crate::timing::Kernel>,
@@ -169,7 +160,6 @@ impl Actor {
         config: Turning,
     ) -> Box<Actor> {
         let (backs, back) = mpsc::unbounded_channel();
-        let (syncs, synced) = mpsc::unbounded_channel();
         let tools = Tools::new(tools, backs.clone());
         let jobs = SessionJobs::new(jobs, backs.clone());
         let (pushes, _) = broadcast::channel(PUSH_QUEUE);
@@ -192,9 +182,6 @@ impl Actor {
             backs,
             pushes,
             replies: BTreeMap::new(),
-            sync: Arc::new(Mutex::new(Syncing::new())),
-            synced,
-            syncs,
             calls: BTreeMap::new(),
             asked: None,
             asides: Vec::new(),
@@ -234,8 +221,8 @@ impl Actor {
     }
 
     /// 命令 `id` 在等回应：造会话的那一个，在 actor 跑起来之前就在等。
-    pub(crate) fn wait_for(&mut self, id: CommandId, reply: oneshot::Sender<Outcome>, hold: bool) {
-        self.replies.entry(id).or_default().push_back((reply, hold));
+    pub(crate) fn wait_for(&mut self, id: CommandId, reply: oneshot::Sender<Outcome>) {
+        self.replies.entry(id).or_default().push_back(reply);
     }
 
     /// 跑：先回造会话、载入吐出来的动作，再一封封收。执行器的回报先收，读流不断。
@@ -263,15 +250,10 @@ impl Actor {
                     Some(input) => input,
                     None => continue,
                 },
-                // 后台同步做完了（施工 V-19）：放出等到了的回应，接着派下一次；出错的停下。
-                Some((_, result)) = self.synced.recv() => match self.synced(result) {
-                    Ok(()) => continue,
-                    Err(Stop) => return,
-                },
                 message = self.inbox.recv() => match message.map(|message| self.mail(message)) {
                     Some(Mail::Input(input)) => *input,
                     Some(Mail::Done) => continue,
-                    Some(Mail::Retired) => return self.settle_sync().await,
+                    Some(Mail::Retired) => return,
                     Some(Mail::Stop(reply)) => return self.stop(reply).await,
                     Some(Mail::Halt(halt)) => match self.halt(halt).await {
                         Ok(()) => continue,
@@ -291,7 +273,6 @@ impl Actor {
                         Err(Stop) => return,
                     },
                     None => {
-                        self.settle_sync().await;
                         tracing::info!(target: TARGET, "closed");
                         return;
                     }
@@ -482,9 +463,6 @@ impl Actor {
         })
     }
 }
-
-/// 一串后台同步做完、出错报回来的：同步到哪一条、成没成（施工 V-19，`actor/store.rs` 的 `dispatch`）。
-type Synced = (Seq, io::Result<()>);
 
 /// 交回一声。等的那一头不等了，就没人收。
 #[expect(

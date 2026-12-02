@@ -125,7 +125,7 @@ impl UsageIndex {
             body,
         };
         let path = self.root.journal_file();
-        let seq = journal::append(&path, entry)?;
+        let seq = journal::append_unsynced(&path, entry)?;
         let row = Spent::one_shot(seq.get(), at, call);
         if let Some(db) = self.lock().as_ref() {
             insert(db, &[row])?;

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use miyu_kernel::event::Said;
 use miyu_kernel::id::SessionId;
 
-use crate::durable::{create_dir, create_dir_anywhere, sync_dir};
+use crate::durable::{create_dir, create_dir_anywhere, sync_all, sync_dir};
 use crate::env::{Env, Platform};
 
 /// 你自己放脚本、技能、命令模板的几处，在你的家里（[`DataRoot::own_places`]）。
@@ -366,7 +366,7 @@ impl DataRoot {
                 {
                     Ok(mut file) => {
                         file.write_all(MARKER_TEXT.as_bytes())?;
-                        file.sync_all()?;
+                        sync_all(&file, &marker)?;
                         // 同步数据根，标记这一项才算落盘：断电以后标记没了、骨架还在，下次就认不出自己了。
                         sync_dir(&self.path)?;
                     }

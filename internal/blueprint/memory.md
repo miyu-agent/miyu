@@ -86,7 +86,7 @@
 - 只收**人开的回合**：触发它的 `message.user` 的 `by` 是人（本机的人、群里的人）。别的 harness、子代理、别的会话发来的话开的，回报、通知叫醒的，重启以后接着干的，手动压缩、清空单开的，都不收（旧版自己造的回合进了日记，调研第一节第 3 个坑）。
 - 一个库一间：跟着人格的是 `index/recall/turns-<人格>.db`；范围是 `session` 的会话进不了它，另起一个库在会话目录里（`sessions/<会话>/memory/turns.db`），只在自己的会话里搜（R-3 下定：另起一个库，删会话跟着目录走，不用带范围那一列）。
 
-**记忆日志**（R-3 上）：一个人格一份，`root/memory/<人格>/` 下按段存，照会话日志的外壳和写法（`kernel/events.md`、`SessionLog`：崩了截掉半行、同步、按段），`by` 是写它的那一方（她经工具记的是那次调用 `tool`，后台整理的是模块 `memory`，人在界面上记的是 `person`）。真相，要备份（`07-存储.md` S1）。几个会话同时往一份里写：核心一份登记，一份日志一把锁、一个写的。范围是 `session` 的会话的记忆日志在会话目录的 `memory/log/` 下（「范围」）。用到才建（施工 V-28，2026-10-31 项目主人批）：一条都没写过的不建目录、不建第一段，开、读的时候当空的，第一次追加时建（以前开一次就建一个空的第一段）。
+**记忆日志**（R-3 上）：一个人格一份，`root/memory/<人格>/` 下按段存，照会话日志的外壳和写法（`kernel/events.md`、`SessionLog`：崩了截掉半行、不强制写盘（施工 IO-1）、按段），`by` 是写它的那一方（她经工具记的是那次调用 `tool`，后台整理的是模块 `memory`，人在界面上记的是 `person`）。真相，要备份（`07-存储.md` S1）。几个会话同时往一份里写：核心一份登记，一份日志一把锁、一个写的。范围是 `session` 的会话的记忆日志在会话目录的 `memory/log/` 下（「范围」）。用到才建（施工 V-28，2026-10-31 项目主人批）：一条都没写过的不建目录、不建第一段，开、读的时候当空的，第一次追加时建（以前开一次就建一个空的第一段）。
 
 | 事件 | 什么时候 | `body` 的格 | 哪一步 |
 |---|---|---|---|
@@ -411,7 +411,7 @@
 | `crates/miyu-store/tests/memory.rs`（R-3 补的一条） | 清空交回清掉几条、记忆库里的字跟着删；记忆库删了照日志重建，清掉的不放回去 |
 | `crates/miyu-endpoint/tests/memory_api.rs` | 「协议」：五个方法各走一遍（新的在前、照类、`limit`、搜、改了旧的不出来、类照旧、作废的只在 `forgotten` 时出来）；写错的几种（超长带 `data`、120 字记得下、类不认识、空白、两样都写、`as`、人格编号、没有的人格、没有的会话、`limit` 出范围、`from` 写错），什么都没记；默认人格、会话那一间、跟着人格的会话、`off` 的 `memory_unavailable`；同一个命令编号记、改、作废、清空再发只算一次，重启以后也是；没设默认人格的不写人格就找不到哪一间；无人格的会话里 `/remember` 记进无人格那一间，另一个无人格会话照会话看得到、人格那一间看不到；无人格的会话重启载入照样接回那一间（施工 P-12） |
 | `crates/miyu-session/tests/memory_installed.rs`（R-10） | 第十一条，真会话：没装的这一轮不交摘要、装回来下一轮交、以前记的都在；没装的闲了不抽、装回来照常抽 |
-| `crates/miyu-session/tests/memory_installed_log.rs`（R-10，BUG-5） | 第十一条，上了闹钟以后卸掉的响了也不抽：照运行日志认先后（看到闹钟上了就卸，等到「没装、跳过」那一行再看假服务器），不等被后台同步扣着的回应，不靠睡多久 |
+| `crates/miyu-session/tests/memory_installed_log.rs`（R-10，BUG-5） | 第十一条，上了闹钟以后卸掉的响了也不抽：照运行日志认先后（看到闹钟上了就卸，等到「没装、跳过」那一行再看假服务器），不等第二句的回应，不靠睡多久 |
 | `crates/miyu-endpoint/tests/memory_import.rs`、`crates/miyu-recall/src/memory/tests/imported.rs`、`crates/miyu-store/tests/memory_imported.rs`、`crates/miyu-session/tests/memory_tagging.rs` 的 `an_import_is_tagged_twenty_at_a_time_then_merged`（MI-1） | 「协议」的 `memory.import`，真核心：照先后编号、`at` 是原来的（换成 UTC）、`by` 是人、出处空，关键词、是谁、涉及谁带上；十六种不对的回 `bad_params`、`data` 说第几条哪一项、一条都不记；同一个 `origin` 不再导（同一个命令编号再发、作废、整间清空以后也是）；没带关键词的另发一次写上、从没整理过的接着整理，刚整理过的不起；一次最多写二十条的关键词、多的接着发；`noted`、`origin` 读写得回、没有的不写、以前的日志照读，底账和记忆库那一行（删了重开补回来的也是）的时刻照 `noted`、导进来过的 `origin` 一直记着 |
 | `crates/miyu-endpoint/tests/memory_installed.rs`（R-10） | 第十一条，真核心经 `package.remove` 卸掉出厂的人格记忆：`memory.*` 五个都回 `memory_not_installed`、原话照语言；`/remember` 回 `memory_unavailable`、为什么说没装，`command.catalog` 不列它；装回来以前记的都在、又列出来 |
 | `crates/miyu-core/tests/packages.rs` 的 `memory_removed_before_start_says_not_installed`、`crates/miyu-endpoint/tests/preset_face.rs` 的 `memory_not_in_the_given_list_says_not_installed`（R-10） | 第十一条第 1 款：起来时就卸掉了的（`Core::new` 读的那一份、`Core::with_packages` 交进来的那一份），`memory.*` 回 `memory_not_installed` |
@@ -480,5 +480,5 @@
 ### 起草时定的
 
 1. 回合索引、检索库放在 `miyu-store`（已经有 SQLite 和开库的规矩），不另起执行器的 crate；纯逻辑的放新的 `miyu-recall`（第 2 层）。少一个 crate、开库只有一套。
-2. 记忆日志照会话日志的外壳和写法（`SessionLog`）：崩了截掉半行、同步、按段，一套代码。
+2. 记忆日志照会话日志的外壳和写法（`SessionLog`）：崩了截掉半行、不强制写盘（施工 IO-1）、按段，一套代码。
 3. 编号 `m<序号>`：短、她好抄，序号在一个日志里不重。

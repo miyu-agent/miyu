@@ -3,10 +3,10 @@
 //! 内容，没法再存一次。经总线（`bus.call`）转来的、别人交来的不记在这里：那是一次调用里临时给的。
 //!
 //! 一个包一份：`var/lib/blob-grants/<包的编号>`（[`DataRoot::blob_grants`]，设计 55 第三节：核心自己的状态；不放在包自己的状态
-//! 目录里，那里包自己写得进，等于自己给自己开门）。纯文本，一行一个哈希（`sha256:` 加 64 位十六进制），只追加：同
-//! `journal.jsonl`，每追加一行都重新打开、追加、同步，新建的文件另同步目录；一个核心里照一把锁一行一行来。存没存过由调的
-//! 一方记着（端点的 `attach/grants.rs`），这里不查重。上一次写到一半断了电、最后没有换行的，下一次追加先补一个换行：那半行
-//! 读的时候当坏行跳过，不和新的一行粘在一起。
+//! 目录里，那里包自己写得进，等于自己给自己开门）。纯文本，一行一个哈希（`sha256:` 加 64 位十六进制），只追加：每追加一行
+//! 都重新打开、追加，不强制写盘（施工 IO-1：它跟着包每一次存 blob 走，那个 blob 本身也不强制写盘；断电丢了最后几行的，那几个
+//! blob 包再取照没有）；一个核心里照一把锁一行一行来。存没存过由调的一方记着（端点的 `attach/grants.rs`），这里不查重。上一次
+//! 写到一半断了电、最后没有换行的，下一次追加先补一个换行：那半行读的时候当坏行跳过，不和新的一行粘在一起。
 //!
 //! 这一份落盘以前存的，升级后第一次起来另补一次（施工 BG-1补）：目录还没有（[`opened`]）时照 [`scan`] 在各个包的状态目录里
 //! 找，补到的照 [`seed`] 一下子换进去。
@@ -19,7 +19,7 @@ use std::sync::{Mutex, PoisonError};
 
 use miyu_kernel::id::ContentHash;
 
-use crate::durable::{create_dir, sync_dir};
+use crate::durable::{create_dir, sync_data, sync_dir};
 use crate::root::DataRoot;
 
 pub mod scan;
@@ -90,33 +90,26 @@ pub fn load(root: &DataRoot) -> io::Result<Loaded> {
     Ok(loaded)
 }
 
-/// 记下包 `package` 自己存了 `hash`：在它那一份末尾追加一行，落了盘才交回。目录、文件没有的建上。
+/// 记下包 `package` 自己存了 `hash`：在它那一份末尾追加一行，交给系统写，不强制写盘（施工 IO-1）。目录、文件没有的建上。
 ///
 /// # Errors
 ///
-/// 数据根不在了、建不了、写不进、同步不了。
+/// 数据根不在了、建不了、写不进。
 pub fn append(root: &DataRoot, package: &str, hash: &ContentHash) -> io::Result<()> {
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let dir = root.blob_grants_dir();
-    create_dir(&dir)?;
-    let path = root.blob_grants(package);
-    let existed = path.exists();
+    create_dir(&root.blob_grants_dir())?;
     let mut file = OpenOptions::new()
         .read(true)
         .append(true)
         .create(true)
-        .open(&path)?;
-    if !existed {
-        sync_dir(&dir)?;
-    }
+        .open(root.blob_grants(package))?;
     let mut line = String::with_capacity(hash.as_str().len() + 2);
     if ends_mid_line(&mut file)? {
         line.push('\n');
     }
     line.push_str(hash.as_str());
     line.push('\n');
-    file.write_all(line.as_bytes())?;
-    file.sync_data()
+    file.write_all(line.as_bytes())
 }
 
 /// 数据根 `root` 里放这些份的目录在不在（施工 BG-1补）：不在的是升级后第一次起来、或者全新的数据根，核心照 [`scan`] 补登记
@@ -170,12 +163,13 @@ fn stage(staged: &Path, granted: &[(String, BTreeSet<ContentHash>)]) -> io::Resu
             .iter()
             .flat_map(|hash| [hash.as_str(), "\n"])
             .collect();
+        let written = staged.join(package);
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(staged.join(package))?;
+            .open(&written)?;
         file.write_all(lines.as_bytes())?;
-        file.sync_data()?;
+        sync_data(&file, &written)?;
     }
     sync_dir(staged)
 }

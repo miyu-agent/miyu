@@ -25,7 +25,7 @@ use zip::{CompressionMethod, ZipWriter};
 use miyu_kernel::id::{ContentHash, Hasher, Seq, SessionId};
 
 use crate::blob::Blobs;
-use crate::durable::{create_temp, discard, temp_name};
+use crate::durable::{create_temp, discard, sync_all, temp_name};
 pub use import::{ImportError, Imported, MARKER, Marker, import};
 pub use manifest::{
     FORMAT, Manifest, ManifestBlob, ManifestFile, ManifestSegment, ManifestSession,
@@ -105,7 +105,7 @@ pub fn write(
     out: &Path,
 ) -> Result<Written, BundleError> {
     let (temp, file) = temp_beside(out)?;
-    let written = fill(parts, blobs, about, file).and_then(|manifest| {
+    let written = fill(parts, blobs, about, (file, &temp)).and_then(|manifest| {
         let bytes = fs::metadata(&temp)?.len();
         publish(&temp, out)?;
         Ok(Written { bytes, manifest })
@@ -126,7 +126,7 @@ pub fn write_file(out: &Path, bytes: &[u8]) -> Result<(), BundleError> {
     let (temp, mut file) = temp_beside(out)?;
     let written = file
         .write_all(bytes)
-        .and_then(|()| file.sync_all())
+        .and_then(|()| sync_all(&file, &temp))
         .map_err(BundleError::from)
         .and_then(|()| {
             drop(file);
@@ -153,8 +153,13 @@ fn temp_beside(out: &Path) -> Result<(PathBuf, File), BundleError> {
     Ok(create_temp(dir, || temp_name(&name))?)
 }
 
-/// 往开着的临时文件里写整个包，交回清单。
-fn fill(parts: &[Part], blobs: &Blobs, about: &About, file: File) -> Result<Manifest, BundleError> {
+/// 往开着的临时文件（`at` 是它在哪）里写整个包，交回清单。
+fn fill(
+    parts: &[Part],
+    blobs: &Blobs,
+    about: &About,
+    (file, at): (File, &Path),
+) -> Result<Manifest, BundleError> {
     let mut zip = ZipWriter::new(BufWriter::new(file));
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
@@ -192,7 +197,7 @@ fn fill(parts: &[Part], blobs: &Blobs, about: &About, file: File) -> Result<Mani
     zip.write_all(&text)?;
     let mut inner = zip.finish()?;
     inner.flush()?;
-    inner.get_ref().sync_all()?;
+    sync_all(inner.get_ref(), at)?;
     Ok(manifest)
 }
 

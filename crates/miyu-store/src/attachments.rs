@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use miyu_kernel::id::SessionId;
 
-use crate::durable::{create_dir, create_temp, sync_dir, temp_name};
+use crate::durable::{create_dir, create_temp, temp_name};
 use crate::root::DataRoot;
 
 /// 文件名最多几个字节（鲁棒性 B-8：原来照字符数算 120 个，120 个汉字 360 字节，超过常见文件系统一个名字 255 字节的上限）。
@@ -37,12 +37,12 @@ pub fn dir(root: &DataRoot, session: &SessionId) -> PathBuf {
 
 /// 把 `bytes` 存进附件目录 `dir`，交回文件的真实位置。名字照 `name`（[`clean`]），没有扩展名的照媒体类型 `media_type`
 /// 斜杠后面那一段补上；同名的文件内容一样的就用它（同一张图贴了两次），不一样的接 ` (2)`、` (3)`。先写临时文件、
-/// 落盘以后再改名，别处看不到写了一半的文件；临时文件的名字照进程号、计数起（鲁棒性 B-7：原来名字是定的，崩溃留下一个，
-/// 这个名字的附件就再也存不进）。
+/// 写完再改名，别处看不到写了一半的文件；不强制写盘（施工 IO-1：同 blob，断电丢了的照缺了）。临时文件的名字照进程号、
+/// 计数起（鲁棒性 B-7：原来名字是定的，崩溃留下一个，这个名字的附件就再也存不进）。
 ///
 /// # Errors
 ///
-/// 建不了目录、写不了、改不了名、同步不了；一连 1000 个名字都被占了。
+/// 建不了目录、写不了、改不了名；一连 1000 个名字都被占了。
 pub fn keep(dir: &Path, name: &str, media_type: &str, bytes: &[u8]) -> io::Result<PathBuf> {
     create_dir(dir)?;
     let name = with_extension(&clean(name), media_type);
@@ -61,14 +61,12 @@ pub fn keep(dir: &Path, name: &str, media_type: &str, bytes: &[u8]) -> io::Resul
         }
         let (temp, mut file) = create_temp(dir, || temp_name(&candidate))?;
         file.write_all(bytes)?;
-        file.sync_all()?;
         drop(file);
         if path.exists() {
             fs::remove_file(&temp)?;
             continue;
         }
         fs::rename(&temp, &path)?;
-        sync_dir(dir)?;
         return fs::canonicalize(&path);
     }
     Err(io::Error::new(

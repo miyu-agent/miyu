@@ -425,7 +425,7 @@ fn look(
         Err(error) => return Seen::Kept(error),
     };
     // 存的时候拿到的就是它的哈希（`Blobs::put` 交回内容哈希，同 `Snapshot::hash`），不再写一遍、算一遍。
-    let hash = match refresh.blobs.put(&new.to_bytes()) {
+    let hash = match refresh.blobs.put_durable(&new.to_bytes()) {
         Ok(hash) => hash,
         Err(error) => return Seen::Kept(error.to_string()),
     };

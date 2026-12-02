@@ -1,5 +1,7 @@
-//! 落盘的几件小事（`internal/designs/07-存储.md` 第四节「各平台的坑」）：同步目录；建目录时，新建的
-//! 每一层都同步它的上一层。新建文件、新建目录、改名以后，上一层不同步，断电以后这一项可能没了。
+//! 落盘的几件小事（`internal/designs/07-存储.md` 第四节「各平台的坑」）：同步目录；建数据根本身、写人指定位置的配置文件
+//! 建目录时，新建的每一层都同步它的上一层。新建文件、新建目录、改名以后，上一层不同步，断电以后这一项可能没了。数据根里
+//! 平常建的目录（会话、blob、后台命令的输出……）不同步上一层（施工 IO-1：平常不强制写盘），要强制写盘的那几处自己同步
+//! 它们写的文件和所在的目录。
 //! 先写临时文件再改名的，临时文件怎么建、叫什么、用不上了怎么删（blob、生成的文件、配置文件共用，施工 8-1 从 `blob.rs`
 //! 挪来，名字施工 8-3 从 `generated.rs` 挪来）。
 //!
@@ -16,8 +18,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// 临时文件的名字最多换几次：撞上的都是崩溃留下的，换几次总能换开。
 const TEMP_TRIES: u32 = 64;
 
-/// 在数据根里建目录，连同缺的上层（同 [`create_dir_anywhere`]）：已经有的不动；要建的，往上（连它自己）找得到数据根的
-/// 标记才建，只建标记那一层下面的，数据根本身不建。
+/// 在数据根里建目录，连同缺的上层：已经有的不动；要建的，往上（连它自己）找得到数据根的标记才建，只建标记那一层下面的，
+/// 数据根本身不建。不同步上一层（施工 IO-1）：断电丢了刚建的目录，里面的东西本来也没强制写盘。
 ///
 /// 找到标记和建之间数据根被删掉了的（测试的夹具删了数据根，后台开库的这一下正好夹在中间），不连数据根一起建回来，报
 /// `NotFound`（施工 TMP-1 再补：门禁「临时目录」偶尔剩一个只有 `index/recall/turns-_none.db` 的数据根）。
@@ -67,7 +69,7 @@ fn create_below(root: &Path, dir: &Path) -> io::Result<()> {
     }
     let parent = dir.parent().unwrap_or(root);
     create_below(root, parent)?;
-    make_one(dir, Some(parent))
+    make_one(dir).map(|_| ())
 }
 
 /// 建目录，连同缺的上层，不管在不在数据根里（建数据根本身、写人指定位置的配置文件）。新建的每一层都同步它的上一层，建
@@ -87,11 +89,14 @@ pub(crate) fn create_dir_anywhere(dir: &Path) -> io::Result<()> {
     if let Some(parent) = parent {
         create_dir_anywhere(parent)?;
     }
-    make_one(dir, parent)
+    match (make_one(dir)?, parent) {
+        (true, Some(parent)) => sync_dir(parent),
+        _ => Ok(()),
+    }
 }
 
-/// 上一层 `parent` 已经有了，建 `dir` 这一层（Unix 上 0700），同步上一层；同一时刻别处建好的也算。
-fn make_one(dir: &Path, parent: Option<&Path>) -> io::Result<()> {
+/// 上一层已经有了，建 `dir` 这一层（Unix 上 0700），交回是不是这一下建的；同一时刻别处建好的也算成，交回假。
+fn make_one(dir: &Path) -> io::Result<bool> {
     #[cfg(unix)]
     let created = {
         use std::os::unix::fs::DirBuilderExt;
@@ -103,14 +108,33 @@ fn make_one(dir: &Path, parent: Option<&Path>) -> io::Result<()> {
         Ok(()) => {}
         // 同一时刻别处建好的，也算。
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists && dir.is_dir() => {
-            return Ok(());
+            return Ok(false);
         }
         Err(error) => return Err(error),
     }
-    match parent {
-        Some(parent) => sync_dir(parent),
-        None => Ok(()),
-    }
+    Ok(true)
+}
+
+/// 把在 `path` 的文件 `file` 的内容强制写到盘上（`sync_data`）。施工 IO-1 起平常不强制写盘，留下的几处（很少发生的：改配置、
+/// 改密钥、信任、建数据根、导入导出、策略快照、日志换段……，`store.md` 第 4 条）都经这里、[`sync_all`]、[`sync_dir`]：打开
+/// `testkit` 的构建记下强制写的是哪个文件（[`crate::testkit::forced_under`]），测试照它数平常的写有没有强制写盘。
+///
+/// # Errors
+///
+/// 同步不了。
+pub(crate) fn sync_data(file: &File, path: &Path) -> io::Result<()> {
+    forced(path);
+    file.sync_data()
+}
+
+/// 同 [`sync_data`]，连同文件的元数据（`sync_all`）。
+///
+/// # Errors
+///
+/// 同步不了。
+pub(crate) fn sync_all(file: &File, path: &Path) -> io::Result<()> {
+    forced(path);
+    file.sync_all()
 }
 
 /// 同步目录：新建文件、新建目录、改名以后做，这一项本身才算落盘。
@@ -120,6 +144,7 @@ fn make_one(dir: &Path, parent: Option<&Path>) -> io::Result<()> {
 /// 打不开这个目录，或者同步不了。
 #[cfg(unix)]
 pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
+    forced(dir);
     fs::File::open(dir)?.sync_all()
 }
 
@@ -128,6 +153,16 @@ pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
 pub(crate) fn sync_dir(_dir: &Path) -> io::Result<()> {
     Ok(())
 }
+
+/// 记下强制写了 `path`（打开 `testkit` 的构建）。
+#[cfg(any(test, feature = "testkit"))]
+fn forced(path: &Path) {
+    crate::testkit::note_forced(path);
+}
+
+/// 平常的构建什么都不记。
+#[cfg(not(any(test, feature = "testkit")))]
+fn forced(_path: &Path) {}
 
 /// 在 `dir` 里新建一个临时文件，名字照 `name` 起，只许新建。撞上崩溃留下的同名文件，换下一个名字。
 ///

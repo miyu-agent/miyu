@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::durable::{
-    create_dir, create_dir_anywhere, create_temp_with, discard, sync_dir, temp_name,
+    self, create_dir, create_dir_anywhere, create_temp_with, discard, sync_dir, temp_name,
 };
 
 /// 一份配置文件最多多大：1 MiB。
@@ -268,7 +268,7 @@ fn replace(
     before_rename: &mut dyn FnMut(&Path) -> io::Result<()>,
 ) -> Result<(), WriteError> {
     file.write_all(content)?;
-    file.sync_data()?;
+    durable::sync_data(&file, target)?;
     if mode == Mode::Keep
         && let Ok(metadata) = fs::metadata(target)
     {
