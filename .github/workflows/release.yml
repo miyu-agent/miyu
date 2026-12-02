@@ -257,6 +257,10 @@ jobs:
           {
             echo "草稿：${tag}（打包的提交 ${GITHUB_SHA}）。"
             echo
+            # 下载表（施工 RL-24）：桌面版点了就下、终端版给安装命令；表里的文件不在 dist/ 里就停下。
+            sh packaging/release-notes.sh "$tag" "$GITHUB_REPOSITORY" dist
+            echo "## 文件和核对"
+            echo
             echo "核对：\`sha256sum -c SHA256SUMS\`；SHA256SUMS 的签名在 SHA256SUMS.sig（Ed25519，发版钥匙）；"
             echo "构建出处：\`gh attestation verify <文件> -R $GITHUB_REPOSITORY\`。"
             echo "终端版是 \`miyu-<版本>-<系统>\`（核心加终端）；\`miyu-core-*\` 只有核心；\`tui-*\`、\`webui-*\`、\`miyu-applet-*\` 是给系统包打包用的零件；\`.deb\`、\`.rpm\`、\`.pkg.tar.zst\` 是 Linux 的系统包（\`miyu-agent\` 终端版、\`miyu-agent-desktop\` 桌面版）；\`.dmg\`、\`.msi\` 是 macOS、Windows 的桌面版（没签名，放行办法见安装文档）。"

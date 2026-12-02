@@ -43,6 +43,8 @@
 `dist-check` 也认这几种和暂存目录：头那一份要同一目录里有核心那一份，照系统加装层放好问核心认不认得出；暂存目录要跑得起
 `miyu check` 和 `miyu-applet --version`。
 
+发行页的说明最前面是下载表（施工 RL-24）：`release-notes.sh <标签> <仓库> <目录>` 印「## 下载」一节，桌面版照系统一行一格、点了就下，终端版给安装命令；表里的文件不在目录里就停下。`release.yml` 建草稿时调它。
+
 安装脚本：`install.sh`（Linux、macOS）、`install.ps1`（Windows）装终端版，照发行版订阅 `releases.atom` 挑版本（不问 GitHub API，施工 UP-5）。
 `install.sh` 由 `cargo xtask install-script` 照 `install/` 下五份拼出来（施工 RL-11），改那几份再拼。
 
