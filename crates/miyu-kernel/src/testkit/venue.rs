@@ -70,6 +70,7 @@ impl Stage {
             to: to.to_vec(),
             facts: Vec::new(),
             tail: tail.map(str::to_string),
+            direct: false,
         })
     }
 
@@ -79,6 +80,7 @@ impl Stage {
             to: to.to_vec(),
             facts,
             tail: None,
+            direct: false,
         })
     }
 }

@@ -21,6 +21,7 @@ impl Actor {
             permission,
             cause,
             asked,
+            trusted,
         } = action
         else {
             return None;
@@ -41,6 +42,7 @@ impl Actor {
                 cwd,
                 dirs,
                 permission,
+                trusted,
                 jobs,
                 subagents: self.session.subagents(),
                 inherit: Inherit::of(&*self.model),

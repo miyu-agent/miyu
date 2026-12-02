@@ -64,7 +64,8 @@ pub(crate) struct Guard {
     sandboxed: bool,
     /// 会话在不在场所里（施工 O-31 前）：在场所里做的事照它判。
     place: Place,
-    /// 只碰得到自己工作区的会话才有（施工 5-12，[`Confined`]）：文件类工具只放行工作区里的，命令一律拒。
+    /// 只碰得到自己工作区的会话才有（施工 5-12，[`Confined`]）：文件类工具只放行工作区里的，命令一律拒。这一轮可信的那几次
+    /// 调用不看它（施工 SEC-9，[`Guard::judge`] 的 `trusted`）。
     confined: Option<Confined>,
     /// 开着的技能文件夹（施工 X-10 上），回合开始照这一刻的换（施工 X-11 下）：和在跑的调用共用这一份策略，所以上锁。
     shelves: RwLock<Vec<PathBuf>>,
@@ -174,25 +175,33 @@ impl Guard {
 
     /// 判一次调用：工具名 `name`，修正过的参数 `args`，这一轮的工作目录 `cwd`，加进来的目录 `dirs`，实际生效的级别
     /// `permission`。交回判下来的，连同报的路径判的时候换成的真实位置（施工 5-18）：执行器交给工具，工具只碰这几个。
+    /// `trusted` 是内核交来的这一轮可信（施工 SEC-9，`kernel/session.md`「这一轮谁叫的」）：可信的，关起来的会话也照级别判，
+    /// 不照只碰得到工作区判。
     pub(crate) fn judge(
         &self,
         name: &str,
         args: String,
         cwd: String,
         dirs: &[String],
-        permission: &Permission,
+        (permission, trusted): (&Permission, bool),
     ) -> (Verdict, Vec<PathBuf>) {
         let mut checked = Vec::new();
-        let verdict = self.verdict((name, args, cwd), dirs, permission, &mut checked);
+        let confined = self.confined.as_ref().filter(|_| !trusted);
+        let verdict = self.verdict(
+            (name, args, cwd),
+            dirs,
+            (permission, confined),
+            &mut checked,
+        );
         (verdict, checked)
     }
 
-    /// 同 [`Guard::judge`]，换成的真实位置记进 `checked`。
+    /// 同 [`Guard::judge`]，这一次关着的照 `confined` 判，换成的真实位置记进 `checked`。
     fn verdict(
         &self,
         (name, args, cwd): (&str, String, String),
         dirs: &[String],
-        permission: &Permission,
+        (permission, confined): (&Permission, Option<&Confined>),
         checked: &mut Vec<PathBuf>,
     ) -> Verdict {
         // 目录里没有的：放行，执行时报现在用不了（施工 4-2）。
@@ -211,7 +220,7 @@ impl Guard {
         }
         // 只碰得到自己工作区的会话：命令只在把读也关进工作区的沙盒里跑（施工 5-12 下），关不住读的平台、沙盒用不了的
         // 机器上一律拒；系统服务的 Unix 套接字管不住的机器上也拒（施工 MB-1，[`miyu_sandbox::confines_others`]）。
-        if let Some(confined) = &self.confined
+        if let Some(confined) = confined
             && access == Access::Execute
             && !(self.sandboxed && miyu_sandbox::confines_others())
         {
@@ -250,9 +259,16 @@ impl Guard {
         if local_venue {
             return untargeted(level, name, Access::Outbound, self.sandboxed, &asking);
         }
-        let verdict = self.paths(tool.as_ref(), (name, level), &call, dirs, &asking, checked);
+        let verdict = self.paths(
+            tool.as_ref(),
+            (name, level, confined),
+            &call,
+            dirs,
+            &asking,
+            checked,
+        );
         // 装包、卸包（施工 SU-4 中）：只碰得到自己工作区的会话一律拒，没人能放行（施工 5-12 下）。
-        if let Some(confined) = &self.confined
+        if let Some(confined) = confined
             && access == Access::Install
         {
             return deny(confined.no_commands());
@@ -277,12 +293,12 @@ impl Guard {
         }
     }
 
-    /// 照报的路径判：每一条照级别、所在的那一片，有一条拒绝就拒绝，都过了放行；一条都没报的照访问类别判（第四条）。每一条
-    /// 换成的真实位置记进 `checked`（施工 5-18）。
+    /// 照报的路径判：每一条照级别、所在的那一片，有一条拒绝就拒绝，都过了放行；一条都没报的照访问类别判（第四条）。这一次
+    /// 关着的（`confined`）先照只碰得到工作区判。每一条换成的真实位置记进 `checked`（施工 5-18）。
     fn paths(
         &self,
         tool: &dyn Tool,
-        (name, level): (&str, Effective),
+        (name, level, confined): (&str, Effective, Option<&Confined>),
         call: &Call,
         dirs: &[String],
         asking: &[(&'static str, String)],
@@ -299,7 +315,7 @@ impl Guard {
             places,
             boundary,
         } = self.bounds(&call.cwd, dirs);
-        let secrets = match &self.confined {
+        let secrets = match confined {
             Some(_) => self.secrets(),
             None => Vec::new(),
         };
@@ -318,7 +334,7 @@ impl Guard {
             let zone = boundary.zone(&real);
             // 只碰得到自己工作区的：工作区、加进来的目录以外的一律拒（施工 5-12），读放开只读的技能文件夹除外（施工 X-10 上）；
             // 读数据根除外，凭据那几处照旧拒（施工 RD-1）。
-            if let Some(confined) = &self.confined
+            if let Some(confined) = confined
                 && !confined.inside(&real, &workspace, &places.dirs)
                 && !(zone == Zone::Shelf && !target.write)
                 && !(zone == Zone::DataRoot && !target.write && confined.clear(&real, &secrets))

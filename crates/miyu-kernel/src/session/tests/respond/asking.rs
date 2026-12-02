@@ -13,6 +13,7 @@ fn member(n: u32) -> By {
         id: ExternalId::parse(&format!("qq:{n}")).unwrap(),
         owner: false,
         role: None,
+        trusted: false,
     })
 }
 

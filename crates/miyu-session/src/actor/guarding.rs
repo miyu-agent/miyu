@@ -185,6 +185,7 @@ impl Actor {
             permission,
             // 本会话放行过的规则：权限策略不提规则了（施工 PV-RM），不看。
             grants: _,
+            trusted,
         } = action
         else {
             return None;
@@ -194,7 +195,7 @@ impl Actor {
         let guard = Arc::clone(&self.guard);
         let asked = (name.clone(), args.clone(), cwd.clone());
         let (verdict, checked) =
-            blocking(move || guard.judge(&name, args, cwd, &dirs, &permission)).await;
+            blocking(move || guard.judge(&name, args, cwd, &dirs, (&permission, trusted))).await;
         // 判过的真实位置派的时候交给工具（施工 5-18）。
         self.tools.checked(call_id, checked);
         // 要问人的先看一眼（施工 F-10 下）：装包问人的卡片照看一眼的那一份。

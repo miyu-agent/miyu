@@ -56,7 +56,7 @@
 
 读的时候，认不得的格（包括原来的 `readonly`、`network`，施工 LV-5 去掉的 `mount`）、类型不对的，都当规格写坏了：助手不懂的限制，不能悄悄跳过。两格不写都是空的。
 
-**只准读名单里的**（`read`，施工 5-12 下，外部身份的会话，`11-权限与沙盒.md` 第三节）：写了的，除了它列的和 `write` 的，别处都读不到、列不出、执行不了；名单里一条包住 `hidden` 的，`hidden` 照样藏着（施工 RD-1，原来不另算）；不写的照旧整盘能读。Linux 照它收紧（Landlock：根目录不再整个放列目录、执行，名单里的每一条放读、列目录、执行；包住藏起来的那一条照整盘能读时的走法一级级绕开，`linux/reads.rs` 的 `listed`）；macOS 也照它收紧（施工 5-12 再补，Seatbelt：底子后面不再接整盘能读的那一段，名单里的每一条放读、列目录、执行，元数据整盘看得到，同 Landlock 不管 `stat`；`sandbox/macos.md`）。Windows 的沙盒还没有（5-9 停着，`miyu_sandbox::CONFINES_READS` 是假的）：助手收到写了它的规格说 `cannot confine: reads cannot be confined on this platform`、退出 125、不跑，宁可不跑也不漏读；外部身份的会话在 Windows 上照旧没有命令。
+**只准读名单里的**（`read`，施工 5-12 下，外部身份的会话，`11-权限与沙盒.md` 第三节）：写了的，除了它列的和 `write` 的，别处都读不到、列不出、执行不了；名单里一条包住 `hidden` 的，`hidden` 照样藏着（施工 RD-1，原来不另算）；不写的照旧整盘能读。Linux 照它收紧（Landlock：根目录不再整个放列目录、执行，名单里的每一条放读、列目录、执行；包住藏起来的那一条照整盘能读时的走法一级级绕开，`linux/reads.rs` 的 `listed`）；macOS 也照它收紧（施工 5-12 再补，Seatbelt：底子后面不再接整盘能读的那一段，名单里的每一条放读、列目录、执行，元数据整盘看得到，同 Landlock 不管 `stat`；`sandbox/macos.md`）。Windows 的沙盒还没有（5-9 停着，`miyu_sandbox::CONFINES_READS` 是假的）：助手收到写了它的规格说 `cannot confine: reads cannot be confined on this platform`、退出 125、不跑，宁可不跑也不漏读；外部身份的会话在 Windows 上照旧没有命令，这一轮由可信的人直接叫的除外（施工 SEC-9：照级别，完全放开不进沙盒，`session/guard.md` 第四条末）。
 
 **助手的命令行**：
 

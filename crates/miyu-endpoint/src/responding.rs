@@ -4,6 +4,8 @@
 //! （施工 O-64），这时 `facts` 至少一块。写错的 `bad_params`，什么都不记。
 //! `tail` 可以不写（施工 RT-1，项目主人 11-07 要的，im 在群聊每一轮末尾带一句固定的提示）：字符串，最多 2 KiB，空的当没写；
 //! 开出来的这一轮每次请求都把它接在最末尾，不进历史；不是字符串、超长的 `bad_params`，`data.field` 是 `tail`。
+//! `direct` 可以不写（施工 SEC-9）：桥担保 `to` 那几条都是直接叫她的，关起来的会话里这一轮由可信的人叫才照会话的级别跑；不是
+//! 布尔的 `bad_params`。
 //! 记成谁同 `events.append`：核心拉起的扩展是那个包（模块），别的是主人。内核拒的照原因码回，`not_ambient`、
 //! `already_answered` 的 `data.messages` 是不合的那几条。
 //!
@@ -47,6 +49,9 @@ pub(crate) struct RespondParams {
     /// 先收成任意的值，自己查：写错了要报 `data.field`（施工 RT-1）。
     #[serde(default)]
     tail: Option<Value>,
+    /// 桥担保 `to` 那几条都是直接叫她的（施工 SEC-9）：不是判官判出来的、不是看一眼捎上的。不写的是假。
+    #[serde(default)]
+    direct: bool,
 }
 
 /// `session.note` 的参数。
@@ -85,7 +90,12 @@ pub(crate) async fn respond(
     let tail = tail(params.tail)?;
     let found = core.sessions.get(core, &session).await?;
     let by = recorder(caller)?;
-    let command = Command::Respond { to, facts, tail };
+    let command = Command::Respond {
+        to,
+        facts,
+        tail,
+        direct: params.direct,
+    };
     let events = command_by(core, request, &session, &found.handle, by, command).await?;
     Ok(json!({ "events": events }))
 }

@@ -85,6 +85,10 @@ pub(super) struct Turn {
     /// 这一轮等人确认最多等多少毫秒（施工 CD-1）：回合开始的挂接点跑完时照执行器交的记（[`Input::TurnStartHooksDone`] 的
     /// `confirm_ms`）。没有的一直等。
     pub(super) confirm_ms: Option<u64>,
+    /// 这一轮是谁叫的（施工 SEC-9，`trust.rs`）：开轮时照触发的那几条算，中途只降不升；派调用时记进那一次调用。
+    pub(super) trust: super::Trust,
+    /// 这一轮并进来的几条各算哪种（施工 SEC-9）：`turn.joined` 的序号和并进来时算的，接着开的一轮照它（[`Session::carried`]）。
+    pub(super) joins: Vec<(Seq, super::Trust)>,
 }
 
 impl Turn {
@@ -197,6 +201,8 @@ impl Session {
             asked: None,
             tail: None,
             confirm_ms: None,
+            trust: super::Trust::Unprompted,
+            joins: Vec::new(),
         }
     }
 
@@ -222,6 +228,11 @@ impl Session {
         cause: Option<CommandId>,
         tail: Option<String>,
     ) -> Vec<Event> {
+        // 照触发的那几条算这一轮是谁叫的（施工 SEC-9）：照记下的几条开的看那几条，别的看触发的那一条。
+        let trust = match triggers.is_empty() {
+            true => self.spoken(trigger),
+            false => self.spoken_all(&triggers),
+        };
         let body = Body::TurnStarted(Box::new(TurnStarted {
             trigger: Some(trigger),
             triggers,
@@ -235,6 +246,7 @@ impl Session {
         };
         let mut turn = self.new_turn(started.seq, cause.clone(), opened);
         turn.asked = self.asker(trigger);
+        turn.trust = trust;
         turn.limit = self.policy.steps_for(turn.asked.as_ref());
         turn.tail = tail;
         self.turn = Some(turn);

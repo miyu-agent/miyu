@@ -415,11 +415,16 @@ pub async fn within<T>(what: &str, future: impl std::future::Future<Output = T>)
         .unwrap_or_else(|_| panic!("六十秒内没等到{what}"))
 }
 
-/// 发命令 `command`，编号 `id`，等回应。
+/// 发命令 `command`，编号 `id`，等回应。关起来的会话里照群里的一个人（[`stranger`]）说：那里只有平台桥代表外部的人说话，
+/// 本人的话进不去；本人说的那一轮照会话的级别跑，不关着（施工 SEC-9）。
 pub async fn ask(handle: &Handle, id_text: &str, command: Command) -> Result<Outcome, Stopped> {
+    let by = match handle.confined() {
+        true => stranger(),
+        false => alice(),
+    };
     within(
         &format!("命令 {id_text} 的回应"),
-        handle.command(id(id_text), alice(), command),
+        handle.command(id(id_text), by, command),
     )
     .await
 }
@@ -458,6 +463,7 @@ pub fn stranger() -> By {
         id: miyu_kernel::id::ExternalId::parse("qq:10001").expect("合写法"),
         owner: false,
         role: None,
+        trusted: false,
     })
 }
 

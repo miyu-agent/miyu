@@ -29,6 +29,8 @@ pub(super) struct Bench {
     holding: bool,
     /// 答脚本那头的，照先后。
     answers: Vec<(NestedId, NestedAnswer)>,
+    /// 交给链、派去跑时各带的可信不可信（施工 SEC-9），照先后。
+    trusted: Vec<(NestedId, bool)>,
 }
 
 impl Stage {
@@ -165,6 +167,11 @@ impl Stage {
         &self.nested.ran
     }
 
+    /// 嵌套调用交给链、派去跑时各带的可信不可信（施工 SEC-9），照先后。
+    pub fn nested_trusted(&self) -> &[(NestedId, bool)] {
+        &self.nested.trusted
+    }
+
     /// 叫掐掉的嵌套调用。
     pub fn nested_cancelled(&self) -> &[NestedId] {
         &self.nested.cancelled
@@ -200,7 +207,13 @@ impl Stage {
     /// 回一个嵌套调用的动作。
     pub(super) fn act_nested(&mut self, action: NestedAction) -> Vec<Input> {
         match action {
-            NestedAction::Guard { id, grants, .. } => {
+            NestedAction::Guard {
+                id,
+                grants,
+                trusted,
+                ..
+            } => {
+                self.nested.trusted.push((id.clone(), trusted));
                 self.nested.guarded.push(id.clone());
                 self.nested.grants.push((id.clone(), grants));
                 if self.nested.holding_guards {
@@ -213,7 +226,14 @@ impl Stage {
                     verdict,
                 })]
             }
-            NestedAction::Run { id, name, args, .. } => {
+            NestedAction::Run {
+                id,
+                name,
+                args,
+                trusted,
+                ..
+            } => {
+                self.nested.trusted.push((id.clone(), trusted));
                 self.nested.ran.push((id.clone(), name, args));
                 self.nested.running.push(id);
                 Vec::new()

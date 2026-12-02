@@ -91,3 +91,32 @@ fn the_owner_is_a_person_or_someone_on_the_owner_table() {
     assert!(!By::Kernel.is_owner());
     assert!(!by(r#"{"kind":"harness","name":"claude"}"#).is_owner());
 }
+
+/// 可信的人（施工 SEC-9）：主人本人，加上桥报了 `trusted` 的外部身份；群里管理的人不算，别的都不是。`trusted` 是假的不写，
+/// 以前的日志读回来照样是假的。
+#[test]
+fn the_trusted_are_the_owner_and_whom_the_bridge_vouches_for() {
+    let by = |json: &str| serde_json::from_str::<By>(json).unwrap();
+    assert!(by(r#"{"kind":"person"}"#).is_trusted());
+    assert!(
+        by(r#"{"kind":"external","venue":"qq:group:1","id":"qq:1","owner":true}"#).is_trusted()
+    );
+    let vouched = by(r#"{"kind":"external","venue":"qq:group:1","id":"qq:3","trusted":true}"#);
+    assert!(vouched.is_trusted() && !vouched.is_owner(), "可信不是主人");
+    assert!(
+        !by(r#"{"kind":"external","venue":"qq:group:1","id":"qq:2","role":"manager"}"#)
+            .is_trusted(),
+        "群里管理的人不算"
+    );
+    assert!(!By::Kernel.is_trusted());
+    assert!(!by(r#"{"kind":"harness","name":"claude"}"#).is_trusted());
+    assert!(!by(r#"{"kind":"schedule","schedule":"t1","person":true}"#).is_trusted());
+    let written = serde_json::to_string(&by(
+        r#"{"kind":"external","venue":"qq:group:1","id":"qq:2","trusted":false}"#,
+    ))
+    .unwrap();
+    assert_eq!(
+        written, r#"{"kind":"external","venue":"qq:group:1","id":"qq:2"}"#,
+        "不是可信的不写"
+    );
+}

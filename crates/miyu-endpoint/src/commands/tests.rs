@@ -16,6 +16,7 @@ fn external(owner: bool, role: Option<Role>) -> By {
         id: ExternalId::parse("qq:10001").expect("合写法"),
         owner,
         role,
+        trusted: false,
     })
 }
 

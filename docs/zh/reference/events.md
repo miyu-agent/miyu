@@ -16,7 +16,7 @@
 | `at` | 事件发生的时刻，使用 UTC，精确到毫秒。 |
 | `kind` | 事件的种类，见下表。 |
 | `turn` | 事件属于哪一轮，值是那一轮 `turn.started` 的序号；不属于任何一轮的事件不写这一项。 |
-| `by` | 谁产生了这条事件：`person`（主人；在平台上识别出是主人的另外带 `via`；在本机的头上说的话、输入的命令另外带 `head`，值是说话的那个连接在握手时报告的 `head.kind`，例如 `tui`、`web`、`cli`，它以小写字母开头，只含小写字母、数字、`-` 和 `_`，最多 32 个，写法不符合的就不带）、`external`（平台上的人，带 `venue`、`id`、`role`，对应表识别出是主人的另外带 `owner: true`）、`model`、`kernel`、`tool`（带 `call_id`）、`module`（带 `id`，例如一个软件包）、`harness`（带 `name`）、`session`（其他会话）、`schedule`（到点的定时任务、循环交进会话的话：带 `schedule`，是任务的编号；循环另带 `loop`，值是 `fixed` 或 `dynamic`；人建的任务带 `person: true`；交进去的正文是出厂的那一句（光打 `/loop` 开的自主循环）时带 `builtin: true`，头根据它画「由 AI 自己决定」，不带的画那句原话）。 |
+| `by` | 谁产生了这条事件：`person`（主人；在平台上识别出是主人的另外带 `via`；在本机的头上说的话、输入的命令另外带 `head`，值是说话的那个连接在握手时报告的 `head.kind`，例如 `tui`、`web`、`cli`，它以小写字母开头，只含小写字母、数字、`-` 和 `_`，最多 32 个，写法不符合的就不带）、`external`（平台上的人，带 `venue`、`id`、`role`，对应表识别出是主人的另外带 `owner: true`，桥担保可信的另外带 `trusted: true`）、`model`、`kernel`、`tool`（带 `call_id`）、`module`（带 `id`，例如一个软件包）、`harness`（带 `name`）、`session`（其他会话）、`schedule`（到点的定时任务、循环交进会话的话：带 `schedule`，是任务的编号；循环另带 `loop`，值是 `fixed` 或 `dynamic`；人建的任务带 `person: true`；交进去的正文是出厂的那一句（光打 `/loop` 开的自主循环）时带 `builtin: true`，头根据它画「由 AI 自己决定」，不带的画那句原话）。 |
 | `cause` | 哪条命令引起了这条事件，值是那次请求的 `id`。 |
 | `body` | 这一种事件自己的字段。 |
 

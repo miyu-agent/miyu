@@ -28,6 +28,7 @@
 | `crates/miyu-kernel/src/session/replies.rs` | 命令的回应什么时候回：记下编号、等事件落盘、接受过的编号再来（施工 3-8 四补从 `session.rs` 挪出来） |
 | `crates/miyu-kernel/src/session/limits.rs` | 给头看的限额 `ContextLimits`：窗口、压缩线（施工 6-3 补）；在跑的回合和它的 `cause`（`turn_cause()`，施工 8-9）；还算数的最近一次压缩、清空替代到哪（`compacted_upto()`，施工 R-13 补） |
 | `crates/miyu-kernel/src/session/tools.rs`、`step.rs` | 这一步的调用：先查、派、收结果、补结果；每个调用走到了哪、轮到谁 |
+| `crates/miyu-kernel/src/session/trust.rs`（施工 SEC-9） | 这一轮谁叫的（「这一轮谁叫的」）：`Trust` 五种、一条事件算哪种、几样合起来、这一轮从这一刻起降、接着开的一轮带过去的几句 |
 | `crates/miyu-kernel/src/session/queue.rs`、`supersede.rs`、`interrupt.rs` | 排队的消息、不打断退回一条（施工 Q-W）；一个字都还没回就撤掉重发（施工 4-15）；打断 |
 | `crates/miyu-kernel/src/session/nested.rs`、`nested/types.rs`、`nested/asking.rs` | 嵌套调用（施工 M-1；要人确认的停下来问，施工 M-7 上）：来了先查、排进父级的队、轮到的交给链、派、了结；父级结束时收尾、放进同一批；落了盘答执行器；在跑的给订阅；输入、动作、答脚本那头的几种 |
 | `crates/miyu-kernel/src/testkit/nested.rs` | 执行器替身扮脚本那头：送 `miyu call`、交链的结论、交跑完了，记下派过的、掐掉的、答过的（施工 M-1） |
@@ -73,6 +74,7 @@
 | `busy_ms(此刻)` | 到此刻她在这个会话里干活的毫秒数（施工 E-M 下）：每一轮从开始到结束，等人批准、等人回答的那几段不算（`miyu_kernel::waits`：起 `tool.approval_requested`、`question.asked`，止 `tool.approval_decided`、`question.answered`、`tool.result`，几件一起等算一段），轮间不算，撤销、压缩不减；在跑的这一轮算到此刻。提交、载入都喂，载入以后一样。只读，不出动作。执行器派 `session_usage` 时向它要一份 |
 | `context_limits()` | 给头看的限额 `ContextLimits`（施工 6-3 补）：`window` 上下文窗口，`compaction_line` 压缩线，和内核判到线用的是同一条（`compaction.md` 第二条第 2 条）。没交过限额的、没报窗口的，两格都没有；策略里没有压缩的、算不出正数的，没有压缩线。只读，不出动作。协议照它回 `subscribe`（`protocol.md`） |
 | `turn_cause()` | 在跑的回合的编号和它的 `cause`；没有在跑的回合的没有（施工 8-9）。只读，不出动作。会话 actor 推 `model.changed` 时照它写 `turn`、`cause`（`models.md`「瞬时事件」） |
+| `trust()` | 在跑的回合的编号和它这时算哪种（`Trust`，施工 SEC-9，「这一轮谁叫的」）；没有在跑的回合的没有。只读，不出动作。会话 actor 每送进一条输入前后各取一次，关起来的会话里变了就记一行运行日志（`session/actor.md`「运行日志」的 `turn trust`） |
 | `compacted_upto()` | 还算数的最近一次压缩、清空替代到哪（账本的 `compacted()`，施工 R-13 补）：这以后开的轮还原样在上下文里；没压缩、清空过的，都撤掉了的，没有。只读，不出动作。执行器派一次工具调用时向它要一份，交给记忆的端口：她搜以前的对话只跳过这个会话这以后的几轮（`memory.md`「工具」） |
 | `reference()` | 会话现在的引用：模型或 `@池`（施工 8-10，「换模型」第 1 条）；没有记下的没有。只读，不出动作。会话 actor 载入时照它造路由（`session/actor.md` 第 8 条第 2 款） |
 
@@ -144,8 +146,8 @@
 | `CallModel { seen, request, changed }` | 看到第几条（也是这次请求的名字）、统一的请求、和上一次比第一处不同 | 交给驱动发出去；送回 `RequestSent`、`ModelDelta`、`ModelEnded` |
 | `CancelModel { seen }` | 哪次请求 | 掐掉，不送回；之后到的不理 |
 | `Wake { at, seen }` | 什么时候、为哪次请求 | 到点送回 `Woke` |
-| `GuardTool { call_id, name, args, cwd, dirs, permission }` | 修正过的参数、这一轮的工作目录和加进来的目录、实际生效的那一级 | 过执行前的链，送回 `ToolGuarded`（`asking.md`） |
-| `RunTool { call_id, name, args, cwd, dirs, permission, cause, asked }` | 修正过的参数、这一轮的工作目录和加进来的目录（施工 5-10 上）、派出去那一刻实际生效的那一级（施工 5-4 上：执行器照它写沙盒的规格）、这一轮的 `cause`（施工 7-3：它起的后台命令自己退出了，`job.reported` 的 `cause` 照它，「回报」第 2 条）、是谁要她做的（施工 O-2 下，`asked.rs`：开回合的触发那一条的 `by`，请求新看到的排队消息、并进来的群消息、别的 harness 和别的会话发来的话里最新的那一条换上它，后台命令、子代理的回报不换；`providers.md`「是谁要的」） | 跑；送回 `ToolProgress`、`ToolAsks`、`ToolDone` |
+| `GuardTool { call_id, name, args, cwd, dirs, permission, grants, trusted }` | 修正过的参数、这一轮的工作目录和加进来的目录、实际生效的那一级、本会话放行过的规则、这一轮这时可信（施工 SEC-9，「这一轮谁叫的」：交给链那一刻记进这次调用，跑的时候带同一份） | 过执行前的链，送回 `ToolGuarded`（`asking.md`）；关起来的会话里可信的照级别判（`session/guard.md` 第四条末） |
+| `RunTool { call_id, name, args, cwd, dirs, permission, cause, asked, trusted }` | 修正过的参数、这一轮的工作目录和加进来的目录（施工 5-10 上）、派出去那一刻实际生效的那一级（施工 5-4 上：执行器照它写沙盒的规格）、这一轮的 `cause`（施工 7-3：它起的后台命令自己退出了，`job.reported` 的 `cause` 照它，「回报」第 2 条）、是谁要她做的（施工 O-2 下，`asked.rs`：开回合的触发那一条的 `by`，请求新看到的排队消息、并进来的群消息、别的 harness 和别的会话发来的话里最新的那一条换上它，后台命令、子代理的回报不换；`providers.md`「是谁要的」）、交给链时记下的可信不可信（`trusted`，施工 SEC-9） | 跑；送回 `ToolProgress`、`ToolAsks`、`ToolDone`；关起来的会话里可信的照级别写沙盒（`session/tools.md` 第 1a 条） |
 | `AnswerTool { call_id, answers }` | 人的回答 | 交给在等的调用（`asking.md`） |
 | `CancelTool { call_id }` | 哪次调用 | 掐掉，不送回；之后到的不理 |
 | `Nested(NestedAction)`：`Guard { id, name, args, cwd, dirs, permission, grants }`、`Run { id, name, args, cwd, dirs, permission }` | 同 `GuardTool`、`RunTool`，编号是嵌套调用的（施工 M-1，归成一种动作） | 过链送回 `Nested(Guarded)`；跑，送回 `Nested(Done)`（「嵌套调用」） |
@@ -253,6 +255,7 @@
 3. 正在跑一轮的并进去（施工 O-14 下）：`facts` 照先后记下，带这个回合，`by` 是发命令的一方；再记 `turn.joined {triggers}`，带这个回合，`by` 是内核，`cause` 是这个命令；照回合中途来的回报排进队（`Waker::Joined`）：下一次请求就有它，这一轮没再请求就结束的接着开一轮、由它触发，打断时不退回、不接着开；这一步里在等人的调用作废（同「回合进行中」的人的话），叫停的 `CancelTool` 排在 `Append` 后面。落了盘回应，附这一批的序号。
 4. 闲着的：开一轮（「开回合」），`turn.started` 带 `triggers`（排好的序号），`trigger` 是最后一条，`cause` 是这个命令；内核的事实照旧，`facts` 照先后接在它们后面，`by` 是发命令的一方、带这个回合。落了盘回应，附这一批的序号。不过回合闸（还没有）。
 5. 渲染：开的那几条在回合开始的地方，不在它们自己的位置；并进来的在 `turn.joined` 的位置（`kernel/request.md`「群聊近况」）。
+6. `direct`（施工 SEC-9）：桥担保 `to` 那几条都是直接叫她的，不是判官判出来的、不是看一眼捎上的；没写的是假。开的这一轮、并进的这几条照它算谁叫的（「这一轮谁叫的」），不进日志。
 
 **记几块事实**（`Note`，施工 O-14 补，`internal/blueprint/venues.md`「记几块事实」）：空的拒 `empty_message`。`facts` 照先后当场记下，`by` 是发命令的一方，`cause` 是这个命令；正在跑一轮的带这个回合，没开的不带。不开回合、不打断、不作废在等的调用、不叫醒：投影照日志的先后排，下一次请求（正在跑的）或者下一轮开头（闲着的）就有它。落了盘回应，附这一批的序号。
 
@@ -355,6 +358,15 @@
 6. `Woke`：正在等的就是这个 `seen`，回到 `Ready`；这一轮里切过权限级别的先查一遍事实；然后照「回合」第 5 条再组装一次。别的都不理。什么都没收到、等的时候也没来别的事的，有效历史里只多了 `model.called`，默认的组装不渲染它，再来的请求和上一次一样。
 7. 再来的那一次不算进请求数。再来的是摘要请求的，不标「下一次是重试」：它后面那一次主请求照常算一步。
 8. 等着的时候打断，这一轮结束；有计划的重启，照重启收拾；来了消息，照排队。
+
+**这一轮谁叫的**（施工 SEC-9，`trust.rs`，2026-12-03 项目主人定）：关起来的会话（群、陌生人的私聊，`venues.md`）里照触发这一轮的人判这一轮关不关：全是可信的人直接叫她的，照会话的级别跑；别的照旧只碰得到工作区（`session/guard.md` 第四条末）。内核只算可信不可信，关不关由执行器照会话的 `confined` 合起来定；本机的会话、主人本人的私聊算出来也不看。
+
+1. 一条事件算哪种（`Trust`）：`message.user` 照说的人，主人本人（`By::is_owner`：本机的人、私聊里认出的本人、对应表里有的外部身份）是 `owner`，桥报了可信的外部身份（`External::trusted`，`venues.md`「`session.send` 的 `as`」）是 `trusted`，别的外部身份（群里管理的人也是）是 `member`；不是人说的（定时任务、别的会话、别的 harness、模块交的事实、回报、内核记的）是 `unprompted`。桥照判官、看一眼开的（`Respond` 没写 `direct`）是 `judged`。
+2. 合起来：都是 `owner` 的是 `owner`，都可信的是 `trusted`，有一样不可信的照先到的那一样；一样都没有的是 `unprompted`。只有 `owner`、`trusted` 可信。
+3. 开轮时：照记下的几条开的（`Respond`）看 `to` 那几条，没写 `direct` 的再合上 `judged`；只照事实开的（没有 `to`）、回报叫醒的、定时交进来的看触发的那一条，都是 `unprompted`；`Send` 开的看那一句（直接说的就是直接叫她的）；接着开的一轮（「排队的消息」第 3 条、「回报」）照带过去的几句合：还没被请求听到的排队消息、并进来的几条（照并进来时算的）、别的 harness、别的会话、定时交进来的话，回报不算，一样都没有的是 `unprompted`，不照触发的那一条（可能是她自己派出去的回报）；重启以后接着干的那一轮照那时排着队的几句合，没有排着队的是 `unprompted`。
+4. 中途只降不升：排进队的消息、并进来的几条（没写 `direct` 的、没有 `to` 的照 `judged`、`unprompted`）、别的 harness、别的会话、定时交进来的话一到，当场合进这一轮；后台命令、子代理的回报是她自己派出去的事，不算。
+5. 派调用：轮到一次调用、交给链（`GuardTool`）那一刻，这一轮可信不可信记进这次调用，`GuardTool`、之后的 `RunTool` 带同一份（`trusted`）：已经交给链、在跑的不追溯，这一刻以后轮到的照新的。嵌套调用照父级：前台的照那次调用记下的，后台任务下面的、找不到父级的一律不可信。
+6. 只在内存里，不进日志、不进请求；载入以后照日志重算（第 3 条）。会话 actor 每送进一条输入前后比一次（`trust()`），关起来的会话里变了记一行（`session/actor.md`「运行日志」的 `turn trust`）。
 
 **调工具**：
 
@@ -792,6 +804,7 @@
 | `crates/miyu-kernel/src/session/tests/limits.rs` | 给头看的限额（施工 6-3 补）：没交过的两格都没有；压缩线照窗口、最大输出算（最大输出比预留的上限大、小、没有）；窗口太小没有压缩线；策略里没有压缩的只有窗口；再交一次照新的 |
 | `crates/miyu-kernel/src/session/tests/idle.rs` | 有回合、`turn.ended` 没落盘都不算空闲 |
 | `crates/miyu-kernel/src/session/tests/turn.rs` | 空闲时消息和回合的开头同一批；挂接点等开头落盘；挂接点跑完才请求；注入照交回的先后；中途的消息并进这一轮；挂接点跑的时候来的消息，落了盘才请求；对不上的挂接点结果不理；报的最后一个环境才注入 |
+| `crates/miyu-kernel/src/session/tests/respond/trust.rs`、`tests/scenario/nested.rs` 的 `nested_calls_are_trusted_only_under_a_trusted_call`（施工 SEC-9） | 主人、本机的人、桥报了可信的开的一轮派调用带 `trusted`；群友、群里管理的人、定时任务开的不带；照记下的几条开的全可信、写了 `direct` 才带，没写的、有一句群友的、只有事实的不带；交给链以后并进来一句群友的，那一次照跑、之后的不带；没写 `direct` 的并进来照降；排进队一句群友的照降、可信的人的不降；接着开的一轮照带过去的几句（群友开的一轮里主人、可信的人补的那一句接着开的可信，主人开的一轮里判官捎上的接着开的不可信）；嵌套调用前台的照父级、后台任务下面的不可信 |
 | `crates/miyu-kernel/src/session/tests/dirs.rs` | 加进来的目录（施工 5-10 上）：`turn.started` 带着它、没有就不写这一格；判权限、派工具都带上；回合中途报来的下一轮才用 |
 | `crates/miyu-kernel/src/session/tests/reply.rs` | 一整轮；`model.called` 的每一格；下一轮只注入变了的；不再来的错结束回合、留半截；出错的半截里收全的调用也不留；等一会儿再来；没发出去的没有端点和用时；执行器违约按出错算；过时的回报不理；私有数据留在回复里不推；有工具调用的回合不结束 |
 | `crates/miyu-kernel/src/session/tests/difference.rs` | 只是接着加的没有第一处不同；改了 system 的是第一处不同 |

@@ -138,6 +138,7 @@ fn heard(k: u64, words: &str, at: Timestamp) -> Input {
             id: ExternalId::parse("qq:20017").expect("合写法"),
             owner: false,
             role: None,
+            trusted: false,
         }),
         at,
         command: Command::Send {

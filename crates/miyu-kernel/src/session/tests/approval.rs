@@ -103,6 +103,7 @@ fn every_call_goes_through_the_chain_before_it_runs() {
                 read_only: false,
             },
             grants: Vec::new(),
+            trusted: true,
         })
     );
     assert!(ran(&actions).is_empty(), "链放行了才派");

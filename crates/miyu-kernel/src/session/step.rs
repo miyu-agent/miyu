@@ -41,6 +41,8 @@ pub(super) struct Pending {
     pub(super) questions: Vec<Question>,
     /// 人的回答：落了盘交给工具。
     pub(super) answers: Vec<Response>,
+    /// 轮到它、交给链那一刻这一轮可信不可信（施工 SEC-9，`trust.rs`）：过链、跑照同一份，之后这一轮降了也不追溯。轮到之前是假的。
+    pub(super) trusted: bool,
 }
 
 /// 请人确认时，请求里内核要看的两样。

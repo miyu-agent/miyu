@@ -183,6 +183,7 @@ impl Session {
         let (cwd, dirs) = self.place(id.parent());
         let permission = self.effective.clone();
         let turn = self.turn_of(id.parent());
+        let trusted = self.trusted_under(id.parent());
         let Some(call) = self
             .nested
             .calls
@@ -201,6 +202,7 @@ impl Session {
                 cwd,
                 dirs,
                 permission,
+                trusted,
             }),
             Action::PushTransient(Transient {
                 at,
@@ -280,7 +282,8 @@ impl Session {
         let grants = self.grants.granted();
         let mut actions = Vec::new();
         for k in ready {
-            let (cwd, dirs) = self.place(self.nested.calls[k].id.parent());
+            let parent = self.nested.calls[k].id.parent();
+            let ((cwd, dirs), trusted) = (self.place(parent), self.trusted_under(parent));
             let call = &mut self.nested.calls[k];
             call.phase = Phase::Guarding;
             actions.push(Action::Nested(NestedAction::Guard {
@@ -291,6 +294,7 @@ impl Session {
                 dirs,
                 permission: permission.clone(),
                 grants: grants.clone(),
+                trusted,
             }));
         }
         actions
@@ -426,6 +430,17 @@ impl Session {
             (Parent::Call(_), Some(turn)) => (turn.cwd.clone(), turn.dirs.clone()),
             _ => (self.environment.cwd.clone(), self.environment.dirs.clone()),
         }
+    }
+
+    /// 父级可信不可信（施工 SEC-9）：前台的照那次调用交给链时记下的，后台任务下面的、这一步里找不到的一律不可信。
+    fn trusted_under(&self, parent: &Parent) -> bool {
+        let (Parent::Call(id), Some(turn)) = (parent, self.turn.as_ref()) else {
+            return false;
+        };
+        let Stage::Tools(step) = &turn.stage else {
+            return false;
+        };
+        step.calls.iter().any(|call| call.id == *id && call.trusted)
     }
 }
 

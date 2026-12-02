@@ -103,7 +103,7 @@ fn the_data_root_is_readable_but_its_secrets_are_hidden() {
     std::fs::create_dir_all(&workspace).expect("建得了工作区");
     let sandboxed = scratch
         .sandbox(&session())
-        .for_call(&full(), &workspace.to_string_lossy(), &[])
+        .for_call((&full(), false), &workspace.to_string_lossy(), &[])
         .expect("写得成")
         .expect("进沙盒");
     let read = sandboxed.spec.read.clone().expect("写了只准读的名单");
@@ -130,7 +130,7 @@ fn a_tmp_link_planted_by_a_command_never_opens_the_data_root() {
     std::os::unix::fs::symlink(&scratch.root, workspace.join(".tmp")).expect("建得了链接");
     let sandboxed = scratch
         .sandbox(&session())
-        .for_call(&full(), &workspace.to_string_lossy(), &[])
+        .for_call((&full(), false), &workspace.to_string_lossy(), &[])
         .expect("写得成")
         .expect("进沙盒");
     let read = sandboxed
@@ -168,7 +168,7 @@ fn a_tmp_file_is_replaced_by_a_directory() {
     std::fs::write(workspace.join(".tmp"), "x").expect("写得进");
     let sandboxed = scratch
         .sandbox(&session())
-        .for_call(&full(), &workspace.to_string_lossy(), &[])
+        .for_call((&full(), false), &workspace.to_string_lossy(), &[])
         .expect("写得成")
         .expect("进沙盒");
     assert!(workspace.join(".tmp").is_dir());
@@ -194,7 +194,7 @@ fn a_broad_working_directory_falls_back_to_the_default_workspace() {
     for cwd in cwds {
         let sandboxed = scratch
             .sandbox(&session())
-            .for_call(&full(), &cwd, &[])
+            .for_call((&full(), false), &cwd, &[])
             .expect("写得成")
             .expect("进沙盒");
         let read = sandboxed.spec.read.clone().expect("写了只准读的名单");
@@ -235,7 +235,7 @@ fn a_broad_extra_directory_is_left_out() {
     ];
     let sandboxed = scratch
         .sandbox(&session())
-        .for_call(&full(), &workspace.to_string_lossy(), &dirs)
+        .for_call((&full(), false), &workspace.to_string_lossy(), &dirs)
         .expect("写得成")
         .expect("进沙盒");
     assert_eq!(sandboxed.spec.write, vec![workspace, shared]);
@@ -253,7 +253,40 @@ fn a_broad_working_directory_without_a_fallback_is_refused() {
     );
     assert!(
         sandbox
-            .for_call(&full(), &scratch.home.to_string_lossy(), &[])
+            .for_call((&full(), false), &scratch.home.to_string_lossy(), &[])
             .is_err()
     );
+}
+
+/// 这一轮由可信的人直接叫的（施工 SEC-9）：关起来的会话也照级别写，完全放开的不进沙盒；只读的进只读的那一种（整盘能读、
+/// 哪儿都不能写），不关进工作区。不可信的照旧关着。
+#[test]
+fn a_trusted_turn_goes_by_the_level_not_the_workspace() {
+    let scratch = Scratch::new("trusted");
+    let workspace = scratch.workspace().join("venue");
+    std::fs::create_dir_all(&workspace).expect("建得了工作区");
+    let cwd = workspace.to_string_lossy();
+    let sandbox = scratch.sandbox(&session());
+    let full_trusted = sandbox
+        .for_call((&full(), true), &cwd, &[])
+        .expect("写得成");
+    assert!(full_trusted.is_none(), "完全放开不进沙盒：{full_trusted:?}");
+    let read_only = Permission {
+        level: Level::Full,
+        read_only: true,
+    };
+    let looked = sandbox
+        .for_call((&read_only, true), &cwd, &[])
+        .expect("写得成")
+        .expect("只读进沙盒");
+    assert!(
+        looked.spec.read.is_none() && looked.spec.write.is_empty(),
+        "整盘能读、哪儿都不能写：{:?}",
+        looked.spec
+    );
+    let untrusted = sandbox
+        .for_call((&full(), false), &cwd, &[])
+        .expect("写得成")
+        .expect("不可信的照旧进沙盒");
+    assert!(untrusted.spec.read.is_some(), "读只限名单");
 }

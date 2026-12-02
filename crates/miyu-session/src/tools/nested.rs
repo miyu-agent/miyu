@@ -98,6 +98,8 @@ pub(crate) struct NestedRun {
     pub(crate) cwd: String,
     pub(crate) dirs: Vec<String>,
     pub(crate) permission: Permission,
+    /// 父级可信不可信（施工 SEC-9）：沙盒照它写。
+    pub(crate) trusted: bool,
     /// 这一轮（后台任务下面的、回合外的没有）：记忆的出处。
     pub(crate) turn: Option<TurnId>,
     /// 还算数的最近一次压缩到哪：搜以前的对话跳过这以后的。
@@ -201,6 +203,7 @@ impl Tools {
             cwd,
             dirs,
             permission,
+            trusted,
             turn,
             compacted,
             config,
@@ -290,7 +293,7 @@ impl Tools {
         let sandbox = self.sandbox.clone();
         let inner = tokio::spawn(
             async move {
-                let call = confine(call, sandbox, (permission, dirs), origin).await?;
+                let call = confine(call, sandbox, (permission, trusted, dirs), origin).await?;
                 Some(tool.run(call, Progress::new(|_| {})).await)
             }
             .instrument(span.clone()),

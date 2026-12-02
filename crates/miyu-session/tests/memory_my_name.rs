@@ -37,6 +37,7 @@ fn member() -> By {
         id: ExternalId::parse("qq:20017").expect("合写法"),
         owner: false,
         role: Some(Role::Member),
+        trusted: false,
     })
 }
 

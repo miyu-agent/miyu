@@ -91,13 +91,15 @@ enum Kind {
     Group,
 }
 
-/// `session.send` 的 `as`：代表通讯平台上的哪个人，他在场所里是什么身份。
+/// `session.send` 的 `as`：代表通讯平台上的哪个人，他在场所里是什么身份，桥担不担保他可信（施工 SEC-9：桥那一边的白名单）。
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AsParams {
     external: String,
     #[serde(default)]
     role: Option<Role>,
+    #[serde(default)]
+    trusted: bool,
 }
 
 /// 平台身份 `id` 在主人对应表里是不是主人。
@@ -337,7 +339,8 @@ async fn mains(
 
 /// `session.send` 的 `as` 记成谁（`venues.md`「`session.send` 的 `as`」）：场所会话 `handle`。没关起来的（主人本人的私聊）里对应表
 /// 认出的号是本人（带 `via`）；关起来的（群、陌生人的私聊）里照旧是外部身份，对应表里有的记上
-/// `owner`：主人在群里说话不当本人，不给主人才有的那些。
+/// `owner`：主人在群里说话不当本人，不给主人才有的那些。桥担保可信的照记 `trusted`（施工 SEC-9）：能写 `as` 进关起来的会话的
+/// 只有接这个平台的桥（第 4 道），和它担保平台身份是同一个担保。
 pub(crate) fn speaker(
     core: &Core,
     handle: &miyu_session::Handle,
@@ -357,5 +360,6 @@ pub(crate) fn speaker(
         id,
         owner,
         role: Some(params.role.unwrap_or(Role::Member)),
+        trusted: params.trusted,
     }))
 }

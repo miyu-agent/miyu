@@ -22,6 +22,7 @@ fn glance(n: u64, facts: &[&str]) -> Input {
                 })
                 .collect(),
             tail: None,
+            direct: false,
         },
     })
 }

@@ -333,7 +333,13 @@ impl Session {
                     true => ended.cause,
                     false => replay.causes.get(&trigger).cloned().flatten(),
                 };
-                self.open_turn_on(at, trigger, Vec::new(), cause, ended.tail)
+                // 接着干的这一轮照那时排着队的几句算是谁叫的（施工 SEC-9）；没有排着队的没有人叫。
+                let carried = self.spoken_all(&ended.queued);
+                let events = self.open_turn_on(at, trigger, Vec::new(), cause, ended.tail);
+                if let Some(turn) = self.turn.as_mut() {
+                    turn.trust = carried;
+                }
+                events
             }
             // 被有计划的重启打断、不再接着干的那一轮也算跑完了：排着的人打的命令补 `aborted`（施工 SH-1 上），跑满了轮数的
             // 封存（施工 C-8 下）。

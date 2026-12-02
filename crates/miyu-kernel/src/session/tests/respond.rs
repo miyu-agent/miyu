@@ -8,6 +8,7 @@ mod joining;
 mod noting;
 mod prompting;
 mod sealing;
+mod trust;
 
 use super::load::{Logged, load};
 use super::*;
@@ -58,6 +59,7 @@ fn respond(n: u64, to: &[u64]) -> Input {
                 after: false,
             }],
             tail: None,
+            direct: false,
         },
     })
 }

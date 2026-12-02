@@ -69,6 +69,7 @@ mod title;
 mod todos;
 mod tools;
 mod truncated;
+mod trust;
 mod turn;
 mod voice;
 mod watch;
@@ -91,6 +92,7 @@ pub use policy::{
     Titles,
 };
 pub use report::Upward;
+pub use trust::Trust;
 pub use watch::{CHATTY, LINE_CHARS};
 
 use crate::apart;

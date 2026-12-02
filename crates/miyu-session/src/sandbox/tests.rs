@@ -25,11 +25,11 @@ fn read_only_hides_nothing_and_full_access_has_no_spec() {
     };
     let cwd = scratch.to_string_lossy();
     let sandboxed = sandbox
-        .for_call(&permission(true), &cwd, &[])
+        .for_call((&permission(true), false), &cwd, &[])
         .expect("写得成")
         .expect("进沙盒");
     let full = sandbox
-        .for_call(&permission(false), &cwd, &[])
+        .for_call((&permission(false), false), &cwd, &[])
         .expect("写得成");
     std::fs::remove_dir_all(&scratch).expect("删得掉");
     assert_eq!(

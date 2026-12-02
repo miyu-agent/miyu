@@ -211,9 +211,14 @@ impl Session {
             waker,
         };
         let mut events = vec![event];
+        // 别的 harness、别的会话、定时交进来的话不是可信的人说的（施工 SEC-9）：并进这一轮的，这一轮从这一刻起照关着判。
+        let unprompted = !hidden && !matches!(arrived.waker, Waker::Job(_));
         if let Some(turn) = self.turn.as_mut() {
             if !hidden {
                 turn.reports.push(arrived);
+            }
+            if unprompted {
+                turn.trust = turn.trust.and(super::Trust::Unprompted);
             }
         } else if !hidden && self.can_wake(&arrived.waker) && !self.held_back(&arrived.waker) {
             events.extend(self.open_turn(at, arrived.seq, arrived.cause));

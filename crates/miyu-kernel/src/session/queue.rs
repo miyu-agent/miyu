@@ -11,11 +11,13 @@ use crate::origin::By;
 use crate::time::Timestamp;
 
 impl Session {
-    /// 回合进行中来了一条消息：排进队里，等下一次请求。
+    /// 回合进行中来了一条消息：排进队里，等下一次请求。这一轮从这一刻起照说它的人降（施工 SEC-9，`trust.rs`）。
     pub(super) fn enqueue(&mut self, message: Seq, cause: CommandId) {
+        let spoken = self.spoken(message);
         if let Some(turn) = self.turn.as_mut() {
             turn.queued.push((message, Some(cause)));
         }
+        self.lower_trust(spoken);
     }
 
     /// 结束正在进行的回合。还有排着队的消息、没听到的回报，接着开下一轮，由最后那一条触发，`cause` 是它的；两轮在
@@ -55,11 +57,16 @@ impl Session {
                 .chain(report)
                 .max_by_key(|(seq, _, _)| *seq)
         });
+        // 接着开的一轮照带过去的几句算是谁叫的（施工 SEC-9）：不照触发的那一条，它可能是她自己派出去的回报。
+        let carried = self.turn.as_ref().map(|turn| self.carried(turn));
         let mut events = lines;
         events.push(self.end_turn(at, by, cause.clone(), reason));
         match next {
             Some((trigger, cause, tail)) => {
                 events.extend(self.open_turn_on(at, trigger, Vec::new(), cause, tail));
+                if let (Some(turn), Some(carried)) = (self.turn.as_mut(), carried) {
+                    turn.trust = carried;
+                }
             }
             None => events.extend(self.seal_if_done(at, cause)),
         }

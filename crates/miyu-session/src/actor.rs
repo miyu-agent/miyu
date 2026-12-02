@@ -49,6 +49,7 @@ mod shelf;
 mod skills;
 mod stop;
 mod store;
+mod trust;
 mod watchers;
 
 use back::answer_back;
@@ -316,7 +317,9 @@ impl Actor {
             }
             // 闲下来收成了槽的，要看历史以前先读回来（施工 LW-10 下，`actor/shelf.rs`）。
             self.unshelve_for(&input).await?;
+            let told = self.trust_now();
             let actions = crate::timing::handle(&mut self.session, input, &mut self.asked);
+            self.tell_trust(told);
             // 内核一收下就写「有没有在跑的回合」：回应在批中间就发出去了，回合开头慢的那一阵不能算闲着（`tests/busy.rs`）。
             self.settle_busy();
             for action in actions {

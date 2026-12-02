@@ -64,6 +64,11 @@ pub struct External {
     /// 桥报的这个人在场所里的身份（施工 O-3）：斜杠命令照它判谁能用（O-6）。没有 `owner`：主人照对应表认。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<Role>,
+    /// 桥报的「这个人可信」（施工 SEC-9，2026-12-03 项目主人定）：通讯平台那一边的白名单成员，名单在桥那里，核心不知道。和
+    /// 平台身份同一个担保（桥），写的时候就记下，以后名单改了不跟着变。只管关起来的会话里这一轮进不进沙盒
+    /// （`kernel/session.md`「这一轮谁叫的」），主人才有的那些（斜杠命令换工作区、记忆认主人）不给。不是的不写。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trusted: bool,
 }
 
 /// 桥报的场所里的身份（施工 O-3，`venues.md`）。
@@ -164,6 +169,16 @@ impl By {
             By::Person(_) => true,
             By::External(external) => external.owner,
             _ => false,
+        }
+    }
+
+    /// 是可信的人（施工 SEC-9）：主人本人（[`By::is_owner`]），或者桥报了可信的外部身份。关起来的会话里，触发这一轮的全是
+    /// 可信的人才照会话的级别跑（`kernel/session.md`「这一轮谁叫的」）。
+    #[must_use]
+    pub fn is_trusted(&self) -> bool {
+        match self {
+            By::External(external) => external.owner || external.trusted,
+            other => other.is_owner(),
         }
     }
 }

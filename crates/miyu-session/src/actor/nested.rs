@@ -23,11 +23,13 @@ impl Actor {
                 permission,
                 // 本会话放行过的规则：权限策略不提规则了（施工 PV-RM），不看。
                 grants: _,
+                trusted,
             } => {
                 let guard = Arc::clone(&self.guard);
                 let asked = (name.clone(), args.clone(), cwd.clone());
                 let (verdict, checked) =
-                    blocking(move || guard.judge(&name, args, cwd, &dirs, &permission)).await;
+                    blocking(move || guard.judge(&name, args, cwd, &dirs, (&permission, trusted)))
+                        .await;
                 // 判过的真实位置跑的时候交给工具（施工 5-18）。
                 self.tools.checked_nested(&id, checked);
                 let (verdict, preview) = self
@@ -54,6 +56,7 @@ impl Actor {
                 cwd,
                 dirs,
                 permission,
+                trusted,
             } => {
                 let usage = crate::usage::asked(
                     &name,
@@ -68,6 +71,7 @@ impl Actor {
                     cwd,
                     dirs,
                     permission,
+                    trusted,
                     turn: self.session.turn_cause().map(|(turn, _)| turn),
                     compacted: self.session.compacted_upto(),
                     config: Arc::clone(self.config.current()),

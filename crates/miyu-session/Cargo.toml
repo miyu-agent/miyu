@@ -208,6 +208,10 @@ name = "tool_log"
 path = "tests/tool_log.rs"
 
 [[test]]
+name = "trust_log"
+path = "tests/trust_log.rs"
+
+[[test]]
 name = "turn_start_log"
 path = "tests/turn_start_log.rs"
 

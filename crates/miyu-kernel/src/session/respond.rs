@@ -7,7 +7,7 @@
 
 use super::action::{Action, Reason};
 use super::jobs::{Arrived, Waker};
-use super::{Session, rejected, rejected_about};
+use super::{Session, Trust, rejected, rejected_about};
 use crate::event::{Body, ContextInjected, Event, TurnJoined};
 use crate::id::{CommandId, Seq};
 use crate::origin::By;
@@ -17,13 +17,13 @@ impl Session {
     /// 照 `to` 那几条开一轮，`facts` 原样记成 `by` 注入的事实，接在内核的事实后面。正在跑一轮的并进去（[`Session::join`]，施工
     /// O-14 下）；一条都没有的拒，`empty_message`；有不是旁听的拒，`not_ambient`；有当过触发的拒，`already_answered`：
     /// 后两种带上是哪几条。`to` 照序号排好、去重。`to` 是空的照 `facts` 开（[`Session::prompted`]，施工 O-64），两样都空的
-    /// 拒，`empty_message`。
+    /// 拒，`empty_message`。`direct` 是桥担保这几条都是直接叫她的（施工 SEC-9）：没写的这一轮照判官开的算（`trust.rs`）。
     pub(super) fn respond(
         &mut self,
         id: CommandId,
         by: By,
         at: Timestamp,
-        mut to: Vec<Seq>,
+        (mut to, direct): (Vec<Seq>, bool),
         (facts, tail): (Vec<ContextInjected>, Option<String>),
     ) -> Vec<Action> {
         to.sort_unstable();
@@ -47,10 +47,16 @@ impl Session {
         if !answered.is_empty() {
             return vec![rejected_about(id, Reason::AlreadyAnswered, answered)];
         }
+        // 这几条算哪种（施工 SEC-9）：桥没担保直接叫她的，照判官、看一眼开的算。
+        let opened = match direct {
+            true => self.spoken_all(&to),
+            false => self.spoken_all(&to).and(Trust::Judged),
+        };
         if self.turn.is_some() {
-            return self.join(id, by, at, to, (facts, tail));
+            return self.join(id, by, at, (to, opened), (facts, tail));
         }
         let mut events = self.open_turn_on(at, trigger, to, Some(id.clone()), tail);
+        self.lower_trust(opened);
         for fact in facts {
             events.push(self.record(
                 at,
@@ -80,7 +86,7 @@ impl Session {
             return vec![rejected(id, Reason::EmptyMessage)];
         }
         if self.turn.is_some() {
-            return self.join(id, by, at, Vec::new(), (facts, tail));
+            return self.join(id, by, at, (Vec::new(), Trust::Unprompted), (facts, tail));
         }
         let mut events: Vec<Event> = facts
             .into_iter()
@@ -103,13 +109,13 @@ impl Session {
 
     /// 正在跑一轮时（施工 O-14 下）：桥的事实、`turn.joined` 带这个回合当场记下，照回报排进队（下一步听到；没再请求就结束的
     /// 接着开一轮，由它触发；打断时不退回、不接着开）；这一步里在等人的调用作废，同回合中途来的人的话。叫停的 `CancelTool`
-    /// 排在 `Append` 后面。
+    /// 排在 `Append` 后面。`trust` 是并进来的这几条算哪种（施工 SEC-9）：这一轮从这一刻起照它降，接着开的一轮也照它。
     fn join(
         &mut self,
         id: CommandId,
         by: By,
         at: Timestamp,
-        triggers: Vec<Seq>,
+        (triggers, trust): (Vec<Seq>, Trust),
         (facts, tail): (Vec<ContextInjected>, Option<String>),
     ) -> Vec<Action> {
         let cause = Some(id.clone());
@@ -136,7 +142,9 @@ impl Session {
                 cause,
                 waker: Waker::Joined,
             });
+            turn.joins.push((joined.seq, trust));
         }
+        self.lower_trust(trust);
         events.push(joined);
         let (voided, stops) = self.void_waiting(at, &by, &id);
         events.extend(voided);

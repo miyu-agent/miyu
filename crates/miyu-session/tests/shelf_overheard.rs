@@ -96,6 +96,7 @@ fn member() -> By {
         id: ExternalId::parse("qq:20017").expect("合写法"),
         owner: false,
         role: Some(Role::Member),
+        trusted: false,
     })
 }
 
@@ -131,6 +132,7 @@ async fn respond(handle: &Handle, pushes: &mut miyu_session::Subscription, k: &s
         to: vec![to],
         facts: Vec::new(),
         tail: None,
+        direct: false,
     };
     ask(handle, k, command).await.expect("会话在跑");
     until_turn_ends(pushes).await;

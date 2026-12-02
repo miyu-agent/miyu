@@ -38,6 +38,7 @@ mod guard_dirs;
 mod guard_install;
 mod guard_protected;
 mod guard_thread;
+mod guard_trusted;
 mod guard_venue;
 mod history;
 mod history_other;

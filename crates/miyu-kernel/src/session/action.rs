@@ -121,6 +121,8 @@ pub enum Action {
         permission: Permission,
         /// 本会话放行过的规则，照先后（施工 D-1，`grants.rs`）：原样交，链照它判，内核不看里面。
         grants: Vec<RawJson>,
+        /// 这一轮这时可信（施工 SEC-9，`trust.rs`）：关起来的会话里照会话的级别判，不照只碰得到工作区判。跑的时候带同一份。
+        trusted: bool,
     },
     /// 把人的回答交给在等的那个调用：它问的那组题答完了，回答已经落了盘（`02-内核.md` 第六节
     /// 「提问怎么走」第 3 条）。之后照常等它执行完。
@@ -224,6 +226,8 @@ pub enum Action {
         cause: Option<CommandId>,
         /// 是谁要她做的（施工 O-2 下，`asked.rs`）：她这时在回应的那一条的 `by`，提供者的工具照它挡。没有触发的回合没有。
         asked: Option<By>,
+        /// 过链时记下的这一轮可信不可信（施工 SEC-9，`trust.rs`）：关起来的会话里可信的照会话的级别写沙盒，不关进工作区。
+        trusted: bool,
     },
 }
 

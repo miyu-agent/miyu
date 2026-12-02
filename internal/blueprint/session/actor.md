@@ -341,6 +341,7 @@ actor 退出以后：等着回应的命令、要订阅的、要停下的，都�
 | WARN | `forged turn cut` | `seen`、`endpoint`、`model`、`block`（流里的第几块）、`role`（角色词）、`bytes`（截掉多少字节） | 内核截掉了回答后面模型编的下一轮（施工 FT-1，`kernel/session.md`「截掉模型编的下一轮」）：这一批落盘的 `model.called` 带着 `cut` 的，一处一行（`actor/store/forged.rs`）。截掉的原文不记 |
 | INFO | `compacted` | `seen`、`trigger`、`before`、`after`、`summary_in`、`summary_cached`、`summary_out`、`took_ms`、`prepared` | 压好了（`compaction.md` 第十三条）：摘要请求的输入、命中、输出、用时照它的 `model.called`，没有的不写；换上的是提前压好的写 `prepared=yes`（施工 6-11 上） |
 | WARN | `compaction failed` | `seen`、`took_ms`、`class` | 提前压好的摘要请求出错（第 7 条，施工 6-11 上） |
+| INFO | `turn trust` | `turn`（回合编号）、`trusted`（这一轮照会话的级别跑是 `true`，关着是 `false`）、`why`（`owner`、`trusted`、`member`、`judged`、`unprompted`，`kernel/session.md`「这一轮谁叫的」） | 关起来的会话里，内核收下一条输入以后这一轮算的和收下以前不一样（施工 SEC-9，`actor/trust.rs`）：开轮算出来一行，中途降了再一行。不写说话的人是谁（平台身份），只写种类。本机的会话、主人本人的私聊不记 |
 | INFO | `running` | `call`、`tool` | 开始跑一次调用（`session/tools.md`） |
 | INFO | `ran` | `call`、`took_ms`、`error`（出错的才有，是 `true`） | 一次调用跑完 |
 | INFO | `stopped` | `call`、`took_ms` | 叫停一次在跑的调用 |
@@ -456,6 +457,7 @@ actor 退出以后：等着回应的命令、要订阅的、要停下的，都�
 | `crates/miyu-session/tests/title_log.rs`（施工 3-8 五补） | 起标题的请求记 `title request`、`title ended`、`title failed`，`seen` 是照到的那一条；两次都没起成，第三轮不再试；没有对话的字 |
 | `crates/miyu-session/tests/http_log.rs` | HTTP 的两行带会话编号，key 不在日志里 |
 | `crates/miyu-session/tests/timing_log.rs`（施工 YC-14） | `request timed`：`INFO` 时不记；调到 `DEBUG` 以后每次主请求一行、照先后、`seen` 对得上、十格都在，`bytes` 和 `http` 的 `sent` 一样 |
+| `crates/miyu-session/tests/trust_log.rs`（施工 SEC-9） | `turn trust`：关起来的群会话里主人开口的一轮 `trusted=true why=owner`、群友开口的 `trusted=false why=member`，各一行，不写平台身份；本机的会话不记 |
 | `crates/miyu-session/tests/turn_start_log.rs`（施工 PF-3） | `turn start timed`：`INFO` 时不记；调到 `DEBUG` 以后每个回合一行、回合编号往前走，每个回合都有的几格都在、每格都是数，冻结配置那一段等的不比整段长 |
 | `crates/miyu-session/tests/index_log.rs`（施工 3-8 七补） | 每落一批，索引里那一行照到日志的末尾；表没了，更新失败只记一行带会话编号的 `session index not updated`，会话照常说完下一轮（`store/index.md`「守着它的」） |
 

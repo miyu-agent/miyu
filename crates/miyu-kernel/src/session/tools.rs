@@ -27,24 +27,19 @@ pub(super) struct Round {
     pub(super) asked: Option<By>,
 }
 
-/// 派一次调用的动作：带上这一轮的几样 `round`、这一刻实际生效的那一级。派出去的两条路（链当场放行的、等人决定了的）都经它，
-/// 派出去的是同一个样子（施工 5-10 上）。
-pub(super) fn run_tool(
-    call_id: CallId,
-    name: &str,
-    args: &str,
-    round: &Round,
-    permission: &Permission,
-) -> Action {
+/// 派一次调用 `call` 的动作：带上这一轮的几样 `round`、这一刻实际生效的那一级，交给链时记下的可信不可信（施工 SEC-9）。派出去的
+/// 两条路（链当场放行的、等人决定了的）都经它，派出去的是同一个样子（施工 5-10 上）。
+pub(super) fn run_tool(call: &Pending, round: &Round, permission: &Permission) -> Action {
     Action::RunTool {
-        call_id,
-        name: name.to_string(),
-        args: args.to_string(),
+        call_id: call.id,
+        name: call.name.clone(),
+        args: call.args.clone(),
         cwd: round.cwd.clone(),
         dirs: round.dirs.clone(),
         permission: permission.clone(),
         cause: round.cause.clone(),
         asked: round.asked.clone(),
+        trusted: call.trusted,
     }
 }
 
@@ -108,6 +103,7 @@ impl Session {
                     asked: None,
                     questions: Vec::new(),
                     answers: Vec::new(),
+                    trusted: false,
                 }),
                 Err(sentence) => {
                     events.push(self.written_result(
@@ -144,6 +140,7 @@ impl Session {
             return Vec::new();
         };
         let round = turn.round();
+        let trusted = turn.trust.trusted();
         let Stage::Tools(step) = &mut turn.stage else {
             return Vec::new();
         };
@@ -155,13 +152,7 @@ impl Session {
             match call.state {
                 State::Approved { decided } if decided <= stored => {
                     call.state = State::Running;
-                    actions.push(run_tool(
-                        call.id,
-                        &call.name,
-                        &call.args,
-                        &round,
-                        &self.effective,
-                    ));
+                    actions.push(run_tool(call, &round, &self.effective));
                 }
                 State::Answered { answered } if answered <= stored => {
                     call.state = State::Running;
@@ -176,6 +167,7 @@ impl Session {
         for k in step.ready() {
             let call = &mut step.calls[k];
             call.state = State::Guarding;
+            call.trusted = trusted;
             actions.push(Action::GuardTool {
                 call_id: call.id,
                 name: call.name.clone(),
@@ -184,6 +176,7 @@ impl Session {
                 dirs: turn.dirs.clone(),
                 permission: self.effective.clone(),
                 grants: self.grants.granted(),
+                trusted,
             });
         }
         actions

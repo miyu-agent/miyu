@@ -26,6 +26,7 @@ fn friend() -> By {
         id: ExternalId::parse("qq:20017").expect("身份合写法"),
         owner: false,
         role: None,
+        trusted: false,
     })
 }
 

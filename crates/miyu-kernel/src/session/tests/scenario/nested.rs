@@ -428,3 +428,23 @@ fn the_tools_a_script_may_call_are_listed_by_name() {
         .collect();
     assert_eq!(listed, ["read", "shell"]);
 }
+
+/// 嵌套调用可信不可信照父级（施工 SEC-9）：前台的照那次调用交给链时记下的（本机的人叫的，可信）；后台任务下面的一律不可信。
+#[test]
+fn nested_calls_are_trusted_only_under_a_trusted_call() {
+    let mut stage = stage();
+    running_shell(&mut stage);
+    stage.nested_call("call_6_1#1", "read", "{}");
+    stage.nested_done("call_6_1#1", false);
+    assert_eq!(
+        stage.nested_trusted(),
+        [(nested("call_6_1#1"), true), (nested("call_6_1#1"), true)]
+    );
+    let mut stage = stage_with(8, 2);
+    running_job(&mut stage);
+    stage.nested_call("j1#1", "read", "{}");
+    assert_eq!(
+        stage.nested_trusted(),
+        [(nested("j1#1"), false), (nested("j1#1"), false)]
+    );
+}

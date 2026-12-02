@@ -25,6 +25,7 @@ fn owner_in_group() -> By {
         id: ExternalId::parse("qq:10001").expect("合写法"),
         owner: true,
         role: None,
+        trusted: false,
     })
 }
 

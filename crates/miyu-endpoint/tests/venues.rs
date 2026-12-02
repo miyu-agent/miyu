@@ -184,12 +184,14 @@ async fn who_speaks_in_a_venue_session() {
                 id: miyu_kernel::id::ExternalId::parse("qq:20002").expect("合写法"),
                 owner: false,
                 role: Some(Role::Member),
+                trusted: false,
             }),
             By::External(External {
                 venue,
                 id: miyu_kernel::id::ExternalId::parse("qq:10003").expect("合写法"),
                 owner: false,
                 role: Some(Role::Manager),
+                trusted: false,
             }),
         ],
         "对着不存在的账号的照没写"
@@ -227,6 +229,58 @@ async fn local_sessions_do_not_take_as_and_as_does_not_mix_with_from() {
     .await;
     assert_eq!(reason(&reply), Some("bad_params"), "{reply}");
     assert!(speakers(&home, &session).is_empty(), "什么都没送");
+}
+
+/// `as` 的 `trusted`（施工 SEC-9）：外部身份照记，不是布尔的 `bad_params`、什么都不记；没关起来的私聊里对应表认出的本人照旧记成
+/// 本人，不带它。
+#[tokio::test]
+async fn as_trusted_is_kept_on_externals_and_not_on_the_owner() {
+    let home = Home::new();
+    let script = Script::new([]);
+    let mut client = connected(&home, &script).await;
+    let made = venue(&mut client, "v1", private("qq:10001")).await;
+    let session = made["result"]["session"]
+        .as_str()
+        .expect("有编号")
+        .to_string();
+    let heard = |msg: &str, speaker: Value| json!({"session": session, "text": "hi", "as": speaker, "venue": {"msg": msg, "ambient": true}});
+    for (id, speaker) in [
+        ("t1", json!({"external": "qq:10001", "trusted": true})),
+        ("t2", json!({"external": "qq:20002", "trusted": true})),
+        ("t3", json!({"external": "qq:20003", "trusted": false})),
+    ] {
+        let reply = send(&mut client, id, heard(id, speaker)).await;
+        assert!(reply["result"]["events"].is_array(), "{reply}");
+    }
+    let reply = send(
+        &mut client,
+        "t4",
+        heard("t4", json!({"external": "qq:20004", "trusted": "yes"})),
+    )
+    .await;
+    assert_eq!(reason(&reply), Some("bad_params"), "{reply}");
+    let venue = miyu_kernel::id::VenueId::parse("qq:private:10001").expect("合写法");
+    let external = |id: &str, trusted: bool| {
+        By::External(External {
+            venue: venue.clone(),
+            id: miyu_kernel::id::ExternalId::parse(id).expect("合写法"),
+            owner: false,
+            role: Some(Role::Member),
+            trusted,
+        })
+    };
+    let owner = Person {
+        via: Some(miyu_kernel::id::ExternalId::parse("qq:10001").expect("合写法")),
+        head: None,
+    };
+    assert_eq!(
+        speakers(&home, &session),
+        [
+            By::Person(owner),
+            external("qq:20002", true),
+            external("qq:20003", false),
+        ]
+    );
 }
 
 #[tokio::test]

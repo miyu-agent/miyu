@@ -1,7 +1,7 @@
 //! 一次调用带的沙盒（`internal/blueprint/session/tools.md` 第 1a 条，施工 5-4 上）：照派出去那一刻实际生效的那一级写
 //! 规格。完全放开不进沙盒（A16 起本人的会话只剩完全放开、只读两级，施工 LV-1）；只读哪儿都不能写，什么都不藏（施工 RO-2，
 //! 2026-11-16 项目主人定：只读就是完全放开减去写，数据根放开读；别的程序的私密目录施工 PV-RM 起就不藏）；关起来的会话不看
-//! 级别，另照 `confined.rs`。
+//! 级别，另照 `confined.rs`，这一轮由可信的人直接叫的除外（施工 SEC-9，照级别）。
 
 mod confined;
 
@@ -66,19 +66,20 @@ impl Sandbox {
     }
 
     /// 照实际生效的那一级 `permission`、这一轮的工作目录 `cwd` 和加进来的目录 `dirs`（施工 5-10 上）写一次调用的沙盒：
-    /// 完全放开的不带。关起来的会话碰磁盘（换真实的位置、建目录），在阻塞线程里调。
+    /// 完全放开的不带。`trusted` 是内核交来的这一轮可信（施工 SEC-9）：可信的，关起来的会话也照级别写。关起来的会话碰磁盘
+    /// （换真实的位置、建目录），在阻塞线程里调。
     ///
     /// # Errors
     ///
     /// 关起来的会话工作区里的 `.tmp` 建不成。
     pub(crate) fn for_call(
         &self,
-        permission: &Permission,
+        (permission, trusted): (&Permission, bool),
         cwd: &str,
         dirs: &[String],
     ) -> io::Result<Option<Sandboxed>> {
-        // 关起来的会话不看级别，读写都只限工作区（施工 5-12 下）。
-        if self.confined {
+        // 关起来的会话这一轮不可信的不看级别，读写都只限工作区（施工 5-12 下、SEC-9）。
+        if self.confined && !trusted {
             return self.confined_call(permission, (cwd, dirs)).map(Some);
         }
         if effective(permission) == Effective::Full {

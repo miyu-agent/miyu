@@ -135,6 +135,8 @@ pub(crate) struct Dispatch {
     pub(crate) dirs: Vec<String>,
     /// 派出去那一刻实际生效的那一级：沙盒照它写规格。
     pub(crate) permission: Permission,
+    /// 过链时记下的这一轮可信不可信（施工 SEC-9）：关起来的会话里可信的照级别写沙盒。
+    pub(crate) trusted: bool,
     /// 这次调用的任务端口（施工 7-3）：`shell` 把后台命令交给它。后台运行关着的会话没有（施工 T-1 上）。
     pub(crate) jobs: Option<Arc<dyn JobPort>>,
     /// 这个会话这一刻派出去的子代理（施工 7-7）：`send_message` 照它认 `to`。
@@ -287,6 +289,7 @@ impl Tools {
             cwd,
             dirs,
             permission,
+            trusted,
             jobs,
             subagents,
             inherit,
@@ -397,7 +400,7 @@ impl Tools {
         let sandbox = self.sandbox.clone();
         let inner = tokio::spawn(
             async move {
-                let call = confine(call, sandbox, (permission, dirs), call_id).await?;
+                let call = confine(call, sandbox, (permission, trusted, dirs), call_id).await?;
                 Some(tool.run(call, progress).await)
             }
             .instrument(span.clone()),

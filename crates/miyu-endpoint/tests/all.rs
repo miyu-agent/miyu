@@ -59,6 +59,7 @@ mod blob_grants_backfill;
 mod blob_grants_restart;
 mod blob_own_package;
 mod blob_session;
+mod bridge_trusted;
 mod bridge_venues;
 mod channel;
 mod check;

@@ -288,6 +288,7 @@
 | `crates/miyu-session/tests/title_log.rs` | 起标题的请求的几行前面带 `title`（施工 3-8 五补）：两次都没起成就只有两对 `title request`、`title failed`；起成了的 `title ended`；不写对话的字 |
 | `crates/miyu-session/tests/http_log.rs` | HTTP 的两行带会话编号；key 不在日志里 |
 | `crates/miyu-session/tests/timing_log.rs` | 一次模型请求分段用时的那一行 `request timed`（施工 YC-14，键见 `session/actor.md`「运行日志」）：只在 `DEBUG` 记，每次主请求一行 |
+| `crates/miyu-session/tests/trust_log.rs`（施工 SEC-9） | 关起来的会话里这一轮按什么判的那一行 `turn trust`（键见 `session/actor.md`「运行日志」）：群里主人开口的一轮 `trusted=true why=owner`、群友的 `trusted=false why=member`，一轮一行，不写平台身份；本机的会话不记 |
 | `crates/miyu-session/tests/turn_start_log.rs` | 回合开始分段用时的那一行 `turn start timed`（施工 PF-3，键见 `session/actor.md`「运行日志」）：只在 `DEBUG` 记，每个回合一行 |
 | `crates/miyu-http/tests/log.rs` | HTTP 的几行；key、请求体、回复的字、地址的路径和参数、出错的原话都不在日志里 |
 | `crates/miyu/tests/core.rs` | 真的核心：起来写一行 `starting`，空闲了写 `stopped reason=idle`；第二个核心不写；`starting` 那一行有进程号、数据根（家目录写成 `~`）、和 UTC 差多少；起不来的那一行只写 `stage` |

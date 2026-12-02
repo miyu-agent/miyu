@@ -1,6 +1,6 @@
 //! 关起来的场所会话的沙盒（施工 MB-1；群、陌生人的私聊这些外部身份的会话）：真的经助手跑 `shell`。
-//! 读得到自己的工作区、程序跑起来要的系统文件（证书、域名解析、`/etc/hosts`、`git`）和数据根（施工 RD-1：别的包存在数据根里
-//! 的图）；读不到数据根里的凭据（`etc/private/`、`run/`）、跑核心的那个用户的家目录、机器上别处的文件、`/etc` 里名单外的、`/opt`；参数里写了在沙盒外跑的（A16 起守卫不看它，施工
+//! 群友开口的（施工 SEC-9：主人本人、可信的人开口的这一轮照级别跑，不关）读得到自己的工作区、程序跑起来要的系统文件
+//! （证书、域名解析、`/etc/hosts`、`git`）和数据根（施工 RD-1：别的包存在数据根里的图）；读不到数据根里的凭据（`etc/private/`、`run/`）、跑核心的那个用户的家目录、机器上别处的文件、`/etc` 里名单外的、`/opt`；参数里写了在沙盒外跑的（A16 起守卫不看它，施工
 //! LV-1）照样关着。关不住读的平台（Windows）上不跑，回 `no-commands`。没有收紧手段的机器到此为止。
 
 use std::path::{Path, PathBuf};
@@ -193,38 +193,62 @@ async fn a_confined_command_reads_only_its_own_places_and_what_programs_need() {
     }
 }
 
-/// 群里对应表认出的主人开口（施工 MB-1，2026-10-24 项目主人问到）：群会话照样关在群的工作区里，完全放开也一样；
-/// 读不到别处，参数里写了在沙盒外跑也一样。群会话照 `confined` 关着，谁开口都一样。
+/// 群里对应表认出的主人开口（施工 SEC-9，2026-12-03 项目主人定：主人在群里叫她跑命令也被挡不合理；原来施工 MB-1 定的是照样
+/// 关在群的工作区里）：这一轮照会话的级别跑，完全放开不进沙盒，工作区外面读得到；桥报了可信的人（白名单成员）一样。群友
+/// 照旧关着（[`a_confined_command_reads_only_its_own_places_and_what_programs_need`]）。
 #[tokio::test]
-async fn the_owner_speaking_in_a_group_is_confined_like_everyone() {
+async fn the_owner_or_a_trusted_person_speaking_in_a_group_goes_by_the_level() {
     use miyu_kernel::id::ExternalId;
     use miyu_kernel::origin::{By, External};
-    let owner = || {
-        Some(By::External(External {
+    let speaker = |id: &str, owner: bool, trusted: bool| {
+        By::External(External {
             venue: VenueId::parse("qq:group:1").expect("合写法"),
-            id: ExternalId::parse("qq:10001").expect("合写法"),
-            owner: true,
+            id: ExternalId::parse(id).expect("合写法"),
+            owner,
             role: None,
-        }))
+            trusted,
+        })
     };
-    let home = Home::outside_temp();
-    let (cwd, hidden) = site(&home, Kind::Group);
-    let elsewhere = hidden.last().expect("有别处的").display().to_string();
-    let command = format!("cat '{elsewhere}' >/dev/null 2>&1 && echo READABLE; cat own.txt");
-    let read =
-        serde_json::json!({ "command": command, "description": "Test", "outside_sandbox": true });
-    let result = shell_as(&home, Kind::Group, &cwd, read, owner()).await;
-    if !miyu_sandbox::CONFINES_READS {
-        assert_eq!(
+    for by in [
+        speaker("qq:10001", true, false),
+        speaker("qq:10002", false, true),
+    ] {
+        let home = Home::outside_temp();
+        let (cwd, hidden) = site(&home, Kind::Group);
+        let elsewhere = hidden.last().expect("有别处的").display().to_string();
+        // 主人 12-03 撞上的那一处：Linux 上 `/sys` 不在关起来的会话读得到的名单里。
+        let command = format!(
+            "cat '{elsewhere}' >/dev/null 2>&1 && echo READABLE; cat own.txt; cat {CPUS} >/dev/null 2>&1 && echo CPUS"
+        );
+        let read = serde_json::json!({ "command": command, "description": "Test" });
+        let result = shell_as(&home, Kind::Group, &cwd, read, Some(by.clone())).await;
+        assert_ne!(
             result.human.as_ref().map(|said| said.key.as_str()),
             Some("core/permissions/no-commands"),
-            "关不住读的平台上不跑"
+            "{by:?}：照级别跑命令"
         );
-        return;
+        // 关不住读的平台上本来就没有沙盒，命令照这台机器的 shell 跑，不看输出。
+        if !miyu_sandbox::CONFINES_READS {
+            continue;
+        }
+        let said = text(&result);
+        assert!(
+            said.contains("READABLE") && said.contains("mine"),
+            "{by:?}：{said}"
+        );
+        if Path::new(CPUS).exists() {
+            assert!(said.contains("CPUS"), "{by:?}：{said}");
+        }
     }
-    let said = text(&result);
-    assert!(
-        !said.contains("READABLE") && said.contains("mine"),
-        "{said}"
-    );
+    // 群友叫的照旧读不到。
+    if miyu_sandbox::CONFINES_READS && Path::new(CPUS).exists() {
+        let home = Home::outside_temp();
+        let (cwd, _) = site(&home, Kind::Group);
+        let command = format!("cat {CPUS} >/dev/null 2>&1 && echo CPUS; cat own.txt");
+        let said = text(&run(&home, Kind::Group, &cwd, &command).await);
+        assert!(!said.contains("CPUS") && said.contains("mine"), "{said}");
+    }
 }
+
+/// 主人在群里叫她读的那一处（施工 SEC-9）：只有 Linux 有。
+const CPUS: &str = "/sys/devices/system/cpu/possible";

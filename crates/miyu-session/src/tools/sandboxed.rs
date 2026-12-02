@@ -10,19 +10,19 @@ use crate::TARGET;
 use crate::blocking::blocking;
 use crate::sandbox::Sandbox;
 
-/// 照实际生效的那一级 `permission` 给调用写上沙盒（第 1a 条）：这台机器上的沙盒用不了的，照原样。在阻塞线程里算。
-/// 写不成的不跑：记一行 `ERROR`，交回空的，照崩了算，不在沙盒外跑。
+/// 照实际生效的那一级 `permission`、这一轮可信不可信 `trusted`（施工 SEC-9）给调用写上沙盒（第 1a 条）：这台机器上的沙盒用不了
+/// 的，照原样。在阻塞线程里算。写不成的不跑：记一行 `ERROR`，交回空的，照崩了算，不在沙盒外跑。
 pub(super) async fn confine(
     mut call: Call,
     sandbox: Option<Sandbox>,
-    (permission, dirs): (Permission, Vec<String>),
+    (permission, trusted, dirs): (Permission, bool, Vec<String>),
     call_id: CallId,
 ) -> Option<Call> {
     let Some(sandbox) = sandbox else {
         return Some(call);
     };
     let cwd = call.cwd.clone();
-    match blocking(move || sandbox.for_call(&permission, &cwd, &dirs)).await {
+    match blocking(move || sandbox.for_call((&permission, trusted), &cwd, &dirs)).await {
         Ok(sandboxed) => {
             call.sandbox = sandboxed.map(Arc::new);
             Some(call)

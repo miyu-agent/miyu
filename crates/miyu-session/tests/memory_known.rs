@@ -31,6 +31,7 @@ fn member(id: &str, owner: bool) -> By {
         id: ExternalId::parse(id).expect("合写法"),
         owner,
         role: None,
+        trusted: false,
     })
 }
 

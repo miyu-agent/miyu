@@ -55,13 +55,7 @@ impl Session {
         let settled = match verdict {
             Verdict::Allow => {
                 call.state = State::Running;
-                return vec![run_tool(
-                    call_id,
-                    &call.name,
-                    &call.args,
-                    &round,
-                    &self.effective,
-                )];
+                return vec![run_tool(call, &round, &self.effective)];
             }
             Verdict::Deny {
                 module,

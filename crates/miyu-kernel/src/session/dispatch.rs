@@ -185,9 +185,12 @@ impl Session {
                 apart::sync(|| self.send_shell(id, by, at, text, urgent))
             }
             Command::Append { event } => apart::sync(|| self.append(id, by, at, event)),
-            Command::Respond { to, facts, tail } => {
-                apart::sync(|| self.respond(id, by, at, to, (facts, tail)))
-            }
+            Command::Respond {
+                to,
+                facts,
+                tail,
+                direct,
+            } => apart::sync(|| self.respond(id, by, at, (to, direct), (facts, tail))),
             Command::Note { facts } => apart::sync(|| self.note(id, by, at, facts)),
             Command::Interrupt { queued } => apart::sync(|| self.interrupt(id, by, at, queued)),
             Command::Withdraw { message } => apart::sync(|| self.withdraw(id, by, at, message)),

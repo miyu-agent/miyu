@@ -71,6 +71,8 @@ pub enum NestedAction {
         permission: Permission,
         /// 本会话放行过的规则。
         grants: Vec<RawJson>,
+        /// 父级可信不可信（施工 SEC-9）：前台的照那次调用交给链时记下的，后台任务下面的一律不可信。
+        trusted: bool,
     },
     /// 跑，送回 [`NestedInput::Done`]。同 [`crate::session::Action::RunTool`]。
     Run {
@@ -86,6 +88,8 @@ pub enum NestedAction {
         dirs: Vec<String>,
         /// 派出去那一刻实际生效的那一级：执行器照它写沙盒的规格。
         permission: Permission,
+        /// 同 [`NestedAction::Guard`] 的。
+        trusted: bool,
     },
     /// 掐掉在跑的那一个，不送回；之后到的不理。
     Cancel {

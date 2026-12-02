@@ -115,7 +115,7 @@
 | `kind` | 是谁 | 其余几格 | 例子 |
 |---|---|---|---|
 | `person` | 主人 | `via`，可以没有：通讯平台的私聊里经哪个平台身份认出来的主人（施工 O-3，`venues.md`）；`head`，可以没有：在本机的头上说的话，说话的那个连接握手报的 `head.kind`（施工 VN-1，写法同模块编号：小写字母开头，小写字母、数字、`-`、`_`，至多 32 个；写法不对的不写），记在 `session.send` 落下的 `message.user`、`command.run` 交给内核的命令上（重做照原来的） | `{"kind":"person"}`、`{"kind":"person","via":"qq:10001"}`、`{"kind":"person","head":"web"}` |
-| `external` | 通讯平台上的人，由桥担保 | `venue`：在哪个场所说的；`id`：平台上的身份；`owner`，可以没有：主人对应表认出是主人的写 `true`，写的时候记下，以后对应表改了不跟着变（施工 O-3）；`role`，可以没有：桥报的场所里的身份，`manager` 或 `member`（施工 O-3） | `{"kind":"external","venue":"qq:group:123456","id":"qq:10086","role":"member"}`、`{"kind":"external","venue":"qq:group:123456","id":"qq:10001","owner":true,"role":"manager"}` |
+| `external` | 通讯平台上的人，由桥担保 | `venue`：在哪个场所说的；`id`：平台上的身份；`owner`，可以没有：主人对应表认出是主人的写 `true`，写的时候记下，以后对应表改了不跟着变（施工 O-3）；`role`，可以没有：桥报的场所里的身份，`manager` 或 `member`（施工 O-3）；`trusted`，可以没有：桥担保这个人可信的写 `true`，写的时候记下，以后桥的名单改了不跟着变（施工 SEC-9，`venues.md`「`session.send` 的 `as`」） | `{"kind":"external","venue":"qq:group:123456","id":"qq:10086","role":"member"}`、`{"kind":"external","venue":"qq:group:123456","id":"qq:10001","owner":true,"role":"manager"}` |
 | `model` | 模型：它的回复，连同里面的工具调用 | `endpoint`：经哪个供应商；`model`：模型 | `{"kind":"model","endpoint":"deepseek","model":"deepseek-v4"}` |
 | `tool` | 一次工具调用：执行时引起的 | `call_id`：调用编号 | `{"kind":"tool","call_id":"call_44_1"}` |
 | `module` | 模块，包括扩展 | `id`：模块 | `{"kind":"module","id":"memory"}` |

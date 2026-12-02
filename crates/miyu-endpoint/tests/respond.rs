@@ -149,6 +149,8 @@ async fn bad_requests_record_nothing_and_refusals_name_the_messages() {
         json!({"session": session, "to": [seqs[0]], "facts": [{"kind": "Not A Kind", "text": "x"}]}),
         json!({"session": session, "to": [seqs[0]], "facts": [{"kind": "judge", "text": "x".repeat(4097)}]}),
         json!({"session": session, "to": [seqs[0]], "colour": "red"}),
+        json!({"session": session, "to": [seqs[0]], "direct": "yes"}),
+        json!({"session": session, "to": [seqs[0]], "direct": 1}),
     ]
     .into_iter()
     .enumerate()
