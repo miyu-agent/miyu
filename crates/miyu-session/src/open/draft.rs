@@ -145,12 +145,28 @@ pub(super) async fn draft(
 }
 
 /// 照 `setup` 造出来的会话这时的上下文一块块的（施工 CX-1 下，`session.context` 不写会话的）：只拼不造，什么都不写。窗口、
-/// 压缩线照它会用的模型；没有对话，用量全是估的。
+/// 压缩线照它会用的模型，先等模型目录读完；没有对话，用量全是估的。
 ///
 /// # Errors
 ///
 /// 同造会话：人格、随核心附带的字读不出来，策略造不出来。
 pub async fn preview_context(setup: Create<'_>) -> Result<Context, CreateError> {
+    previewed(setup, true).await
+}
+
+/// 同 [`preview_context`]，只是不接模型（施工 PR-12，列预设时估 token 用）：不等模型目录读完，没有限额，窗口、压缩线都是空的。
+/// system、工具照字估、不看模型，这几块和 [`preview_context`] 的一样。核心刚起来、目录还在后台读（忙的机器上要一两分钟）的
+/// 时候，原来列预设要等它读完。
+///
+/// # Errors
+///
+/// 同 [`preview_context`]。
+pub async fn preview_parts(setup: Create<'_>) -> Result<Context, CreateError> {
+    previewed(setup, false).await
+}
+
+/// [`preview_context`]、[`preview_parts`] 的身子：`modeled` 是接不接模型。
+async fn previewed(setup: Create<'_>, modeled: bool) -> Result<Context, CreateError> {
     let config = Turning::start(setup.configs.clone(), setup.environment.cwd.clone()).await;
     let values = config.current().resolved.values();
     let mut opened = face::open(&setup, &values).await;
@@ -174,19 +190,28 @@ pub async fn preview_context(setup: Create<'_>) -> Result<Context, CreateError> 
     })
     .await?;
     let reference = setup.model.clone().or_else(|| chat(&values));
-    setup.models.ready().await;
-    let model = setup.models.port(ForSession {
-        id: setup.id.clone(),
-        seed: setup.id.clone(),
-        config: std::sync::Arc::clone(config.current()),
-        texts,
-        blobs: Blobs::new(setup.root.blobs()),
-        reference: reference.clone(),
-        sent: None,
-        effort: None,
-        context: None,
-        vision: None,
-    });
+    // 窗口、压缩线照会用的模型；只要各块的不接，不等目录（施工 PR-12）。
+    let limits = match modeled {
+        true => {
+            setup.models.ready().await;
+            let model = setup.models.port(ForSession {
+                id: setup.id.clone(),
+                seed: setup.id.clone(),
+                config: std::sync::Arc::clone(config.current()),
+                texts,
+                blobs: Blobs::new(setup.root.blobs()),
+                reference: reference.clone(),
+                sent: None,
+                effort: None,
+                context: None,
+                vision: None,
+            });
+            let mut limits = model.limits();
+            crate::snapshot::stamp_preset(&mut limits, snapshot.preset.as_ref());
+            Some(limits)
+        }
+        false => None,
+    };
     let created = miyu_kernel::event::SessionCreated {
         model: reference,
         ..snapshot.session_created(setup.venue.clone(), setup.permission)
@@ -200,9 +225,9 @@ pub async fn preview_context(setup: Create<'_>) -> Result<Context, CreateError> 
         policy,
         setup.environment.clone(),
     );
-    let mut limits = model.limits();
-    crate::snapshot::stamp_preset(&mut limits, snapshot.preset.as_ref());
-    session.handle(Input::Limits(limits));
+    if let Some(limits) = limits {
+        session.handle(Input::Limits(limits));
+    }
     let breakdown = session.breakdown();
     let system = match layout {
         Some(layout) => crate::snapshot::pieces(&layout, breakdown.system),

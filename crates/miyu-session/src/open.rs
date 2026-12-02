@@ -53,7 +53,7 @@ mod until;
 pub(crate) use told::told;
 use until::Stop;
 
-pub use draft::preview_context;
+pub use draft::{preview_context, preview_parts};
 pub use error::{CreateError, LoadError};
 pub use face::preview;
 pub use fork::{Fork, ForkError, ForkedBase, Within, fork, fork_handing};

@@ -101,7 +101,7 @@ pub use onlooker::Onlooker;
 pub use open::{
     Create, CreateError, Fork, ForkError, ForkedBase, GroupSettings, Installed, Load, LoadError,
     OfferedFeatures, Placed, PresetPlaces, SwitchedOff, ToolOverrides, Within, Workplace, create,
-    create_until, fork, fork_handing, load, load_placed, preview, preview_context,
+    create_until, fork, fork_handing, load, load_placed, preview, preview_context, preview_parts,
 };
 pub use path_text::path_text;
 pub use plugins::VenuePlugins;

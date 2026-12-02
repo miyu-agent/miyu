@@ -790,7 +790,7 @@
 
 **`preset.list`**（施工 P-2 上，`presets.md`「协议」）
 
-没有参数。回应 `{"presets": [...]}`，定死的（施工 FP-1，`presets.md`「定死的」：全部功能 `full`、无功能 `none`）排最前面、彼此照编号，其余照编号排，一个预设一格：`preset` 编号，`icon` 图标（Lucide 名字，没写的 `null`，施工 P-5），`name`、`summary` 一句字（挑法同 `persona.list`），`tokens` 是照它开新会话、不算人格时占多少 token（施工 DM-4，`presets.md`「协议」第 7 条；备不出来的没有）。文件写错的只有 `preset`、`problem` 和知道第几行的 `line`，写法同 `persona.list`（施工 P-3 再补）。定死的多一格 `fixed: true`，别的预设不带这一格（施工 FP-1）。原来末尾拼的编号是 `null` 的「无工具」不再列（施工 P-17）。
+没有参数。回应 `{"presets": [...]}`，定死的（施工 FP-1，`presets.md`「定死的」：全部功能 `full`、无功能 `none`）排最前面、彼此照编号，其余照编号排，一个预设一格：`preset` 编号，`icon` 图标（Lucide 名字，没写的 `null`，施工 P-5），`name`、`summary` 一句字（挑法同 `persona.list`），`tokens` 是照它开新会话、不算人格时占多少 token（施工 DM-4，`presets.md`「协议」第 7 条；备不出来的没有）。估 token 不等模型目录读完，一个列表里的全部估加起来最多等 1 秒，到点还没估完的也没有、列表照样回（施工 PR-12）：头照没有的画，下一次列再看。文件写错的只有 `preset`、`problem` 和知道第几行的 `line`，写法同 `persona.list`（施工 P-3 再补）。定死的多一格 `fixed: true`，别的预设不带这一格（施工 FP-1）。原来末尾拼的编号是 `null` 的「无工具」不再列（施工 P-17）。
 
 **`preset.get`**（施工 P-2 上，`presets.md`「协议」）
 

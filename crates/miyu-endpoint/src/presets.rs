@@ -186,7 +186,7 @@ fn listed_problem(id: &str, error: &PresetError, words: Option<&Human>) -> Value
 /// `preset.list`：几层里所有的预设，定死的（全部功能、无功能，施工 FP-1）排在最前面，其余照编号排；定死的之间也照编号，
 /// `full` 在 `none` 前面。每个带名字、说明（照这个连接的语言挑）；写错了的带 `problem`（照这个连接的
 /// 语言说，知道第几行的带 `line`，施工 P-3 再补）、不带名字和说明。来自哪几层不往外给（施工 P-3 补）。读得出的带 `tokens`
-/// （施工 DM-4，[`tokens`]），备不出来的不带。
+/// （施工 DM-4，[`tokens`]），备不出来的、一个列表里一共估了一秒还没估完的不带（施工 PR-12）。
 pub(crate) async fn list(core: &Arc<Core>, peer: Peer) -> Result<Value, Refusal> {
     let said = words(core, peer.language).ok();
     let presets = presets(core);
@@ -204,6 +204,13 @@ pub(crate) async fn list(core: &Arc<Core>, peer: Peer) -> Result<Value, Refusal>
     .map_err(|_| Refusal::INTERNAL)?;
     // 排序是稳的：定死的挪到前面，各自照原来的编号先后。
     read.sort_by_key(|(_, found)| !found.as_ref().is_ok_and(|found| found.file.fixed));
+    // 先估、有时限（施工 PR-12）：写错了的不估。
+    let readable: Vec<String> = read
+        .iter()
+        .filter(|(_, found)| found.is_ok())
+        .map(|(id, _)| id.clone())
+        .collect();
+    let tokens = tokens::of_all(core, peer, &readable).await;
     let mut listed = Vec::with_capacity(read.len());
     for (id, found) in read {
         listed.push(match found {
@@ -215,7 +222,7 @@ pub(crate) async fn list(core: &Arc<Core>, peer: Peer) -> Result<Value, Refusal>
                     "icon": found.file.icon,
                 });
                 fixed(&mut item, &found);
-                if let Some(tokens) = tokens::of(core, peer, &id).await {
+                if let Some(tokens) = tokens.get(&id) {
                     item["tokens"] = json!(tokens);
                 }
                 item
