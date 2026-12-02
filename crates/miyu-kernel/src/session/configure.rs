@@ -51,6 +51,9 @@ pub(super) struct Reference {
     /// 场所一段语音的上限，毫秒（施工 VM-2，`voice.rs`）：`session.created` 的，被后来带 `voice_max_ms` 的
     /// `session.policy_changed` 盖掉。没有上限的没有。
     voice: Option<u64>,
+    /// 场所会话关掉了沙盒（施工 SEC-10，`sandbox.rs`）：`session.created` 的 `sandbox` 是 `false` 的，被后来带 `sandbox` 的
+    /// `session.policy_changed` 盖掉。沙盒照开的是假的。
+    unsandboxed: bool,
     /// 换了预设、还没告诉她（施工 DM-8，`facts/preset.rs`）：换之前的那个预设（空的是不用预设）。内核注入了预设那一块就清掉；
     /// 换了几次还没开回合的，记最早的那个，换回它的也清掉。
     announce: Option<String>,
@@ -70,6 +73,7 @@ impl Reference {
                 };
                 self.announce = None;
                 self.voice = created.voice_max_ms;
+                self.unsandboxed = !created.sandbox;
             }
             // 内核告诉过她换了预设（施工 DM-8）。
             Body::ContextInjected(fact)
@@ -117,6 +121,10 @@ impl Reference {
             if let Some(ms) = changed.voice_max_ms {
                 self.voice = Some(ms);
             }
+            // 场所会话的沙盒开关（施工 SEC-10）：来回都能换。
+            if let Some(on) = changed.sandbox {
+                self.unsandboxed = !on;
+            }
         }
     }
 
@@ -158,6 +166,11 @@ impl Reference {
     /// 场所一段语音的上限：没有上限的没有（施工 VM-2）。
     pub(super) fn voice(&self) -> Option<u64> {
         self.voice
+    }
+
+    /// 场所会话的沙盒开着没有：没关掉的是真的（施工 SEC-10）。
+    pub(super) fn sandboxed(&self) -> bool {
+        !self.unsandboxed
     }
 
     /// 换了预设、还没告诉她的：换之前的那个预设（空的是不用预设）。没换过、告诉过的没有（施工 DM-8）。

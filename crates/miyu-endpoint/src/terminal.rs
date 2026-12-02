@@ -116,6 +116,7 @@ pub(crate) async fn get(
         origin: Some("terminal".to_string()),
         confined: false,
         voice_max_ms: None,
+        unsandboxed: false,
     };
     let cwd = params.cwd.unwrap_or_else(|| "~".to_string());
     // 要建了才查（施工 8-33 五补）：终端集成随后的 `session.send` 带着同一个目录，落在数据根里的会被拒（`workspace.rs` 的

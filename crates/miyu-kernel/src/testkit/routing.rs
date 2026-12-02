@@ -63,6 +63,11 @@ impl Stage {
         })
     }
 
+    /// 换场所会话的沙盒开关（施工 SEC-10）：`false` 是关掉。返回这个命令的编号。
+    pub fn switch_sandbox(&mut self, on: bool) -> CommandId {
+        self.command(Command::SetSandbox { on })
+    }
+
     /// 从现在起，引用 `gone` 解析不出了（配置里删了）；这一轮的 `models.chat` 是 `chat`，没配的是 `None`。
     pub fn gone(&mut self, gone: &str, chat: Option<&str>) {
         self.routing.gone.push(gone.to_string());

@@ -46,6 +46,7 @@ fn switched_to(event: &Event) -> &Permission {
             compaction_line: None,
             from: _,
             voice_max_ms: None,
+            sandbox: None,
         }) => permission,
         _ => panic!(
             "应该是只换了权限的 session.policy_changed：{:?}",

@@ -126,6 +126,7 @@ impl Setup {
             dream: None,
             origin: who.origin.clone(),
             voice_max_ms: who.voice_max_ms,
+            unsandboxed: who.unsandboxed,
         }
     }
 }

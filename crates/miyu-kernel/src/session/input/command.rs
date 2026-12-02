@@ -108,6 +108,13 @@ pub enum Command {
         /// 毫秒，正整数，协议那一头查过。
         ms: u64,
     },
+    /// `venue.session`、`session.configure` 报的 `sandbox`：换场所会话的沙盒开关（施工 SEC-10，`sandbox.rs`）。当场生效，已经交给
+    /// 链的调用不追溯；和现在的一样的不记。
+    SetSandbox {
+        /// `false` 是关掉沙盒：每一轮不管谁叫的都照会话的级别跑；`true` 是开回来。只有关起来的会话、接这个平台的桥写得了，
+        /// 协议那一头查过。
+        on: bool,
+    },
     /// `session.set_meta`：改标题、置顶，改哪样写哪样（施工 3-8 三补，`meta.rs`）。
     SetMeta {
         /// 新的标题，照 `session.meta_changed` 的写法：空的是去掉标题；不改就没有。去掉前后空白、量长短是协议端点的事

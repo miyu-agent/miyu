@@ -7,6 +7,7 @@
 - **主人对应表** `external.bindings`：配置里一张平台身份的表，写了非空值的身份就是主人（值写什么都算，im 写 `owner`）。是不是主人，核心查它认，不信桥的一面之词。
 - **场所会话**：一个场所（一个群、一个私聊）一个主线会话，桥用 `venue.session` 找回或者造。
 - **代表外部的人说话**：`session.send` 多一格 `as`，桥说明这一句是平台上的谁说的、他在场所里是什么身份、桥担不担保他可信。代表别人认不出主人：认主人是核心自己查表。桥担保的可信（施工 SEC-9）只管关起来的会话里这一轮进不进沙盒，不给主人才有的那些。
+- **场所会话的沙盒开关**（施工 SEC-10）：关起来的会话每个一个，默认开；桥在 `venue.session`、`session.configure` 里写 `sandbox: false` 关掉以后，这个会话每一轮不管谁叫的都照会话的级别跑。
 - **不在本机的头上**：场所会话不进 `session.list`、`sessions.changed`，跨会话的工具也不列它们（`18-通讯平台.md` 第十一节）。
 
 状态：图纸，施工 O-3 做了（2026-10-07 主会话；形状给通讯平台的会话对过，对应表的写法、对应表改了怎么找回由项目主人同一天定）。由施工 O-3 做，斜杠命令施工 O-6 做了（2026-10-07 主会话；命令名、`/stop` 停到哪由项目主人同一天定）。`venue.binding` 施工 O-31 前、`venue.sessions` 施工 O-32 前做了（通讯平台的会话写、核心审）。
@@ -46,6 +47,8 @@
 | `crates/miyu-endpoint/tests/venue_forwards.rs`（施工 O-34） | `venue.forwards` 原样记下，只有转发、正文空的照旧 `empty_message`、什么都不记；套 9 层、名字超长或带换行或空白、空列表、`more` 写 0 或负的、空的 `nodes`、多写格、带的东西写错的 `bad_params`；条数和字节数没有另外的上限（施工 O-34 补），以下几种消息核心都会收下并原样记录：一个转发 250 条、合起来 300 条、套在里面的转发 100 条、一条正文 21000 字节、合起来超过 40 KiB、套 8 层 |
 | `crates/miyu-endpoint/tests/venue_shown.rs`（施工 O-35） | `venue.media` 的 `shown` 是真的原样记、假的不写；带的东西全是交了原图的、正文空、没有附件的 `empty_message`；转发里写了 `shown`、写的不是真假的 `bad_params`；都什么都不记 |
 | `crates/miyu-endpoint/tests/bridge_trusted.rs`、`venues.rs` 的 `as_trusted_is_kept_on_externals_and_not_on_the_owner`、`respond.rs` 的 `direct` 那两格（施工 SEC-9） | 桥在群里写了 `as.trusted` 的记成外部身份带 `trusted`，对应表里的主人照旧带 `owner`，没写的不带；不是布尔的 `bad_params`、什么都不记；`session.respond` 收 `direct`，不是布尔的 `bad_params`；人的头往关着的群会话发 `as.trusted`、照记下的几条开轮都 `session_not_found`；主人的私聊里对应表认出的本人照旧记成本人、不带 `trusted`，别的号照记 |
+| `crates/miyu-endpoint/src/venues/sandbox.rs`（施工 SEC-10） | 场所会话的沙盒开关：谁能写（接这个平台的桥），交给内核的 `SetSandbox`；`venue.session`、`session.configure` 共用 |
+| `crates/miyu-endpoint/tests/venue_sandbox.rs`（施工 SEC-10） | 桥找回群会话时报 `sandbox: false`：记一条只写它的 `session.policy_changed`、`by` 是桥，之前群友叫的一轮要执行命令的工具照「这里不能跑命令」拒，之后群友叫的一轮交到扩展手里；再报一样的、不报的什么都不记。桥用 `session.configure` 改已有的群会话同样当场生效、一样的不记，不是布尔的 `bad_params`；主人本人的私聊写了不理、什么都不记；人的头改关着的群会话 `session_not_found`，改本机的会话、主人本人的私聊（`session.configure`、`venue.session`）`needs_approval` |
 | `crates/miyu-endpoint/src/venues/bridge.rs`（施工 SU-4 中） | 平台桥照包认：核心拉起的、清单写了 `[connection] platform` 的；它接的平台 |
 | `crates/miyu-endpoint/src/list.rs` | 列会话、推会话列表时跳过场所会话 |
 
@@ -91,6 +94,7 @@
 | `profile` | 布尔，不写是假 | 造的时候带不带你写的「关于你」（施工 P-9，`prompts.md`「关于你」）：桥照场所规则算好交来，主人本人的私聊这类才写 `true`；群聊不写。关起来的会话写了也不带。找回的不看 |
 | `images` | 布尔，不写是 `true` | 这个场所显示得了图片吗（施工 X-25）：语音这类显示不了的写 `false`，清单写了 `needs = ["images"]` 的包在这个会话里整包当没开（工具不进工具面、回合开始不问、`system.append` 那一段不拼，也不列进「装了没开」那一行，`presets.md`「怎么走」）；记进 `session.created`，造的时候定、以后不变，子会话照父会话的。QQ 不写。找回的不看 |
 | `voice_max_ms` | 正整数，可以不写 | 这个平台一段语音至多多少毫秒（施工 SD-1，say 交付方案「im」一节：QQ 暂定 60000，私聊、群都带；Telegram 没有时长上限不写）：记进 `session.created` 的 `voice_max_ms`，这个会话派给扩展的 `tool.call` 带最新的，`say` 合成长了的不交、回出错让她重说。写 `0` 的 `bad_params`（`data.field` 是 `voice_max_ms`）。找回的也看（施工 VM-2，2026-11-18：主人机器上的主群、私聊早就造好了，找回时不看就一直没有上限）：和记过的不一样（含造的时候没报的）内核记一条只写 `voice_max_ms` 的 `session.policy_changed`，`by` 是报的桥，命令编号是 `<这条请求>/voice`，之后派的调用照新的；一样的、没写的什么都不记，照记过的。记不成（日志只读、会话停了）照样回找到的会话，记一行 `WARN venue voice limit not recorded` |
+| `sandbox` | 布尔，可以不写 | 这个会话的沙盒开关（施工 SEC-10，2026-12-03 项目主人定，`venues/sandbox.rs`）：`false` 是关掉，这个会话每一轮不管谁叫的、怎么叫的（群友、判官、看一眼、定时都算）都照会话的级别跑（`kernel/session.md`「这一轮谁叫的」），SEC-9 的 `Trust` 不再决定关不关；`true` 是开着，照这一轮谁叫的判。造的时候不写的开着，写 `false` 的记进 `session.created` 的 `sandbox`。找回的也看：和记过的不一样内核记一条只写 `sandbox` 的 `session.policy_changed`，`by` 是报的桥，命令编号是 `<这条请求>/sandbox`，当场生效（已经交给链的调用不追溯，下一次派工具起照新的）；一样的、没写的什么都不记，照记过的。来回都能换（不同于 `voice_max_ms` 的只设不去）。只看关起来的会话：主人本人的私聊本来就照级别跑，写了不理、什么都不记。只有接这个平台的桥写得了（和 `as.trusted` 同一道担保），别的连接写了回 `needs_approval`；不是布尔的 `bad_params`。记不成照样回找到的会话，记一行 `WARN venue sandbox not recorded`（日志写不进的会话也开不了轮）。已有的会话桥也能随时经 `session.configure` 的 `sandbox` 改（`protocol.md`），同一套规矩 |
 | `titles` | 布尔，不写是 `true` | 这个会话自动起标题吗（施工 O-43）：机器人的会话这类不要标题的写 `false`，记进 `session.created`，这个会话从此不自动起标题（`kernel/session.md`「起标题」），人手改照旧改得了。找回的不看 |
 
 回应：`{"session": <编号>, "created": <布尔>}`（桥要认陌生人照 `venue.binding`）。
@@ -209,3 +213,4 @@
 - 斜杠命令单开一个方法 `command.run`，不混在 `session.send` 里：头不用自己认命令，认不出的核心回 `unknown_command`，桥照原话回人（2026-10-07 项目主人定单开一步）。清空的命令叫 `/clear`、别名 `/reset`；`/stop` 是全停，排着的留在历史里不回（同一天项目主人定）。
 - 群、陌生人私聊的会话关进沙盒（照对应表认对方是不是主人）：主人在群里说的是外部身份带 `owner`，不是本人。桥照包认（核心拉起的、清单写了平台的），没批 `act_for_external` 的 `needs_approval`；桥认陌生人照 `venue.binding`。
 - 关进沙盒的会话里，主人本人、桥担保可信的人直接叫她的那一轮照会话的级别跑（施工 SEC-9，2026-12-03 项目主人定：主人在群里叫她跑命令也被挡，不合理）。可信的名单在桥那里，经 `as.trusted` 每一句报，不另开一张核心的表（项目主人定白名单是 im 的名单）；看一眼、判官、概率开的、定时的这类没有人直接叫的照旧关着，经 `session.respond` 的 `direct` 分（核心分不出哪一轮是判官开的）。会话的 `confined` 照旧是「这个会话默认关着」，不换。
+- 场所会话的沙盒开关（施工 SEC-10，2026-12-03 项目主人定）：每个会话一个、默认开，im 在会话卡片上给主人改。关掉的会话不管谁叫的都照级别跑，`Trust` 照旧算、照旧记，只是不再决定关不关。只有接这个平台的桥写，和 `as.trusted` 同一道担保。`venue.session`、`session.configure` 都收（im 只在桥起来后第一次来消息时调一次 `venue.session`，改卡片走 `session.configure` 才当场生效）。和语音上限不同，这一格来回都能换。没关起来的会话（主人本人的私聊）写了不理而不是拒：它本来就照级别跑，桥不用分开处理。场所会话派不了子代理（`agents.md`），没有子会话要继承；分叉出来的支线照分叉点那一刻的。

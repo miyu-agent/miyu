@@ -143,6 +143,7 @@ fn opening() -> Opening {
         origin: None,
         confined: false,
         voice_max_ms: None,
+        unsandboxed: false,
     }
 }
 

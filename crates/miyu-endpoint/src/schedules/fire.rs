@@ -244,6 +244,7 @@ async fn opened(
         origin: None,
         confined: false,
         voice_max_ms: None,
+        unsandboxed: false,
     };
     match core
         .sessions

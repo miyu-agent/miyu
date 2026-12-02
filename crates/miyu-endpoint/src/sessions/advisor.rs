@@ -159,6 +159,7 @@ impl Sessions {
             dream: None,
             origin: Some(ADVISOR_ORIGIN.to_string()),
             voice_max_ms: None,
+            unsandboxed: false,
         })
         .await
         .map_err(|error| error.to_string())?;

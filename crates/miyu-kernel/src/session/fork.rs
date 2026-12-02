@@ -43,6 +43,8 @@ pub struct ForkPlan {
     pub preset: Option<String>,
     /// 那一刻场所一段语音的上限（施工 VM-2）：中途桥报过新的照新的，分叉出来的照它记进 `session.created`。没有上限的没有。
     pub voice_max_ms: Option<u64>,
+    /// 那一刻沙盒开着没有（施工 SEC-10）：中途桥报过的照新的，分叉出来的照它记进 `session.created`。没关掉的是 `true`。
+    pub sandbox: bool,
     /// 分叉点在哪一轮当中（施工 A-F 上，[`ForkFeed::finish`] 给了派它的调用）：子会话的 `forked.within` 照它写；普通分叉没有。
     pub within: Option<TurnId>,
 }

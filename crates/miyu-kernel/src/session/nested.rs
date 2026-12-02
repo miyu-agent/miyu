@@ -432,10 +432,11 @@ impl Session {
         }
     }
 
-    /// 父级可信不可信（施工 SEC-9）：前台的照那次调用交给链时记下的，后台任务下面的、这一步里找不到的一律不可信。
+    /// 父级可信不可信（施工 SEC-9）：前台的照那次调用交给链时记下的，后台任务下面的、这一步里找不到的一律不可信。场所会话
+    /// 关掉了沙盒的，后台任务下面的照这一刻的开关算可信（施工 SEC-10，`sandbox.rs`）。
     fn trusted_under(&self, parent: &Parent) -> bool {
         let (Parent::Call(id), Some(turn)) = (parent, self.turn.as_ref()) else {
-            return false;
+            return matches!(parent, Parent::Job(_)) && !self.sandboxed();
         };
         let Stage::Tools(step) = &turn.stage else {
             return false;

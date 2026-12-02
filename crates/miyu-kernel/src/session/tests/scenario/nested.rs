@@ -448,3 +448,16 @@ fn nested_calls_are_trusted_only_under_a_trusted_call() {
         [(nested("j1#1"), false), (nested("j1#1"), false)]
     );
 }
+
+/// 场所会话关掉了沙盒（施工 SEC-10）：后台任务下面的嵌套调用照这一刻的开关算可信。
+#[test]
+fn nested_calls_under_a_job_are_trusted_once_the_sandbox_is_off() {
+    let mut stage = stage_with(8, 2);
+    stage.switch_sandbox(false);
+    running_job(&mut stage);
+    stage.nested_call("j1#1", "read", "{}");
+    assert_eq!(
+        stage.nested_trusted(),
+        [(nested("j1#1"), true), (nested("j1#1"), true)]
+    );
+}

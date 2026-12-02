@@ -51,6 +51,7 @@ pub(super) async fn create(
         origin: None,
         confined: false,
         voice_max_ms: None,
+        unsandboxed: false,
     };
     let created = core
         .sessions

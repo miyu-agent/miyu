@@ -212,6 +212,7 @@ impl Session {
                 apart::sync(|| self.set_line(id, by, at, percent))
             }
             Command::SetVoiceLimit { ms } => apart::sync(|| self.set_voice_limit(id, by, at, ms)),
+            Command::SetSandbox { on } => apart::sync(|| self.set_sandbox(id, by, at, on)),
             Command::Recast { persona, preset } => {
                 apart::sync(|| self.recast(id, by, at, (persona, preset)))
             }

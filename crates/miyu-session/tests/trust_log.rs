@@ -1,6 +1,6 @@
 //! 关起来的会话里这一轮按什么判的那一行运行日志（施工 SEC-9，`internal/blueprint/session/actor.md`「运行日志」的 `turn trust`）：
 //! 群里主人开口的一轮记 `trusted=true why=owner`，群友开口的记 `trusted=false why=member`，一轮一行；不写说话的人的平台身份。
-//! 本机的会话不记。
+//! 本机的会话不记。桥关掉了沙盒的群会话（施工 SEC-10）群友开口的也照级别跑，记 `trusted=true why=unsandboxed`。
 //!
 //! 只有这一个测试，自己一个进程：`tracing` 的调用点第一次被碰到时记下谁在听，别的测试同时碰到，这里装的订阅者可能漏听。
 
@@ -26,8 +26,13 @@ fn someone(n: u32, owner: bool) -> By {
     })
 }
 
-/// 场所 `venue` 的会话，关不关是 `confined`，完全放开。
-async fn session(home: &Home, script: &Script, venue: &str, confined: bool) -> Handle {
+/// 场所 `venue` 的会话，关不关是 `confined`，关掉沙盒的是 `unsandboxed`，完全放开。
+async fn session(
+    home: &Home,
+    script: &Script,
+    venue: &str,
+    (confined, unsandboxed): (bool, bool),
+) -> Handle {
     let opening = Opening {
         permission: Permission {
             level: Level::Full,
@@ -41,6 +46,7 @@ async fn session(home: &Home, script: &Script, venue: &str, confined: bool) -> H
     let lines = Lines {
         venue: VenueId::parse(venue).expect("合写法"),
         confined,
+        unsandboxed,
         ..Lines::default()
     };
     home.create_full(script, &Catalog::default(), opening, lines)
@@ -66,12 +72,15 @@ async fn a_confined_turn_logs_who_it_goes_by() {
     ));
     let home = Home::new();
     let script = Script::new([Play::Says("在。"), Play::Says("嗯。")]);
-    let group = session(&home, &script, "qq:group:1", true).await;
+    let group = session(&home, &script, "qq:group:1", (true, false)).await;
     spoken(&group, "g1", someone(10001, true)).await;
     spoken(&group, "g2", someone(20002, false)).await;
     let local_script = Script::new([Play::Says("在。")]);
-    let local = session(&home, &local_script, "local", false).await;
+    let local = session(&home, &local_script, "local", (false, false)).await;
     spoken(&local, "l1", alice()).await;
+    let open_script = Script::new([Play::Says("在。")]);
+    let open = session(&home, &open_script, "qq:group:2", (true, true)).await;
+    spoken(&open, "o1", someone(20002, false)).await;
 
     let lines = |session: &Handle| -> Vec<String> {
         memory
@@ -93,4 +102,10 @@ async fn a_confined_turn_logs_who_it_goes_by() {
         "不写平台身份：{group_lines:#?}"
     );
     assert!(lines(&local).is_empty(), "本机的会话不记");
+    let open_lines = lines(&open);
+    assert_eq!(open_lines.len(), 1, "{open_lines:#?}");
+    assert!(
+        open_lines[0].ends_with(" trusted=true why=unsandboxed"),
+        "{open_lines:#?}"
+    );
 }

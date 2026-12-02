@@ -41,6 +41,7 @@
 | `crates/miyu-kernel/src/session/meta.rs` | 改标题、置顶；现在的标题、置顶（施工 3-8 三补） |
 | `crates/miyu-kernel/src/session/configure.rs` | 换模型：会话的引用和最近一次换模型写在第几条（`Reference`，施工 P-13 起也记要用的人格、预设），收命令，回合开始退回默认的记下（施工 8-10，`models.md`「怎么走」第六条）。换思考强度：会话的一档从日志算、收 `SetEffort`（施工 SM-1；8-18 那时每个模型一格，8-18（补）去掉了）。钉看图模型：会话钉的那一个从日志算、收 `SetVision`（施工 VM-1）。钉压缩触发线：会话钉的百分数从日志算、收 `SetCompactionLine`（施工 CT-1） |
 | `crates/miyu-kernel/src/session/voice.rs` | 场所的语音上限：从日志算（`Reference` 记）、收 `SetVoiceLimit`（施工 VM-2，「换场所的语音上限」） |
+| `crates/miyu-kernel/src/session/sandbox.rs` | 场所会话的沙盒开关：从日志算（`Reference` 记）、收 `SetSandbox`（施工 SEC-10，「这一轮谁叫的」第 7 条、「换场所会话的沙盒开关」） |
 | `crates/miyu-kernel/src/session/recast.rs` | 中途换人格、预设（施工 P-13）：收命令、记下要换成的、马上单开一轮压缩（「换人格、预设」） |
 | `crates/miyu-kernel/src/session/send.rs` | 发一条消息（施工 8-10 从 `session.rs` 挪出来，那边放不下了） |
 | `crates/miyu-kernel/src/session/restart.rs`、`load.rs` | 有计划的重启；从日志载入（认出哪次压缩还算数，`history.md`「载入」）、崩了的收尾、重启后接着干 |
@@ -74,6 +75,7 @@
 | `busy_ms(此刻)` | 到此刻她在这个会话里干活的毫秒数（施工 E-M 下）：每一轮从开始到结束，等人批准、等人回答的那几段不算（`miyu_kernel::waits`：起 `tool.approval_requested`、`question.asked`，止 `tool.approval_decided`、`question.answered`、`tool.result`，几件一起等算一段），轮间不算，撤销、压缩不减；在跑的这一轮算到此刻。提交、载入都喂，载入以后一样。只读，不出动作。执行器派 `session_usage` 时向它要一份 |
 | `context_limits()` | 给头看的限额 `ContextLimits`（施工 6-3 补）：`window` 上下文窗口，`compaction_line` 压缩线，和内核判到线用的是同一条（`compaction.md` 第二条第 2 条）。没交过限额的、没报窗口的，两格都没有；策略里没有压缩的、算不出正数的，没有压缩线。只读，不出动作。协议照它回 `subscribe`（`protocol.md`） |
 | `turn_cause()` | 在跑的回合的编号和它的 `cause`；没有在跑的回合的没有（施工 8-9）。只读，不出动作。会话 actor 推 `model.changed` 时照它写 `turn`、`cause`（`models.md`「瞬时事件」） |
+| `sandboxed()` | 场所会话的沙盒开着没有（施工 SEC-10，「换场所会话的沙盒开关」）：`session.created` 的 `sandbox`，被后来带 `sandbox` 的 `session.policy_changed` 盖掉；没写过的开着。只读，不出动作。会话 actor 记 `turn trust` 时照它写为什么（关掉的是 `unsandboxed`） |
 | `trust()` | 在跑的回合的编号和它这时算哪种（`Trust`，施工 SEC-9，「这一轮谁叫的」）；没有在跑的回合的没有。只读，不出动作。会话 actor 每送进一条输入前后各取一次，关起来的会话里变了就记一行运行日志（`session/actor.md`「运行日志」的 `turn trust`） |
 | `compacted_upto()` | 还算数的最近一次压缩、清空替代到哪（账本的 `compacted()`，施工 R-13 补）：这以后开的轮还原样在上下文里；没压缩、清空过的，都撤掉了的，没有。只读，不出动作。执行器派一次工具调用时向它要一份，交给记忆的端口：她搜以前的对话只跳过这个会话这以后的几轮（`memory.md`「工具」） |
 | `reference()` | 会话现在的引用：模型或 `@池`（施工 8-10，「换模型」第 1 条）；没有记下的没有。只读，不出动作。会话 actor 载入时照它造路由（`session/actor.md` 第 8 条第 2 款） |
@@ -367,6 +369,7 @@
 4. 中途只降不升：排进队的消息、并进来的几条（没写 `direct` 的、没有 `to` 的照 `judged`、`unprompted`）、别的 harness、别的会话、定时交进来的话一到，当场合进这一轮；后台命令、子代理的回报是她自己派出去的事，不算。
 5. 派调用：轮到一次调用、交给链（`GuardTool`）那一刻，这一轮可信不可信记进这次调用，`GuardTool`、之后的 `RunTool` 带同一份（`trusted`）：已经交给链、在跑的不追溯，这一刻以后轮到的照新的。嵌套调用照父级：前台的照那次调用记下的，后台任务下面的、找不到父级的一律不可信。
 6. 只在内存里，不进日志、不进请求；载入以后照日志重算（第 3 条）。会话 actor 每送进一条输入前后比一次（`trust()`），关起来的会话里变了记一行（`session/actor.md`「运行日志」的 `turn trust`）。
+7. 桥关掉了沙盒的会话（施工 SEC-10，2026-12-03 项目主人定，「换场所会话的沙盒开关」）：不管这一轮谁叫的、怎么叫的（群友、判官、看一眼、定时都算），交给链那一刻一律可信，`Trust` 照旧算、不再决定关不关。照交给链那一刻的开关：已经交给链、在跑的不追溯。后台任务下面的嵌套调用照这一刻的开关算（开关关掉的可信）。
 
 **调工具**：
 
@@ -682,6 +685,11 @@
 1. 会话的上限从日志算：`session.created` 的 `voice_max_ms`，被后来带 `voice_max_ms` 的 `session.policy_changed` 盖掉，撤掉的回合里的也算（场所的事实，不是对话的一部分）。只设不去，没有去掉的写法。`Session::voice_max_ms()` 只读交给执行器：载入时照它交给派调用的那一份（`miyu_tool::Caller::voice_max_ms`），落了盘的一批里有它的当场换；分叉照分叉点那一刻的（`ForkPlan::voice_max_ms`）。
 2. 和现在的一样的：接受，什么都不记，编号照样记下。不一样的：追加一条 `session.policy_changed`，只写 `voice_max_ms`，`by` 是报的那个桥，回合进行中的带上这个回合；落了盘才回应。正不正协议那一头查过，内核只存数。封存了的拒（同换模型）。
 
+**换场所会话的沙盒开关**（`SetSandbox`，施工 SEC-10，`sandbox.rs`，`venues.md`「`venue.session`」）：
+
+1. 会话的开关从日志算：`session.created` 的 `sandbox`（没写的开着），被后来带 `sandbox` 的 `session.policy_changed` 盖掉，撤掉的回合里的也算（场所的设定，不是对话的一部分）。来回都能换。`Session::sandboxed()` 只读；派调用时照它（「这一轮谁叫的」第 7 条），分叉照分叉点那一刻的（`ForkPlan::sandbox`）。
+2. 和现在的一样的：接受，什么都不记，编号照样记下。不一样的：追加一条 `session.policy_changed`，只写 `sandbox`，`by` 是报的那个桥，回合进行中的带上这个回合；当场生效，落了盘才回应。谁能写、只给关起来的会话，协议那一头查过，内核只存开关。封存了的拒（同换模型）。
+
 **换人格、预设**（`Recast`，施工 P-13，`recast.rs`，`16-人格与预设.md` Y5）：
 
 1. 会话要用的人格、预设从日志算：`session.created` 的 `persona`、`preset`，被后来带这两格的 `session.policy_changed` 盖掉（空的人格是无人格）。`persona()`、`preset()` 只读交给执行器，分叉照分叉点为止的算（`ForkFeed`）。
@@ -805,6 +813,7 @@
 | `crates/miyu-kernel/src/session/tests/idle.rs` | 有回合、`turn.ended` 没落盘都不算空闲 |
 | `crates/miyu-kernel/src/session/tests/turn.rs` | 空闲时消息和回合的开头同一批；挂接点等开头落盘；挂接点跑完才请求；注入照交回的先后；中途的消息并进这一轮；挂接点跑的时候来的消息，落了盘才请求；对不上的挂接点结果不理；报的最后一个环境才注入 |
 | `crates/miyu-kernel/src/session/tests/respond/trust.rs`、`tests/scenario/nested.rs` 的 `nested_calls_are_trusted_only_under_a_trusted_call`（施工 SEC-9） | 主人、本机的人、桥报了可信的开的一轮派调用带 `trusted`；群友、群里管理的人、定时任务开的不带；照记下的几条开的全可信、写了 `direct` 才带，没写的、有一句群友的、只有事实的不带；交给链以后并进来一句群友的，那一次照跑、之后的不带；没写 `direct` 的并进来照降；排进队一句群友的照降、可信的人的不降；接着开的一轮照带过去的几句（群友开的一轮里主人、可信的人补的那一句接着开的可信，主人开的一轮里判官捎上的接着开的不可信）；嵌套调用前台的照父级、后台任务下面的不可信 |
+| `crates/miyu-kernel/src/session/tests/respond/unsandboxed.rs`、`tests/scenario/nested.rs` 的 `nested_calls_under_a_job_are_trusted_once_the_sandbox_is_off`、`src/event/session/tests.rs` 的 `the_sandbox_switch_…`（施工 SEC-10） | 桥关掉了沙盒的会话：群友、判官、定时开的一轮交给链、派去跑都可信，`Trust` 照旧算；开关来回换，一样的当场回应、什么都不记，不一样的记一条只写 `sandbox`、`by` 是桥；群友的一轮中途关掉，已经交给链的照不可信跑，下一次派的可信；造的时候关掉的算数，载入、分叉照日志算回来；后台任务下面的嵌套调用照开关可信；`session.created` 只在关掉时写、`policy_changed` 两个值读写一字不差，不是布尔的读不进。派调用不看开关时前三种红 |
 | `crates/miyu-kernel/src/session/tests/dirs.rs` | 加进来的目录（施工 5-10 上）：`turn.started` 带着它、没有就不写这一格；判权限、派工具都带上；回合中途报来的下一轮才用 |
 | `crates/miyu-kernel/src/session/tests/reply.rs` | 一整轮；`model.called` 的每一格；下一轮只注入变了的；不再来的错结束回合、留半截；出错的半截里收全的调用也不留；等一会儿再来；没发出去的没有端点和用时；执行器违约按出错算；过时的回报不理；私有数据留在回复里不推；有工具调用的回合不结束 |
 | `crates/miyu-kernel/src/session/tests/difference.rs` | 只是接着加的没有第一处不同；改了 system 的是第一处不同 |

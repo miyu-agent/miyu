@@ -166,7 +166,8 @@ impl InputKind {
                 | Command::SetContext { .. }
                 | Command::SetVision { .. }
                 | Command::SetCompactionLine { .. }
-                | Command::SetVoiceLimit { .. } => InputKind::Configure,
+                | Command::SetVoiceLimit { .. }
+                | Command::SetSandbox { .. } => InputKind::Configure,
                 Command::Answer {
                     answer: Answer::Approval { .. },
                     ..

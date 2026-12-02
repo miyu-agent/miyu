@@ -211,6 +211,8 @@ async fn forked<H: Hand>(setup: Fork<'_>) -> Result<(Seq, H::Handed), ForkError>
             // 关着的会话分叉出来的照旧关着（施工 SU-4 中），语音的上限照分叉点那一刻的（施工 SD-1，VM-2：桥后来报过新的照新的）。
             confined: created.confined,
             voice_max_ms: plan.voice_max_ms,
+            // 关掉沙盒的场所会话分叉出来的照旧关掉，照分叉点那一刻的（施工 SEC-10：桥后来报过的照新的）。
+            sandbox: plan.sandbox,
             forked: Some(Forked {
                 from: parent.clone(),
                 upto: plan.upto,

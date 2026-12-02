@@ -104,6 +104,7 @@ pub(super) fn taken_when_sealed(command: &Command) -> bool {
         | Command::SetVision { .. }
         | Command::SetCompactionLine { .. }
         | Command::SetVoiceLimit { .. }
+        | Command::SetSandbox { .. }
         | Command::Recast { .. }
         | Command::SetWorkspace { .. }
         | Command::Ran { .. }

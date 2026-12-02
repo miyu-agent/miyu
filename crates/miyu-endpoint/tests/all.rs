@@ -369,6 +369,7 @@ mod venue_poke;
 mod venue_quoted;
 mod venue_recent;
 mod venue_records;
+mod venue_sandbox;
 mod venue_sessions;
 mod venue_shown;
 mod venue_view;

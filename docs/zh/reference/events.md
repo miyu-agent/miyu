@@ -27,7 +27,7 @@
 | `kind` | 是什么 |
 |---|---|
 | `session.created` | 会话创建了，这是会话的第 1 条事件，记录场所、工作目录、人格、预设、模型等。 |
-| `session.policy_changed` | 会话的设置变了：可能是权限（`permission: {"level", "read_only"}`，`from` 是更换以前的设置，同样是这两个字段；以前的日志没有 `from`）、模型、思考强度（`effort: {"level"}`，`null` 表示回到跟随配置）、上下文上限（`context: {"tokens"}`，`null` 表示去掉上限）、多模态模型（`vision`，空值表示去掉）、压缩触发线（`compaction_line: {"percent"}`，`null` 表示去掉），也可能是整份策略。 |
+| `session.policy_changed` | 会话的设置变了：可能是权限（`permission: {"level", "read_only"}`，`from` 是更换以前的设置，同样是这两个字段；以前的日志没有 `from`）、模型、思考强度（`effort: {"level"}`，`null` 表示回到跟随配置）、上下文上限（`context: {"tokens"}`，`null` 表示去掉上限）、多模态模型（`vision`，空值表示去掉）、压缩触发线（`compaction_line: {"percent"}`，`null` 表示去掉）、场所会话的沙盒开关（`sandbox`，`false` 是关掉沙盒，`true` 是开回来，`by` 是改它的桥），也可能是整份策略。 |
 | `session.workspace_changed` | 工作目录更换了。 |
 | `session.meta_changed` | 标题、置顶或者项目改了（`project` 是项目编号，空值表示移出项目）；没有起名的会话由内核自己起标题时，记录的也是这条事件。 |
 | `session.recapped` | 会话的一句回顾，不进入 AI 的上下文。 |

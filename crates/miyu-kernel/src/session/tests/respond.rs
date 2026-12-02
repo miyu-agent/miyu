@@ -9,6 +9,7 @@ mod noting;
 mod prompting;
 mod sealing;
 mod trust;
+mod unsandboxed;
 
 use super::load::{Logged, load};
 use super::*;

@@ -249,6 +249,7 @@ impl Snapshot {
             origin: None,
             confined: false,
             voice_max_ms: None,
+            sandbox: true,
         }
     }
 

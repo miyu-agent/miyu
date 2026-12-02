@@ -22,6 +22,7 @@ mod bridge;
 mod message;
 mod plugins;
 mod records;
+pub(crate) mod sandbox;
 mod sessions;
 pub(crate) use bridge::{bridge, bridge_of};
 pub(crate) use sessions::platforms_of_package;
@@ -73,6 +74,11 @@ pub(crate) struct VenueParams {
     /// `tool.call` 带上。找回已有的会话时也看（施工 VM-2）：和记过的不一样的另记一条，之后照新的；不写的照记过的。
     #[serde(default)]
     voice_max_ms: Option<u64>,
+    /// 关不关沙盒（施工 SEC-10，`sandbox.rs`）：只给关起来的会话（群、陌生人的私聊），`false` 是关掉：每一轮不管谁叫的都照
+    /// 会话的级别跑；`true` 是开着。造会话时不写的开着，记进 `session.created`；找回已有的会话时也看：和记过的不一样的另记一条，
+    /// 之后照新的，不写的照记过的。没关起来的会话（主人本人的私聊）写了不理。
+    #[serde(default)]
+    sandbox: Option<bool>,
 }
 
 /// 群聊近况最多能写几条。
@@ -177,7 +183,8 @@ pub(crate) fn binding(
 /// `venue.session`：找回或者造场所 `venue` 的主线会话（`venues.md`「对外的样子」，施工 SU-4 中）：
 /// 私聊、对方在对应表里的是主人本人，不关，主人这边的连接也开得了；别的（群、陌生人的私聊）关起来、只有平台桥开，记进
 /// `session.created` 的 `confined`。照「场所加关不关」
-/// 找：主会话里场所是它的、关不关一样的最新的那一个（对应表后来加了主人的号，原来关着的那个不接着用，另开一个）。
+/// 找：主会话里场所是它的、关不关一样的最新的那一个（对应表后来加了主人的号，原来关着的那个不接着用，另开一个）。找回的照
+/// 这次报的语音上限、沙盒开关认（施工 VM-2、SEC-10），造的照它们记进 `session.created`。
 pub(crate) async fn session(
     core: &Arc<Core>,
     caller: &Caller,
@@ -210,11 +217,19 @@ pub(crate) async fn session(
     }
     // 同一个场所同时来两次：一个找、一个造，排着来，免得造出两个主线会话。
     let _one_at_a_time = core.venues.lock().await;
+    // 沙盒开关只有接这个平台的桥写得了（施工 SEC-10），只看关起来的会话：主人本人的私聊写了不理。
+    if params.sandbox.is_some() {
+        sandbox::writer(core, caller, venue.as_str())?;
+    }
+    let sandbox = params.sandbox.filter(|_| confined);
     if !params.fresh
         && let Some(found) = find(core, &venue, confined).await?
     {
         if let Some(ms) = params.voice_max_ms {
             voice_limit(core, caller, &command, &found, ms).await;
+        }
+        if let Some(on) = sandbox {
+            switch_sandbox(core, caller, &command, &found, on).await;
         }
         return Ok(json!({"session": found.as_str(), "created": false}));
     }
@@ -232,6 +247,7 @@ pub(crate) async fn session(
         origin: None,
         confined,
         voice_max_ms: params.voice_max_ms,
+        unsandboxed: sandbox == Some(false),
     };
     let cwd = params
         .cwd
@@ -285,6 +301,24 @@ async fn voice_limit(
     };
     if let Err(refusal) = recorded.await {
         tracing::warn!(target: "miyu::endpoint", session = session.as_str(), reason = refusal.reason, "venue voice limit not recorded");
+    }
+}
+
+/// 找回的场所会话 `session` 照桥这次报的沙盒开关 `on` 认（施工 SEC-10，`sandbox.rs`）：同 [`voice_limit`]，记不成的照样交回
+/// 找到的会话，记一行 `WARN venue sandbox not recorded`（日志写不进的会话也开不了轮）。
+async fn switch_sandbox(
+    core: &Arc<Core>,
+    caller: &Caller,
+    command: &CommandId,
+    session: &miyu_kernel::id::SessionId,
+    on: bool,
+) {
+    let recorded = async {
+        let found = core.sessions.get(core, session).await?;
+        sandbox::switch(core, caller, command, (session, &found.handle), on).await
+    };
+    if let Err(refusal) = recorded.await {
+        tracing::warn!(target: "miyu::endpoint", session = session.as_str(), reason = refusal.reason, "venue sandbox not recorded");
     }
 }
 

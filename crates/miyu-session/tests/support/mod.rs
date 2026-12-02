@@ -232,6 +232,7 @@ impl Home {
             dream: None,
             origin: None,
             voice_max_ms: lines.voice_max_ms,
+            unsandboxed: lines.unsandboxed,
         });
         within("造会话", created).await.expect("造得出会话")
     }

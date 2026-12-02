@@ -9,7 +9,7 @@ use crate::origin::{External, Role, Schedule};
 use crate::session::Trust;
 
 /// 群里的 `n` 号人：`owner` 是对应表认出的主人，`trusted` 是桥报了可信的，`role` 是桥报的身份。
-fn someone(n: u32, owner: bool, trusted: bool, role: Option<Role>) -> By {
+pub(super) fn someone(n: u32, owner: bool, trusted: bool, role: Option<Role>) -> By {
     By::External(External {
         venue: VenueId::parse("qq:group:1").unwrap(),
         id: ExternalId::parse(&format!("qq:{n}")).unwrap(),
@@ -20,17 +20,17 @@ fn someone(n: u32, owner: bool, trusted: bool, role: Option<Role>) -> By {
 }
 
 /// 群里的主人。
-fn owner() -> By {
+pub(super) fn owner() -> By {
     someone(1, true, false, None)
 }
 
 /// 桥报了可信的白名单成员。
-fn vouched() -> By {
+pub(super) fn vouched() -> By {
     someone(2, false, true, None)
 }
 
 /// 群友。
-fn member() -> By {
+pub(super) fn member() -> By {
     someone(3, false, false, None)
 }
 
@@ -44,7 +44,7 @@ fn heard(n: u64, by: By) -> Input {
 }
 
 /// 编号是 `n` 的命令：`by` 直接说的一句（闲着的开一轮，跑着的排进队）。
-fn says(n: u64, by: By) -> Input {
+pub(super) fn says(n: u64, by: By) -> Input {
     let Input::Command(mut received) = send(n, "跑一下") else {
         unreachable!();
     };
@@ -53,7 +53,7 @@ fn says(n: u64, by: By) -> Input {
 }
 
 /// 编号是 `n` 的命令：桥照 `to` 开一轮（跑着的并进去），`direct` 是担保这几条都是直接叫她的。
-fn responds(n: u64, to: &[u64], direct: bool) -> Input {
+pub(super) fn responds(n: u64, to: &[u64], direct: bool) -> Input {
     let Input::Command(mut received) = respond(n, to) else {
         unreachable!();
     };
@@ -64,7 +64,7 @@ fn responds(n: u64, to: &[u64], direct: bool) -> Input {
 }
 
 /// 最后一个回合开头的挂接点跑完、落了盘，交回请求的 `seen`。
-fn hooked(logged: &mut Logged) -> u64 {
+pub(super) fn hooked(logged: &mut Logged) -> u64 {
     logged.handle(stored(logged.last()));
     let turn = logged
         .log
@@ -78,7 +78,7 @@ fn hooked(logged: &mut Logged) -> u64 {
 }
 
 /// 请求 `seen` 调了一件 `read`，说完了，回复落了盘，链都放行：交回交给链、派去跑时各带的 `trusted`。
-fn trusted_on_the_next_call(logged: &mut Logged, seen: u64) -> (Vec<bool>, Vec<bool>) {
+pub(super) fn trusted_on_the_next_call(logged: &mut Logged, seen: u64) -> (Vec<bool>, Vec<bool>) {
     let actions = call_tools(&mut logged.session, seen, &[("read", "{}")]);
     logged.log.extend(appended_events(&actions));
     let actions = logged.allowing(stored(logged.last()));
@@ -94,12 +94,12 @@ fn trusted_on_the_next_call(logged: &mut Logged, seen: u64) -> (Vec<bool>, Vec<b
 }
 
 /// 正在跑的这一轮算哪种。
-fn trust(logged: &Logged) -> Option<Trust> {
+pub(super) fn trust(logged: &Logged) -> Option<Trust> {
     logged.session.trust().map(|(_, trust)| trust)
 }
 
 /// 最后一条回复的序号：调用编号照它编。
-fn last_reply(logged: &Logged) -> u64 {
+pub(super) fn last_reply(logged: &Logged) -> u64 {
     logged
         .log
         .iter()
@@ -111,7 +111,7 @@ fn last_reply(logged: &Logged) -> u64 {
 }
 
 /// 落了盘的会话，旁听记下了主人、可信的、群友各一句（第 2、3、4 条）。
-fn three_heard() -> Logged {
+pub(super) fn three_heard() -> Logged {
     let mut logged = Logged::new();
     logged.handle(heard(1, owner()));
     logged.handle(heard(2, vouched()));

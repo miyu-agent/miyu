@@ -101,6 +101,7 @@ impl Sessions {
             }),
             origin: None,
             voice_max_ms: None,
+            unsandboxed: false,
         })
         .await
         .map_err(|error| error.to_string())?;

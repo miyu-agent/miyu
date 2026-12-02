@@ -239,6 +239,9 @@ pub struct Create<'a> {
     /// 这个场所一段语音至多多长，毫秒（施工 SD-1）：`venue.session` 的 `voice_max_ms`，记进 `session.created`，派调用时交给扩展。
     /// 没有上限的、本机的没有。
     pub voice_max_ms: Option<u64>,
+    /// 关掉沙盒（施工 SEC-10）：`venue.session` 的 `sandbox` 写了 `false` 的关起来的场所会话；记进 `session.created` 的
+    /// `sandbox`，每一轮不管谁叫的都照会话的级别跑。别的是假的（场所会话派不了子代理，分叉出来的照父会话的日志另算）。
+    pub unsandboxed: bool,
 }
 
 /// 照最后一次记下的工作目录（没有的是空的）定实际在哪干活。

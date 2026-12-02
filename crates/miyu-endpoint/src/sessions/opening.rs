@@ -37,6 +37,8 @@ pub(crate) struct Opening {
     pub(crate) confined: bool,
     /// 这个场所一段语音至多多长，毫秒（施工 SD-1）：`venue.session` 的 `voice_max_ms`，记进 `session.created`。别的没有。
     pub(crate) voice_max_ms: Option<u64>,
+    /// 关掉沙盒（施工 SEC-10）：`venue.session` 的 `sandbox` 写了 `false` 的关起来的会话；记进 `session.created`。别的是假的。
+    pub(crate) unsandboxed: bool,
 }
 
 impl Opening {

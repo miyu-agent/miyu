@@ -35,6 +35,10 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
     let acting = params.get("as").is_some_and(|acting| !acting.is_null());
     match method {
         "session.send" | "command.run" if acting => Needs(ActForExternal),
+        // 场所会话的沙盒开关（施工 SEC-10）：只给平台桥，同 `as`。
+        "session.configure" if params.get("sandbox").is_some_and(|sandbox| !sandbox.is_null()) => {
+            Needs(ActForExternal)
+        }
         "events.append"
             if params
                 .get("kind")

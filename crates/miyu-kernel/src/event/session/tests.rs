@@ -1,7 +1,7 @@
 //! 会话事件的测试：图纸上的写法读写一字不差、认得出种类；权限两格都要写；
 //! 不认识的级别原样留着；坏的报错说清是哪一种；子会话带着父会话和第几层（施工 7-1）；会话用哪个模型（施工 8-8）；
 //! 换模型的两格（施工 8-10）；换会话的思考强度（施工 SM-1），8-18 那时带 `model` 的一格照读得进、不算会话的；换会话的上下文
-//! 上限（施工 CTX-1）；钉会话的看图模型（施工 VM-1）；钉会话的压缩触发线（施工 CT-1）；换级别带上换以前的（施工 PL-1）。
+//! 上限（施工 CTX-1）；钉会话的看图模型（施工 VM-1）；钉会话的压缩触发线（施工 CT-1）；换级别带上换以前的（施工 PL-1）；场所会话的沙盒开关（施工 SEC-10）。
 
 use super::*;
 use crate::event::{Body, Event};
@@ -363,6 +363,41 @@ fn a_policy_change_records_the_venue_voice_limit() {
         event_line("session.policy_changed", r#"{"model":"a/m"}"#)
     );
     let line = event_line("session.policy_changed", r#"{"voice_max_ms":"60000"}"#);
+    rejected::<Event>(&line, "body of session.policy_changed not readable");
+}
+
+/// 场所会话的沙盒开关（施工 SEC-10）：`session.created` 只在关掉时写 `"sandbox":false`，写在最后，没写的照开着读、写回去一个字节
+/// 不变；`session.policy_changed` 的 `sandbox` 写在最后，两个值都读写一字不差；不是布尔的读不进来。
+#[test]
+fn the_sandbox_switch_is_recorded_only_when_off_and_changes_both_ways() {
+    let off = created("full").replace("}}", r#"},"confined":true,"sandbox":false}"#);
+    let line = event_line("session.created", &off);
+    assert_eq!(Event::from_line(&line).unwrap().to_line(), line, "一字不差");
+    match read_body("session.created", &off) {
+        Body::SessionCreated(created) => assert!(!created.sandbox),
+        other => panic!("{other:?}"),
+    }
+    match read_body("session.created", &created("full")) {
+        Body::SessionCreated(created) => assert!(created.sandbox, "以前的日志没有，照开着"),
+        other => panic!("{other:?}"),
+    }
+    let on = created("full").replace("}}", r#"},"sandbox":true}"#);
+    assert_eq!(
+        Event::from_line(&event_line("session.created", &on))
+            .unwrap()
+            .to_line(),
+        event_line("session.created", &created("full")),
+        "开着的不写"
+    );
+    for body in [
+        r#"{"sandbox":false}"#,
+        r#"{"sandbox":true}"#,
+        r#"{"voice_max_ms":30000,"sandbox":false}"#,
+    ] {
+        let line = event_line("session.policy_changed", body);
+        assert_eq!(Event::from_line(&line).unwrap().to_line(), line, "一字不差");
+    }
+    let line = event_line("session.policy_changed", r#"{"sandbox":"false"}"#);
     rejected::<Event>(&line, "body of session.policy_changed not readable");
 }
 

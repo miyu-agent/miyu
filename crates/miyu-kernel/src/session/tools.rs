@@ -134,13 +134,15 @@ impl Session {
     }
 
     /// 回复落了盘以后：人允许了的，那条决定也落了盘就派去跑；人答完了的，那条回答也落了盘就
-    /// 交给工具；轮到的，先交给执行前的链，带上这一轮的工作目录和实际生效的那一级。
+    /// 交给工具；轮到的，先交给执行前的链，带上这一轮的工作目录和实际生效的那一级。交给链这一刻可信不可信照这一轮谁叫的
+    /// （施工 SEC-9）；场所会话关掉了沙盒的，不管谁叫的都可信（施工 SEC-10，`sandbox.rs`）。
     pub(super) fn dispatch(&mut self) -> Vec<Action> {
+        let unsandboxed = !self.sandboxed();
         let Some(turn) = self.turn.as_mut() else {
             return Vec::new();
         };
         let round = turn.round();
-        let trusted = turn.trust.trusted();
+        let trusted = unsandboxed || turn.trust.trusted();
         let Stage::Tools(step) = &mut turn.stage else {
             return Vec::new();
         };
