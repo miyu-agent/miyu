@@ -173,7 +173,7 @@
 
 - 人格：设置页的人格列表里有 `Miyu` 和你自己的那几个人格。
 - 会话：会话列表里的 `存档` 一组。
-- 记忆：运行 `miyu memory list --persona <编号>`。
+- 记忆：运行 `miyu memory list --persona <编号>`。开发模式的记忆在不使用人格的会话共用的那一份里，要运行 `miyu memory list --persona _none`。
 - 知识库：运行 `miyu kb list legacy`。
 - 设置：运行 `miyu config get` 和 `miyu provider list`。
 - 技能：查看 `~/.miyu/root/skills/`。

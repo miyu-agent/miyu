@@ -173,7 +173,7 @@ After the migration is done, you can confirm that things came over in these plac
 
 - Personas: the persona list on the settings page has `Miyu` and your own personas.
 - Sessions: the `Archived` group in the session list.
-- Memories: run `miyu memory list --persona <id>`.
+- Memories: run `miyu memory list --persona <id>`. Developer mode's memories are in the copy shared by sessions that use no persona, so run `miyu memory list --persona _none` for them.
 - Knowledge base: run `miyu kb list legacy`.
 - Settings: run `miyu config get` and `miyu provider list`.
 - Skills: look in `~/.miyu/root/skills/`.
