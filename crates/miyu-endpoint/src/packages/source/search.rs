@@ -1,5 +1,7 @@
 //! 在软件源里搜（施工 G-3 下，设计 `37-软件源.md` 第四节第 3 条）：`package.search {"query"?}`。先照 [`super::sync`] 拿索引
-//! （本机那份不到 24 小时的直接用），再在索引里照编号、名字、说明搜：几个词都得出现，不分大小写；空的列出全部。
+//! （本机那份不到 24 小时的直接用），再在索引里照编号、名字、说明搜：几个词都得出现，不分大小写；空的列出全部。施工 PK-10 起
+//! 名字、说明哪种语言的都算，来源仓库的名字（`github.com/miyu-agent/miyu-voice` 的 `miyu-voice`）也算；编号、当前语言的名字对上的
+//! 排前面，当前语言的说明其次，别的语言、来源仓库才对上的排最后（[`rank`]），同一档照原来的先后。
 //!
 //! 每一条带人要的：编号、名字、说明（照连接的语言挑）、装着的版本、是不是官方、被拉黑的理由；版本也给（升级、头要比）；给哪几个
 //! 包带了内容（`contents`，施工 G-9：im 的商城只列 im 的插件）；带了哪几样、依赖哪几个包（`provides`、`depends`，施工 G-10：
@@ -61,7 +63,7 @@ pub(crate) async fn search(
         .split_whitespace()
         .map(str::to_lowercase)
         .collect();
-    let mut rows = matching(
+    let mut ranked = matching(
         (OFFICIAL, &synced.index),
         &installed,
         (words.as_slice(), others),
@@ -69,7 +71,7 @@ pub(crate) async fn search(
     );
     for feed in super::feeds::feeds(core).iter().skip(1) {
         match super::sync::sync_feed(feed, false).await {
-            Ok(other) => rows.extend(matching(
+            Ok(other) => ranked.extend(matching(
                 (&feed.name, &other.index),
                 &installed,
                 (words.as_slice(), others),
@@ -80,6 +82,9 @@ pub(crate) async fn search(
             }
         }
     }
+    // 照对上的那一档排（施工 PK-10）：稳定排序，同一档照官方的、别的源、索引里的先后。
+    ranked.sort_by_key(|(hit, _)| *hit);
+    let rows: Vec<Value> = ranked.into_iter().map(|(_, row)| row).collect();
     let mut answer = json!({"packages": rows, "generated": synced.index.generated});
     if let Some(stale) = synced.stale {
         answer["stale"] = Value::String(stale);
@@ -87,20 +92,21 @@ pub(crate) async fn search(
     Ok(answer)
 }
 
-/// 源 `source`（名字）的索引 `index` 里合得上 `words` 的那几行；不支持本机的，`others`（`packages.other_systems`）开着的才列。
+/// 源 `source`（名字）的索引 `index` 里合得上 `words` 的那几行，带对上的那一档；不支持本机的，`others`（`packages.other_systems`）
+/// 开着的才列。
 fn matching(
     (source, index): (&str, &Index),
     installed: &BTreeMap<String, Option<String>>,
     (words, others): (&[String], bool),
     language: &str,
-) -> Vec<Value> {
+) -> Vec<(Hit, Value)> {
     index
         .packages
         .iter()
-        .filter(|entry| matches(entry, words))
-        .map(|entry| (entry, super::look::supported(entry)))
-        .filter(|(_, supported)| *supported || others)
-        .map(|(entry, supported)| {
+        .filter_map(|entry| rank(entry, words, language).map(|hit| (hit, entry)))
+        .map(|(hit, entry)| (hit, entry, super::look::supported(entry)))
+        .filter(|(_, _, supported)| *supported || others)
+        .map(|(hit, entry, supported)| {
             let mut row = json!({
                 "package": entry.id,
                 "version": entry.version,
@@ -145,18 +151,55 @@ fn matching(
             if let Some(week) = entry.downloads_week {
                 row["downloads_week"] = json!(week);
             }
-            row
+            (hit, row)
         })
         .collect()
 }
 
-/// 每个词都出现在编号、名字、说明（哪种语言都算）里。
-fn matches(entry: &Entry, words: &[String]) -> bool {
-    let haystack = std::iter::once(entry.id.as_str())
-        .chain(entry.name.values().map(String::as_str))
-        .chain(entry.summary.values().map(String::as_str))
+/// 一个词在哪对上的（施工 PK-10），越靠前的排越前。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Hit {
+    /// 编号、照连接的语言挑的名字。
+    Name,
+    /// 照连接的语言挑的说明。
+    Summary,
+    /// 别的语言的名字、说明，来源仓库的名字。
+    Elsewhere,
+}
+
+/// 每个词都对得上的交回最靠后的那一档（几个词里对得最远的那个定这一行排哪），有一个对不上的是 `None`；没有词的都是 [`Hit::Name`]。
+/// 不分大小写。来源仓库只认最后一段（`github.com/miyu-agent/miyu-voice` 的 `miyu-voice`），搜 `github` 不会把全部列出来。
+fn rank(entry: &Entry, words: &[String], language: &str) -> Option<Hit> {
+    let picked = |phrases: &BTreeMap<String, String>| pick(phrases, language).unwrap_or_default();
+    let name = format!("{}\n{}", entry.id, picked(&entry.name)).to_lowercase();
+    let summary = picked(&entry.summary).to_lowercase();
+    let elsewhere = entry
+        .name
+        .values()
+        .chain(entry.summary.values())
+        .map(String::as_str)
+        .chain(std::iter::once(repository(&entry.origin)))
         .collect::<Vec<_>>()
         .join("\n")
         .to_lowercase();
-    words.iter().all(|word| haystack.contains(word.as_str()))
+    words.iter().try_fold(Hit::Name, |farthest, word| {
+        let hit = if name.contains(word.as_str()) {
+            Hit::Name
+        } else if summary.contains(word.as_str()) {
+            Hit::Summary
+        } else if elsewhere.contains(word.as_str()) {
+            Hit::Elsewhere
+        } else {
+            return None;
+        };
+        Some(farthest.max(hit))
+    })
 }
+
+/// 来源仓库的名字：`origin` 的最后一段。
+fn repository(origin: &str) -> &str {
+    origin.rsplit('/').next().unwrap_or(origin)
+}
+
+#[cfg(test)]
+mod tests;

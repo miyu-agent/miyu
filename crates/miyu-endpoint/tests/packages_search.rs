@@ -129,6 +129,63 @@ async fn the_index_is_searched_by_id_name_and_summary() {
     assert_eq!(server.received().len(), 2, "搜几次只拿一次索引");
 }
 
+/// 搜认各种语言和来源仓库（施工 PK-10，项目主人 2026-12-02 中文界面搜 voice 搜不到朗读）：编号、中文名都不含 voice、只有英文说明或
+/// 来源仓库含的也搜得到；编号、当前语言的名字对上的排前面，当前语言的说明其次，别的语言、来源仓库最后，同一档照索引的先后。
+#[tokio::test]
+async fn other_languages_and_the_origin_are_searched_too_and_rank_last() {
+    let home = Home::new();
+    let (secret, trusted) = keys();
+    let mut say = entry(
+        "say",
+        json!({"en": "Say", "zh": "朗读"}),
+        json!({"en": "Reads replies aloud with a cloud voice", "zh": "用云端的语音合成把回复念出来"}),
+    );
+    say["origin"] = json!("github.com/miyu-agent/miyu-voice");
+    let mut aloud = entry("aloud", json!({"en": "Aloud"}), json!({"zh": "念"}));
+    aloud["origin"] = json!("github.com/someone/voice-pack");
+    let index = serde_json::to_vec(&json!({
+        "version": 1,
+        "generated": "2026-12-02T03:00:00Z",
+        "packages": [
+            say,
+            aloud,
+            entry("speak", json!({"zh": "说话"}), json!({"zh": "给 voice 平台用的"})),
+            entry("voice-input", json!({"en": "Voice input", "zh": "语音输入"}), json!({})),
+            entry("piano", json!({"en": "Piano"}), json!({})),
+        ],
+    }))
+    .expect("写得成");
+    let signature =
+        serde_json::to_vec(&sign::sign(&index, &secret).expect("签得了")).expect("写得成");
+    let server = Server::start(serving(&(index, signature))).await;
+    let mut client = Client::connect(core(&home, &server.base_url, &[], trusted));
+    client.hello().await;
+    let voice = search(&mut client, "voice").await;
+    assert_eq!(
+        ids(&voice),
+        ["voice-input", "speak", "say", "aloud"],
+        "编号、说明、英文说明、来源仓库：{voice}"
+    );
+    assert_eq!(
+        voice["result"]["packages"][2]["name"], "朗读",
+        "名字照旧照连接的语言挑"
+    );
+    assert!(
+        voice["result"]["packages"][2].get("origin").is_none(),
+        "来源仓库照旧不给：{voice}"
+    );
+    assert_eq!(ids(&search(&mut client, "miyu-voice").await), ["say"]);
+    assert!(
+        ids(&search(&mut client, "github").await).is_empty(),
+        "来源仓库只认最后一段"
+    );
+    assert_eq!(
+        ids(&search(&mut client, "").await),
+        ["say", "aloud", "speak", "voice-input", "piano"],
+        "不写词的照索引的先后"
+    );
+}
+
 #[tokio::test]
 async fn searching_without_a_source_is_refused() {
     let home = Home::new();
