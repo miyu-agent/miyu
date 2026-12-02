@@ -57,6 +57,10 @@ pub(super) async fn described(
             crate::personas::english(&manifest.name, peer.language),
         ),
         ("summary", pick(&manifest.summary, peer.language)),
+        (
+            "summary_en",
+            crate::personas::english(&manifest.summary, peer.language),
+        ),
         ("author", manifest.author.clone()),
         ("upstream", manifest.upstream.clone()),
         ("license", manifest.license.clone()),

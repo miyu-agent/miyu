@@ -43,6 +43,7 @@
 | `kind` | `builtin`（编译进核心的）、`process`（扩展）、`worker`（按需启动的小程序）、`ui`（界面）、`mascot`（吉祥物）、`theme`（外观：终端主题、网页主题，见下面 `theme` 一格）、`bundle`（只带 MCP 服务、技能、脚本这类内容，不带程序） |
 | `name`、`summary`、`icon` | 名字、一句说明、Lucide 图标名 |
 | `name_en` | 英文名：只有连接的语言不是英文、并且清单写了英文名时才有，头用它一起搜索；`package.info` 也相同 |
+| `summary_en` | 英文说明：和 `name_en` 一样，只有连接的语言不是英文、并且清单写了英文说明时才有，头用它一起搜索；`package.info` 也相同 |
 | `logo` | 软件包自带的图标的版本：只有清单写了 `[package] logo`、并且图片符合规矩时才有，图片用 `package.logo` 读取 |
 | `author`、`upstream` | 作者、上游源码仓库（以 `https://` 开头）；清单没有写时没有这一格 |
 | `installed_at` | 安装的时刻；出厂的软件包没有这一格。头根据它排列「别的按安装先后」 |

@@ -30,6 +30,10 @@ pub(crate) fn fill(item: &mut Value, id: &str, manifest: &Manifest, language: &s
     if let Some(summary) = pick(&manifest.summary, language) {
         item["summary"] = json!(summary);
     }
+    // 英文说明（施工 PK-10）：同英文名，头拿它一起搜（中文界面搜 voice 搜得到「朗读」）。
+    if let Some(summary) = english(&manifest.summary, language) {
+        item["summary_en"] = json!(summary);
+    }
     // 第一个子命令照旧放在 `command`；一个包加几个的（施工 F-13）另交 `commands`，照写的先后。
     let commands: Vec<Value> = manifest
         .commands

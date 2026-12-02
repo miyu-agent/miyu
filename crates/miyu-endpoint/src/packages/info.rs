@@ -82,6 +82,10 @@ async fn installed(core: &Arc<Core>, peer: Peer, id: &str) -> Result<Value, Refu
                 crate::personas::english(&manifest.name, peer.language),
             ),
             ("summary", pick(&manifest.summary, peer.language)),
+            (
+                "summary_en",
+                crate::personas::english(&manifest.summary, peer.language),
+            ),
             ("license", manifest.license.clone()),
         ] {
             if let Some(value) = value {

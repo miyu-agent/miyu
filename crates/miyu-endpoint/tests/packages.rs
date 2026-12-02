@@ -102,6 +102,8 @@ async fn shipped_and_home_packages_are_listed_in_the_connections_language() {
                 "name": "终端界面",
                 "name_en": "Terminal interface",
                 "summary": "在终端里和 AI 对话",
+                // 英文说明（施工 PK-10）：同 `name_en`，头拿它一起搜。
+                "summary_en": "Chat with the AI in the terminal",
                 "command": {"name": "term", "program": "miyu-tui", "about": "打开终端界面"},
                 "commands": [{"name": "term", "program": "miyu-tui", "about": "打开终端界面"}],
                 "opens": ["config"],
@@ -112,6 +114,38 @@ async fn shipped_and_home_packages_are_listed_in_the_connections_language() {
             }),
         ],
         "握手说的是中文，照中文挑；没写的格不写"
+    );
+}
+
+/// 英文说明（施工 PK-10，项目主人 2026-12-02 中文界面搜 voice 搜不到朗读）：同 `name_en`，连接不是英文的 `package.list`、
+/// `package.info` 多 `summary_en`；连接是英文的、清单没写英文说明的不带。
+#[tokio::test]
+async fn the_english_summary_rides_along_like_the_english_name() {
+    let home = Home::new();
+    mine(&home, "term", TERM);
+    mine(
+        &home,
+        "quiet",
+        "[package]\nprotocol = [1, 1]\nname = { en = \"Quiet\", zh = \"安静\" }\nsummary = { zh = \"只有中文说明\" }\n\n[ui]\nopens = []\n",
+    );
+    let mut client = Client::connect(home.core(&Script::new([])));
+    client.hello().await;
+    let info = client
+        .call("i", "package.info", json!({"package": "term"}))
+        .await;
+    assert_eq!(
+        info["result"]["summary_en"], "Chat with the AI in the terminal",
+        "{info}"
+    );
+    let listed = client.call("l", "package.list", json!({})).await;
+    let quiet = listed["result"]["packages"]
+        .as_array()
+        .and_then(|all| all.iter().find(|one| one["package"] == "quiet"))
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(quiet["summary"], "只有中文说明");
+    assert!(
+        quiet.get("summary_en").is_none(),
+        "没写英文说明的不带：{quiet}"
     );
 }
 

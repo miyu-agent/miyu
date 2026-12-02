@@ -43,6 +43,7 @@ This page covers the methods that manage packages, extension processes and the M
 | `kind` | `builtin` (compiled into the core), `process` (an extension), `worker` (a small program started on demand), `ui` (an interface), `mascot`, `theme` (a look: a terminal theme or a web theme, see the `theme` row below), `bundle` (no program; it carries only MCP servers, skills, scripts and the like) |
 | `name`, `summary`, `icon` | The name, a one-line summary and the Lucide icon name |
 | `name_en` | The English name: present only when the connection's language isn't English and the manifest has an English name, and heads search with it too; `package.info` has it the same way |
+| `summary_en` | The English summary: like `name_en`, present only when the connection's language isn't English and the manifest has an English summary, and heads search with it too; `package.info` has it the same way |
 | `logo` | The version of the package's own logo: present only when the manifest has `[package] logo` and the picture follows the rules; read the picture with `package.logo` |
 | `author`, `upstream` | The author and the upstream source repository (starting with `https://`); left out when the manifest doesn't give them |
 | `installed_at` | When the package was installed; shipped packages don't have this field. Heads sort the rest by it |
