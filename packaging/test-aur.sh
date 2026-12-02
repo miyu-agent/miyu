@@ -5,7 +5,8 @@
 #
 # static：每份 PKGBUILD 语法对、makepkg --printsrcinfo 出得来、namcap 只报已知的那一种（source_x86_64 里写 x86_64 的误报）。
 # install：照真的发布装终端版（miyu-core、miyu-tui、miyu-agent），查：
-#   - /usr/bin/miyu --version 报这一版，install.toml 写 aur，miyu upgrade 说用包管理器升级；
+#   - /usr/bin/miyu --version 报这一版，install.toml 写 aur；miyu upgrade 照 pacman 那一路自己升（施工 RL-17）：--check 说能自己升，
+#     装着的就是最新的预发布时 --prerelease 说已是最新；
 #   - 隔离的数据根里 miyu pkg list：终端 tui 是系统加装那一层（distro）、程序找得到；
 #   - 再装桌面版 miyu-agent-desktop：miyu-core 被换掉（pacman 问删不删，--ask=4 答「是」），/usr/lib/miyu/miyu 归桌面版，
 #     终端还在；托盘能跑、桌面文件和图标在；
@@ -71,8 +72,13 @@ version=$(sed -n 's/^_version=//p' /home/builder/aur/miyu-core/PKGBUILD)
 said=$(/usr/bin/miyu --version)
 [ "${said}" = "miyu ${version}" ] || fail "miyu --version 报的是 ${said}"
 grep -q '^channel = "aur"' /usr/lib/miyu/install.toml || fail "install.toml 不对"
-up=$(LANG=C /usr/bin/miyu upgrade 2>&1) || fail "miyu upgrade 没成：${up}"
-printf '%s\n' "${up}" | grep -q 'installed with AUR' || fail "miyu upgrade 该说用包管理器：${up}"
+# AUR 装的照 pacman 那一路自己升（施工 RL-17）：--check 的 self 是 true、command 是 miyu upgrade。
+check=$(LANG=C /usr/bin/miyu upgrade --check --prerelease --format json 2>&1) || fail "miyu upgrade --check 没成：${check}"
+printf '%s\n' "${check}" | grep -q '"channel":"aur"' || fail "--check 该认出 aur：${check}"
+printf '%s\n' "${check}" | grep -q '"self":true' || fail "AUR 装的该能自己升：${check}"
+# 装着的就是这一次发布：照预发布看，已是最新，不动包管理器。
+up=$(LANG=C /usr/bin/miyu upgrade --prerelease 2>&1) || fail "miyu upgrade --prerelease 没成：${up}"
+printf '%s\n' "${up}" | grep -q 'already up to date' || fail "装着的就是最新的，该说已是最新：${up}"
 
 home=$(mktemp -d)
 listed=$(MIYU_HOME="${home}" /usr/bin/miyu pkg list --format json) || fail "miyu pkg list 没成"
