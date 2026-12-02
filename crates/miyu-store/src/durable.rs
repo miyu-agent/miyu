@@ -117,7 +117,7 @@ fn make_one(dir: &Path) -> io::Result<bool> {
 
 /// 把在 `path` 的文件 `file` 的内容强制写到盘上（`sync_data`）。施工 IO-1 起平常不强制写盘，留下的几处（很少发生的：改配置、
 /// 改密钥、信任、建数据根、导入导出、策略快照、日志换段……，`store.md` 第 4 条）都经这里、[`sync_all`]、[`sync_dir`]：打开
-/// `testkit` 的构建记下强制写的是哪个文件（[`crate::testkit::forced_under`]），测试照它数平常的写有没有强制写盘。
+/// `testkit` 的构建记下强制写的是哪个文件（`testkit::forced_under`），测试照它数平常的写有没有强制写盘。
 ///
 /// # Errors
 ///
