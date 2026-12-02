@@ -298,7 +298,8 @@ pub(super) async fn bring_back(core: &Arc<Core>, peer: Peer, id: &str) -> Result
 
 /// 要装的包（编号 `id`、清单 `manifest`、文件夹 `dir`）和装着的别的包、核心内置的斜杠命令（施工 X-14 上补）重了名的
 /// （施工 F-8 六补，`packages.md`「冲突」）：
-/// `package_conflict`，什么都不动。读包文件夹在阻塞线程里。
+/// `package_conflict`，什么都不动。依赖缺了的 `depends_missing`，引用依赖包的设置找不到的 `package_invalid`（`bad_setting_ref`，
+/// 施工 PK-11）。读包文件夹在阻塞线程里。
 pub(super) async fn clear_of_conflicts(
     (core, peer): (&Arc<Core>, Peer),
     id: &str,
@@ -312,6 +313,10 @@ pub(super) async fn clear_of_conflicts(
     let missing = super::depends::missing(&others, &manifest);
     if !missing.is_empty() {
         return Err(Refusal::depends_missing(&missing));
+    }
+    // 引用依赖包的设置要找得到（施工 PK-11）：照装着的依赖查，找不到的 `bad_setting_ref`。
+    if let Some(problem) = super::setting_refs::wrong(&others, &manifest) {
+        return Err(invalid(&words(core, peer.language)?, &problem));
     }
     let reserved = core
         .commands

@@ -111,7 +111,7 @@ Installing and removing take effect at once: packages with a process start or st
 |---|---|
 | `bad_params` (`-32602`) | Both params were given; the path isn't absolute |
 | `path_unreadable` | The folder can't be read |
-| `package_invalid` | The manifest is wrong; see `data.problem` and `data.line`; for a package that needs a newer Miyu, `data.problem` is `needs_newer_miyu` |
+| `package_invalid` | The manifest is wrong; see `data.problem` and `data.line`; for a package that needs a newer Miyu, `data.problem` is `needs_newer_miyu`; it is also returned when a setting the manifest refers to can't be found in the installed dependencies, and `data.problem` says which reference (`bad_setting_ref`) |
 | `package_conflict` | A name the package brings clashes with another installed package: a subcommand, feature, tool, skill, MCP server, knowledge base, slash command, persona, preset, prefix or bus name (`bus`: a name has only one provider, and a name can't be provided by one package and plugged by another) |
 | `not_permitted` | The `package` tool in a session: when the session isn't the owner's (one acting for outsiders in a venue), installing, upgrading, removing or restoring a package, and enabling an extension, are refused; listing, looking and searching still work |
 | `package_exists` | The package has the same id as a built-in package |

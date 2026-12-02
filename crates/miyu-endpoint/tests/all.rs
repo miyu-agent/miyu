@@ -204,6 +204,7 @@ mod package_personas;
 mod package_providers;
 mod package_records;
 mod package_sections;
+mod package_setting_refs;
 mod package_settings;
 mod package_source_hosted;
 mod package_state;

@@ -61,6 +61,9 @@ pub enum Code {
     /// 项的 `choices_from` 写错了（施工 SG-2）：不是普通的 `text`（几行字、列表的元素、一组字段的字段）；方法名不是字、
     /// 写法不对。
     BadChoicesFrom,
+    /// 设置引用写错了（施工 PK-11）：`from` 不是 `<前缀>.<名字>`、同一项引用了两次、有引用却没写 `[depends]`；装的时候
+    /// 指的不是 `[depends]` 里装着的包的前缀、那个包没有这一项、写了 `type` 和那一项的不一样。
+    BadSettingRef,
     /// 一组字段的 `title` 不是它的 `text`、`name`、`option` 字段（施工 PC-2）。
     BadTitle,
     /// `min`、`max` 不是整数、最小大于最大。
@@ -187,6 +190,7 @@ impl Code {
             Code::BadChoices => "bad_choices",
             Code::BadShownWhen => "bad_shown_when",
             Code::BadChoicesFrom => "bad_choices_from",
+            Code::BadSettingRef => "bad_setting_ref",
             Code::BadTitle => "bad_title",
             Code::BadRange => "bad_range",
             Code::BadLayers => "bad_layers",
@@ -237,7 +241,7 @@ impl Code {
     }
 
     /// 全部代码：给人看的字的门禁照它查三种语言都有。
-    pub const ALL: [Code; 72] = [
+    pub const ALL: [Code; 73] = [
         Code::Syntax,
         Code::UnknownTable,
         Code::NotATable,
@@ -266,6 +270,7 @@ impl Code {
         Code::BadChoices,
         Code::BadShownWhen,
         Code::BadChoicesFrom,
+        Code::BadSettingRef,
         Code::BadTitle,
         Code::BadRange,
         Code::BadLayers,

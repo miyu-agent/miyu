@@ -9,6 +9,7 @@ use crate::value::Number;
 mod choices_from;
 mod choose;
 mod record;
+mod reference;
 mod section;
 mod vocabulary;
 

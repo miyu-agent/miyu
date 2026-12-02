@@ -53,14 +53,15 @@ fn error(code: i64, message: &str) -> Value {
     json!({"code": code, "message": message})
 }
 
-/// 配置清单里 `package` 是它的那几项。设置页上它的「启用」（施工 UX-1）是核心的、它的后台页改不了，不算。
+/// 配置清单里 `package` 是它的那几项。设置页上它的「启用」（施工 UX-1）是核心的、它的后台页改不了，不算；引用依赖包设置的那几行
+/// （施工 PK-11，带 `declared_by`）是别的包的项，它的后台页也改不了，不算。
 async fn items(link: &Link, package: &str) -> Result<Vec<Value>, Value> {
     let schema = link.request("config.schema", json!({})).await?;
     Ok(schema["items"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|item| item["package"] == package)
+        .filter(|item| item["package"] == package && item.get("declared_by").is_none())
         .filter(|item| {
             item["key"]
                 .as_str()

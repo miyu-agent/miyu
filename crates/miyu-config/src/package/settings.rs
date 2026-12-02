@@ -187,47 +187,68 @@ impl SettingKind {
     }
 }
 
-/// 读 `[settings]`：交回项和组（[`Section`]，施工 SG-1），都照写的先后。一张表是一项还是一组见 [`grouped`]；组里的项
-/// `[settings.<组>.<名字>]` 名字读成 `<组>.<名字>`，只多一层（施工 9-1 再补）。
-pub(super) fn read(
-    reader: &Reader<'_>,
-    node: &Node,
-) -> Result<(Vec<Setting>, Vec<Section>), Problem> {
+/// 读好的 `[settings]`：项、组（[`Section`]，施工 SG-1）、引用依赖包的设置（[`SettingRef`]，施工 PK-11），都照写的先后。
+#[derive(Default)]
+pub(super) struct Declared {
+    pub(super) settings: Vec<Setting>,
+    pub(super) sections: Vec<Section>,
+    pub(super) refs: Vec<SettingRef>,
+}
+
+/// 读 `[settings]`。一张表是一项、一个引用还是一组见 [`grouped`]、[`reference::is`]；组里的项 `[settings.<组>.<名字>]`
+/// 名字读成 `<组>.<名字>`，只多一层（施工 9-1 再补）。
+pub(super) fn read(reader: &Reader<'_>, node: &Node) -> Result<Declared, Problem> {
+    let mut declared = Declared::default();
     let Some(table) = node.as_table_like() else {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(declared);
     };
-    let mut settings = Vec::new();
-    let mut sections = Vec::new();
     for (name, item) in table.iter() {
         let (at, fields) = entry(reader, "settings", name, item)?;
         if !grouped(fields) {
-            settings.push(one(reader, name, &at, fields, item, false)?);
+            declared.take(reader, (name, &at), fields, item)?;
             continue;
         }
-        sections.push(section::read(reader, name, &at, fields)?);
+        declared
+            .sections
+            .push(section::read(reader, name, &at, fields)?);
         for (inner, item) in fields.iter() {
             if super::fields::SETTING_GROUP.contains(&inner) {
                 continue;
             }
             let (at, fields) = entry(reader, &at, inner, item)?;
-            settings.push(one(
-                reader,
-                &format!("{name}.{inner}"),
-                &at,
-                fields,
-                item,
-                false,
-            )?);
+            declared.take(reader, (&format!("{name}.{inner}"), &at), fields, item)?;
         }
     }
-    section::check(reader, table, &sections, &settings)?;
-    Ok((settings, sections))
+    section::check(reader, table, &declared.sections, &declared.settings)?;
+    reference::check(&declared.refs)?;
+    Ok(declared)
 }
 
-/// 一张表是不是一组：有 `type` 的、空的是一项；没有 `name` 的是一组（施工 9-1 再补的写法）；写了 `name` 的，底下还有别的子表
-/// （`description`、`shown_when` 不算）才是一组（施工 SG-1：组也能写名字），不然是一项（报缺 `type`）。
+impl Declared {
+    /// 一张不是组的表（名字 `name`、叫 `at`）：写了 `from` 的是引用（施工 PK-11），别的是一项。
+    fn take(
+        &mut self,
+        reader: &Reader<'_>,
+        (name, at): (&str, &str),
+        fields: &dyn TableLike,
+        item: &Node,
+    ) -> Result<(), Problem> {
+        if reference::is(fields) {
+            let after = self.settings.last();
+            self.refs
+                .push(reference::read(reader, (name, at), fields, after)?);
+        } else {
+            self.settings
+                .push(one(reader, name, at, fields, item, false)?);
+        }
+        Ok(())
+    }
+}
+
+/// 一张表是不是一组：有 `type`、`from`（引用，施工 PK-11）的、空的不是；没有 `name` 的是一组（施工 9-1 再补的写法）；写了
+/// `name` 的，底下还有别的子表（`description`、`shown_when` 不算）才是一组（施工 SG-1：组也能写名字），不然是一项（报缺 `type`）。
 fn grouped(fields: &dyn TableLike) -> bool {
-    if fields.is_empty() || fields.contains_key("type") {
+    if fields.is_empty() || fields.contains_key("type") || reference::is(fields) {
         return false;
     }
     !fields.contains_key("name")
@@ -443,11 +464,14 @@ fn setting_name(name: &str) -> bool {
 }
 
 mod build;
+mod reference;
 mod scope;
 mod section;
 mod types;
 
 pub use build::items;
+pub(super) use reference::needs_depends;
+pub use reference::{Miss, SettingRef, target};
 use scope::{applies, layers};
 pub use section::{Section, ShownWhen};
 use types::{choices_from, scalar, slider};

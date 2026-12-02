@@ -67,7 +67,7 @@ pub use provider_key::ProviderKey;
 pub use purpose::{UsagePurpose, purpose_written};
 pub use reserved::{RESERVED, reserved_id};
 pub use search::{SEARCH_SOURCE, SearchSource};
-pub use settings::{Choice, Section, Setting, SettingKind, ShownWhen};
+pub use settings::{Choice, Section, Setting, SettingKind, SettingRef, ShownWhen};
 pub use side::{SIDE_TIERS, SideRequest};
 pub use slash::{Access, SlashCommand};
 pub use system::{System, fits_here};
@@ -105,6 +105,8 @@ pub struct Manifest {
     pub settings: Vec<Setting>,
     /// 配置项的组（施工 SG-1，设置页上分节画）：照写的先后；没分组的是空的。
     pub sections: Vec<Section>,
+    /// 引用依赖包的设置（施工 PK-11，`[settings.<名字>] from`）：照写的先后；没有的是空的。不是这个包的配置项，不进配置清单。
+    pub setting_refs: Vec<SettingRef>,
     /// 在哪几个组里（施工 BS-1 上中，设计 44 第三节第 2 条）：只有内置包能写，照写的先后；没写的是空的。
     pub groups: Vec<String>,
     /// 写了的功能（施工 F-1）：没写 `[features]` 的没有，写了空表的是空的；算上照包算的那一个用 [`Manifest::features_of`]。
@@ -324,9 +326,13 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
         }
         None => None,
     };
-    let (settings, sections) = match root.get("settings") {
+    let settings::Declared {
+        settings,
+        sections,
+        refs: setting_refs,
+    } = match root.get("settings") {
         Some(node) => settings::read(&reader, node)?,
-        None => (Vec::new(), Vec::new()),
+        None => settings::Declared::default(),
     };
     let features = match root.get("features") {
         Some(node) => Some(features::read(&reader, node)?),
@@ -343,6 +349,8 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
                 links::dependencies(&reader, table, name)
             })
     });
+    let depends = depends?;
+    settings::needs_depends(&setting_refs, &depends)?;
     let worker = match root.get("worker").and_then(Item::as_table_like) {
         Some(table) => Some(links::worker(&reader, table, &root["worker"])?),
         None => None,
@@ -424,10 +432,11 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
         prefix: head.prefix,
         settings,
         sections,
+        setting_refs,
         groups: head.groups,
         features,
         connection,
-        depends: depends?,
+        depends,
         recommends: recommends?,
         worker,
         icon: head.icon,

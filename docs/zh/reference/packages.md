@@ -111,7 +111,7 @@
 |---|---|
 | `bad_params`（`-32602`） | 两个参数都写了；路径不是绝对路径 |
 | `path_unreadable` | 无法读取那个文件夹 |
-| `package_invalid` | 清单写错了，详情见 `data.problem`、`data.line`；软件包需要更新的 Miyu 才能使用时，`data.problem` 是 `needs_newer_miyu` |
+| `package_invalid` | 清单写错了，详情见 `data.problem`、`data.line`；软件包需要更新的 Miyu 才能使用时，`data.problem` 是 `needs_newer_miyu`；清单引用的依赖包的设置在已安装的依赖里找不到时也是它，`data.problem` 说明是哪一个引用（`bad_setting_ref`） |
 | `package_conflict` | 软件包带的名字和已安装的其他软件包冲突：子命令、功能、工具、技能、MCP 服务、知识库、斜杠命令、人格、预设、前缀、总线名字（`bus`：一个名字只能由一家提供，一个名字不能一家提供、另一家接入） |
 | `not_permitted` | 会话里的 `package` 工具：会话不属于主人（在场所里替外人工作的会话）时，安装、升级、卸载、装回软件包，以及启用扩展都会被拒绝；列出、查看、搜索仍然可以使用 |
 | `package_exists` | 和出厂的软件包编号相同 |

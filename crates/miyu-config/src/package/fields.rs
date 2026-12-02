@@ -70,6 +70,9 @@ pub(super) const SETTING_LIST: &[&str] = &["element"];
 /// `element = "record"` 多的几格（施工 PC-2）。
 pub(super) const SETTING_RECORD: &[&str] = &["fields", "title"];
 
+/// 引用依赖包的一项（施工 PK-11）：写了 `from` 的表只认这两格。
+pub(super) const SETTING_REF: &[&str] = &["from", "type"];
+
 /// `[features.<编号>]`。
 pub(super) const FEATURE: &[&str] = &["name", "summary", "tools"];
 
@@ -208,6 +211,7 @@ pub(super) const TABLES: [Table; 30] = [
             SETTING_LIST,
             SETTING_RECORD,
             SETTING_GROUP,
+            SETTING_REF,
         ],
     ),
     table("features", &[FEATURE]),

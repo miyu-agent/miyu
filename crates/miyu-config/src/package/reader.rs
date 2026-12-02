@@ -27,6 +27,11 @@ pub(super) struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    /// `item` 在第几行；找不回来的没有。
+    pub(super) fn line(&self, item: &Item) -> Option<usize> {
+        item.span().map(|span| line_of(self.text, span.start))
+    }
+
     /// 一处问题：`item` 在第几行（没有的整份）。
     pub(super) fn problem(
         &self,
@@ -36,9 +41,7 @@ impl Reader<'_> {
         message: String,
     ) -> Problem {
         Problem {
-            line: item
-                .and_then(Item::span)
-                .map(|span| line_of(self.text, span.start)),
+            line: item.and_then(|item| self.line(item)),
             code,
             detail: detail.to_string(),
             message,

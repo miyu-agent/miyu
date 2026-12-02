@@ -155,6 +155,7 @@ Each setting is one table, and its key is `<prefix>.<name>` (see `prefix` above;
 | `applies` | When a change takes effect: `now`, `new_session`, `next_turn`, `restart` (after the core restarts), or `program_start` (the next time your program starts; this is the default). |
 | `name`, `description` | The name and description shown to people. |
 | `hidden` | With `true`, the settings screen doesn't show the setting, but it can still be written and read. |
+| `from` | A table with `from` is not a setting of your own but a reference to a setting of a package you depend on, and it can only add `type`; see "Referring to a setting of a dependency" below. |
 
 When a setting is a list whose entries are sets of fields (for example several accounts, each with a name, an endpoint and a key), write it like this:
 
@@ -223,6 +224,28 @@ When the settings screen shows this setting, it calls your method without parame
 ```
 
 `value` is required and is the text stored in the config; `name` is the name shown to people, and `value` is shown when it is left out; `description` is optional and is drawn dimmed below. Pick the language of the names and descriptions yourself before returning them. If the call fails (your program isn't connected, the method isn't registered, or it times out) or the returned list is empty, the settings screen falls back to a text box that people fill in by hand; a stored value that isn't in your list (for example because the device was unplugged) is still shown. The core never checks values against your list: the setting is still a plain `text`, you receive the text as written, and you handle values that no longer work yourself.
+
+### Referring to a setting of a dependency
+
+If your package depends on another package (listed in `[depends]`) and you want one of that package's settings to appear on your own settings page too, write a reference instead of declaring a second copy. For example, the voice assistant depends on Say, and the voice assistant's settings page should also let people choose Say's voice:
+
+```toml
+[depends]
+packages = ["say"]
+
+[settings.voice]
+from = "say.voice"
+type = "text"
+```
+
+A reference doesn't create a new setting. The config file only has the referenced setting (here `say.voice`), and the settings screen also shows it on your package's settings page, with the same name, description and control as on Say's page. Because people change the same `say.voice` on either page, both pages always show the same value. The config handed to your program doesn't include it; if your program needs the value, it can read `say.voice` with `config.get`.
+
+- `from` is the full key of the referenced setting: the prefix is that package's prefix (its `prefix` when it writes one, otherwise its package id), followed by the setting's name; a setting in a group is written `<prefix>.<group>.<name>`.
+- `type` is optional. If you write it, installing checks that it is the same as the referenced setting's type, so that your package doesn't keep referring to a setting whose meaning changed after the dependency changed its type.
+- A reference can only have these two fields, and it uses the referenced setting's name and description. A reference can also be written in a group (`[settings.<group>.<name>]`), and then it is shown in that group of yours. A reference appears on your settings page at the place where it is written in the manifest.
+- A reference is not a setting of your package, so `shown_when` can't point to it.
+
+Installing fails with `bad_setting_ref` in these cases: `from` is not written correctly; the same setting is referred to twice; there are references but no `[depends]`; the prefix in `from` doesn't belong to any installed package in `[depends]`; that package has no such setting; `type` is written but differs from the setting's type. After installing, if the dependency is removed, or its new version no longer has the setting or changed its type, your settings page simply stops showing it, and your package still installs and runs normally.
 
 ## `[features.<id>]`
 

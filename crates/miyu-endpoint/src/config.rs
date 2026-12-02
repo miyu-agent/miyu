@@ -46,6 +46,7 @@ pub(crate) mod rewrite;
 mod schema_item;
 mod sections;
 pub(crate) mod set;
+mod shared;
 mod trust;
 pub(crate) mod trusting;
 mod unused;

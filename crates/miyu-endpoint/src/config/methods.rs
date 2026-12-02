@@ -47,6 +47,11 @@ pub(crate) fn schema(core: &Core, peer: Peer, params: SchemaParams) -> Result<Va
     // 包的开关拿配置的锁之前读。
     let (switches, keys) =
         super::enabled::split(&super::enabled::switches(core), params.keys.as_deref());
+    // 引用依赖包设置的那几行（施工 PK-11）：只在要全部的时候带。
+    let shared = params
+        .keys
+        .is_none()
+        .then(|| super::shared::Shared::new(core));
     let config = &*core.config();
     let mut items: Vec<&Item> = Vec::new();
     for (item, _) in selected(config, keys.as_deref(), &words)? {
@@ -74,7 +79,11 @@ pub(crate) fn schema(core: &Core, peer: Peer, params: SchemaParams) -> Result<Va
     let sections = super::sections::Sections::new(core, peer.language);
     // 选项由包在运行时给的项（施工 SG-2）：带 `choices_from`，没写的不带。
     let choices = super::choices::Choices::new(core);
-    for item in items {
+    let rows = match &shared {
+        Some(shared) => shared.weave(items, config.items()),
+        None => items.into_iter().map(|item| (item, None)).collect(),
+    };
+    for (item, placed) in rows {
         let said = words
             .item(item.key)
             .or_else(|| english.as_ref().and_then(|english| english.item(item.key)));
@@ -96,13 +105,17 @@ pub(crate) fn schema(core: &Core, peer: Peer, params: SchemaParams) -> Result<Va
         {
             one["name_en"] = json!(said.name);
         }
+        // 引用依赖包设置的那一行（施工 PK-11）：画在引用它的包那一组。
+        if let Some(placed) = placed {
+            placed.dress(&mut one);
+        }
         listed.push(one);
         let page = item.ui.page;
         if !pages.iter().any(|seen| seen["id"] == page) {
             let name = config_name(&words, english.as_ref(), "pages", page);
             pages.push(json!({"id": page, "name": name}));
         }
-        let group = item.ui.group;
+        let group = placed.map_or(item.ui.group, |placed| placed.group());
         if !groups.iter().any(|seen| seen["id"] == group) {
             let name = config_name(&words, english.as_ref(), "groups", group);
             let mut entry = json!({"id": group, "name": name, "page": page});
@@ -111,11 +124,8 @@ pub(crate) fn schema(core: &Core, peer: Peer, params: SchemaParams) -> Result<Va
             {
                 entry["name_en"] = json!(english);
             }
-            if let Some(listed) = item
-                .ui
-                .package
-                .and_then(|package| sections.package(package))
-            {
+            let package = placed.map_or(item.ui.package, |placed| Some(placed.group()));
+            if let Some(listed) = package.and_then(|package| sections.package(package)) {
                 entry["sections"] = listed.clone();
             }
             groups.push(entry);

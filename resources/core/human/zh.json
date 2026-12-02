@@ -673,6 +673,7 @@
     "package-problems/bad_title": "{detail} 必须是这一组中某个 text、name 或 option 字段的名字",
     "package-problems/bad_shown_when": "{detail} 必须指定这个软件包自己的一个选项（不在这一组中），以及它的一个或多个选项值",
     "package-problems/bad_choices_from": "{detail} 必须是这个软件包自己注册的一个方法的名字，并且只能用于普通的 text 项（不能用于多行文本、列表或一组字段中的字段）",
+    "package-problems/bad_setting_ref": "{detail} 必须写成 <前缀>.<名字>，指向 [depends] 中某个软件包声明的一项设置；同一项只能引用一次，写了 type 时要和那一项的类型相同",
     "package-problems/bad_default": "{detail} 与这一项的类型不符，或者不在选项中；密钥和密钥列表不能设置默认值",
     "package-problems/bad_choices": "{detail} 必须列出至少两个不重复的文本",
     "package-problems/bad_range": "{detail} 必须是整数，且最小值不大于最大值",
