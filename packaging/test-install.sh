@@ -164,7 +164,9 @@ sh "${SCRIPT}" --home --version 2026.11.0-rc.2 >/dev/null || fail "rc.2 没装�
 sh "${SCRIPT}" --home --version 2026.11.0-rc.4 >/dev/null || fail "rc.4 没装上"
 [ -d "${L}/releases/2026.11.0-rc.2" ] && [ -d "${L}/releases/2026.11.0-rc.4" ] || fail "该留两份：$(ls "${L}/releases")"
 sh "${SCRIPT}" --home --version "${now}" >/dev/null || fail "${now} 没装上"
-[ "$(ls "${L}/releases" | sort | tr '\n' ' ')" = "2026.11.0-rc.4 ${now} " ] || fail "该只留 rc.4 和 ${now}：$(ls "${L}/releases")"
+# 两边照同一种排法比（按字节排时 rc.10 在 rc.4 前面），只比留下的是哪几个。
+[ "$(ls "${L}/releases" | LC_ALL=C sort | tr '\n' ' ')" = "$(printf '%s\n' 2026.11.0-rc.4 "${now}" | LC_ALL=C sort | tr '\n' ' ')" ] \
+  || fail "该只留 rc.4 和 ${now}：$(ls "${L}/releases" | tr '\n' ' ')"
 [ "$(readlink "${L}/current")" = "releases/${now}" ] || fail "current 该指向 ${now}"
 out=$(sh "${SCRIPT}" --home --version 2026.11.0-rc.4 2>&1) || fail "换回 rc.4 没成：${out}"
 printf '%s\n' "${out}" | grep -q ' Download ' && fail "rc.4 已经在，不该再下载：${out}"

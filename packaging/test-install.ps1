@@ -64,7 +64,9 @@ if ($again.Code -ne 0 -or $again.Out -notmatch 'already installed') { Fail "再�
 $older = Invoke-Install 'powershell' @('-Version', '2026.11.0-rc.4')
 if ($older.Code -ne 0) { Fail 'rc.4 没装上' }
 $kept = @(Get-ChildItem -Directory (Join-Path $Lib 'releases') | ForEach-Object { $_.Name } | Sort-Object)
-if (($kept -join ' ') -ne "2026.11.0-rc.4 $now") { Fail "该留 rc.4 和 ${now}：$($kept -join ' ')" }
+# 两边照同一种排法比（按字排时 rc.10 在 rc.4 前面），只比留下的是哪几个。
+$want = @(@('2026.11.0-rc.4', $now) | Sort-Object)
+if (($kept -join ' ') -ne ($want -join ' ')) { Fail "该留 rc.4 和 ${now}：$($kept -join ' ')" }
 if ([string](& $miyu --version) -ne 'miyu 2026.11.0-rc.4') { Fail '换到 rc.4 以后 current 不是 rc.4' }
 $back = Invoke-Install 'powershell' @('-Version', $now)
 if ($back.Code -ne 0 -or $back.Out -match ' Download ') { Fail "$now 已经在，不该再下载：$($back.Out)" }
