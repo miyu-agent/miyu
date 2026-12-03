@@ -2,6 +2,8 @@
 
 use std::sync::{Mutex, PoisonError};
 
+use tokio::task::AbortHandle;
+
 use miyu_kernel::event::Event;
 use miyu_kernel::id::Seq;
 use miyu_kernel::time::Timestamp;
@@ -27,6 +29,9 @@ struct State {
     running: bool,
     /// 第 `generation` 个闹钟上了，还没响完（施工 V-2 再补）：响了开始抽、作废了、读不了的放下。
     armed: bool,
+    /// 上着的那个闹钟睡着的任务（施工 IDLE-1，[`Extractor::ring`]）：撤掉、上新的、放下时当场取消。原来撤掉只把代号加一，睡着的
+    /// 任务照睡 `extract_idle`（30 分钟），会话每从忙到闲一次就多挂一个，响了才因为代号对不上被丢掉。
+    alarm: Option<AbortHandle>,
     /// 从第几条起抽、失败了几次。
     failures: Option<(Seq, u32)>,
     /// 上次开始抽以后结束了几轮（施工 E-5）：落了盘的 `turn.ended` 数，开始抽一次清零。重启以后从零数。
@@ -42,24 +47,54 @@ struct State {
 /// 连着失败时要攒的轮数最多翻几次倍：再多也只靠等满的时间。
 const DOUBLINGS: u32 = 16;
 
+impl State {
+    /// 取消睡着的那个闹钟任务（施工 IDLE-1）。已经响过的、没有的什么都不做。
+    fn silence(&mut self) {
+        if let Some(alarm) = self.alarm.take() {
+            alarm.abort();
+        }
+    }
+}
+
+impl Drop for Extractor {
+    /// 会话退下了（施工 IDLE-1）：还睡着的闹钟没人听了，取消掉，不再挂满 `extract_idle`。
+    fn drop(&mut self) {
+        self.state().silence();
+    }
+}
+
 impl Extractor {
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// 上一个新闹钟，交回它是第几个。
+    /// 上一个新闹钟，交回它是第几个。上一个闹钟睡着的任务当场取消。
     pub(crate) fn arm(&self) -> u64 {
         let mut state = self.state();
         state.generation += 1;
         state.armed = true;
+        state.silence();
         state.generation
     }
 
-    /// 撤掉闹钟：新一轮开始了。在路上的那一次照样走完。
+    /// 第 `generation` 个闹钟睡着等响的任务是 `alarm`（施工 IDLE-1）：记下，撤掉、上新的、放下时取消它。这个闹钟已经作废了
+    /// 的（记下之前又上了新的、撤掉了）当场取消。同一个会话同一时刻最多一个睡着的。
+    pub(crate) fn ring(&self, generation: u64, alarm: AbortHandle) {
+        let mut state = self.state();
+        if state.generation != generation || !state.armed {
+            alarm.abort();
+            return;
+        }
+        state.silence();
+        state.alarm = Some(alarm);
+    }
+
+    /// 撤掉闹钟：新一轮开始了。睡着的任务当场取消（施工 IDLE-1）；在路上的那一次照样走完。
     pub(crate) fn cancel(&self) {
         let mut state = self.state();
         state.generation += 1;
         state.armed = false;
+        state.silence();
     }
 
     /// 第 `generation` 个闹钟响了、不抽（还没闲着、没装记忆、正有一次在路上……）：放下它。对不上的是作废的，不管。
@@ -67,6 +102,7 @@ impl Extractor {
         let mut state = self.state();
         if state.generation == generation {
             state.armed = false;
+            state.silence();
         }
     }
 

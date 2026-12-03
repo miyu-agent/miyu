@@ -57,7 +57,7 @@ impl Actor {
         called(config)
     }
 
-    /// 刚从忙到闲：抽取开着的上一个闹钟。封存了的支线（施工 C-8 下）闹钟当场就响（施工 V-23）：不会再开轮，等闲够
+    /// 刚从忙到闲：抽取开着的上一个闹钟，上一个睡着的当场取消（施工 IDLE-1）。封存了的支线（施工 C-8 下）闹钟当场就响（施工 V-23）：不会再开轮，等闲够
     /// `extract_idle` 只是让它在内存里多挂半小时（群里一条话开一条支线，同时挂着三十来条）；响了照常判，不跳过抽取
     /// （群里的支线一轮就封存，轮数不够，本来就不抽）。
     pub(super) fn extract_when_idle(&self) {
@@ -79,7 +79,7 @@ impl Actor {
         let idle_ms = u64::try_from(idle.as_millis()).unwrap_or(u64::MAX);
         tracing::debug!(target: crate::TARGET, idle_ms, "memory extraction alarm set");
         let backs = self.backs.clone();
-        tokio::spawn(async move {
+        let alarm = tokio::spawn(async move {
             tokio::time::sleep(idle).await;
             answer_back(
                 &backs,
@@ -89,6 +89,8 @@ impl Actor {
                 },
             );
         });
+        // 撤掉、上新的时取消它（施工 IDLE-1）：同一个会话最多一个睡着的闹钟。
+        extractor.ring(generation, alarm.abort_handle());
     }
 
     /// 送完一批（施工 E-5）：一直不闲的会话攒够了轮（`memory.extract_max_turns`）、最早那一轮等够了（`extract_max_wait`），

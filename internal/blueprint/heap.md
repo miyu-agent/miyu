@@ -86,7 +86,7 @@ glibc 的每条线程有自己的缓存（tcache）：线程释放的小块先�
 
 ### 自己记账（施工 V-4，23 F4）
 
-1. **记在哪**：`var/log/memory.jsonl`，一行一个 JSON；满 1 MiB 挪成 `memory.jsonl.1`（盖掉上一份），只留这一份（`miyu_log::RotatingFile::open_file`，和运行日志一个换法，Unix 上新建的 0600）。一分钟一行、一行三百来字节，一份够记两天多。核心是按需起的，空闲够久了就退，一般记不满。
+1. **记在哪**：`var/log/memory.jsonl`，一行一个 JSON；满 1 MiB 挪成 `memory.jsonl.1`（盖掉上一份），只留这一份（`miyu_log::RotatingFile::open_file`，和运行日志一个换法，Unix 上新建的 0600）。一直在变时一分钟一行、一行三百来字节，一份够记两天多；不变时半小时一行（施工 IDLE-1）。核心是按需起的，空闲够久了就退，一般记不满。
 2. **一行**：格照名字的字母先后，字节数都是整数：
 
    ```json
@@ -94,7 +94,7 @@ glibc 的每条线程有自己的缓存（tcache）：线程释放的小块先�
    ```
 
    `why` 是 `start`（起来时）、`tick`（到点了）、`grew`（涨得快）；`sessions` 是这时载入着几个会话（`Core::loaded`）；不是 glibc 的没有 `heap`。这个平台量不出的那几样不写：macOS 上只有 `rss`、`footprint`（施工 V-4 补），例如 `{"at":"…","footprint":31457280,"rss":52428800,"sessions":0,"why":"start"}`。
-3. **什么时候采**：写了 `ready`、拉起扩展以后记一行 `start`；之后每 60 秒记一行 `tick`。一阵请求过去、安静下来、还过内存以后（「还内存」，`settle.rs`）看一眼 RSS（`resident`），比上一次采的时候涨了 32 MiB 的记 `grew`（打开一个一万条事件的大会话约涨 20 MB，比它大的才算涨得快）。以前两次之间每 5 秒看一眼 RSS，空闲的核心因此每秒醒一次多，施工 V-6 下改成安静下来时看（`Ledger::settled`）：不定时看。读文件、写一行都在阻塞线程里。核心没了（`Core` 只剩弱引用）就停。
+3. **什么时候采**：写了 `ready`、拉起扩展以后记一行 `start`；之后每 60 秒看一眼 RSS（`resident`）和载入着几个会话，和上一行比：RSS 差了 1 MiB 以上（涨、落都算，`Timing::moved`）、会话数变了、离上一行满 30 分钟（`Timing::beat`）、RSS 读不到的才采、记一行 `tick`（`worth`，施工 IDLE-1）；都没有的不读 `smaps_rollup`、不写盘。原来到点就采，终端界面开着、核心空闲时也每分钟读一遍 `smaps_rollup`、写一次盘（2026-12 基准测试：空闲 10 分钟写了 11 次）。看的那一眼只读 `/proc/self/status`，在异步任务里直接读，不交给阻塞线程：阻塞线程闲 10 秒就收，隔一分钟交一次就是每次新起一条线程。一阵请求过去、安静下来、还过内存以后（「还内存」，`settle.rs`）看一眼 RSS（`resident`），比上一次采的时候涨了 32 MiB 的记 `grew`（打开一个一万条事件的大会话约涨 20 MB，比它大的才算涨得快）。以前两次之间每 5 秒看一眼 RSS，空闲的核心因此每秒醒一次多，施工 V-6 下改成安静下来时看（`Ledger::settled`）：不定时看。采的那一次读 `smaps_rollup`、写一行在阻塞线程里。核心没了（`Core` 只剩弱引用）就停。
 4. **哪些平台记**：Linux（`/proc/self/status` 读得到的）、macOS（施工 V-4 补）。Windows 怎么量还没定（23「后续再定」），不起，记一条 `DEBUG memory samples unsupported`、不建文件。
 5. **开销**：见施工单 `V-4-核心自己记内存账.md`「量到的」。
 
@@ -103,7 +103,7 @@ glibc 的每条线程有自己的缓存（tcache）：线程释放的小块先�
 一直开新会话时，核心的内存约 1.75 MB 一个会话照直线涨，撞到上限被系统杀掉，所有会话一起没（2026-11-11 基准测试 M3）。核心隔一阵、开会话时照这里看一眼，紧的把闲着的会话卸出内存（`protocol.md`「会话表」第 10 条，施工 MEM-2；MEM-1 原来低于 5% 拒开会话，2026-11-12 撤了）。这里只管读，判紧不紧在核心（门槛、隔多久看都在 `pressure.rs`，施工 MEM-4 起是 max(5%, min(10%, 2 GiB))）：整台机器紧的还要看核心自己占多少（`usage::resident`），cgroup 紧的不看，所以两份分开交。
 
 1. **对外的样子**：`room::room() -> Rooms`；`Rooms { system, cgroup }`，都是 `Option<Room>`：`system` 整台机器的，`cgroup` 核心所在 cgroup 有上限的几层里最紧的那一层（没有上限的、只有 v1 的、不是 Linux 的没有）。`Room { available, total }`，字节，`total` 不是 0。`percent()` 往下取整的百分比；`below(p)` 照整数乘开比、正好等于的不算少；`mib()` 往下取整的 MiB。读不到的是没有，调的一方当作不知道。
-2. **Linux**：`system` 是 `/proc/meminfo` 的 `MemAvailable`、`MemTotal`（`kB`，少了哪一行、总量是 0 的不算）；`cgroup` 从 `/proc/self/cgroup` 里 `0::<路径>` 那一行（只有 v1 的没有这一行，没有 `cgroup`）起，从这一层往上到根，每层 `/sys/fs/cgroup/<路径>/memory.max` 不是 `max` 的一份：可用的是上限减在用的（`memory.current`），在用的扣掉 `memory.stat` 的 `inactive_file`（回收得了的文件缓存：读过的日志都算在 cgroup 头上，不扣的话上限还远就当作满了），超过上限的是 0、扣多了的照上限。几层里照比例最低的那一份（`tightest`，一样低的取先来的）：上一层比自己那一层紧的，照上一层。一次读两个文件加每层三个，都在 `/proc`、`/sys` 里，不碰磁盘。读法照传进来的读文件函数（`linux_with`），测试喂假文件。
+2. **Linux**：`system` 是 `/proc/meminfo` 的 `MemAvailable`、`MemTotal`（`kB`，少了哪一行、总量是 0 的不算）；`cgroup` 从 `/proc/self/cgroup` 里 `0::<路径>` 那一行（只有 v1 的没有这一行，没有 `cgroup`）起，从这一层往上到根，每层 `/sys/fs/cgroup/<路径>/memory.max` 不是 `max` 的一份：可用的是上限减在用的（`memory.current`），在用的扣掉 `memory.stat` 的 `inactive_file`（回收得了的文件缓存：读过的日志都算在 cgroup 头上，不扣的话上限还远就当作满了），超过上限的是 0、扣多了的照上限。几层里照比例最低的那一份（`tightest`，一样低的取先来的）：上一层比自己那一层紧的，照上一层。每层只读用得上的（`cgroup_at`，施工 IDLE-1）：`memory.max` 是 `max` 的不再读别的；不扣 `inactive_file` 也还剩一半以上的不读 `memory.stat`，照不扣的交（调的一方判紧的门槛最高 10%、近线是它的两倍，剩一半的扣不扣都是远，照比例也不会比近的、紧的那一层更紧）。一次读两个文件，加上每层一到三个，都在 `/proc`、`/sys` 里，不碰磁盘；常见的只有自己那一层设了上限、还宽裕，读的是两个文件加每层一个、自己那一层两个（原来每层三个）。读法照传进来的读文件函数（`linux_with`），测试喂假文件。
 3. **macOS**（Apple 芯片）：`system` 是 `kern.memorystatus_level`（内核给的可用百分比）乘 `hw.memsize`；哪一个问不出、百分比超过 100 的没有。没有 `cgroup`。
 4. **Windows**：`system` 是 `GlobalMemoryStatusEx` 的 `ullAvailPhys`、`ullTotalPhys`（`windows-sys` 的 `Win32_System_SystemInformation`）；问不出的没有。没有 `cgroup`。
 5. 别的平台没有。两处 `unsafe`（sysctl、`GlobalMemoryStatusEx`）照「怎么走」第 1 条单独放开、写明为什么安全。
@@ -117,8 +117,8 @@ glibc 的每条线程有自己的缓存（tcache）：线程释放的小块先�
 | `crates/miyu/tests/tuned.rs`（施工 LW-12） | 真的拉起核心、读它的环境：直接运行的核心也带上了那两项；人自己设置的其他项保留并记下；人自己写了留几块时保持原样；其他平台什么都不带 |
 | `crates/miyu-heap/src/tests.rs` | glibc 上调得成；放掉一堆小块以后还得回去；调好以后一条新线程写过 4 MB 中块、放掉，各 arena 从系统要来的合计回到原样、差不到 64 KiB（施工 LW-25：顶上不多留）；macOS 上放掉 32 MB 小块、还一次以后进程的占用落回去 16 MB 以上（施工 LW-18，CI 的 macOS 上跑）；别的平台都交回假；glibc 上有堆的统计、分出去的算在用的里（施工 V-4）；Linux 上 `tune` 以后透明大页关着（施工 YC-12） |
 | `crates/miyu-heap/src/usage/tests.rs`（施工 V-4） | 真机的 `smaps_rollup` 读成字节；不是它的读不出来；`VmRSS`；Linux 上量得到自己、有 PSS 这几样，macOS 上量得到自己、有 `footprint`、没有 Linux 那几样（施工 V-4 补，CI 的 macOS 上跑），Windows 没有 |
-| `crates/miyu-heap/src/room/tests.rs`（施工 MEM-1，MEM-2 改） | `meminfo` 读成字节，少了一行、总量是 0 的没有；只认 v2 那一行；一层是 `max`、读不懂的不算，上限减在用的、扣 `inactive_file`、超了的是 0；往上走取比例最紧的那一层，系统的另交；没有上限的没有 `cgroup`；什么都读不到的两份都没有；百分比往下取整、总量 0 不除；正好 5% 不算低于；macOS 的算法；三个平台的真机上读得到整台机器的、可用的不比总量多，不是 Linux 的没有 `cgroup` |
-| `crates/miyu-core/src/memlog/tests.rs`、`crates/miyu-core/tests/memlog.rs`（施工 V-4） | 涨够了才算涨得快，落了的、没涨够的不算，不溢出；一行的格和先后，没有堆的不写 `heap`；真核心：起来记 `start`、到点记 `tick`、行里有 RSS、PSS、会话数、glibc 上有堆；安静下来时没涨够的不采、涨了 64 MiB 的记 `grew`，不安静下来不看（施工 V-6 下）；量不出来的平台不起、不写。`tests/memlog.rs` 自己一个测试程序：记的是整个进程，和别的测试并在一起，它们分配的也算进涨幅（V-6 下修） |
+| `crates/miyu-heap/src/room/tests.rs`（施工 MEM-1，MEM-2 改） | `meminfo` 读成字节，少了一行、总量是 0 的没有；只认 v2 那一行；一层是 `max`、读不懂的不算，上限减在用的、扣 `inactive_file`、超了的是 0；往上走取比例最紧的那一层，系统的另交；不限的那一层只读 `memory.max`、剩一半以上的不读 `memory.stat`、剩不到一半的照旧扣（施工 IDLE-1，`only_the_files_that_matter_are_read`）；没有上限的没有 `cgroup`；什么都读不到的两份都没有；百分比往下取整、总量 0 不除；正好 5% 不算低于；macOS 的算法；三个平台的真机上读得到整台机器的、可用的不比总量多，不是 Linux 的没有 `cgroup` |
+| `crates/miyu-core/src/memlog/tests.rs`、`crates/miyu-core/tests/memlog.rs`（施工 V-4） | 涨够了才算涨得快，落了的、没涨够的不算，不溢出；到点了 RSS 差不到 1 MiB、会话数没变、没满 30 分钟的不采，涨落 1 MiB、会话数变了、读不到、满了的采（施工 IDLE-1）；一行的格和先后，没有堆的不写 `heap`；真核心：起来记 `start`、到点记 `tick`、空闲的看了十几眼都不写、RSS 一变就记 `tick`（施工 IDLE-1）、行里有 RSS、PSS、会话数、glibc 上有堆；安静下来时没涨够的不采、涨了 64 MiB 的记 `grew`，不安静下来不看（施工 V-6 下）；量不出来的平台不起、不写。`tests/memlog.rs` 自己一个测试程序：记的是整个进程，和别的测试并在一起，它们分配的也算进涨幅（V-6 下修） |
 | `crates/miyu-log/src/rotate/tests.rs` 的 `a_file_named_as_given_rotates_under_its_own_name`（施工 V-4） | 照原样的文件名换下成 `<文件名>.1`、只留一份 |
 | 量尺（`perf.md`） | 大会话没人订阅、闲够了退下以后核心的内存回落 |
 | 量尺 `crates/miyu-endpoint/tests/memory_pressure_rss.rs`（施工 MEM-3，`#[ignore]`，自己一个测试程序） | 照核心调好分配器、多线程的运行时，载入 N 个会话（`MIYU_RSS_SESSIONS`，默认 1000）、判成紧全卸：卸那一批花了多久、卸的期间另一个连接每 10 毫秒列一次会话（`session.list`）最久等了多久（施工 MEM-5），卸完 1、2、5、12 秒和再 trim 一次的常驻、匿名、堆里在用的和空着的、线程数 |

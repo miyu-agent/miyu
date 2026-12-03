@@ -7,6 +7,45 @@ use miyu_kernel::event::Body;
 use miyu_kernel::id::TurnId;
 use miyu_kernel::time::Timestamp;
 
+/// 上一个闹钟：照 `actor/extract.rs` 那样起一个睡一小时的任务、交给它记下，交回任务。
+fn alarm(extractor: &Extractor) -> tokio::task::JoinHandle<()> {
+    let generation = extractor.arm();
+    let task = tokio::spawn(tokio::time::sleep(std::time::Duration::from_secs(3600)));
+    extractor.ring(generation, task.abort_handle());
+    task
+}
+
+#[tokio::test]
+async fn a_cancelled_alarm_stops_sleeping() {
+    // 施工 IDLE-1：忙闲来回十次，睡着的闹钟只剩最后上的那一个；撤掉的、被新的顶掉的当场取消，不再睡满 `extract_idle`。
+    let extractor = Extractor::default();
+    let mut tasks = Vec::new();
+    for _ in 0..10 {
+        tasks.push(alarm(&extractor));
+        extractor.cancel();
+        tasks.push(alarm(&extractor));
+    }
+    tokio::task::yield_now().await;
+    let (last, earlier) = tasks.split_last().expect("上过");
+    for task in earlier {
+        assert!(task.is_finished(), "撤掉的、顶掉的都取消了");
+    }
+    assert!(!last.is_finished(), "最后上的还睡着");
+    // 作废了才记下的（又上了新的）当场取消。
+    let stale = extractor.arm();
+    let current = alarm(&extractor);
+    let late = tokio::spawn(tokio::time::sleep(std::time::Duration::from_secs(3600)));
+    extractor.ring(stale, late.abort_handle());
+    tokio::task::yield_now().await;
+    assert!(late.is_finished(), "作废的不留");
+    assert!(!current.is_finished());
+    // 会话退下了（抽取状态放下）：睡着的也取消。
+    drop(extractor);
+    tokio::task::yield_now().await;
+    assert!(current.is_finished(), "放下时取消");
+    assert!(last.is_finished(), "被顶掉的早取消了");
+}
+
 #[test]
 fn an_alarm_is_void_once_another_is_set_or_a_turn_starts() {
     let extractor = Extractor::default();

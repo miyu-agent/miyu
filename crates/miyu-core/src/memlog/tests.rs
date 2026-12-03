@@ -3,10 +3,7 @@
 use super::*;
 
 fn timing() -> Timing {
-    Timing {
-        every: Duration::from_secs(60),
-        grew: 32 * 1024 * 1024,
-    }
+    Timing::default()
 }
 
 #[test]
@@ -17,6 +14,45 @@ fn growing_fast_is_32_mib_over_the_last_sample() {
     assert!(!grew(100 * mib, 131 * mib, &t), "没涨够");
     assert!(!grew(100 * mib, 50 * mib, &t), "落了不算");
     assert!(!grew(u64::MAX - 1, u64::MAX - 1, &t), "加不溢出");
+}
+
+#[test]
+fn an_unchanged_core_is_sampled_only_on_the_beat() {
+    // 施工 IDLE-1：空闲的核心 RSS、会话数都不变，原来每分钟采一行、写一次盘，现在半小时一行。
+    let (mib, t) = (1024 * 1024, timing());
+    let minute = Duration::from_secs(60);
+    assert!(!worth((100 * mib, 1), (Some(100 * mib), 1), minute, &t));
+    assert!(
+        !worth((100 * mib, 1), (Some(101 * mib - 1), 1), minute, &t),
+        "差不到 1 MiB"
+    );
+    assert!(!worth((100 * mib, 1), (Some(99 * mib + 1), 1), minute, &t));
+    assert!(
+        worth((100 * mib, 1), (Some(101 * mib), 1), minute, &t),
+        "涨了 1 MiB"
+    );
+    assert!(
+        worth((100 * mib, 1), (Some(99 * mib), 1), minute, &t),
+        "落了 1 MiB 也算"
+    );
+    assert!(
+        worth((100 * mib, 1), (Some(100 * mib), 2), minute, &t),
+        "会话数变了"
+    );
+    assert!(
+        worth((100 * mib, 1), (None, 1), minute, &t),
+        "读不到的照旧采"
+    );
+    assert!(!worth(
+        (100 * mib, 1),
+        (Some(100 * mib), 1),
+        t.beat - Duration::from_millis(1),
+        &t
+    ));
+    assert!(
+        worth((100 * mib, 1), (Some(100 * mib), 1), t.beat, &t),
+        "满半小时"
+    );
 }
 
 #[test]

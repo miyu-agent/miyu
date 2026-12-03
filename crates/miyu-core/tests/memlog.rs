@@ -1,5 +1,5 @@
-//! 核心自己记内存账（施工 V-4，`internal/blueprint/heap.md`「自己记账」）：起来就记一行，到点再记，安静下来时涨得快的多记一行
-//! （施工 V-6 下）；量不出来的平台（Windows）不起、不写文件。
+//! 核心自己记内存账（施工 V-4，`internal/blueprint/heap.md`「自己记账」）：起来就记一行，到点看一眼、变了才记（施工 IDLE-1），
+//! 安静下来时涨得快的多记一行（施工 V-6 下）；量不出来的平台（Windows）不起、不写文件。
 //!
 //! 自己一个程序（`Cargo.toml` 另列）：记的是整个进程的内存，和别的测试并在一个程序里，它们并着分配的也算进涨幅。
 //! 「没涨够不采」那一步在 macOS 上多采过一次，查下来不是这个（窗口里只涨了几百 KiB），是采样先写行、后记账：`start` 那一行
@@ -16,6 +16,9 @@ use miyu_core::memlog::{self, FILE, Timing};
 use miyu_session::testkit::Script;
 
 use support::Home;
+
+/// 这几条一条一条跑（施工 IDLE-1）：并着跑时别人分配的也算进自己的涨幅，别人起核心也会让「没变」的那几眼变了。
+static ALONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// 记下的几行。
 fn lines(home: &Home) -> Vec<Value> {
@@ -44,10 +47,14 @@ async fn until_why(home: &Home, wanted: &str) -> Vec<Value> {
 
 #[tokio::test]
 async fn the_core_samples_itself_at_start_and_on_the_tick() {
+    let _alone = ALONE.lock().await;
     let home = Home::new();
     let core = home.core(Arc::new(Script::new([])), "t");
+    // 没变也每次都采（施工 IDLE-1：不然 RSS、会话数不变的不采）。
     let timing = Timing {
         every: Duration::from_millis(200),
+        moved: u64::MAX,
+        beat: Duration::ZERO,
         grew: u64::MAX,
     };
     let sampling = memlog::spawn(&core, &home.root.logs(), timing);
@@ -83,16 +90,46 @@ async fn the_core_samples_itself_at_start_and_on_the_tick() {
 }
 
 #[tokio::test]
+async fn an_idle_core_writes_nothing_until_something_changes() {
+    // 施工 IDLE-1：到点看一眼，RSS、会话数都没变、没到心跳的不采、不写；RSS 一变就采。
+    if !cfg!(any(target_os = "linux", target_os = "macos")) {
+        return;
+    }
+    let _alone = ALONE.lock().await;
+    let home = Home::new();
+    let core = home.core(Arc::new(Script::new([])), "t");
+    let timing = Timing {
+        every: Duration::from_millis(20),
+        moved: 16 * 1024 * 1024,
+        beat: Duration::from_secs(3600),
+        grew: u64::MAX,
+    };
+    let sampling = memlog::spawn(&core, &home.root.logs(), timing).expect("量得出");
+    until_why(&home, "start").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(lines(&home).len(), 1, "看了十几眼，都没变");
+    // 192 MiB、每一页都写过：真的进了物理内存。比别的测试放掉的 64 MiB 大得多：macOS 的分配器放掉的页还算在 RSS 里，新分配
+    // 先用它们，只分 64 MiB 的话 RSS 可能一点不涨（CI 的 macOS 上红过）。
+    let held = vec![1u8; 192 * 1024 * 1024];
+    let lines = until_why(&home, "tick").await;
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    std::hint::black_box(&held);
+    sampling.task.abort();
+}
+
+#[tokio::test]
 async fn growing_fast_takes_one_more_sample_when_things_settle() {
     // 施工 V-6 下：两次之间不再定时看一眼；安静下来时看，涨够了的多采一次，没涨够的不采。
     if !cfg!(any(target_os = "linux", target_os = "macos")) {
         return;
     }
+    let _alone = ALONE.lock().await;
     let home = Home::new();
     let core = home.core(Arc::new(Script::new([])), "t");
     let timing = Timing {
         every: Duration::from_secs(3600),
         grew: 16 * 1024 * 1024,
+        ..Timing::default()
     };
     let sampling = memlog::spawn(&core, &home.root.logs(), timing).expect("量得出");
     until_why(&home, "start").await;

@@ -127,8 +127,8 @@ fn inactive_file(stat: &str) -> Option<u64> {
 }
 
 /// Linux 上的读法，读文件照 `read`（给绝对路径，读不到的交回没有）：系统的是 `/proc/meminfo`；cgroup 的是
-/// `/proc/self/cgroup` 写的那一层起往上每层一份（`/sys/fs/cgroup/<路径>/memory.max` 这几样，见 [`cgroup_level`]）里照比例
-/// 最紧的那一份。测试照它喂假文件，不靠本机。
+/// `/proc/self/cgroup` 写的那一层起往上每层一份（`/sys/fs/cgroup/<路径>/memory.max` 这几样，见 [`cgroup_level`]；只读用得上的，
+/// 见 `cgroup_at`）里照比例最紧的那一份。测试照它喂假文件，不靠本机。
 pub fn linux_with(read: &dyn Fn(&Path) -> Option<String>) -> Rooms {
     let system = read(Path::new("/proc/meminfo")).and_then(|text| parse_meminfo(&text));
     let cgroup = read(Path::new("/proc/self/cgroup"))
@@ -143,16 +143,28 @@ fn cgroups(read: &dyn Fn(&Path) -> Option<String>, path: &str) -> Vec<Room> {
     let mut found = Vec::new();
     let mut at = Some(Path::new(path.trim_start_matches('/')));
     while let Some(level) = at {
-        let dir = base.join(level);
-        let file = |name: &str| read(&dir.join(name));
-        if let (Some(max), Some(current)) = (file("memory.max"), file("memory.current"))
-            && let Some(room) = cgroup_level(&max, &current, file("memory.stat").as_deref())
-        {
-            found.push(room);
-        }
+        found.extend(cgroup_at(read, &base.join(level)));
         at = level.parent();
     }
     found
+}
+
+/// cgroup 的一层（目录 `dir`）读得出上限的一份，只读用得上的（施工 IDLE-1）：`memory.max` 是 `max`（不限）的不再读别的；
+/// 不扣 `inactive_file` 也还剩一半以上的不读 `memory.stat`，照不扣的交。调的一方判紧的门槛最高是总量的 10%、「近」是它的
+/// 两倍（`miyu-endpoint` 的 `pressure.rs`），剩一半的那一层扣不扣都是远，照比例也不会比近的、紧的那一层更紧
+/// （[`tightest`]）。核心空闲时会话表里还订着会话，一直隔一阵读一次，`memory.stat` 每层都要内核现汇总，大多数层又不设上限。
+fn cgroup_at(read: &dyn Fn(&Path) -> Option<String>, dir: &Path) -> Option<Room> {
+    let file = |name: &str| read(&dir.join(name));
+    let max = file("memory.max")?;
+    if max.trim() == "max" {
+        return None;
+    }
+    let current = file("memory.current")?;
+    let bare = cgroup_level(&max, &current, None)?;
+    if u128::from(bare.available) * 2 >= u128::from(bare.total) {
+        return Some(bare);
+    }
+    cgroup_level(&max, &current, file("memory.stat").as_deref())
 }
 
 /// 总量是 0 的当读不到。

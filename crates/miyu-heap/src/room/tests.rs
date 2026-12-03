@@ -104,6 +104,72 @@ fn the_tightest_level_up_the_tree_wins() {
 }
 
 #[test]
+fn only_the_files_that_matter_are_read() {
+    // 施工 IDLE-1：不限的那一层只读 `memory.max`；不扣也剩一半的不读 `memory.stat`；剩不到一半的照旧扣。
+    let tree = files(&[
+        ("/proc/meminfo", MEMINFO),
+        (
+            "/proc/self/cgroup",
+            "0::/user.slice/app.slice/core.service\n",
+        ),
+        // 自己那一层：用了四成，统计里回收得了的不少，也不读它。
+        (
+            "/sys/fs/cgroup/user.slice/app.slice/core.service/memory.max",
+            "1000\n",
+        ),
+        (
+            "/sys/fs/cgroup/user.slice/app.slice/core.service/memory.current",
+            "400\n",
+        ),
+        (
+            "/sys/fs/cgroup/user.slice/app.slice/core.service/memory.stat",
+            "inactive_file 300\n",
+        ),
+        // 上一层不限。
+        ("/sys/fs/cgroup/user.slice/app.slice/memory.max", "max\n"),
+        (
+            "/sys/fs/cgroup/user.slice/app.slice/memory.current",
+            "9000\n",
+        ),
+        (
+            "/sys/fs/cgroup/user.slice/app.slice/memory.stat",
+            "inactive_file 1\n",
+        ),
+        // 再上一层：用了七成，要扣。
+        ("/sys/fs/cgroup/user.slice/memory.max", "10000\n"),
+        ("/sys/fs/cgroup/user.slice/memory.current", "7000\n"),
+        (
+            "/sys/fs/cgroup/user.slice/memory.stat",
+            "inactive_file 1000\n",
+        ),
+    ]);
+    let read = std::cell::RefCell::new(Vec::new());
+    let found = linux_with(&|path: &Path| {
+        read.borrow_mut().push(path.to_path_buf());
+        tree.get(path).cloned()
+    });
+    assert_eq!(found.cgroup, Some(room(4000, 10_000)), "扣过的那一层最紧");
+    let read = read.into_inner();
+    let was_read = |path: &str| read.iter().any(|seen| seen == Path::new(path));
+    assert!(!was_read(
+        "/sys/fs/cgroup/user.slice/app.slice/core.service/memory.stat"
+    ));
+    assert!(!was_read(
+        "/sys/fs/cgroup/user.slice/app.slice/memory.current"
+    ));
+    assert!(!was_read("/sys/fs/cgroup/user.slice/app.slice/memory.stat"));
+    assert!(was_read("/sys/fs/cgroup/user.slice/memory.stat"));
+    // 不读统计的那一层照不扣的交：用了四成就是剩六成。
+    assert_eq!(
+        cgroups(
+            &|path: &Path| tree.get(path).cloned(),
+            "/user.slice/app.slice/core.service"
+        )[0],
+        room(600, 1000)
+    );
+}
+
+#[test]
 fn an_unlimited_cgroup_has_no_figure() {
     let tree = [
         ("/proc/meminfo", MEMINFO),
