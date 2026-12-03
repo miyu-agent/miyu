@@ -32,6 +32,7 @@ mod mermaid_fonts;
 mod no_proxy;
 #[cfg(unix)]
 mod open_files;
+mod package_off;
 mod packages;
 mod packages_live;
 mod pkg;

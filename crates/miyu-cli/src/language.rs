@@ -186,6 +186,16 @@ impl Language {
         }
     }
 
+    /// 不认识的命令是一个装着、但停用了的软件包带的（施工 PK-12）：说用 `miyu pkg enable` 启用它。
+    pub(crate) fn command_disabled(&self, package: &str) -> Problem {
+        match self {
+            Language::Chinese => Problem::new(format!("软件包 {package} 已停用"))
+                .hint(format!("用 'miyu pkg enable {package}' 启用")),
+            Language::English => Problem::new(format!("package {package} is disabled"))
+                .hint(format!("enable it with 'miyu pkg enable {package}'")),
+        }
+    }
+
     /// 没有可用的模型（施工 8-6；施工 8-11 起指向 `miyu setup`，`models.md`「给人看的字」）。
     pub(crate) fn no_model(&self) -> Problem {
         match self {

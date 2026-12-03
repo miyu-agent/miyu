@@ -1,6 +1,7 @@
-//! `miyu pkg`（`internal/blueprint/cli/pkg.md`，施工 T-3）：在终端里列出软件包、从一份清单装、把卸掉的出厂的装回来、卸掉；看一个包
-//! 的信息、装了哪些文件、一个文件归哪个包、装好的文件改没改（施工 F-8 下）。连上核心（照 `miyu memory`：没在跑就拉起来），发
-//! `package.*`（`protocol.md`），照回应印一句或者一行一个。pacman 的 `-U`、`-R`、`-Q`、`-Qi`、`-Ql`、`-Qo`、`-Qk` 当别名也认。
+//! `miyu pkg`（`internal/blueprint/cli/pkg.md`，施工 T-3）：在终端里列出软件包、从一份清单装、把卸掉的出厂的装回来、卸掉、启用、
+//! 停用（施工 PK-12）；看一个包的信息、装了哪些文件、一个文件归哪个包、装好的文件改没改（施工 F-8 下）。连上核心（照
+//! `miyu memory`：没在跑就拉起来），发 `package.*`（`protocol.md`），照回应印一句或者一行一个。pacman 的 `-U`、`-R`、`-Q`、
+//! `-Qi`、`-Ql`、`-Qo`、`-Qk` 当别名也认。
 //!
 //! 做成了退出码 0；核心拒的照核心的原话印在标准错误上（清单装不上的照 `data` 说哪里不对），退出码 1；`owns` 哪个包都没有的、
 //! `check` 查出改了少了的也是 1（照 pacman）；参数写错的 2，由 clap 管。
@@ -20,6 +21,7 @@ mod session;
 mod shown;
 mod source;
 mod summary;
+mod switch;
 mod upgrade;
 
 /// 多少字节写成给人看的（`miyu kb list <库>` 也用，施工 K-10）。
@@ -52,10 +54,10 @@ pub struct Pkg {
     /// 哪个子命令；不写的是 `list`。
     #[command(subcommand)]
     pub command: Option<PkgCommand>,
-    /// `list`、`info`、`files`、`owns`、`check` 输出的格式。
+    /// `list`、`info`、`files`、`owns`、`check`、`enable`、`disable` 输出的格式。
     #[arg(long, global = true, value_enum, default_value_t = Format::Text)]
     pub format: Format,
-    /// 装、卸之前不问（施工 F-8 下补）；`--noconfirm` 是 pacman 的写法。
+    /// 装、卸之前不问（施工 F-8 下补），启用时要批能力也不问（施工 PK-12）；`--noconfirm` 是 pacman 的写法。
     #[arg(long, visible_alias = "noconfirm", global = true)]
     pub yes: bool,
 }
@@ -70,6 +72,18 @@ pub enum PkgCommand {
     Install {
         /// 装哪一份。
         what: String,
+    },
+    /// 启用（施工 PK-12）：照写的先后一个一个启用。
+    Enable {
+        /// 启用哪几个。
+        #[arg(required = true)]
+        packages: Vec<String>,
+    },
+    /// 停用（施工 PK-12）。
+    Disable {
+        /// 停用哪几个。
+        #[arg(required = true)]
+        packages: Vec<String>,
     },
     /// 卸掉。pacman 的 `-R`。
     #[command(short_flag = 'R')]
@@ -309,7 +323,8 @@ async fn act(
     {
         PkgCommand::List | PkgCommand::Query(_) => {
             let result = ask(rpc, "package.list", json!({}), language, err).await?;
-            print(&result, plan, out)
+            shown::print(&result, plan, out);
+            Ok(())
         }
         PkgCommand::Install { what } => {
             let params = installing(&what, &plan.cwd);
@@ -318,6 +333,10 @@ async fn act(
         PkgCommand::Remove { package, purge } => {
             group::remove(rpc, plan, (&package, purge), (input, out, err)).await
         }
+        PkgCommand::Enable { packages } => {
+            switch::enable(rpc, plan, &packages, (input, out, err)).await
+        }
+        PkgCommand::Disable { packages } => switch::disable(rpc, plan, &packages, (out, err)).await,
         PkgCommand::Info { package, source } => {
             info::show(rpc, plan, (&package, source), (out, err)).await
         }
@@ -448,17 +467,6 @@ fn lines(out: &mut dyn Write, rows: Vec<String>) {
     for row in rows {
         say(out, &row);
     }
-}
-
-/// `list` 的回应印出来：`json` 的原样印那一串；`text` 的一行一个。
-fn print(result: &Value, plan: &PkgPlan, out: &mut dyn Write) -> Result<(), u8> {
-    let packages = result["packages"].as_array().cloned().unwrap_or_default();
-    if plan.args.format == Format::Json {
-        say(out, &Value::Array(packages).to_string());
-        return Ok(());
-    }
-    lines(out, shown::listed(&packages, &plan.language));
-    Ok(())
 }
 
 /// 被拒绝时说的：清单装不上的照 `data` 说哪里不对、第几行（核心的原话是给程序看的，说的是去 `data` 里看）；和装着的包冲突的

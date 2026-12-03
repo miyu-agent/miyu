@@ -2,7 +2,7 @@
 
 ### 是什么
 
-在终端里看装了哪些软件包，从一个包目录装、把卸掉的出厂的装回来、卸掉；看一个包的信息、装了哪些文件、一个文件归哪个包、装好的文件改没改（施工 F-8 下，照 pacman 的 `-Qi`、`-Ql`、`-Qo`、`-Qk`）；装、卸之前照 pacman 印一份要做什么、问一句（施工 F-8 下补）（施工 T-3，设计 `30-插件框架.md` 第九节、第十二节；名字照 `22-命令行.md` 第五节）。连上核心（没在跑就拉起来），走 `package.list`、`package.install`、`package.remove`（`packages.md`「装卸」）、`package.info`、`package.files`、`package.owns`、`package.check`（`packages.md`「本地库」），不另起一套：装卸当场生效，和头上装卸的是同一条路。给人看的只放人要的：编号、名字，卸掉了的、写错了的标一句；种类、哪一层、版本、功能不印（2026-10-08 项目主人定的设计原则）。软件源（设计 `37-软件源.md`）：`update`、`search`、从软件源装、`clean`（施工 G-3、G-4）。
+在终端里看装了哪些软件包，从一个包目录装、把卸掉的出厂的装回来、卸掉、启用、停用（施工 PK-12）；看一个包的信息、装了哪些文件、一个文件归哪个包、装好的文件改没改（施工 F-8 下，照 pacman 的 `-Qi`、`-Ql`、`-Qo`、`-Qk`）；装、卸之前照 pacman 印一份要做什么、问一句（施工 F-8 下补）（施工 T-3，设计 `30-插件框架.md` 第九节、第十二节；名字照 `22-命令行.md` 第五节）。连上核心（没在跑就拉起来），走 `package.list`、`package.install`、`package.remove`（`packages.md`「装卸」）、`package.info`、`package.files`、`package.owns`、`package.check`（`packages.md`「本地库」），不另起一套：装卸当场生效，和头上装卸的是同一条路。给人看的只放人要的：编号、名字，卸掉了的、写错了的标一句；种类、哪一层、版本、功能不印（2026-10-08 项目主人定的设计原则）。软件源（设计 `37-软件源.md`）：`update`、`search`、从软件源装、`clean`（施工 G-3、G-4）。
 
 ### 在哪
 
@@ -19,10 +19,11 @@
 | `crates/miyu-cli/src/pkg/install.rs` | `install`、`-S <编号>`：看一眼、印、问、装、问启用；从软件源装的分阶段走、推荐的答「是」的接着装（施工 IN-3） |
 | `crates/miyu-cli/src/pkg/summary.rs` | 从软件源装之前印的「软件包 (N)」「推荐 (N)」和几行「键 : 值」、问的那一句、推荐的那一段（纯的，施工 IN-3、PK-3 下） |
 | `crates/miyu-cli/src/pkg/approve.rs` | 装、升级的时候就批（施工 PK-3 下）：核心认不认 `approve`、照看一眼拼表、能力一项一行、「注意」那一行、批了哪些（纯的） |
+| `crates/miyu-cli/src/pkg/switch.rs` | `enable`、`disable`：一个一个发 `package.enable`、`package.disable`，印一行；启用时要的能力还没批的列出来、问、带上 `approve` 再开（施工 PK-12） |
 | `crates/miyu-cli/src/pkg/upgrade.rs` | `upgrade`、`-Su`：盘点、看一眼、每个包下面列新多要的能力、问、升（施工 G-5、PK-3 下） |
 | `crates/miyu-cli/src/pkg/progress.rs` | 照 `package.progress` 印下载、核对、安装：终端里画进度条、刷新同一行，管道里只印行；一行进度条怎么排是纯的（施工 IN-3） |
 | `crates/miyu-cli/src/language/confirm.rs` | 印的那一份、问的那一句的字（施工 F-8 下补） |
-| `crates/miyu-cli/src/language/pkg.rs` | 给人看的几句，中英文；`info` 的键、来源的说法在 `language/pkg/info.rs`（施工 IN-2）；从软件源装分阶段的字在 `language/pkg/install.rs`（施工 IN-3）；来源、能力、「注意：」、带批准问的那几句、批了哪些在 `language/pkg/approve.rs`（施工 PK-3 下） |
+| `crates/miyu-cli/src/language/pkg.rs` | 给人看的几句，中英文；`info` 的键、来源的说法在 `language/pkg/info.rs`（施工 IN-2）；从软件源装分阶段的字在 `language/pkg/install.rs`（施工 IN-3）；来源、能力、「注意：」、带批准问的那几句、批了哪些在 `language/pkg/approve.rs`（施工 PK-3 下）；停用了的那一行、启用时带批准问的那一句在 `language/pkg/switch.rs`（施工 PK-12） |
 | `crates/miyu-cli/src/help/{zh,en}/pkg.txt` | 帮助页 |
 
 ### 对外的样子
@@ -32,6 +33,8 @@
 | `list`（不写子命令也是它） | 列出来，照编号 | `package.list` |
 | `install <包目录\|包文件\|编号>` | 带 `/`、`\`，是 `.`、`..`，或者以 `.toml`、`.miyu`（包文件，施工 G-1）结尾的是一个包目录（或它里面的 `package.toml`）、包文件的路径，相对的照现在的目录换成绝对的，`.`、`..` 照字面去掉（施工 F-8 上）；别的是编号：出厂包的把卸掉的装回来，别的从软件源装（施工 G-4 下，核心判断）。从软件源装的照 pacman 分阶段印（施工 IN-3，设计 `49-装包照pacman.md` 第二节，见「怎么走」第 2、3 步）；装好了一起装的依赖各印一行「已安装 <编号>」，要的那个印「已安装 <编号> <版本>」（没写版本的不接） | `package.install`，带 `path` 或者 `package` |
 | `remove <编号>` | 写组名的（`basesystem`，施工 BS-1 下中）照组卸：印「将卸载 <组>」「包含：<编号>、…」、问「卸载 '<组>'？[Y/n]」，一个一行「已卸载 <编号>」；`install <组名>` 同样装回组里卸掉的；组里没有要动的印「<组> 中没有需要处理的软件包」、退出码 0。卸掉：数据根里装的删掉，出厂的记一笔；它的状态一并删掉，从软件源下的、装着的那一版的包文件也删（施工 BO-1），配置目录 `etc/<编号>/`、配置里它的设置项照 pacman 留下，写了 `--purge` 的一起删（施工 PK-5、PK-5补，`packages.md`「装卸」第 7 条；写组名的照样传给组里每个包）。已经卸掉、还留着这几样的编号写 `--purge` 的只删留下的，印法同卸包 | `package.remove`，写了 `--purge` 的看一眼、真卸都带 `purge: true`（不写的不带：旧的核心不认这一格） |
+| `enable <编号>…` | 启用（施工 PK-12，2026-12-03 项目主人定，同网页「软件包」页上的开关）：照写的先后一个一个启用，做成一个印一行「已启用 <编号>」；要的能力还有没批的照「怎么走」第 2¾ 步列出来、问。没有这个包的（`unknown_package`）报「未找到软件包 '<编号>'」，别的被拒的照第 4 步说（程序不在的、出厂的包开不开得了，都照核心），退出码 1，后面写的不做。`--format json` 一个印一行回应（同 `package.list` 的一项） | `package.enable`；要批的再发一次带 `approve`，能力的名字先问 `package.info {package, source: false}` |
+| `disable <编号>…` | 停用（施工 PK-12）：同 `enable` 一个一个来，做成一个印一行「已停用 <编号>」，不问。出厂的内置包停用就是卸掉、以后 `enable` 装回来，被别的包依赖的停不了，都照核心（`packages.md`「开关」）；报错、`--format json` 同 `enable` | `package.disable` |
 | `info <编号>` | 一个包的信息（施工 IN-2，设计 `49-装包照pacman.md` 第一节）：装着的照本地，没装的照软件源，写成「键 : 值」；哪儿都没有的报「未找到软件包 '<编号>'」，退出码 1 | `package.info`，不写 `source`；`-Qi` 写 `false`、`-Si` 写 `true` |
 | `info <包目录\|包文件>` | 看一个本机的包目录、包文件（施工 IN-4，照 pacman 的 `-Qip`；项目主人 2026-10-31 定）：认路径的写法同 `install`，相对的照现在的目录换成绝对的；不装，照真装之前查的那几样查一遍，装不上的照第 4 步报，退出码 1 | `package.info`，带 `path` |
 | `files <编号>` | 一个包装了哪些文件，一个一行、绝对路径 | `package.files` |
@@ -44,12 +47,12 @@
 | `search [<词>…]` | 在软件源里搜（施工 G-3 下）：一行一个，`<编号>  <名字>  <说明>`，编号照最长的对齐；装着的接「已安装」，不是官方的接「社区」，被拉黑的接「已拉黑：理由」；不支持本机的（施工 PL-2，`packages.other_systems` 开着才搜得出）接「（不支持当前系统）」/「 (not supported on this system)」；版本不印。一个都没搜到的什么都不印、退出码 1（照 pacman）；用的是本机旧索引的在标准错误上警告一句。`--format json` 原样印回应 | `package.search` |
 | `pack <包目录>` | 把包目录打成包文件（施工 G-1，设计 `37-软件源.md` 第二节）：照装的那一套读清单，要写了版本；清单写了 `targets` 的用 `--target` 挑一种、没写的不许写；写到 `-o` 给的目录（没有的建上，不写的是现在的目录），文件名 `<编号>-<版本>[-<系统>].miyu`；印三行：「已打包 <路径>」、`SHA-256: <哈希>`、大小（`--format json` 印 `{"package", "version", "target", "path", "sha256", "size", "logo_shrunk"}`）。清单写了 `[package] logo` 的（施工 F-18 上，`package-pages.md`「清单多的几格」）：超了 256 KiB 或者宽高超了 512 的，打进去的是缩好的那一份（PNG 照 PNG、WebP 编无损 WebP），源文件不动，先印一句「已把图标 <路径> 缩小到 <宽>×<高>，<字节> 字节（源文件未改动）」；图标不在、不是 PNG / WebP、缩不下去的报「无法打包：…」。不连核心，也不碰数据根：作者的 CI 上没有数据根，那个位置放着别的东西也照打（施工 G-7） | 不发 |
 
-pacman 的写法当别名（设计 `31-软件包.md` 第一节，定了的 A）：`-U` 是 `install`，`-R` 是 `remove`，`-Q` 是 `list`，`-Qi`、`-Ql`、`-Qo`、`-Qk` 是 `info`、`files`、`owns`、`check`（`-Qi` 只查装着的，施工 IN-2），`-Si <编号>` 是只查软件源的 `info`（施工 IN-2；只接一个编号，不和 `-y`、`-s`、`-c`、`-u` 一起写，写了的参数不对，退出码 2），`-Sy` 是 `update`（施工 G-3 上），`-Ss` 是 `search`，`-Sys` 先拿再搜（施工 G-3 下）；`-S <编号>…` 从软件源装这几个、`-Sy <编号>…` 先拿索引再装、`-Sc` 是 `clean`（施工 G-4 下）；`-Su` 是 `upgrade`、`-Syu` 先拿索引再升（施工 G-5）；`-S` 什么都不带的照 pacman 报「没有指定目标」，另起一行提示「运行 'miyu pkg --help' 查看用法」（英文 `miyu: no targets specified`、`hint: run 'miyu pkg --help' for usage`；项目主人 2026-10-19 定照 pacman 说，CL-2 补照设计 47 改写法），退出码 2。`-Q` 后面的字母最多一个；`-Qi`、`-Ql`、`-Qo` 要接编号或路径，`-Q` 不带字母的不接（参数不对，退出码 2）。`-Qi`、`-Si` 只接编号：写的是路径的（施工 IN-4）不发请求，报「-Qi 只接软件包编号」，另起一行提示「运行 'miyu pkg info <路径>' 查看软件包目录或文件」（英文 `-Qi takes a package id`、`hint: run 'miyu pkg info <path>' to look at a package folder or file`；`-Si` 同），退出码 2：pacman 看本地包文件另有 `-p`，这里用 `info` 不另加字母。
+pacman 的写法当别名（设计 `31-软件包.md` 第一节，定了的 A）：`-U` 是 `install`，`-R` 是 `remove`，`-Q` 是 `list`，`-Qi`、`-Ql`、`-Qo`、`-Qk` 是 `info`、`files`、`owns`、`check`（`-Qi` 只查装着的，施工 IN-2），`-Si <编号>` 是只查软件源的 `info`（施工 IN-2；只接一个编号，不和 `-y`、`-s`、`-c`、`-u` 一起写，写了的参数不对，退出码 2），`-Sy` 是 `update`（施工 G-3 上），`-Ss` 是 `search`，`-Sys` 先拿再搜（施工 G-3 下）；`-S <编号>…` 从软件源装这几个、`-Sy <编号>…` 先拿索引再装、`-Sc` 是 `clean`（施工 G-4 下）；`-Su` 是 `upgrade`、`-Syu` 先拿索引再升（施工 G-5）；`enable`、`disable` pacman 没有对应的写法，不另加别名（施工 PK-12）。`-S` 什么都不带的照 pacman 报「没有指定目标」，另起一行提示「运行 'miyu pkg --help' 查看用法」（英文 `miyu: no targets specified`、`hint: run 'miyu pkg --help' for usage`；项目主人 2026-10-19 定照 pacman 说，CL-2 补照设计 47 改写法），退出码 2。`-Q` 后面的字母最多一个；`-Qi`、`-Ql`、`-Qo` 要接编号或路径，`-Q` 不带字母的不接（参数不对，退出码 2）。`-Qi`、`-Si` 只接编号：写的是路径的（施工 IN-4）不发请求，报「-Qi 只接软件包编号」，另起一行提示「运行 'miyu pkg info <路径>' 查看软件包目录或文件」（英文 `-Qi takes a package id`、`hint: run 'miyu pkg info <path>' to look at a package folder or file`；`-Si` 同），退出码 2：pacman 看本地包文件另有 `-p`，这里用 `info` 不另加字母。
 
 | 选项 | 做什么 |
 |---|---|
-| `--format text\|json` | `list`、`info`、`files`、`owns`、`check`：`json` 原样印核心回的（`list` 印那一串，别的印整个回应），给脚本 |
-| `--yes`、`--noconfirm` | `install`、`remove`、`upgrade`：不问，直接做（施工 F-8 下补，`--noconfirm` 是 pacman 的写法），给脚本；从软件源装的推荐的当「否」，不顺手多装（施工 IN-3）；装的、升级的能力照答「是」那样批，输出照样列出批了哪些（施工 PK-3 下，设计 61 定了的 6） |
+| `--format text\|json` | `list`、`info`、`files`、`owns`、`check`、`enable`、`disable`（施工 PK-12：一个包一行回应）：`json` 原样印核心回的（`list` 印那一串，别的印整个回应），给脚本 |
+| `--yes`、`--noconfirm` | `install`、`remove`、`upgrade`、`enable`：不问，直接做（施工 F-8 下补，`--noconfirm` 是 pacman 的写法），给脚本；`enable` 要的能力照答「是」那样批、照样列出批了哪些（施工 PK-12）；从软件源装的推荐的当「否」，不顺手多装（施工 IN-3）；装的、升级的能力照答「是」那样批，输出照样列出批了哪些（施工 PK-3 下，设计 61 定了的 6） |
 | `--purge`、`-n` | `remove`：连配置目录 `etc/<编号>/`、配置里它的设置项一起删（施工 PK-5、PK-5补，2026-11-05 项目主人定照 pacman：不写的留下）；已经卸掉的编号写了的，删它留下的；`-n` 是 pacman `-Rn`（`--nosave`）的写法，`-Rn <编号>` 也认 |
 | `--target <系统>`、`-o, --out <目录>` | `pack`：打给哪一种系统、写到哪个目录（施工 G-1） |
 
@@ -67,9 +70,10 @@ pacman 的写法当别名（设计 `31-软件包.md` 第一节，定了的 A）�
 | `search <词…>`、`-Ss` | `packages {"search"}`，几个词照空格连起来 |
 | `install <路径\|编号>`、`-U`、`-S <编号…>` | `package {"install"}`，一个一次（施工 BS-1 中下修起：卸掉的出厂包、组名照装回走，不去软件源，问人的卡片是装回的那一份）；路径照现在的目录换成绝对的、`.`、`..` 照字面去掉，写到 `package.toml` 的取它所在的文件夹 |
 | `remove <编号>`、`-R` | `package {"remove"}`；写了 `--purge`（`-Rn`）的说 `pkg-unavailable.txt`（`{command}` 是 `remove --purge`），退出码 2：她的工具不收 `purge`，连配置一起删要人在终端里自己敲（施工 PK-5） |
+| `enable <编号>…` | `package {"enable"}`，一个一次（施工 PK-12） |
 | `upgrade`、`-Su`、`-Syu` | `package {"upgrade": "all"}`（`-y` 在会话里不另拿索引） |
 | `pack` | 照旧在本机打 |
-| `files`、`owns`、`check`、`page`（开浏览器是人的事，施工 BP-2）、`update`、`clean`、只有 `-y` 或 `-c` 的 `-S` | 说 `pkg-unavailable.txt`（「miyu pkg files does not work inside a Miyu session.」），退出码 2 |
+| `files`、`owns`、`check`、`page`（开浏览器是人的事，施工 BP-2）、`disable`（她的工具没有停用，施工 PK-12）、`update`、`clean`、只有 `-y` 或 `-c` 的 `-S` | 说 `pkg-unavailable.txt`（「miyu pkg files does not work inside a Miyu session.」），退出码 2 |
 
 `--yes` 不认：问不问由权限策略判（完全放开下每次问人、只读时拒，施工 LV-1；卡片照看一眼的那一份），她跳不过；`--format` 不管，印的就是工具的输出。几次调用挨着做，有一次不成的照它的退出码退出、后面的不做。`packages` 包关着、通道没开的会话里没有 `MIYU_CALL_SOCK`，`miyu pkg` 照旧走协议、借本人的身份：同设计 39 MC10、MC11 记着的那一条，设计 44 不加新口子。
 
@@ -85,6 +89,7 @@ pacman 的写法当别名（设计 `31-软件包.md` 第一节，定了的 A）�
    - **旧的核心**：只在看一眼是 PK-3 上以后的写法时才带——从软件源装的写了 `feed`，从包文件夹、包文件装的 `source` 是 `file`（以前的核心 `package.install` 的参数是 `deny_unknown_fields`，带了 `approve` 整条被拒；以前的看一眼也有 `capabilities`，不能照它判断）。升级照看一眼的 `upgrades`、`with` 里列的能力拼，以前的核心那里没有能力，表是空的、不带。旧的核心照旧问原来那一句，能力照旧在第 2½ 步打开时批。
    - **批了哪些**：装好、升好以后（「已安装」「已升级」那几行后面）一个包一行「已批准 <编号> 的能力：<名字>、…」（英文 `approved capabilities for <id>: <names>`），只列这一次新批的（不是 `held` 的）；答「是」的、`--yes` 的都印（定了的 6：输出照样列出批了哪些）。
 2½. **装好以后问一句「打开？」**（作者说明第九节第 1 条，2026-10-11 项目主人照推荐定，施工 F-8 四补）：装好的那一项（`package.install` 的回应）有开关、程序在，关着的；或者开着却没在跑（不是 `running`、`starting`）、看一眼时又列了要的能力的（清单写了一起来就拉起，能力还没批）：空一行问「现在启用 '<编号>'？[Y/n]」，读一行，空的、`y`、`yes` 发 `package.enable {package, approve}`，`approve` 是看一眼时列出的那几个能力的编号，印「已启用 <编号>」；别的、标准输入关着的不打开，印「未启用 <编号>」、另起一行「提示：之后可以在界面的软件包页面启用」，照样算装好了，退出码 0。`--yes` 当是，不问。没有开关的（界面、小程序、只带技能脚本的）、程序不在的、已经在跑的不问。打开被拒的照第 4 步。
+2¾. **启用时要批的能力**（施工 PK-12，照第 2½ 步那一套）：`enable` 先发 `package.enable {package}`；核心拒 `needs_approval` 的，发 `package.info {package, source: false}` 拿能力的名字、说明，照 `data.capabilities` 的先后印「需要：<名字>：<说明>」一项一行（后面几行缩进到「需要：」后面那一列，写法同第 3 步装之前那一份；`package.info` 里没有的名字写编号），空一行问「启用 '<编号>' 并批准它需要的能力？[Y/n]」，读一行：空的、`y`、`yes` 发 `package.enable {package, approve}`，`approve` 是 `data.capabilities` 那几样，印「已启用 <编号>」，再一行「已批准 <编号> 的能力：<名字>、…」（`--format json` 的不印这一行）；别的、标准输入关着的（标准输出补一个换行）不批，照第 4 步报核心那一次的回应，退出码 1，后面写的不做。`--yes` 不列不问，照答「是」做。别的被拒的照第 4 步，不问。
 3. **印**（标准输出）：
    - `list`：一个一行，`<编号>  <名字>`，照编号排（核心把卸掉了的出厂的排在最后，这里照编号排进去），编号照最长的那个对齐、后面空两格；卸掉了的出厂的后面接「（已卸载）」；关着的（`enabled` 是 `false`，施工 UX-1 补）接「（已关闭）」（英文 ` (off)`）；写错的没有名字，接「（清单有误：<哪里不对>）」。被上面一层同编号的盖住的那一份（带 `shadowed`）名字那一格写它自己的版本，接「（被<谁> <那一份的版本> 盖住）」，谁是「用户装的」「系统包」「自带的」（英文 ` (covered by the user-installed copy|the system package|the bundled copy <版本>)`）：平常不印版本，只有这时要分清两份。
    - 装、卸之前的那一份（施工 F-8 下补）：第一行「将安装 <编号> <版本>」，升级的接「（替换 <原来的版本>）」（原来没写版本的「（替换已装的）」），装回出厂的「将装回」，卸的「将卸载」；「包含：」程序（界面程序、扩展程序、小程序、内置功能）、命令 miyu <名字>、后台页、吉祥物、接入 <平台>、每个 MCP 服务一项「MCP 服务 <名字>」（施工 X-2）、技能、脚本（施工 X-13 上）、每个斜杠命令模板一项「斜杠命令 /<名字>」（施工 X-14 上补）、人格、预设、每个知识库一项「知识库 <编号>」（施工 PV-3）、每个模型驱动一项「模型驱动 <名字>」（施工 MD-1）、几项设置；驱动声明了会让供应商自己跑的工具的（看一眼的 `hosted`，施工 HT-4），「包含」下面一个驱动一行，缩进到「包含：」后面那一列：「模型驱动 <名字> 会让供应商自己运行：<工具名>、…」（英文 `model driver <name> has the provider run on its own: <tool>, …`），照 `drivers` 的先后，再接 `hosted` 里有、`drivers` 里没有的（施工 RB-1：从软件源装的看一眼照索引交，没有 `drivers`），没声明的、以前的索引没有这一格的不印；「需要：」声明的能力，一项一行（施工 PK-3 下）：核心给的名字接「：」和一句说明（英文接 `: `，没给说明的只有名字），批过的接「（已批准）」（英文 ` (approved)`），后面几行缩进到「需要：」后面那一列；「来源：」不经软件源装的从哪来（施工 PK-3 下，照看一眼的 `source`）：本机文件、出厂、系统的包管理器（英文 `local file`、`shipped with Miyu`、`system package manager`），不写路径（是人自己敲的），旧的核心不写 `source` 的不印；卸的「一并删除：」写了的设置的键；核心说了状态目录在哪多大的（施工 PK-4），另起一行「会删掉 <路径>（<大小>）」（英文 `Will delete <path> (<size>)`），大小照 `info` 的写法（照 pacman：不到 1 KiB 的写字节数，往上一位小数的 KiB、MiB、GiB），旧的核心只说有没有的（`state: true`）照旧在「一并删除」里列「状态目录」；核心说了配置目录、设置项的（施工 PK-5、PK-5补，`config: {path?, kept, settings?}`），再起一行：留下的「配置留在 <路径>」（英文 `Config kept in <path>`），另有设置项的接「，另有 N 项设置」（`, plus N setting(s)`，英文一项的说单数），没有配置目录的「N 项设置留在配置里」（`N setting(s) kept in the config`）；写了 `--purge` 的「会删掉 <路径>」（英文 `Will delete <path>`），要删的设置项照旧列在「一并删除」里、不再说几项；没说的（没东西可留、旧的核心）不印；「大小：」照 `info` 的写法，出厂的卸掉不删文件、没有这一行。几样之间用「、」隔开，没有的那一行不印。
@@ -326,6 +331,8 @@ pudding：多出 cache.db
 | 没得答（报错） | 已取消：没有收到确认；提示：加 '--yes' 跳过确认 | cancelled: no confirmation; hint: pass '--yes' to skip the question |
 | 问启用 | 现在启用 '{id}'？[Y/n]  | Enable '{id}' now? [Y/n]  |
 | 启用了、没启用 | 已启用 {id}；未启用 {id}，提示：之后可以在界面的软件包页面启用 | enabled {id}; left {id} disabled, hint: enable it later on the Packages page |
+| 停用了（施工 PK-12） | 已停用 {id} | disabled {id} |
+| 启用时带批准问（施工 PK-12） | 启用 '{id}' 并批准它需要的能力？[Y/n]  | Enable '{id}' and approve the capabilities it needs? [Y/n]  |
 | 看一眼之前（施工 IN-3） | 正在解析依赖…、正在检查冲突… | resolving dependencies...、looking for conflicting packages... |
 | 要装的、推荐的（施工 IN-3） | 软件包 ({n})、推荐 ({n}) | Packages ({n})、Recommended ({n}) |
 | 从软件源装的来源（施工 IN-3） | 官方，签名已验证；{source}，签名已验证，未经审核 | official, signature verified; {source}, signature verified, not reviewed |
@@ -368,6 +375,7 @@ pudding：多出 cache.db
 | `crates/miyu-cli/src/pkg/approve/tests.rs`、`summary/tests.rs`、`confirm/tests.rs`、`upgrade/tests.rs` 里施工 PK-3 下那几条 | 认不认 `approve` 的核心（有 `feed` 或 `source: "file"` 才认）；照看一眼拼表（批过的也带、没列能力的和推荐的不写、空的不带）；批了哪些只列没批过的；能力一项一行带说明、批过的标出来；「注意」照核心的句子原样接。设计 61 第三节三个确认屏中英逐字对；官方的没有「注意」、来源都一样的只写一行；问的那一句有、没有要批的两种（全批过的、没有能力的、旧的核心照旧）；推荐的另一段；升级只列新要的、一起装的新依赖列它要的 |
 | `crates/miyu-cli/src/pkg/upgrade/tests.rs` 的 `a_package_needing_a_newer_miyu_is_said_and_skipped`（施工 FX-7） | 盘点里新版要更新的 Miyu 的，标准错误上一个一句（软件源里的版本、要的 Miyu），中英两种，跟在别的几种警告后面 |
 | `crates/miyu-cli/tests/pkg_approve.rs`（施工 PK-3 下） | 在进程里起的核心：从包文件夹装要能力的扩展，确认屏照核心的字中英逐字对，答「是」的带上 `approve`、开关文件记下、输出列出批了哪些，答「否」的不装不批；`--noconfirm` 不问照样批；升级 2.0 新要联网的列在「将升级」下面、问「并批准」，答「否」不批，`-Su --yes` 批了、列出来；推荐的要能力的另印一段，答「是」另装另批 |
+| `crates/miyu-cli/tests/pkg_switch.rs`、`crates/miyu-cli/src/pkg/switch/tests.rs`（施工 PK-12） | 在进程里起的核心：`disable`、`enable` 中英各印一行、开关的文件记下、`list` 标「已关闭」，`--format json` 印回应；几个一个一个来，没装的报「未找到软件包」、后面的不做；要能力的扩展启用时列出没批的（名字照 `package.info`、先后照核心拒的）、问「并批准」，标准输入关着的不批、照核心的回应报，答「是」、`--yes` 的批了、说批了哪些；只有 `needs_approval` 才问 |
 | `crates/miyu-cli/src/pkg/progress/tests.rs`（施工 IN-3） | 一行进度条照终端宽度排（最后一格留着、越宽条越长）、百分比、窄终端不画条再截掉；终端里刷新同一行、管道里一个一行、没写阶段的当下载 |
 | `crates/miyu-cli/tests/pkg_page.rs`、`crates/miyu-cli/src/pkg/page/tests.rs`（施工 BP-2） | 在进程里起的核心：目录里的后台页印宿主页的地址；程序自己起服务、程序没在跑的说一句、退出码 1；没装的照核心的原话、退出码 1（都带 `--print`）；片段是 JSON 的 base64url、不带 `=` |
 | `crates/miyu-cli/tests/pkg_info_path.rs`（施工 IN-4） | 在进程里起的核心：`info ./包目录`、`info 包目录/` 照现在的目录换成绝对的，中英文的「键 : 值」逐字对、什么都不装，`--format json` 原样印、带绝对路径；写错的清单照真装那样报「无法安装 ./broken：package.toml:5: …」，退出码 1；`-Qi`、`-Si` 接路径的报用法错，退出码 2 |
@@ -378,4 +386,4 @@ pudding：多出 cache.db
 
 ### 还没有的
 
-- 搜索、软件源、停用（`22-命令行.md` 第五节的 `miyu pkg …`）：随软件源那一段。
+- 搜索、软件源（`22-命令行.md` 第五节的 `miyu pkg …`）：随软件源那一段。

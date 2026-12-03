@@ -69,7 +69,7 @@
    3. 别的照下面走。
 1. 先照界面语言给主程序和 `ask`、`undo`、`restore`、`redo`、`compact`、`recap`、`rename`、`memory`（连同它的子命令，施工 R-3 再补）、`pkg`（连同它的子命令，施工 T-3）、`kb`（连同它的子命令，施工 K-7 下）、`schedule`（连同它的子命令，施工 J-3 下）、`config`（连同它的八个子命令）、`provider`（连同它的 `login`、`list`、`logout`）、`setup`、`sandbox`（连同它的 `setup`、`remove`）换上帮助页（clap 的 `override_help`；`rewind` 是 `undo` 的别名，用同一页），再解析参数。施工 HLP-1 起照一张表挂（`main.rs` 的 `PAGES`：顶层子命令是哪一页）：每个顶层子命令连同它下面每一层的子命令都印它那一页，不再一个个写子命令的名字，后加的子命令不会漏；`core`（连同 `stop`）也有自己的一页。
 2. 解析参数，不对的：
-   1. 不认识的子命令：标准错误上报 `miyu: 未知命令 '<名字>'`，提示运行 `miyu --help`（下面「给人看的字」），退出码 2。不连核心，不拉起，什么都不发。本机存着的软件源索引（`var/cache/packages/sync`，再照名字找 `var/cache/packages/sources/<名字>/`，不验签名，只是提示）里有包提供这个命令（`provides.command`）的，提示换成「软件包 <编号> 提供这个命令，用 'miyu pkg install <编号>' 安装」（施工 CL-7，`crates/miyu-cli/src/packages/offered.rs`）。
+   1. 不认识的子命令：标准错误上报 `miyu: 未知命令 '<名字>'`，提示运行 `miyu --help`（下面「给人看的字」），退出码 2。不连核心，不拉起，什么都不发。本机存着的软件源索引（`var/cache/packages/sync`，再照名字找 `var/cache/packages/sources/<名字>/`，不验签名，只是提示）里有包提供这个命令（`provides.command`）的，提示换成「软件包 <编号> 提供这个命令，用 'miyu pkg install <编号>' 安装」（施工 CL-7，`crates/miyu-cli/src/packages/offered.rs`）。查索引之前先照本机装着的包的清单找（施工 PK-12，2026-12-03 项目主人定，同一个文件）：两层里有包的 `[command]` 是这个名字、开关的文件 `etc/extensions.json` 里它的 `on` 明写着 `false`（转交时不算的就是这些，第 0 条）的，报「软件包 <编号> 已停用」、提示「用 'miyu pkg enable <编号>' 启用」，索引里也有它的照样这么说。开着的、没写开关的、清单读不成的不算停用了，照索引说或者照「未知命令」说：开着的包带的命令走第 0 条转交，到不了这里。
    2. `-h`、`--help`、`help`、`help <子命令>`：把那一页原样印在标准输出上，退出码 0。`-V`、`--version`：印 `miyu <版本>`，退出码 0；跟在自己的子命令后面的（`miyu ask --version`）印同一行（施工 VS-1：clap 的 `propagate_version` 原样印 `miyu-ask <版本>`，换成主程序那一行）。
    3. 别的：标准错误上报错（下面「参数写错时」），退出码 2。
 3. 没写子命令（施工 9-3，`crates/miyu-cli/src/head.rs`）：一个参数都没有、标准输入和标准输出都是终端的，主程序一起来就走到这一条（施工 BO-2 的快路，`main.rs` 的 `head`），第 0、1、2 条都不做：没有第一个词，就没有要转交的子命令、要印的帮助、要报的错，软件包的清单不用为找子命令读一遍，命令行树也不用搭。做的事和照命令行树解析出「没写子命令」的是同一个函数。标准输入、标准输出都是终端的，连上核心（没在跑就拉起）问 `config.get` 拿 `ui.head`（出厂 `tui`），照两层清单找这个编号的界面包（`kind = "ui"`、有 `[command]`），程序照第 0 条找，换成它、不带参数，退出码照它的。没有这个界面（没清单、不是界面、没有子命令）：标准错误上报没装哪一个，提示用 `miyu pkg install <编号>` 装；装了别的界面的再提示一行换成哪几个（`miyu config set ui.head <编号>`），一个都没装的提示不用界面也能 `miyu ask`，退出码 1。有清单、程序不在旁边的（出厂带了终端的清单，程序随 M9；9-3 补）：报这个界面的程序找不到，提示重新安装，后一行同上，退出码 1（设计 47，施工 CL-2 上）。「装了的界面」只算程序在 `miyu` 旁边的：只有清单的列出来也打不开。不在终端里（被脚本调、接管道）：把主程序的帮助页印在标准输出上，退出码 2，不连核心。
@@ -237,6 +237,8 @@ Run 'miyu help <command>' for more on a command.
 | 什么时候 | 中文 | 英文 |
 |---|---|---|
 | 不认识的子命令 | `miyu: 未知命令 '<名字>'`，`提示：运行 'miyu --help' 查看可用命令` | `miyu: unknown command '<name>'`，`hint: see 'miyu --help'` |
+| 不认识的子命令是没装的包带的（施工 CL-7） | `miyu: 未知命令 '<名字>'`，`提示：软件包 <编号> 提供这个命令，用 'miyu pkg install <编号>' 安装` | `miyu: unknown command '<name>'`，`hint: package <id> provides it; install it with 'miyu pkg install <id>'` |
+| 不认识的子命令是装着、停用了的包带的（施工 PK-12） | `miyu: 软件包 <编号> 已停用`，`提示：用 'miyu pkg enable <编号>' 启用` | `miyu: package <id> is disabled`，`hint: enable it with 'miyu pkg enable <id>'` |
 | 没配模型 | `miyu: 未配置模型`，`提示：运行 'miyu setup' 添加模型` | `miyu: no model configured`，`hint: run 'miyu setup' to add one` |
 | 出错了（模型、核心） | `miyu: <哪一类>：<原话>` | `miyu: <kind>: <message>` |
 | 核心拒绝了 | `miyu: <核心的原话，去掉句号>` | `miyu: <core's words, without the full stop>` |
@@ -248,6 +250,7 @@ Run 'miyu help <command>' for more on a command.
 
 | 测试 | 守哪几条 |
 |---|---|
+| `crates/miyu/tests/package_off.rs`、`crates/miyu-cli/src/packages/offered/tests.rs`、`misuse/tests.rs`（施工 PK-12） | 装着、停用了的包带的命令：中文、英文说「软件包 <编号> 已停用」和怎么启用，本机索引里也有它的照样不说去装，退出码 2，不拉起核心；开着的、没写开关的照常转交，清单写错的不算停用了 |
 | `crates/miyu/tests/commands.rs` | 不认识的子命令：中文、英文的那一句，退出码 2，不拉起核心、核心没起来过；只敲 `miyu`：退出码 2、说用 `miyu ask`；`-h`、`--help`、`help` 印那一页，中文、英文各和样本一样，退出码 0；`--version` 印 `miyu ` 开头；参数写错的几种，中文、英文各说那一句，退出码 2；主程序换了文件名，说的还是 `miyu`（施工 5-8） |
 | `crates/miyu/src/tests.rs`（施工 ACP-6 从 `main.rs` 挪出来） | 每个子命令（连同下面每一层）的 `-h` 印的是它那个命令的帮助页，两种语言；顶层子命令都在 `PAGES` 里（施工 HLP-1） |
 | `crates/miyu-cli/src/help/tests.rs` | 每一页列的选项和程序真有的一一对得上（长短写法、值名），最宽 80 列，以一个换行结尾；值名照表换成页里的写法（`<编号>`、`<目录>`）（施工 5-10 上）、`<时长>`（施工 7-9） |

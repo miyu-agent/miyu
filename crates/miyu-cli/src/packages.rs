@@ -16,7 +16,7 @@ mod windows;
 #[cfg(windows)]
 pub(crate) use windows::run;
 
-pub use offered::offering;
+pub use offered::{Offered, offering};
 
 use std::ffi::OsString;
 use std::io::Write;

@@ -5,6 +5,7 @@ use clap::{Args, Command};
 use super::{listed, misuse, misuse_offering, synopsis};
 use crate::help::Page;
 use crate::language::Language;
+use crate::packages::Offered;
 use crate::{Ask, Config, Kb, Mcp, Memory, Pkg, Service, Session, Undo};
 
 /// 和主程序一样的几条子命令。
@@ -277,7 +278,7 @@ fn a_command_from_a_package_not_installed_says_which_package() {
     let error = miyu()
         .try_get_matches_from(["miyu", "web"])
         .expect_err("没有这个命令");
-    let offered = |name: &str| (name == "web").then(|| "webui".to_string());
+    let offered = |name: &str| (name == "web").then(|| Offered::Installable("webui".to_string()));
     assert_eq!(
         misuse_offering(&error, Language::Chinese, &offered).join("\n"),
         "miyu: 未知命令 'web'\n提示：软件包 webui 提供这个命令，用 'miyu pkg install webui' 安装"
@@ -290,5 +291,22 @@ fn a_command_from_a_package_not_installed_says_which_package() {
     assert_eq!(
         misuse_offering(&error, Language::Chinese, &none).join("\n"),
         "miyu: 未知命令 'web'\n提示：运行 'miyu --help' 查看可用命令"
+    );
+}
+
+/// 不认识的命令是一个装着、停用了的软件包带的（施工 PK-12）：提示用 `miyu pkg enable` 启用它，不说去装。
+#[test]
+fn a_command_from_a_disabled_package_says_how_to_enable_it() {
+    let error = miyu()
+        .try_get_matches_from(["miyu", "im"])
+        .expect_err("没有这个命令");
+    let offered = |name: &str| (name == "im").then(|| Offered::Off("im".to_string()));
+    assert_eq!(
+        misuse_offering(&error, Language::Chinese, &offered).join("\n"),
+        "miyu: 软件包 im 已停用\n提示：用 'miyu pkg enable im' 启用"
+    );
+    assert_eq!(
+        misuse_offering(&error, Language::English, &offered).join("\n"),
+        "miyu: package im is disabled\nhint: enable it with 'miyu pkg enable im'"
     );
 }

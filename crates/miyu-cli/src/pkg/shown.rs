@@ -1,9 +1,23 @@
 //! 一个软件包印成一行（`internal/blueprint/cli/pkg.md`「样子」）：`<编号>  <名字>`，照编号排（卸掉了的出厂的核心排在最后，这里
 //! 照编号排进去），编号照最长的那个对齐；卸掉了的出厂的后面接「已卸载」，关着的接「已关闭」（施工 UX-1 补），写错的没有名字、接它哪里不对。只放人要的：种类、哪一层、版本、功能不印（2026-10-08 项目主人定的设计原则）。
 
+use std::io::Write;
+
 use serde_json::Value;
 
+use super::PkgPlan;
+use crate::ask::Format;
 use crate::language::Language;
+use crate::shown::say;
+
+/// `list` 的回应印出来（施工 PK-12 从 `pkg.rs` 挪过来）：`json` 的原样印那一串；`text` 的一行一个。
+pub(super) fn print(result: &Value, plan: &PkgPlan, out: &mut dyn Write) {
+    let packages = result["packages"].as_array().cloned().unwrap_or_default();
+    match plan.args.format {
+        Format::Json => say(out, &Value::Array(packages).to_string()),
+        Format::Text => super::lines(out, listed(&packages, &plan.language)),
+    }
+}
 
 /// 核心回的那一串（`package.list` 的 `packages`），一个一行，不带换行。
 pub(crate) fn listed(packages: &[Value], language: &Language) -> Vec<String> {

@@ -164,7 +164,7 @@ Every package has one `Enabled` switch. Packages that bring only skills, scripts
 |---|---|
 | Web interface | Type `/pkg` to open the `Packages` page of the settings page; each row has a switch on the right. Groups such as `Base system` are folded into one row; click in to see the packages in the group. |
 | Terminal interface | Type `/settings` and go into `Packages` → `Installed`, select a package and press `Space`. |
-| Command line | Run `miyu config set packages.<id>.enabled false`; to turn it back on, write `true`. |
+| Command line | Run `miyu pkg disable <id>` to turn it off, and `miyu pkg enable <id>` to turn it back on. |
 | System tray | The tray has no switch. If a package has a dashboard page and its manifest gives a tray entry, it gets one row in the tray menu while it is on, and clicking that row opens its dashboard page. |
 
 When you turn on an extension that still has unapproved capabilities, they are listed and you are asked first: the web interface shows `Approve these permissions before enabling:`, and you click `Approve and enable`; the terminal interface asks `Turning on <name> needs:`.
@@ -173,7 +173,16 @@ Shipped built-in feature packages are a special case: turning one off removes it
 
 ### Switching from the command line
 
-`packages.<id>.enabled` is the package's switch, the same one as on the Packages page, and `true` means on:
+We recommend `miyu pkg disable` to turn packages off and `miyu pkg enable` to turn them back on; you can give several ids at once:
+
+```sh
+miyu pkg disable base-jobs
+miyu pkg enable base-jobs
+```
+
+Each package prints one line when it is done, for example `disabled base-jobs` or `enabled base-jobs`. If an id is not installed, it reports `package '<id>' not found` and the ids after it are not processed. If an extension you turn on still has unapproved capabilities, the command lists them first and asks `Enable '<id>' and approve the capabilities it needs? [Y/n]`; answer yes to approve them and turn it on. With `--yes`, it does not ask and approves them directly. While a package is off, its commands do not work either: running one reports `package <id> is disabled` with a hint to enable it with `miyu pkg enable <id>`.
+
+You can also use the setting `packages.<id>.enabled`, which is the same switch as on the Packages page, and `true` means on:
 
 ```sh
 miyu config set packages.base-jobs.enabled false

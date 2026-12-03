@@ -23,6 +23,7 @@ mod pkg_info_path;
 mod pkg_page;
 mod pkg_source;
 mod pkg_stages;
+mod pkg_switch;
 mod recap;
 mod redo;
 mod rename;

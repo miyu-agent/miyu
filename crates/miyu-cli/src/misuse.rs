@@ -8,18 +8,19 @@ use miyu_store::human::clean;
 use crate::diagnostic::{Level, Problem};
 use crate::help::{self, Page, page_named};
 use crate::language::Language;
+use crate::packages::Offered;
 
 /// clap 报的错说成几行（设计 47）：`miyu: ` 打头的一行，能照着改的写在 `hint:` 里。帮助、版本不是错，主程序自己印，不走这里。
 pub fn misuse(error: &clap::Error, language: Language) -> Vec<String> {
     misuse_offering(error, language, &|_| None)
 }
 
-/// 同 [`misuse`]，不认识的命令照 `offered` 找是哪个软件包带的（施工 CL-7，[`crate::packages::offering`]）：找到了提示去装它，
-/// 例如没装网页包时敲 `miyu web`。
+/// 同 [`misuse`]，不认识的命令照 `offered` 找是哪个软件包带的（施工 CL-7，[`crate::packages::offering`]）：没装的提示去装它，
+/// 例如没装网页包时敲 `miyu web`；装着、停用了的提示用 `miyu pkg enable` 启用它（施工 PK-12），例如停用了 im 以后敲 `miyu im`。
 pub fn misuse_offering(
     error: &clap::Error,
     language: Language,
-    offered: &dyn Fn(&str) -> Option<String>,
+    offered: &dyn Fn(&str) -> Option<Offered>,
 ) -> Vec<String> {
     problem(error, language, offered).lines(language, Level::Error)
 }
@@ -27,7 +28,7 @@ pub fn misuse_offering(
 fn problem(
     error: &clap::Error,
     language: Language,
-    offered: &dyn Fn(&str) -> Option<String>,
+    offered: &dyn Fn(&str) -> Option<Offered>,
 ) -> Problem {
     let chinese = language == Language::Chinese;
     let arg = clean(&first(error, ContextKind::InvalidArg));
@@ -43,7 +44,10 @@ fn problem(
                         .hint(format!("see '{command} --help'"))
                 }
                 (None, _) => match offered(&name) {
-                    Some(package) => language.command_not_installed(&name, &package),
+                    Some(Offered::Off(package)) => language.command_disabled(&package),
+                    Some(Offered::Installable(package)) => {
+                        language.command_not_installed(&name, &package)
+                    }
                     None => language.no_such_command(&name),
                 },
             }

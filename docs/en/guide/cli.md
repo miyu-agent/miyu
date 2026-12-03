@@ -62,7 +62,7 @@ If the interface `ui.head` points to is not installed, it reports `user interfac
 
 If `miyu <name>` is not a built-in subcommand, Miyu looks among the installed packages for one that provides that command, hands the remaining arguments to its program unchanged, and uses that program's exit code. On Linux and macOS, `miyu` is replaced by that program; on Windows, `miyu` starts the program and waits for it to exit, and during that time `Ctrl+C` is handled by that program while `miyu` itself ignores it. If the name clashes with a built-in command, the built-in one wins. `miyu -h` gets an extra section, `Commands from packages:`, that lists the installed commands of this kind. `miyu help <name>` prints that program's own help. If you run only `miyu <name> --version` (or `-V`), `miyu` itself prints `miyu <name> <the package's version>` and does not hand it to that program; if other arguments follow, it is handed to the program as usual. That program's environment has `MIYU_HOME` (the current data root) and `MIYU_PROGRAM`.
 
-If you run a command that is not installed, it reports `unknown command '<name>'`. If a package that provides the command is in the package source index stored on this machine, the hint is `package <id> provides it; install it with 'miyu pkg install <id>'`.
+If you run a command that is not installed, it reports `unknown command '<name>'`. If a package that provides the command is in the package source index stored on this machine, the hint is `package <id> provides it; install it with 'miyu pkg install <id>'`. If the package that provides the command is installed but disabled, it reports `package <id> is disabled` with the hint `enable it with 'miyu pkg enable <id>'`.
 
 ## Conventions common to all commands
 
@@ -396,13 +396,15 @@ Exit codes: `0` means success; `1` means the core refused the request (no such k
 miyu pkg [<subcommand>] [<options>]
 ```
 
-`miyu pkg` installs, removes and inspects packages. Without a subcommand, it runs `list`.
+`miyu pkg` installs, removes, enables, disables and inspects packages. Without a subcommand, it runs `list`.
 
 | Subcommand | pacman form | What it does |
 |---|---|---|
 | `list` | `-Q` | Lists the installed packages |
 | `install <package>` | `-U` | Installs a package. `<package>` can be a directory with a `package.toml`, a `.miyu` package file, or an id (to install from the package source, or to put back a removed shipped package) |
 | `remove <id>` | `-R` | Removes a package along with its state; its config directory and its settings in the config file are kept |
+| `enable <id>…` | | Enables these packages in order and prints `enabled <id>` for each one. If a package needs capabilities that are not approved yet, it lists them first and asks `Enable '<id>' and approve the capabilities it needs? [Y/n]` |
+| `disable <id>…` | | Disables these packages in order and prints `disabled <id>` for each one. A disabled package does not work, and its commands and tools are unavailable; you can turn it back on with `enable` |
 | `info <package>` | | Shows a package's information. For a package that is not installed, it looks in the package source; if you give a directory or a `.miyu` file, it only shows the information and does not install anything |
 | | `-Qi <id>` | Looks only at installed packages |
 | | `-Si <id>` | Looks only at the package source |
@@ -420,7 +422,7 @@ miyu pkg [<subcommand>] [<options>]
 | Option | What it does |
 |---|---|
 | `--format <text\|json>` | The output format |
-| `--yes`, `--noconfirm` | Does not ask before installing, upgrading or removing, and approves the capabilities the packages need |
+| `--yes`, `--noconfirm` | Does not ask before installing, upgrading, removing or enabling, and approves the capabilities the packages need |
 | `-n`, `--purge` | With `remove`, deletes the config directory and its settings in the config file as well |
 | `--target <system>` | Which system `pack` builds for; if the manifest has `targets`, you must pick one of them |
 | `-o`, `--out <dir>` | Which directory `pack` writes to; without it, the current directory |
@@ -431,6 +433,12 @@ For example, to search for and install the OCR package:
 ```sh
 miyu pkg search ocr
 miyu pkg install ocr
+```
+
+If you disabled a package, for example by running `miyu im stop`, you can turn it back on with:
+
+```sh
+miyu pkg enable im
 ```
 
 Exit codes: `0` means success; `1` means the core refused the request, or `search` found nothing, or `owns` found no package the file belongs to, or `check` found changed or missing files; `2` means bad arguments. See [Packages](packages.md).

@@ -102,6 +102,14 @@ fn changing_goes_to_package_and_paths_become_folders() {
         mapped(&["-Syu"]),
         Ok(vec![("package", json!({"upgrade": "all"}))])
     );
+    assert_eq!(
+        mapped(&["enable", "im", "voice"]),
+        Ok(vec![
+            ("package", json!({"enable": "im"})),
+            ("package", json!({"enable": "voice"}))
+        ]),
+        "启用一个一次（施工 PK-12）"
+    );
 }
 
 #[test]
@@ -117,6 +125,8 @@ fn what_works_only_on_this_machine_is_refused() {
         // 她的工具不收 `purge`（施工 PK-5）。
         (&["remove", "net", "--purge"], "remove --purge"),
         (&["-Rn", "net"], "remove --purge"),
+        // 她的工具没有停用（施工 PK-12）。
+        (&["disable", "im"], "disable"),
     ] {
         assert_eq!(mapped(args), Err(said.to_string()), "{args:?}");
     }

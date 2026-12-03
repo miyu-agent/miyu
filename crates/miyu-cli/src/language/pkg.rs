@@ -6,6 +6,7 @@ mod info;
 mod install;
 mod pack;
 mod source;
+mod switch;
 
 pub(crate) use info::{CameFrom, InfoKey};
 pub(crate) use pack::LogoWhy;
