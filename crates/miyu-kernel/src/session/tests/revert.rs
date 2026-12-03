@@ -10,7 +10,7 @@ mod loading;
 use super::executor::*;
 use super::load::{Logged, load};
 use super::*;
-use crate::event::{ContextCompacted, ModelCalled, TurnReverted, TurnUnreverted};
+use crate::event::{ContextCompacted, ModelCalled, TurnReverted};
 use crate::id::ModuleId;
 
 /// `n` 号命令：从 `turn` 号回合起撤销。
@@ -96,9 +96,7 @@ fn undo_takes_the_last_turn_away() {
     assert_eq!(appended(&actions), seqs(&[14]));
     assert_eq!(
         events[0].body,
-        Body::TurnReverted(TurnReverted {
-            turns: turns(&[10])
-        })
+        Body::TurnReverted(TurnReverted::whole(turns(&[10])))
     );
     assert_eq!(
         (
@@ -128,9 +126,7 @@ fn undo_from_an_earlier_turn_takes_the_later_ones_too() {
     let actions = logged.handle(revert(3, 3));
     assert_eq!(
         appended_events(&actions)[0].body,
-        Body::TurnReverted(TurnReverted {
-            turns: turns(&[3, 10])
-        })
+        Body::TurnReverted(TurnReverted::whole(turns(&[3, 10])))
     );
     logged.handle(stored(14));
     // 撤掉的那一轮里注入过的环境、权限都不算了，下一轮重新注入（08 C10）。
@@ -203,9 +199,7 @@ fn redo_brings_the_turns_back_and_the_next_request_grows_on() {
     let events = appended_events(&actions);
     assert_eq!(
         events[0].body,
-        Body::TurnUnreverted(TurnUnreverted {
-            turns: turns(&[10])
-        })
+        Body::TurnUnreverted(TurnReverted::whole(turns(&[10])).undone())
     );
     assert_eq!(
         (events[0].by.clone(), events[0].cause.clone()),
@@ -233,14 +227,12 @@ fn two_undos_come_back_one_at_a_time() {
     let first = appended_events(&logged.handle(unrevert(5)));
     assert_eq!(
         first[0].body,
-        Body::TurnUnreverted(TurnUnreverted { turns: turns(&[3]) })
+        Body::TurnUnreverted(TurnReverted::whole(turns(&[3])).undone())
     );
     let second = appended_events(&logged.handle(unrevert(6)));
     assert_eq!(
         second[0].body,
-        Body::TurnUnreverted(TurnUnreverted {
-            turns: turns(&[10])
-        })
+        Body::TurnUnreverted(TurnReverted::whole(turns(&[10])).undone())
     );
     assert_eq!(
         logged.handle(unrevert(7)),

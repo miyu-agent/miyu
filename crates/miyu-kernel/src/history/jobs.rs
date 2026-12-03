@@ -6,8 +6,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::event::{Body, Effect, Event, JobKind};
-use crate::id::{JobId, Seq, SessionId, TurnId};
+use super::mark::Mark;
+use crate::event::{Body, Effect, Event, JobKind, Span};
+use crate::id::{JobId, Seq, SessionId};
 
 /// 派出去过的任务，照编号；和这个会话的父会话（施工 C-2：认别的会话发来的话，和子代理一样压缩不丢）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -30,8 +31,8 @@ pub struct Dispatched {
     pub session: Option<SessionId>,
     /// 派它的那一轮撤掉了：还能恢复的、恢复不了的都算。恢复了就不算。
     pub undone: bool,
-    /// 派它的那一轮：撤销、恢复照它改 `undone`。
-    turn: Option<TurnId>,
+    /// 派它的那一条、被几次撤销盖着：撤销、恢复照它改 `undone`（施工 UN-2）。
+    mark: Mark,
 }
 
 impl Jobs {
@@ -50,14 +51,14 @@ impl Jobs {
                             title: started.title.clone(),
                             session: started.session.clone(),
                             undone: false,
-                            turn: event.turn,
+                            mark: Mark::of(event),
                         };
                         self.dispatched.insert(started.job.clone(), dispatched);
                     }
                 }
             }
-            Body::TurnReverted(reverted) => self.mark(&reverted.turns, true),
-            Body::TurnUnreverted(unreverted) => self.mark(&unreverted.turns, false),
+            Body::TurnReverted(reverted) => self.mark(reverted.span(), true),
+            Body::TurnUnreverted(unreverted) => self.mark(unreverted.span(), false),
             _ => {}
         }
     }
@@ -85,20 +86,19 @@ impl Jobs {
         self.parent.as_ref() == Some(session)
     }
 
-    /// 在这几轮里派的，照编号（施工 7-8：撤销停掉它们）。
-    pub(super) fn in_turns<'a>(&'a self, turns: &'a [TurnId]) -> impl Iterator<Item = JobId> + 'a {
+    /// 这次撤销管到的那一截里派的，照编号（施工 7-8：撤销停掉它们；只撤一截的只停那一截里派的，施工 UN-2）。
+    pub(super) fn in_span<'a>(&'a self, span: Span<'a>) -> impl Iterator<Item = JobId> + 'a {
         self.dispatched
             .iter()
-            .filter(|(_, job)| job.turn.is_some_and(|turn| turns.contains(&turn)))
+            .filter(move |(_, job)| job.mark.within(span))
             .map(|(id, _)| id.clone())
     }
 
-    /// 在这几轮里派的，标成撤掉了没有。
-    fn mark(&mut self, turns: &[TurnId], undone: bool) {
+    /// 撤销、恢复管到的那一截里派的，标成撤掉了没有。
+    fn mark(&mut self, span: Span<'_>, undo: bool) {
         for job in self.dispatched.values_mut() {
-            if job.turn.is_some_and(|turn| turns.contains(&turn)) {
-                job.undone = undone;
-            }
+            job.mark.note(span, undo);
+            job.undone = job.mark.undone();
         }
     }
 }

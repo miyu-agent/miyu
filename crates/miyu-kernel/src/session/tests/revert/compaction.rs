@@ -52,9 +52,7 @@ fn undoing_the_compaction_turn_reads_back_and_the_request_is_as_before() {
     let reverted = s.log().last().unwrap();
     assert_eq!(
         reverted.body,
-        Body::TurnReverted(TurnReverted {
-            turns: turns(&[14, 18])
-        })
+        Body::TurnReverted(TurnReverted::whole(turns(&[14, 18])))
     );
     assert_eq!(
         s.outcome(&id),
@@ -81,9 +79,7 @@ fn undoing_a_turn_before_the_compaction_takes_it_along() {
     assert_eq!(s.read_backs(), [seq(1)]);
     assert_eq!(
         s.log().last().unwrap().body,
-        Body::TurnReverted(TurnReverted {
-            turns: turns(&[3, 10, 14, 18])
-        })
+        Body::TurnReverted(TurnReverted::whole(turns(&[3, 10, 14, 18])))
     );
     s.model([Line::says("好")]);
     s.say("从头来");
@@ -167,9 +163,7 @@ fn one_undo_takes_two_compactions_and_restoring_brings_both_back() {
     assert_eq!(s.read_backs(), [seq(1)]);
     assert_eq!(
         s.log().last().unwrap().body,
-        Body::TurnReverted(TurnReverted {
-            turns: s.turns().into_iter().skip(1).collect()
-        })
+        Body::TurnReverted(TurnReverted::whole(s.turns().into_iter().skip(1).collect()))
     );
     s.unrevert();
     s.model([Line::says("好")]);
@@ -303,9 +297,10 @@ fn while_reading_back_commands_are_refused_and_what_does_not_fit_is_ignored() {
     let events = appended_events(&actions);
     assert_eq!(
         events.iter().map(|event| &event.body).collect::<Vec<_>>(),
-        [&Body::TurnReverted(TurnReverted {
-            turns: turns(&[3, logged_compaction_turn(&log)])
-        })]
+        [&Body::TurnReverted(TurnReverted::whole(turns(&[
+            3,
+            logged_compaction_turn(&log)
+        ])))]
     );
     assert_eq!(events[0].at, at(58), "记在读回来的那一刻");
     assert!(

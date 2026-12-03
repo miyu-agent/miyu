@@ -96,14 +96,15 @@ impl Ledger {
             .map(|watch| (watch.at.since, watch.cause.as_ref()))
     }
 
-    /// 会话 `session` 算数的那一次订：订它的那一轮还没撤掉的里面，最近订的那一次。
+    /// 会话 `session` 算数的那一次订：订它的那一轮还没撤掉、订它的那条结果也不在撤掉的那一截里（施工 UN-2）的里面，最近订的
+    /// 那一次。
     fn effective_watch(&self, session: &SessionId) -> Option<&Watch> {
         self.peers
             .watches
             .get(session)?
             .iter()
             .rev()
-            .find(|watch| self.turns.binary_search(&watch.turn).is_ok())
+            .find(|watch| self.kept(watch.turn, watch.at.seq))
     }
 
     /// `by` 是会话 `session` 的话是不是别的会话发来的（施工 C-2）：它不是这个会话的父会话，也不是这个会话派的子代理

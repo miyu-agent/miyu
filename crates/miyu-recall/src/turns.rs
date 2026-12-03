@@ -174,9 +174,14 @@ impl TurnFeed {
                 }
                 vec![Change::Put(item)]
             }
-            Body::TurnReverted(reverted) => {
-                reverted.turns.iter().copied().map(Change::Remove).collect()
-            }
+            // 只撤一截的那一轮还在（施工 UN-2）：它的那一条不拿掉，只拿掉后面整轮撤的。
+            Body::TurnReverted(reverted) => reverted
+                .turns
+                .iter()
+                .skip(usize::from(reverted.from.is_some()))
+                .copied()
+                .map(Change::Remove)
+                .collect(),
             Body::TurnUnreverted(unreverted) => {
                 let restored = Change::Restored(unreverted.turns.clone());
                 match &self.ended {

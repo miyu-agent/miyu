@@ -41,10 +41,11 @@ pub(in super::super) struct Compactions {
     pub(super) rebuild: super::rebuild::Rebuilds,
 }
 
-/// 一次还算数的压缩：在哪一轮、替代到哪、重读的文件的 blob。
+/// 一次还算数的压缩：在哪一轮、第几条（施工 UN-2：只撤一截的照它切）、替代到哪、重读的文件的 blob。
 #[derive(Clone)]
 pub(super) struct Live {
     pub(super) turn: TurnId,
+    pub(super) seq: Seq,
     pub(super) upto: Seq,
     pub(super) blobs: Vec<ContentHash>,
 }
@@ -401,6 +402,7 @@ impl Watch {
         assert!(!compacted.summary.is_empty(), "种子 {seed}：摘要不是空的");
         self.compactions.live.push(Live {
             turn: self.open_turn(),
+            seq: event.seq,
             upto: compacted.upto,
             blobs: compacted
                 .restored

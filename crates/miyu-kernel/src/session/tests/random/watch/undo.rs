@@ -11,21 +11,27 @@
 //! - 请求照的是撤销、恢复以后的历史：跟着撤的话，看守用自己记的排队算（触发的那句；由上一轮排着的
 //!   消息接着开的，上一轮结束时排着的那几句）；
 //! - 撤了又恢复、中间没发过请求的，下一次请求接着上一次往下长，不写第一处不同。
+//! - 不写回合编号的撤到最近一句（施工 UN-2）：看守照整份日志自己找（[`Watch::point_of`]，和内核的 `history/point.rs` 分开
+//!   写），撤那一截的 `from`、`messages` 要对得上；那一截里的算撤掉了，那一轮还在。
 
 use super::compaction::Live;
 use super::*;
 use crate::event::{TurnReverted, TurnUnreverted};
 use crate::id::ContentHash;
 
+mod point;
+
 /// 看守记着的撤销。
 #[derive(Default)]
 pub(in super::super) struct Undo {
     /// 还没撤掉的回合，照先后，压缩以前的也在。
     pub(in super::super) effective: Vec<TurnId>,
-    /// 还能恢复的几次撤销：撤了哪几轮、拿走了哪几条、跟着撤掉的压缩，最近的一次在最后。
-    stack: Vec<(Vec<TurnId>, BTreeSet<Seq>, Vec<Live>)>,
+    /// 还能恢复的几次撤销：那一条撤销、拿走了哪几条、跟着撤掉的压缩，最近的一次在最后。
+    stack: Vec<(TurnReverted, BTreeSet<Seq>, Vec<Live>)>,
     /// 撤掉压缩的撤销在读回日志：撤哪几轮、从第几条读起（施工 6-9）。
     pub(in super::super) reading: Option<(Vec<TurnId>, Seq)>,
+    /// 在读回的是不写回合编号的撤销：读回来再找最近那一句（施工 UN-2）。
+    picking: bool,
     /// 请求里不该有的：撤掉的、撤回的，和撤销、恢复、撤回那几条本身。
     pub(super) gone: BTreeSet<Seq>,
     /// 由上一轮排着的消息接着开的回合，接过去的那几条。
@@ -66,10 +72,10 @@ pub(super) enum Expect {
     ReadBack(Vec<TurnId>, Seq),
     /// 过时的、对不上的读回：不理。
     Ignored,
-    /// 记一条撤销，列这几轮；是读回来以后记的吗；要取回原文的 blob，空的是不取。
-    Revert(Vec<TurnId>, bool, Vec<ContentHash>),
-    /// 记一条恢复，列这几轮；放回来的有没有压缩；要取回原文的 blob，空的是不取。
-    Unrevert(Vec<TurnId>, bool, Vec<ContentHash>),
+    /// 记这一条撤销；是读回来以后记的吗；要取回原文的 blob，空的是不取。
+    Revert(TurnReverted, bool, Vec<ContentHash>),
+    /// 记这一条恢复；放回来的有没有压缩；要取回原文的 blob，空的是不取。
+    Unrevert(TurnUnreverted, bool, Vec<ContentHash>),
 }
 
 impl Watch {
@@ -82,8 +88,12 @@ impl Watch {
             }
             return Some(match self.undo.reading.clone() {
                 Some((turns, reading)) if reading == *from && *events == self.log_from(reading) => {
-                    let recall = self.recall_after(turns[0]);
-                    Expect::Revert(turns, true, recall)
+                    let revert = match std::mem::take(&mut self.undo.picking) {
+                        true => self.picked(turns[0]),
+                        false => TurnReverted::whole(turns),
+                    };
+                    let recall = self.recall_after(&revert);
+                    Expect::Revert(revert, true, recall)
                 }
                 _ => Expect::Ignored,
             });
@@ -98,22 +108,34 @@ impl Watch {
             Command::Revert { .. } if self.turn_open() => {
                 Some(Expect::Refused(Reason::TurnRunning))
             }
-            Command::Revert { turn: None } => Some(match self.undo.effective.last() {
+            Command::Revert { turn: None } => Some(match self.undo.effective.last().copied() {
                 Some(last) => {
                     self.seen_paths.insert("撤最后一轮");
-                    self.reverting(vec![*last])
+                    match self.reverting(vec![last]) {
+                        Expect::ReadBack(turns, from) => {
+                            if self.undo.reading.is_none() {
+                                self.undo.picking = true;
+                            }
+                            Expect::ReadBack(turns, from)
+                        }
+                        _ => Expect::Revert(self.picked(last), false, Vec::new()),
+                    }
                 }
                 None => Expect::Refused(Reason::NothingToRevert),
             }),
             Command::Revert { turn: Some(turn) } => {
+                // 写了回合编号的整轮撤：读回来以后不找最近那一句。读回的时候来的照「读回的时候」拒（`watch/restore.rs`），不动它。
+                if self.undo.reading.is_none() {
+                    self.undo.picking = false;
+                }
                 Some(match self.undo.effective.iter().position(|t| t == turn) {
                     Some(k) => self.reverting(self.undo.effective[k..].to_vec()),
                     None => Expect::Refused(Reason::UnknownTurn),
                 })
             }
             Command::Unrevert => Some(match self.undo.stack.last() {
-                Some((turns, _, back)) => Expect::Unrevert(
-                    turns.clone(),
+                Some((reverted, _, back)) => Expect::Unrevert(
+                    reverted.undone(),
                     !back.is_empty(),
                     back.last()
                         .map(|live| live.blobs.clone())
@@ -130,7 +152,7 @@ impl Watch {
         let first = turns[0];
         let live = &self.compactions.live;
         if !live.iter().any(|live| live.turn >= first) {
-            return Expect::Revert(turns, false, Vec::new());
+            return Expect::Revert(TurnReverted::whole(turns), false, Vec::new());
         }
         let from = live
             .iter()
@@ -146,12 +168,13 @@ impl Watch {
     }
 
     /// 从 `first` 起撤完以后的检查点重读过的文件：要取回原文的 blob。
-    pub(super) fn recall_after(&self, first: TurnId) -> Vec<ContentHash> {
+    /// 只撤一截的，那一轮里那一截以前的压缩还算数（施工 UN-2）。
+    pub(super) fn recall_after(&self, revert: &TurnReverted) -> Vec<ContentHash> {
         self.compactions
             .live
             .iter()
             .rev()
-            .find(|live| live.turn < first)
+            .find(|live| !revert.span().covers(Some(live.turn), live.seq))
             .map(|live| live.blobs.clone())
             .unwrap_or_default()
     }
@@ -214,29 +237,35 @@ impl Watch {
                 self.seen_paths.insert("读回的对不上不理");
                 assert!(actions.is_empty(), "种子 {seed}：对不上的读回：{actions:?}");
             }
-            Some(Expect::Revert(turns, read_back, recall)) => {
+            Some(Expect::Revert(revert, read_back, recall)) => {
                 self.seen_paths.insert("撤销了");
+                if revert.from.is_some() {
+                    self.seen_paths.insert("撤到最近一句");
+                    if read_back {
+                        self.seen_paths.insert("撤到最近一句先读回");
+                    }
+                }
                 if read_back {
                     self.seen_paths.insert("撤掉了压缩");
                     self.undo.reading = None;
                 }
                 assert!(
-                    matches!(appended.as_slice(), [event] if event.body == Body::TurnReverted(TurnReverted { turns }) && event.by == person()),
-                    "种子 {seed}：撤销只记一条，列的是那一轮和它以后的：{actions:?}"
+                    matches!(appended.as_slice(), [event] if event.body == Body::TurnReverted(revert.clone()) && event.by == person()),
+                    "种子 {seed}：撤销只记一条，该是 {revert:?}：{actions:?}"
                 );
                 assert!(
                     recalled(&recall),
                     "种子 {seed}：取回原文要 {recall:?}：{actions:?}"
                 );
             }
-            Some(Expect::Unrevert(turns, back, recall)) => {
+            Some(Expect::Unrevert(unreverted, back, recall)) => {
                 self.seen_paths.insert("恢复了");
                 if back {
                     self.seen_paths.insert("恢复了压缩");
                 }
                 // 后面还有的，是记在一边的回报接着开的那一轮（施工 7-2，`watch/reports.rs` 查）。
                 assert!(
-                    matches!(appended.as_slice(), [event, ..] if event.body == Body::TurnUnreverted(TurnUnreverted { turns }) && event.by == person()),
+                    matches!(appended.as_slice(), [event, ..] if event.body == Body::TurnUnreverted(unreverted.clone()) && event.by == person()),
                     "种子 {seed}：恢复只记一条，列的是最近一次撤销的那几轮：{actions:?}"
                 );
                 assert!(
@@ -263,32 +292,37 @@ impl Watch {
             // 时随机测试走到的：撤了又恢复以后的那一轮用上了提前压好的摘要）。
             Body::ContextCompacted(_) => self.undo_summary(),
             Body::TurnReverted(reverted) => {
-                let taken = self.undone_by(&reverted.turns);
+                let span = reverted.span();
+                let taken = match span.partial() {
+                    true => self.cut_by(reverted),
+                    false => self.undone_by(&reverted.turns),
+                };
                 self.undo.gone.extend(taken.iter().copied());
                 self.undo.gone.insert(event.seq);
-                self.undo
-                    .effective
-                    .retain(|turn| !reverted.turns.contains(turn));
                 let first = reverted.turns[0];
+                self.undo.effective.retain(|turn| {
+                    !reverted.turns.contains(turn) || span.partial() && *turn == first
+                });
                 let kept = self
                     .compactions
                     .live
-                    .partition_point(|live| live.turn < first);
+                    .partition_point(|live| !span.covers(Some(live.turn), live.seq));
                 let compactions = self.compactions.live.split_off(kept);
-                self.undo
-                    .stack
-                    .push((reverted.turns.clone(), taken, compactions));
+                self.undo.stack.push((reverted.clone(), taken, compactions));
                 self.undo.touched = true;
                 self.undo.net += 1;
                 self.note_reverted();
             }
             Body::TurnUnreverted(unreverted) => {
-                let (turns, taken, compactions) = self.undo.stack.pop().unwrap();
-                assert_eq!(turns, unreverted.turns, "种子 {}", self.seed);
+                let (reverted, taken, compactions) = self.undo.stack.pop().unwrap();
+                assert_eq!(reverted.undone(), *unreverted, "种子 {}", self.seed);
                 self.compactions.live.extend(compactions);
                 self.undo.gone.retain(|seq| !taken.contains(seq));
                 self.undo.gone.insert(event.seq);
-                self.undo.effective.extend(turns);
+                let skip = usize::from(reverted.from.is_some());
+                self.undo
+                    .effective
+                    .extend(reverted.turns.into_iter().skip(skip));
                 self.undo.effective.sort();
                 self.undo.touched = true;
                 self.undo.net -= 1;

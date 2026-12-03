@@ -5,9 +5,8 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use miyu_kernel::block::Block;
-use miyu_kernel::event::{Body, CompactTrigger, Effect, Event};
-use miyu_kernel::id::{JobId, Seq, TurnId};
+use miyu_kernel::event::{Body, CompactTrigger, Effect, Event, TurnReverted};
+use miyu_kernel::id::{JobId, Seq};
 use miyu_kernel::ledger::Ledger;
 use miyu_kernel::origin::By;
 use miyu_store::log::read_events;
@@ -45,58 +44,72 @@ pub(super) fn report(dir: &Path, events: &[u64]) -> Report {
     let Some(first) = events.first().and_then(|seq| find(*seq)) else {
         return Report::default();
     };
-    let (turns, undo) = match &first.body {
-        Body::TurnReverted(reverted) => (reverted.turns.clone(), true),
-        Body::TurnUnreverted(unreverted) => (unreverted.turns.clone(), false),
+    let (revert, undo) = match &first.body {
+        Body::TurnReverted(reverted) => (reverted.clone(), true),
+        Body::TurnUnreverted(unreverted) => (
+            TurnReverted {
+                turns: unreverted.turns.clone(),
+                from: unreverted.from,
+                messages: unreverted.messages.clone(),
+            },
+            false,
+        ),
         _ => return Report::default(),
     };
+    let turns = &revert.turns;
     Report {
         turns: turns.len(),
-        said: turns.first().and_then(|turn| said(&log, *turn)),
+        said: said(&log, &revert),
         compactions: undo
-            .then(|| compactions(&log, &turns, false))
+            .then(|| compactions(&log, &revert, false))
             .filter(|count| *count > 0),
         clears: undo
-            .then(|| compactions(&log, &turns, true))
+            .then(|| compactions(&log, &revert, true))
             .filter(|count| *count > 0),
         jobs: match undo {
-            true => stopped(&log, first.seq, &turns),
+            true => stopped(&log, first.seq, &revert),
             false => Vec::new(),
         },
     }
 }
 
-/// 回合 `turn` 里人说的那句话的第一行：照 `turn.started` 找引起它的那一条，是人亲口说的才算。没有触发的（手动压缩、
-/// 清空单开的那一轮，施工 6-8、6-8 补）没有。
-fn said(log: &[Event], turn: TurnId) -> Option<String> {
-    let trigger = log.iter().find_map(|event| match &event.body {
-        Body::TurnStarted(started) if event.seq == turn.started() => started.trigger,
-        _ => None,
-    })?;
-    let event = log.iter().find(|event| event.seq == trigger)?;
-    let (Body::MessageUser(message), By::Person(_)) = (&event.body, &event.by) else {
-        return None;
+/// 撤掉的那一句人话的全文（施工 UN-2）：撤到最近一句的是跟着撤的那几句，一句一行；撤整轮的照第一轮的 `turn.started` 找引起它
+/// 的那一条，是人亲口说的才算。没有触发的（手动压缩、清空单开的那一轮，施工 6-8、6-8 补）没有。
+fn said(log: &[Event], revert: &TurnReverted) -> Option<String> {
+    let seqs: Vec<Seq> = match revert.from {
+        Some(_) => revert.messages.clone(),
+        None => {
+            let turn = revert.turns.first()?;
+            let trigger = log.iter().find_map(|event| match &event.body {
+                Body::TurnStarted(started) if event.seq == turn.started() => started.trigger,
+                _ => None,
+            })?;
+            vec![trigger]
+        }
     };
-    // 斜杠命令模板展开成的照人敲的那一行（施工 X-14 上）。
-    if let Some(typed) = message.typed() {
-        return Some(typed.to_string());
-    }
-    message.blocks.iter().find_map(|block| match block {
-        Block::Text(text) => text
-            .text
-            .lines()
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-            .map(str::to_string),
-        _ => None,
-    })
+    let lines: Vec<String> = seqs
+        .iter()
+        .filter_map(|seq| log.iter().find(|event| event.seq == *seq))
+        .filter_map(|event| {
+            let (Body::MessageUser(message), By::Person(_)) = (&event.body, &event.by) else {
+                return None;
+            };
+            // 斜杠命令模板展开成的照人敲的那一行（施工 X-14 上）。
+            let text = message
+                .typed()
+                .map_or_else(|| message.text(), str::to_string);
+            let text = text.trim().to_string();
+            (!text.is_empty()).then_some(text)
+        })
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
-/// 这几轮里有几次压缩（施工 6-9）：`context.compacted` 带的回合在这几轮里的。`clears` 是数清空的（`trigger` 是
+/// 撤掉的压缩有几次（施工 6-9）：`context.compacted` 在撤销管到的范围里的（施工 UN-2）。`clears` 是数清空的（`trigger` 是
 /// `clear`，施工 6-8 补），不是的数别的几种。
-fn compactions(log: &[Event], turns: &[TurnId], clears: bool) -> usize {
+fn compactions(log: &[Event], revert: &TurnReverted, clears: bool) -> usize {
     log.iter()
-        .filter(|event| event.turn.is_some_and(|turn| turns.contains(&turn)))
+        .filter(|event| revert.span().covers(event.turn, event.seq))
         .filter(|event| {
             matches!(&event.body, Body::ContextCompacted(compacted)
             if (compacted.trigger == Some(CompactTrigger::Clear)) == clears)
@@ -114,9 +127,9 @@ pub(super) struct Stopped {
 
 /// 撤销（第 `revert` 条）停掉的：撤掉的那几轮 `turns` 里派出去、撤销那一刻还在跑的，照编号。撤销以前的日志过不了账本的
 /// （坏了），交回空的：撤销本身已经成了。
-fn stopped(log: &[Event], revert: Seq, turns: &[TurnId]) -> Vec<Stopped> {
+fn stopped(log: &[Event], at: Seq, revert: &TurnReverted) -> Vec<Stopped> {
     let mut ledger = Ledger::default();
-    let before = log.iter().take_while(|event| event.seq < revert);
+    let before = log.iter().take_while(|event| event.seq < at);
     for event in before.clone() {
         if ledger.append(event).is_err() {
             tracing::warn!(target: "miyu::endpoint", seq = event.seq.get(), "undo report jobs not read");
@@ -125,7 +138,7 @@ fn stopped(log: &[Event], revert: Seq, turns: &[TurnId]) -> Vec<Stopped> {
     }
     let running = ledger.running_jobs();
     let mut stopped: Vec<(JobId, Stopped)> = before
-        .filter(|event| event.turn.is_some_and(|turn| turns.contains(&turn)))
+        .filter(|event| revert.span().covers(event.turn, event.seq))
         .filter_map(|event| match &event.body {
             Body::ToolResult(result) => Some(result.effects.iter()),
             _ => None,

@@ -4,8 +4,8 @@
 //! 丢，撤销、恢复只改「撤掉了没有」，和派出去过的任务（`jobs.rs`）一个办法。一次写一项，随写的次数长：一份清单几十个字，
 //! 写几百次也不多。
 
-use crate::event::{Body, CompactTrigger, Effect, Event, Todo};
-use crate::id::TurnId;
+use super::mark::Mark;
+use crate::event::{Body, CompactTrigger, Effect, Event, Span, Todo};
 
 /// 写过的每一份待办，照先后。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -19,10 +19,8 @@ struct Written {
     todos: Vec<Todo>,
     /// 因为全部做完而清空的：做完的那一份（施工 D-3 补）。
     done: Vec<Todo>,
-    /// 写它的那一轮：撤销、恢复照它改 `undone`。
-    turn: Option<TurnId>,
-    /// 写它的那一轮撤掉了：还能恢复的、恢复不了的都算。恢复了就不算。
-    undone: bool,
+    /// 写它的那一条、被几次撤销盖着（施工 UN-2）：撤掉了的不算当前的。
+    mark: Mark,
 }
 
 impl Todos {
@@ -33,8 +31,7 @@ impl Todos {
             self.written.push(Written {
                 todos: Vec::new(),
                 done: Vec::new(),
-                turn: event.turn,
-                undone: false,
+                mark: Mark::of(event),
             });
             return;
         }
@@ -45,14 +42,13 @@ impl Todos {
                         self.written.push(Written {
                             todos: written.todos.clone(),
                             done: written.done.clone(),
-                            turn: event.turn,
-                            undone: false,
+                            mark: Mark::of(event),
                         });
                     }
                 }
             }
-            Body::TurnReverted(reverted) => self.mark(&reverted.turns, true),
-            Body::TurnUnreverted(unreverted) => self.mark(&unreverted.turns, false),
+            Body::TurnReverted(reverted) => self.mark(reverted.span(), true),
+            Body::TurnUnreverted(unreverted) => self.mark(unreverted.span(), false),
             _ => {}
         }
     }
@@ -62,24 +58,22 @@ impl Todos {
         self.written
             .iter()
             .rev()
-            .find(|written| !written.undone)
+            .find(|written| !written.mark.undone())
             .map(|written| written.todos.as_slice())
     }
 
     /// 最近写的那一份就是当前的、而且是因为全部做完而清空的：做完的那一份（施工 D-3 补）。撤掉了它、退回更早的一份的，是空的。
     pub(super) fn finished(&self) -> &[Todo] {
         match self.written.last() {
-            Some(written) if !written.undone => &written.done,
+            Some(written) if !written.mark.undone() => &written.done,
             _ => &[],
         }
     }
 
-    /// 在这几轮里写的，标成撤掉了没有。
-    fn mark(&mut self, turns: &[TurnId], undone: bool) {
+    /// 撤销、恢复管到的那一截里写的，记下多被盖了一次、少被盖了一次。
+    fn mark(&mut self, span: Span<'_>, undo: bool) {
         for written in &mut self.written {
-            if written.turn.is_some_and(|turn| turns.contains(&turn)) {
-                written.undone = undone;
-            }
+            written.mark.note(span, undo);
         }
     }
 }

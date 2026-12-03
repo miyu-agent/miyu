@@ -127,21 +127,21 @@ Undo goes back only in the conversation; it does not change files back. Files th
 
 | | Terminal, web UI | Command line |
 |---|---|---|
-| Undo the last turn | `/undo` (alias `/rewind`) | `miyu undo` (alias `miyu rewind`) |
+| Undo the last thing you said | `/undo` (alias `/rewind`) | `miyu undo` (alias `miyu rewind`) |
 | Restore what you just undid | `/restore` | `miyu restore` |
 | Undo the last turn and run it again with the same message | `/redo`; in the web interface, click `Redo` at the end of the AI's turn | `miyu redo` |
 | Undo the last turn and run it again with a different message | `/edit`; in the web interface, click `Edit` below your message | `miyu redo <new message>` |
 
 Undo works as follows:
 
-- What is undone is the last turn, that is, your message and the AI's answer, and the AI can no longer see them from then on. Things that came from elsewhere are kept, such as a subagent's report, a schedule firing, or a message from another session; what is undone is only the AI's response to them.
-- The background commands and subagents that the turn sent out and that are still running are stopped together, and the reply says how many were stopped.
-- If the context was compacted or cleared in the undone turns, the context goes back to how it was before the compaction or clear.
+- Each undo goes back to just before the last thing you said, and the AI can no longer see that message and what came after it from then on. If you said something more while the AI was answering and the AI has already heard it, what is undone is that message and what the AI did after hearing it; the message that opened the turn and the tools the AI called between the two messages, with their results, are kept. Undoing again goes back one message at a time; several messages that one request picked up together count as one. If the last turn has no such message, the whole last turn is undone, that is, your message and the AI's answer. Things that came from elsewhere are kept, such as a subagent's report, a schedule firing, or a message from another session; what is undone is only the AI's response to them.
+- The background commands and subagents that the undone part sent out and that are still running are stopped together, and the reply says how many were stopped.
+- If the context was compacted or cleared in the undone part, the context goes back to how it was before the compaction or clear.
 - In the terminal interface and the web interface, the message you undid is put back in the input box. If the AI is answering and you have a queued message that has not been sent yet, `/undo` first takes back the queued message.
 
 Restore has to be done before you send the next message. If you undid several times in a row, you can restore them one at a time. After a redo, you can no longer restore.
 
-Redo and edit work only on the last turn, and only if that turn was started by your message; you cannot redo or edit while the AI is answering.
+Redo and edit also work on the last thing you said: if the last turn has a message you said partway through that the AI has already heard, redo and edit only go back to just before that message and send it (or your edited words) again. Otherwise they work on the whole last turn, and only if that turn was started by your message; you cannot redo or edit while the AI is answering.
 
 ## When the context is full
 

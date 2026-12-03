@@ -53,7 +53,7 @@
 | `compaction` | `trigger`（`auto`、`manual`、`overflow`）、`state`（`running`、`done`、`failed`）、`written`、`expected`、`prepared`、`before`、`after`、`took_ms`、`usage`、`instructions`、`truncated`（摘要请求太长、截掉了最老的几组时，这一项是截掉的组数，最早的那一段没有进入摘要；没有截过时不写）；摘要原文用 `view.detail` 获取 |
 | `cleared` | 上下文被清空了 |
 | `paused` | 自动压缩暂停了：`reason`、`failures` |
-| `reverted` | 撤回了几轮：`turns`、`said`、`jobs` |
+| `reverted` | 撤回了几轮：`turns`、`said`、`jobs`。只撤回一句时，那一轮只藏起撤掉的那一部分：那几句话、AI 听到它以后的回答和工具调用、压缩；恢复时只显示回这一次藏起的条目 |
 | `job` | 一件后台任务结束了：`job`、`job_kind`、`title`、`mark`（`done`、`failed`、`stopped`）、`report`、`command`、`output`（`{blob, chars}`）、`exit_code`、`signal`、`took_ms`、`nested`（后台命令的脚本调用过工具时才有，和 `tool` 的相同） |
 | `lines` | 被监视的后台命令输出了一批行（`job.lines`）：`job`、`title`、`command`、`text`（这一批的全文，最多 4000 个字，截断过的中间有一行写明省略了多少）、`lines`（有几行）、`omitted`（截掉了几个字）。这不表示任务结束，`jobs` 里那一行仍然在运行 |
 | `answered` | 一组提问得到了回答：`questions`、`answers`、`by` |

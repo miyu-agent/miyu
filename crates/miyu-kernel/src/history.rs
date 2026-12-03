@@ -13,16 +13,19 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::event::{Body, Event};
-use crate::id::{ContentHash, JobId, Seq, SessionId, TurnId};
+use crate::event::{Body, Event, Span};
+use crate::id::{ContentHash, JobId, Seq, SessionId};
 
 mod jobs;
+mod mark;
+mod point;
 mod shelf;
 mod states;
 mod todos;
 mod undo;
 
 pub use jobs::Dispatched;
+pub use point::Point;
 pub use shelf::Missing;
 pub use states::touches as touches_states;
 pub(crate) use todos::clears;
@@ -113,8 +116,8 @@ impl History {
     }
 
     /// 在这几轮里派出去过的任务，照编号（施工 7-8）：撤销这几轮时停掉还在跑的。
-    pub fn dispatched_in(&self, turns: &[TurnId]) -> Vec<JobId> {
-        self.jobs.in_turns(turns).collect()
+    pub fn dispatched_in(&self, span: Span<'_>) -> Vec<JobId> {
+        self.jobs.in_span(span).collect()
     }
 
     /// 在会话 `session` 里跑的子代理：编号和派它时记下的（施工 7-7）。子代理发来的留言照发消息的会话认出是哪一个，标签里
@@ -361,7 +364,7 @@ impl History {
                 self.undone.clear();
                 self.recalled.clear();
             }
-            Body::TurnReverted(reverted) => self.revert(&reverted.turns),
+            Body::TurnReverted(reverted) => self.revert(reverted.span()),
             Body::TurnUnreverted(_) => self.unrevert(),
             Body::MessageWithdrawn(withdrawn) => {
                 let messages: BTreeSet<Seq> = withdrawn.messages.iter().copied().collect();

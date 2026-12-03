@@ -12,8 +12,8 @@ use super::action::{Action, Reason, StopReason};
 use super::input::Input;
 use super::turn::Stage;
 use super::{Session, rejected};
-use crate::event::{Body, ChildReason, ChildReported, Event, JobReason, JobReported};
-use crate::id::{CommandId, JobId, Seq, SessionId, TurnId};
+use crate::event::{Body, ChildReason, ChildReported, Event, JobReason, JobReported, Span};
+use crate::id::{CommandId, JobId, Seq, SessionId};
 use crate::ledger::{Ledger, LedgerError};
 use crate::origin::By;
 use crate::time::Timestamp;
@@ -75,17 +75,12 @@ impl Session {
     }
 
     /// 撤销这几轮时要停的（施工 7-8，`agents.md` 第七条第 1 条）：在这几轮里派出去、还在跑的任务，照编号（账本的
-    /// `running_jobs`）。`by`、`cause` 是撤销的人和命令。一个都没有的不出。
-    pub(super) fn stop_undone(
-        &self,
-        turns: &[TurnId],
-        by: &By,
-        cause: &CommandId,
-    ) -> Option<Action> {
+    /// `running_jobs`）。只撤一截的只停那一截里派的（施工 UN-2）。`by`、`cause` 是撤销的人和命令。一个都没有的不出。
+    pub(super) fn stop_undone(&self, span: Span<'_>, by: &By, cause: &CommandId) -> Option<Action> {
         let running = self.ledger.running_jobs();
         let jobs: Vec<JobId> = self
             .history
-            .dispatched_in(turns)
+            .dispatched_in(span)
             .into_iter()
             .filter(|job| running.contains(job))
             .collect();

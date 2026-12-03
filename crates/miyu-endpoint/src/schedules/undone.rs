@@ -103,7 +103,9 @@ fn typed_loops(dir: &Path, first: Seq) -> Vec<String> {
             return Ok(Vec::new());
         };
         let mut found = Vec::new();
-        for turn in &reverted.turns {
+        // 只撤一截的那一轮还在（施工 UN-2）：开它的那一句没撤，它开的循环留着。
+        let skip = usize::from(reverted.from.is_some());
+        for turn in reverted.turns.iter().skip(skip) {
             let trigger = match read_one(dir, turn.started())?.map(|event| event.body) {
                 Some(Body::TurnStarted(started)) => started.trigger,
                 _ => None,

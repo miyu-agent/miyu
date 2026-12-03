@@ -63,6 +63,7 @@ mod title;
 mod truncated;
 mod unattended;
 mod undo_jobs;
+mod undo_point;
 mod upward;
 mod upward_load;
 mod vision;
@@ -102,8 +103,8 @@ fn told(event: &Event) -> String {
         Body::ContextInjected(fact) => format!(":{}", fact.kind.as_str()),
         Body::ModelCalled(called) => format!(":{}", called.result.as_str()),
         Body::ShellRan(ran) => format!(":{}", ran.reason.as_ref().map_or("exited", |r| r.as_str())),
-        Body::TurnReverted(TurnReverted { turns })
-        | Body::TurnUnreverted(TurnUnreverted { turns }) => {
+        Body::TurnReverted(TurnReverted { turns, .. })
+        | Body::TurnUnreverted(TurnUnreverted { turns, .. }) => {
             let turns: Vec<String> = turns.iter().map(ToString::to_string).collect();
             format!(":{}", turns.join(","))
         }

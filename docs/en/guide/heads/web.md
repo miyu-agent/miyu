@@ -177,8 +177,8 @@ Type `/` in the input box to pop up the command list. The list filters as you ty
 | `/new` | Creates a new session. |
 | `/sessions` | Opens the session list, optionally with a search term. |
 | `/stop` | Interrupts this turn and stops this session's background commands, subagents and loop. |
-| `/undo` | Undoes the last turn. |
-| `/redo` | Drops the last turn and runs the same message again. |
+| `/undo` | Undoes the last message you sent. |
+| `/redo` | Undoes the last message you sent and runs it again. |
 | `/compact` | Compacts the context now. |
 | `/model` | Changes this session's model. |
 | `/persona`, `/preset` | Changes the persona or preset. |

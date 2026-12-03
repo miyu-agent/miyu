@@ -6,6 +6,8 @@
 //! - 收下的先记一条撤最后一轮的 `turn.reverted`；接着（改过文件的，改完了、结局后面）重发那一轮撤掉的人的话：除了那一轮
 //!   中途来的，照先后，内容照原来的（开这一轮的那一句照交来的换字、换附件），`by` 照原来的，`cause` 是这个命令，
 //!   不带回合编号；由开这一轮的那一句的新的那一条开一轮。撤掉的、重发的算不算数由 `watch/undo.rs` 照样记。
+//! - 撤到最近一句（施工 UN-2）：最后一轮里有你中途说的、她听到了的话的（看守照 `watch/undo.rs` 的 `point_of` 找），只撤那
+//!   一截，重发跟着撤的那几句，换的是最后一句；要读回的一律先读回再判。
 
 use super::*;
 use crate::block::{Block, Text};
@@ -39,8 +41,8 @@ pub(super) enum Expect {
     ReadBack(CommandId, TurnId, Seq, Change),
     /// 过时的、对不上的读回：不理。
     Ignored,
-    /// 记撤销、重发：撤这一轮；是读回来以后记的吗；要取回原文的 blob。
-    Redone(TurnId, bool, Vec<ContentHash>, CommandId, Change),
+    /// 记撤销、重发：这一条撤销；是读回来以后记的吗；要取回原文的 blob。
+    Redone(TurnReverted, bool, Vec<ContentHash>, CommandId, Change),
 }
 
 impl Watch {
@@ -56,14 +58,7 @@ impl Watch {
             return Some(match self.undo.reading.clone() {
                 Some((turns, reading)) if reading == *from && *events == self.log_from(reading) => {
                     let turn = turns[0];
-                    match (self.person_opened(turn), self.emptied(turn, &change)) {
-                        (false, _) => Expect::Refused(Reason::NotRedoable, true),
-                        (true, true) => Expect::Refused(Reason::EmptyMessage, true),
-                        (true, false) => {
-                            let recall = self.recall_after(turn);
-                            Expect::Redone(turn, true, recall, command, change)
-                        }
-                    }
+                    self.redo_expect(turn, Some(self.person_opened(turn)), command, change)
                 }
                 _ => Expect::Ignored,
             });
@@ -89,13 +84,39 @@ impl Watch {
             _ => None,
         };
         let command = received.id.clone();
-        let emptied = self.emptied(turn, &change);
-        Some(match (self.known_opened(turn), from) {
-            (Some(false), _) | (None, None) => Expect::Refused(Reason::NotRedoable, false),
-            (Some(true), _) if emptied => Expect::Refused(Reason::EmptyMessage, false),
-            (_, Some(from)) => Expect::ReadBack(command, turn, from, change),
-            (Some(true), None) => Expect::Redone(turn, false, Vec::new(), command, change),
+        Some(match from {
+            // 要读回的一律先读回：读回来才找得到最近那一句（施工 UN-2）。
+            Some(from) => Expect::ReadBack(command, turn, from, change),
+            None => self.redo_expect(turn, self.known_opened(turn), command, change),
         })
+    }
+
+    /// 照现在的有效历史判这一次重做：撤到最近一句的，换的是跟着撤的最后一句；不然照开这一轮的那一句（`opened` 是它是不是
+    /// 人说的，判不出的没有）。读回日志在等的，是读回来以后判的。
+    fn redo_expect(
+        &mut self,
+        turn: TurnId,
+        opened: Option<bool>,
+        command: CommandId,
+        change: Change,
+    ) -> Expect {
+        let read_back = self.undo.reading.is_some();
+        let revert = self.picked(turn);
+        let (opened, emptied) = match revert.messages.last() {
+            Some(last) => (Some(true), self.emptied_at(*last, &change)),
+            None => (opened, self.emptied(turn, &change)),
+        };
+        match (opened, emptied) {
+            (Some(false) | None, _) => Expect::Refused(Reason::NotRedoable, read_back),
+            (Some(true), true) => Expect::Refused(Reason::EmptyMessage, read_back),
+            (Some(true), false) => {
+                let recall = match read_back {
+                    true => self.recall_after(&revert),
+                    false => Vec::new(),
+                };
+                Expect::Redone(revert, read_back, recall, command, change)
+            }
+        }
     }
 
     /// 回合 `turn` 是人说的话开的：照整份日志看它的触发。
@@ -125,19 +146,23 @@ impl Watch {
     /// 回合 `turn` 是人开的、开它的那一句照 `change` 换过以后一块都不剩。
     fn emptied(&self, turn: TurnId, change: &Change) -> bool {
         self.trigger_of(turn)
-            .and_then(|trigger| self.find(trigger))
-            .is_some_and(|event| match &event.body {
-                Body::MessageUser(message) => match &**message {
-                    MessageUser {
-                        blocks,
-                        venue: None,
-                        command: None,
-                        shell: false,
-                    } => edited(blocks, change).is_empty(),
-                    _ => false,
-                },
+            .is_some_and(|trigger| self.emptied_at(trigger, change))
+    }
+
+    /// 第 `seq` 条是人的话、照 `change` 换过以后一块都不剩。
+    fn emptied_at(&self, seq: Seq, change: &Change) -> bool {
+        self.find(seq).is_some_and(|event| match &event.body {
+            Body::MessageUser(message) => match &**message {
+                MessageUser {
+                    blocks,
+                    venue: None,
+                    command: None,
+                    shell: false,
+                } => edited(blocks, change).is_empty(),
                 _ => false,
-            })
+            },
+            _ => false,
+        })
     }
 
     /// 回合 `turn` 的触发。
@@ -192,16 +217,20 @@ impl Watch {
             Some(Expect::Ignored) => {
                 assert!(actions.is_empty(), "种子 {seed}：对不上的读回：{actions:?}");
             }
-            Some(Expect::Redone(turn, read_back, recall, command, change)) => {
+            Some(Expect::Redone(revert, read_back, recall, command, change)) => {
+                let opener = match revert.messages.last() {
+                    Some(last) => Some(*last),
+                    None => self.trigger_of(revert.turns[0]),
+                };
                 self.redone(
                     actions,
-                    turn,
+                    &revert,
                     read_back,
                     &recall,
                     Resend {
                         command,
                         said: Vec::new(),
-                        opener: self.trigger_of(turn),
+                        opener,
                         change,
                     },
                 );
@@ -213,7 +242,7 @@ impl Watch {
     fn redone(
         &mut self,
         actions: &[Action],
-        turn: TurnId,
+        revert: &TurnReverted,
         read_back: bool,
         recall: &[ContentHash],
         mut resend: Resend,
@@ -230,7 +259,7 @@ impl Watch {
         }
         let appended = appended_of(actions);
         assert!(
-            matches!(appended.first(), Some(event) if event.body == Body::TurnReverted(TurnReverted { turns: vec![turn] }) && event.by == person()),
+            matches!(appended.first(), Some(event) if event.body == Body::TurnReverted(revert.clone()) && event.by == person()),
             "种子 {seed}：重做先记一条撤最后一轮的撤销：{actions:?}"
         );
         let recalls: Vec<&Vec<ContentHash>> = actions
@@ -248,15 +277,24 @@ impl Watch {
             "种子 {seed}：取回原文要 {recall:?}：{actions:?}"
         );
         // 撤销还没记进看守（`undo_check` 在这之后）：照撤销的规矩算它会拿走的，除了这一轮中途来的，就是要重发的。
-        let taken = self.undone_by(&[turn]);
+        let turn = revert.turns[0];
+        if revert.from.is_some() {
+            self.seen_paths.insert("重做撤到最近一句");
+        }
+        let taken = match revert.from {
+            Some(_) => revert.messages.iter().copied().collect(),
+            None => self.undone_by(&[turn]),
+        };
         resend.said = taken
             .into_iter()
             .filter(|seq| {
-                self.find(*seq).is_some_and(|event| {
-                    event.turn != Some(turn)
-                        && matches!(event.body, Body::MessageUser(_))
-                        && matches!(event.by, By::Person(_))
-                })
+                revert.from.is_some() || {
+                    self.find(*seq).is_some_and(|event| {
+                        event.turn != Some(turn)
+                            && matches!(event.body, Body::MessageUser(_))
+                            && matches!(event.by, By::Person(_))
+                    })
+                }
             })
             .collect();
         if resend.said.len() > 1 {

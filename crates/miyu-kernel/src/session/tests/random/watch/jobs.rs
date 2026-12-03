@@ -122,7 +122,7 @@ impl Watch {
         let expected: Vec<JobId> = self
             .events
             .iter()
-            .filter(|event| event.turn.is_some_and(|turn| undone.turns.contains(&turn)))
+            .filter(|event| undone.span().covers(event.turn, event.seq))
             .filter_map(|event| match &event.body {
                 Body::ToolResult(result) => Some(result.effects.iter()),
                 _ => None,

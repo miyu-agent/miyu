@@ -72,7 +72,7 @@ pub use transient::{
     EffortInUse, EffortSource, ModelChanged, ModelDelta, NestedStarted, PackageStateChanged, Piece,
     RetitleFailed, Retry, Status, TodosChanged, ToolProgress, Transient, TransientBody,
 };
-pub use turn::{EndReason, TurnEnded, TurnJoined, TurnReverted, TurnStarted, TurnUnreverted};
+pub use turn::{EndReason, Span, TurnEnded, TurnJoined, TurnReverted, TurnStarted, TurnUnreverted};
 pub use venue::{
     Forward, ForwardNode, Media, MediaKind, VenueDelivered, VenueMessage, VenueRecalled,
 };

@@ -2,11 +2,12 @@
 //! 写在效果里、别的存成 blob（施工 V-18，`internal/blueprint/session/tools.md` 第 2 条），写成内核的效果；照内核的效果记下她看过的文件，会话里记、载入时从日志里重建，走的是同一个函数。
 //! 撤掉的那几轮里看过的、改过的不算（施工 4-7 上）：撤销、恢复落了盘，照日志重算一遍。
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use miyu_kernel::event::{Body, Effect, Event, FileChanged, FileRead, FileShown, FileTrashed};
-use miyu_kernel::id::{ContentHash, TurnId};
+use miyu_kernel::event::{
+    Body, Effect, Event, FileChanged, FileRead, FileShown, FileTrashed, TurnReverted,
+};
+use miyu_kernel::id::{ContentHash, Seq, TurnId};
 use miyu_store::blob::Blobs;
 use miyu_tool::Seen;
 
@@ -145,29 +146,27 @@ pub(crate) fn seen_in(events: &[Event]) -> Seen {
 }
 
 /// 边读日志边记她看过的文件（施工 V-15：载入时一块块读，读过的放掉）：工具结果的效果连同它的回合照先后记下，撤销、恢复
-/// 照先后认；读完了 [`SeenScan::seen`] 照现在还撤着的回合挑，同 [`seen_in`]。
+/// 照先后认；读完了 [`SeenScan::seen`] 照现在还撤着的挑，同 [`seen_in`]。
 #[derive(Debug, Default)]
 pub(crate) struct SeenScan {
-    /// 现在还撤着的回合。
-    reverted: BTreeSet<TurnId>,
-    /// 带了效果的工具结果：回合、效果，照先后。
-    results: Vec<(Option<TurnId>, Vec<Effect>)>,
+    /// 现在还撤着的几次撤销，照先后（施工 UN-2：只撤一截的照它管到的范围认，恢复去掉最近那一次）。
+    reverted: Vec<TurnReverted>,
+    /// 带了效果的工具结果：回合、序号、效果，照先后。
+    results: Vec<(Option<TurnId>, Seq, Vec<Effect>)>,
 }
 
 impl SeenScan {
     /// 记下一条。
     pub(crate) fn note(&mut self, event: &Event) {
         match &event.body {
-            Body::TurnReverted(undone) => self.reverted.extend(undone.turns.iter().copied()),
-            Body::TurnUnreverted(redone) => {
-                for turn in &redone.turns {
-                    self.reverted.remove(turn);
-                }
+            Body::TurnReverted(undone) => self.reverted.push(undone.clone()),
+            Body::TurnUnreverted(_) => {
+                self.reverted.pop();
             }
             Body::ToolResult(result) if !result.effects.is_empty() => {
                 // 只留哈希（施工 V-18）：长会话载入时不把改过的原文全攒在内存里。
                 let effects = result.effects.iter().cloned().map(hashes_only).collect();
-                self.results.push((event.turn, effects));
+                self.results.push((event.turn, event.seq, effects));
             }
             _ => {}
         }
@@ -176,8 +175,12 @@ impl SeenScan {
     /// 她看过的文件：现在还撤着的回合里的不算。
     pub(crate) fn seen(&self) -> Seen {
         let mut seen = Seen::new();
-        for (turn, effects) in &self.results {
-            if !turn.is_some_and(|turn| self.reverted.contains(&turn)) {
+        for (turn, seq, effects) in &self.results {
+            if !self
+                .reverted
+                .iter()
+                .any(|undone| undone.span().covers(*turn, *seq))
+            {
                 saw(&mut seen, effects);
             }
         }

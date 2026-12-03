@@ -75,6 +75,14 @@ pub struct TurnReverted {
     /// 被撤销的回合：某一轮，和它以后还在有效历史里的每一轮，照先后（`02-内核.md` 第六节
     /// 「撤销与恢复」）。撤销以后，投影里不再有它们（`03-事件模型.md` 第七节）。
     pub turns: Vec<TurnId>,
+    /// 第一轮只撤一截（施工 UN-2，`internal/blueprint/kernel/history.md`「撤到最近一句」）：第一轮里序号不小于它的事件撤掉，
+    /// 前面的留着。撤整轮的不写，写出来的和以前一个字节不差。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Seq>,
+    /// 只撤一截时，跟着撤掉、放回输入框的那几句人话（施工 UN-2）：第一轮中途你说的、被同一次请求一起带上的几句，照先后，
+    /// 序号都比 `from` 小。撤整轮的不写。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<Seq>,
 }
 
 /// `turn.unreverted`：恢复最近一次撤销的那几轮（`02-内核.md` 第六节「撤销与恢复」）。
@@ -82,6 +90,91 @@ pub struct TurnReverted {
 pub struct TurnUnreverted {
     /// 恢复的回合：照那一条 `turn.reverted` 原样写。投影里它们回到原来的位置。
     pub turns: Vec<TurnId>,
+    /// 照那一条 `turn.reverted` 原样写（施工 UN-2）：撤整轮的不写。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Seq>,
+    /// 照那一条 `turn.reverted` 原样写（施工 UN-2）：撤整轮的不写。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<Seq>,
+}
+
+/// 一次撤销（恢复）管到的范围：撤销、恢复两种事件照它认哪些事件跟着撤（施工 UN-2）。读撤销的各处都照
+/// [`Span::covers`] 判，不各写一套。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span<'a> {
+    /// 撤的几轮，照先后。
+    pub turns: &'a [TurnId],
+    /// 第一轮从第几条起撤；撤整轮的没有。
+    pub from: Option<Seq>,
+    /// 第一轮里跟着撤的几句人话。
+    pub messages: &'a [Seq],
+}
+
+impl Span<'_> {
+    /// 回合编号是 `turn`、序号是 `seq` 的那一条跟着撤：在撤的几轮里（第一轮只撤一截的，序号不小于 `from`），或者是跟着撤的
+    /// 那几句人话。工具结果照它自己的序号判就对：留着的回复的调用，结果都在 `from` 以前（内核发请求前等齐了结果）。
+    #[must_use]
+    pub fn covers(&self, turn: Option<TurnId>, seq: Seq) -> bool {
+        let Some(turn) = turn.filter(|turn| self.turns.contains(turn)) else {
+            return false;
+        };
+        match self.from {
+            Some(from) if self.turns.first() == Some(&turn) => {
+                seq >= from || self.messages.contains(&seq)
+            }
+            _ => true,
+        }
+    }
+
+    /// 第一轮只撤一截。
+    #[must_use]
+    pub fn partial(&self) -> bool {
+        self.from.is_some()
+    }
+}
+
+impl TurnReverted {
+    /// 撤整轮：从 `turns` 的第一轮起，每一轮整轮撤。
+    #[must_use]
+    pub fn whole(turns: Vec<TurnId>) -> TurnReverted {
+        TurnReverted {
+            turns,
+            from: None,
+            messages: Vec::new(),
+        }
+    }
+
+    /// 它管到的范围。
+    #[must_use]
+    pub fn span(&self) -> Span<'_> {
+        Span {
+            turns: &self.turns,
+            from: self.from,
+            messages: &self.messages,
+        }
+    }
+
+    /// 恢复它的那一条照原样写的样子。
+    #[must_use]
+    pub fn undone(&self) -> TurnUnreverted {
+        TurnUnreverted {
+            turns: self.turns.clone(),
+            from: self.from,
+            messages: self.messages.clone(),
+        }
+    }
+}
+
+impl TurnUnreverted {
+    /// 它管到的范围：和恢复的那一次撤销一样。
+    #[must_use]
+    pub fn span(&self) -> Span<'_> {
+        Span {
+            turns: &self.turns,
+            from: self.from,
+            messages: &self.messages,
+        }
+    }
 }
 
 #[cfg(test)]

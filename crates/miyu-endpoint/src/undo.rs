@@ -10,14 +10,16 @@
 //! 只读要的那几条（施工 V-41 中）：撤销那一条、撤的第一轮的开头、开它的那句话照序号各读一条（`miyu_store::log::read_one`），
 //! 日志的第一条只读开头那一行；撤销的另从撤的第一轮的开头读到最后（`read_range_only`，只解要的种类），数压缩、记任务。以前整份读进内存再挑，十万条的会话撤一次多 200 MB。
 //! 定位跳过的那一截不自检（2026-11-03 项目主人定，同施工 V-37 下）。
+//!
+//! 撤到最近一句的（施工 UN-2）：`said` 是跟着撤的那几句人话的全文，一句一行接起来，头照它放回输入框；压缩、清空、停掉的
+//! 任务只数撤掉的那一截里的（内核的 `Span::covers`）。
 
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use miyu_kernel::block::Block;
-use miyu_kernel::event::{Body, CompactTrigger, Event, said_by_the_person};
+use miyu_kernel::event::{Body, CompactTrigger, Event, TurnReverted, said_by_the_person};
 use miyu_kernel::id::{Seq, SessionId, TurnId};
 use miyu_store::log::{Flow, OpenError, read_one, read_range_only};
 
@@ -70,7 +72,8 @@ pub(crate) struct Sources {
 pub(crate) struct Report {
     /// 撤了（恢复了）几轮。
     turns: usize,
-    /// 第一轮里人说的那句话的第一行；那一轮不是人开的，没有。
+    /// 撤掉（恢复）的那一句人话的全文：撤整轮的是开第一轮的那一句，撤到最近一句的是跟着撤的那几句，一句一行接起来（施工
+    /// UN-2）。头照它放回输入框。不是人开的、一个字都没有的，没有。
     #[serde(skip_serializing_if = "Option::is_none")]
     said: Option<String>,
     /// 撤掉了几次压缩（施工 6-9）：撤销时才有，是 0 的不写。头照它说一句上下文回到了压缩前。清空不算在里面。
@@ -117,27 +120,36 @@ fn written(dir: &Path, events: &[u64]) -> Result<Report, OpenError> {
     let Some(first) = read_one(dir, first)? else {
         return Ok(Report::default());
     };
-    let (turns, undo) = match first.body {
-        Body::TurnReverted(reverted) => (reverted.turns, true),
-        Body::TurnUnreverted(unreverted) => (unreverted.turns, false),
+    // 恢复的那一条照撤销原样写，管到的范围一样：统一照撤销读。
+    let (revert, undo) = match first.body {
+        Body::TurnReverted(reverted) => (reverted, true),
+        Body::TurnUnreverted(unreverted) => (
+            TurnReverted {
+                turns: unreverted.turns,
+                from: unreverted.from,
+                messages: unreverted.messages,
+            },
+            false,
+        ),
         _ => return Ok(Report::default()),
     };
     // 账本不许撤、恢复空的一串（`ledger/undo.rs`）：日志里不会有，照以前交回撤了 0 轮。
-    let Some(&opened) = turns.first() else {
+    let Some(&opened) = revert.turns.first() else {
         return Ok(Report::default());
     };
+    let turns = revert.turns.len();
     if !undo {
         let started = read_one(dir, opened.started())?;
         return Ok(Report {
-            turns: turns.len(),
-            said: said(dir, started.as_ref())?,
+            turns,
+            said: said(dir, &revert, started.as_ref())?,
             ..Report::default()
         });
     }
-    let undone = Undone::read(dir, &turns, first.seq)?;
-    let said = said(dir, undone.started.as_ref())?;
+    let undone = Undone::read(dir, &revert, first.seq)?;
+    let said = said(dir, &revert, undone.started.as_ref())?;
     Ok(Report {
-        turns: turns.len(),
+        turns,
         said,
         compactions: Some(undone.compactions).filter(|count| *count > 0),
         clears: Some(undone.clears).filter(|count| *count > 0),
@@ -156,60 +168,99 @@ struct Undone {
     clears: usize,
     /// 撤销以前派出去的任务。
     jobs: jobs::Tally,
+    /// 读到的、撤销以前还撤着的几次撤销（施工 UN-2）：先撤一截、再撤整轮的，那一截里的压缩前一次已经数过，这一次不再数。
+    earlier: Vec<TurnReverted>,
+    /// 撤销管到的压缩：回合、序号、是不是清空。读完才照 `earlier` 数：撤一截的那一条在压缩后面。
+    found: Vec<(Option<TurnId>, Seq, bool)>,
 }
 
 impl Undone {
-    /// 从 `turns` 第一轮的开头读到最后；任务只记撤销那一条（第 `revert` 条）以前的。
-    fn read(dir: &Path, turns: &[TurnId], revert: Seq) -> Result<Undone, OpenError> {
-        let from = turns.first().map_or(Seq::FIRST, |turn| turn.started());
+    /// 从撤的第一轮的开头读到最后；任务只记撤销那一条（第 `at` 条）以前的。
+    fn read(dir: &Path, revert: &TurnReverted, at: Seq) -> Result<Undone, OpenError> {
+        let from = revert
+            .turns
+            .first()
+            .map_or(Seq::FIRST, |turn| turn.started());
         let mut undone = Undone {
             started: None,
             compactions: 0,
             clears: 0,
             jobs: jobs::Tally::default(),
+            earlier: Vec::new(),
+            found: Vec::new(),
         };
         read_range_only(dir, from, None, KINDS, |events| {
             for event in events {
-                undone.note(event, turns, revert);
+                undone.note(event, revert, at);
             }
             Flow::Go
         })?;
+        for (turn, seq, clear) in std::mem::take(&mut undone.found) {
+            if undone
+                .earlier
+                .iter()
+                .any(|earlier| earlier.span().covers(turn, seq))
+            {
+                continue;
+            }
+            match clear {
+                true => undone.clears += 1,
+                false => undone.compactions += 1,
+            }
+        }
         Ok(undone)
     }
 
     /// 记下一条。
-    fn note(&mut self, event: Event, turns: &[TurnId], revert: Seq) {
-        let undone = event.turn.is_some_and(|turn| turns.contains(&turn));
-        match counted(&event, turns) {
-            Some(true) => self.clears += 1,
-            Some(false) => self.compactions += 1,
-            None => {}
+    fn note(&mut self, event: Event, revert: &TurnReverted, at: Seq) {
+        let undone = revert.span().covers(event.turn, event.seq);
+        if let Some(clear) = counted(&event, undone) {
+            self.found.push((event.turn, event.seq, clear));
         }
-        if event.seq < revert {
+        if event.seq < at {
             self.jobs.note(&event, undone);
+            match &event.body {
+                Body::TurnReverted(earlier) => self.earlier.push(earlier.clone()),
+                Body::TurnUnreverted(_) => {
+                    self.earlier.pop();
+                }
+                _ => {}
+            }
         }
-        let opened = turns.first().map(|turn| turn.started());
+        let opened = revert.turns.first().map(|turn| turn.started());
         if Some(event.seq) == opened && matches!(event.body, Body::TurnStarted(_)) {
             self.started = Some(event);
         }
     }
 }
 
-/// 开那一轮的 `turn.started` 照触发找引起它的那一条，是人亲口说的才算，交回那句话的第一行。没有触发的（手动压缩、清空单开的
-/// 那一轮，施工 6-8、6-8 补）没有。
-fn said(dir: &Path, started: Option<&Event>) -> Result<Option<String>, OpenError> {
-    let Some(trigger) = started.and_then(|event| match &event.body {
-        Body::TurnStarted(started) => started.trigger,
-        _ => None,
-    }) else {
-        return Ok(None);
+/// 撤掉的那一句人话的全文。撤到最近一句的（施工 UN-2）：跟着撤的那几句照先后，一句一行接起来。撤整轮的：开那一轮的
+/// `turn.started` 照触发找引起它的那一条，是人亲口说的才算。没有触发的（手动压缩、清空单开的那一轮，施工 6-8、6-8 补）没有。
+fn said(
+    dir: &Path,
+    revert: &TurnReverted,
+    started: Option<&Event>,
+) -> Result<Option<String>, OpenError> {
+    let seqs: Vec<Seq> = match revert.from {
+        Some(_) => revert.messages.clone(),
+        None => started
+            .and_then(|event| match &event.body {
+                Body::TurnStarted(started) => started.trigger,
+                _ => None,
+            })
+            .into_iter()
+            .collect(),
     };
-    Ok(read_one(dir, trigger)?.as_ref().and_then(first_line))
+    let mut lines = Vec::new();
+    for seq in seqs {
+        lines.extend(read_one(dir, seq)?.as_ref().and_then(whole_text));
+    }
+    Ok((!lines.is_empty()).then(|| lines.join("\n")))
 }
 
-/// 人亲口说的那一条的第一行；不是人话、不是人亲口说的没有。人敲 `/loop` 当场开的那一句也算人亲口说的（施工 FX-15，内核的
-/// `said_by_the_person`）。
-fn first_line(event: &Event) -> Option<String> {
+/// 人亲口说的那一条的全文，去掉前后空白；不是人话、不是人亲口说的、一个字都没有的没有。人敲 `/loop` 当场开的那一句也算人亲口
+/// 说的（施工 FX-15，内核的 `said_by_the_person`）。
+fn whole_text(event: &Event) -> Option<String> {
     let Body::MessageUser(message) = &event.body else {
         return None;
     };
@@ -217,24 +268,17 @@ fn first_line(event: &Event) -> Option<String> {
         return None;
     }
     // 人敲的斜杠命令发出的照人敲的那一行（施工 X-14 上、FX-15）。
-    if let Some(typed) = message.typed() {
-        return Some(typed.to_string());
-    }
-    message.blocks.iter().find_map(|block| match block {
-        Block::Text(text) => text
-            .text
-            .lines()
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-            .map(str::to_string),
-        _ => None,
-    })
+    let text = message
+        .typed()
+        .map_or_else(|| message.text(), str::to_string);
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
 }
 
-/// 这一条是不是撤的几轮里的压缩（施工 6-9）：`context.compacted` 带的回合在这几轮里的。是清空（`trigger` 是 `clear`，施工 6-8
-/// 补）的交回真，别的几种交回假，不是的没有。
-fn counted(event: &Event, turns: &[TurnId]) -> Option<bool> {
-    if !event.turn.is_some_and(|turn| turns.contains(&turn)) {
+/// 这一条是不是撤掉的压缩（施工 6-9）：`context.compacted`，`undone` 是撤销管到了它（撤到最近一句的只算那一截里的，施工
+/// UN-2）。是清空（`trigger` 是 `clear`，施工 6-8 补）的交回真，别的几种交回假，不是的没有。
+fn counted(event: &Event, undone: bool) -> Option<bool> {
+    if !undone {
         return None;
     }
     match &event.body {

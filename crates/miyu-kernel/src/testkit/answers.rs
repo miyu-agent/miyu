@@ -1,4 +1,5 @@
-//! 替身上人回答确认、回答提问的命令（施工 M-7 上从 `stage.rs` 挪出来：那一份到了行数上限）。
+//! 替身上人回答确认、回答提问的命令（施工 M-7 上从 `stage.rs` 挪出来：那一份到了行数上限）；不写回合编号的撤销（施工 UN-2，
+//! 同一个原因放在这里）。
 
 use super::Stage;
 use crate::event::{Decision, Response};
@@ -6,6 +7,11 @@ use crate::id::{CallId, CommandId};
 use crate::session::{Answer, Command};
 
 impl Stage {
+    /// 不写回合编号的撤销：人敲 `/undo`，撤到最近说的那一句（施工 UN-2）。
+    pub fn undo(&mut self) -> CommandId {
+        self.command(Command::Revert { turn: None })
+    }
+
     /// 回答调用 `call_id` 的确认。
     pub fn decide(
         &mut self,

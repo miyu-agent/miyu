@@ -115,7 +115,7 @@ async fn undo(client: &mut Client, id: &str, session: &str) -> Value {
     result_of(&reply).clone()
 }
 
-/// 撤最后一轮：说的是第二轮那句话的第一行（前后的空白去掉）。
+/// 撤最后一轮：说的是第二轮那句话的全文，前后的空白去掉（施工 UN-2：头照它放回输入框，原来只给第一行）。
 #[tokio::test]
 async fn the_words_of_the_undone_turn_are_said() {
     let home = Home::new();
@@ -137,7 +137,11 @@ async fn the_words_of_the_undone_turn_are_said() {
     let reply = client
         .call("c4", "session.revert", json!({"session": session}))
         .await;
-    assert_eq!(result_of(&reply)["said"], json!("改一下"), "{reply}");
+    assert_eq!(
+        result_of(&reply)["said"],
+        json!("改一下  \n顺便看看"),
+        "{reply}"
+    );
 }
 
 /// 会话的工作目录是一个链接：回应里写真实的位置，头照它写相对的路径才对得上。

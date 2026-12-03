@@ -186,6 +186,7 @@ impl Watch {
         assert_eq!(event.turn, Some(self.open_turn()), "种子 {seed}");
         self.compactions.live.push(super::compaction::Live {
             turn: self.open_turn(),
+            seq: event.seq,
             upto: compacted.upto,
             blobs: Vec::new(),
         });

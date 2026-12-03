@@ -316,9 +316,9 @@ Give exactly one of `decision` and `answers`. **Response**: `{"events": [numbers
 
 ## `session.revert`, `session.unrevert`
 
-Undo takes the last turn (or every turn from a given turn on) out of the conversation; files the AI changed are left as they are. Restore takes back the last undo. When the undone turns include the turn a typed `/loop` started, that loop is deleted too; restoring that undo puts it back as it was (same id, same next run). Once a new turn has started or the context was compacted after the undo, or the core restarted, it is not put back, and you type `/loop` again.
+Undo takes the last thing you said (or every turn from a given turn on) out of the conversation; files the AI changed are left as they are. When `turn` is omitted, the core undoes back to just before the last thing you said: if the last turn has something you said while it was running that the AI has already heard, only the latest of those messages and what came after the AI heard it (replies, tool calls, the turn's end, compactions) are undone, and the message that opened the turn and the tool calls and results between the two messages are kept; several messages that one request picked up together count as one and are undone together. When there is no such message, the whole last turn is undone. Undoing again goes back one message at a time; messages that are still queued and that the AI hasn't heard yet are not undone here, use [`session.withdraw`](#sessionwithdraw) for them. After undoing back into the middle of a turn, what is sent to the AI next is the same as if that message had never been said. Restore takes back the last undo. When the undone turns include the turn a typed `/loop` started, that loop is deleted too; restoring that undo puts it back as it was (same id, same next run). Once a new turn has started or the context was compacted after the undo, or the core restarted, it is not put back, and you type `/loop` again.
 
-**Params**: `session`; `revert` also takes `turn`: which turn to undo from (that turn's `turn.started` number); when it is omitted, the last turn is undone.
+**Params**: `session`; `revert` also takes `turn`: which turn to undo from, whole turns (that turn's `turn.started` number); when it is omitted, the core undoes back to just before the last thing you said.
 
 **Response**
 
@@ -326,8 +326,8 @@ Undo takes the last turn (or every turn from a given turn on) out of the convers
 |---|---|
 | `events` | The events appended this time: `turn.reverted` or `turn.unreverted` |
 | `cwd` | The session's working directory (its real path) |
-| `turns` | How many turns were undone (or restored) |
-| `said` | The first line of what the person said in the first of those turns; when that message came from a slash command the person typed (it has `command`, as in the turn a typed `/loop` starts), the line the person typed. Omitted when there is none |
+| `turns` | How many turns `turn.reverted` (or `turn.unreverted`) lists; `1` when only one message was undone, and then that turn was only partly undone |
+| `said` | The whole text of the message that was undone (or restored), trimmed, ready for the head to put back into the input box: for whole turns, the message that opened the first turn; when only one message was undone, the messages listed in `messages` of `turn.reverted`, one per line. When that message came from a slash command the person typed (it has `command`, as in the turn a typed `/loop` starts), the line the person typed. Omitted when there is none |
 | `compactions`, `clears` | Undo only: how many compactions and clears were inside the undone turns; the context is back to the state before them. Omitted when 0 |
 | `jobs` | Undo only: the background jobs that were stopped, `[{"job", "what", "title"}]`; omitted when there are none |
 
@@ -343,7 +343,7 @@ Undo takes the last turn (or every turn from a given turn on) out of the convers
 
 ## `session.redo`
 
-Undoes the last turn and sends the messages that started it again, which starts a new turn. Editing your last message in the web interface also goes through this method.
+Undoes the last turn and sends the messages that started it again, which starts a new turn. Editing your last message in the web interface also goes through this method. Like `session.revert` without `turn`, when the last turn has something you said while it was running that the AI has already heard, it only undoes back to just before the latest of those messages and sends that message (or the messages picked up together with it) again, which starts the new turn; `text` and `attachments` replace the last of them.
 
 **Params**: `session`; `text`: replaces the text of the message that started the turn (when it is omitted, the original text is kept); `attachments`: replaces that message's attachments (when it is omitted, the original attachments are kept; an empty array removes them); `prefix`: the same as in `session.send` (**Prefix changing**).
 

@@ -1,4 +1,4 @@
-//! 场景：重做最后一轮（`internal/blueprint/kernel/history.md`「重做」，施工 4-7 再补）。撤掉最后一轮、原话再发、开新的一轮，
+//! 场景：重做最后一轮（撤到最近一句的重做见 `undo_point.rs`，施工 UN-2；`internal/blueprint/kernel/history.md`「重做」，施工 4-7 再补）。撤掉最后一轮、原话再发、开新的一轮，
 //! 一批落了盘才回应，回应附撤销和重发的几句；换了话的只换开这一轮的那一句，附件照带，换了附件的换掉，一块都不剩的拒绝；排着接过来的几句一起重发；重做过
 //! 的再重做、再撤销都带着全部几句；撤掉压缩的先读回；不是人的话开的、没说过话的、有回合在进行的拒绝；重做以后恢复不了；载入以后一样。
 //!
@@ -308,9 +308,10 @@ fn only_a_turn_opened_by_a_person_can_be_redone() {
     s.request_clear();
     let id = s.redo(None);
     assert_eq!(s.outcome(&id), Some(&refused(Reason::NotRedoable)));
-    assert!(
-        s.read_backs().is_empty(),
-        "开头在有效历史里，当场判，不读回"
+    assert_eq!(
+        s.read_backs().len(),
+        1,
+        "那一轮里有检查点：读回来才找得到最近那一句（施工 UN-2），读回来照样拒"
     );
     // 回报叫醒的那一轮。
     let mut s = dispatched(stage());
@@ -446,31 +447,6 @@ fn after_a_reload_it_is_redone_the_same() {
         }),
         "载入以后照样认出重发的两句"
     );
-}
-
-#[test]
-fn words_said_during_the_turn_are_not_said_again() {
-    // 那一轮中途来的话（8）带着那一轮的编号，撤掉的那一轮的第一次请求没听到过它：只重发开这一轮的那一句。
-    let mut s = stage();
-    s.model([
-        Line::calls("我看看。", &[("read", "{}")]),
-        Line::says("看完了，b 也看了。"),
-        Line::says("重新看完了。"),
-    ]);
-    s.tools([Play::done("A").held()]);
-    s.say("看看");
-    let call = s.ran()[0].0;
-    s.say("顺便看看 b");
-    s.release_tool(call);
-    assert_eq!(story(&s)[7], "8 message.user person t3");
-    let id = s.redo(None);
-    assert_eq!(
-        s.outcome(&id),
-        Some(&Outcome::Accepted {
-            events: seqs(&[13, 14])
-        })
-    );
-    assert_eq!(said(&s, 14), said(&s, 2));
 }
 
 #[test]

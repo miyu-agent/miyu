@@ -187,7 +187,7 @@ fn rebuilding_what_she_saw_keeps_no_texts() {
     })];
     scan.note(&result(2, effects));
     match &scan.results[..] {
-        [(_, kept)] => match &kept[..] {
+        [(_, _, kept)] => match &kept[..] {
             [Effect::FileChanged(changed)] => {
                 assert_eq!(changed.before_text, None);
                 assert_eq!(changed.after_text, None);

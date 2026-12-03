@@ -12,13 +12,17 @@
 //! [`Action::StopJobs`]，排在最后；回报记 `undone`、不叫醒她，撤销不等它们。
 //!
 //! 重做的撤销那一半也走这里（施工 4-7 再补，`redo.rs`）：读回的时候带着 [`Redo`]，撤销记下以后同一批重发、开新的一轮。
+//!
+//! 不写回合编号的撤销、重做撤到你最近说的那一句（施工 UN-2，`history/point.rs`）：最后一轮里你中途说的、她听到了的最近
+//! 一句，撤它和她听到它以后的那一截，前面的留着；没有的照旧撤整轮。这一轮的检查点替代掉了前面一段的，先读回日志，照
+//! 留着一切的那一份找。
 
 use super::action::{Action, Reason};
 use super::input::Input;
 use super::redo::Redo;
 use super::{Session, rejected};
-use crate::event::{Body, Event, TurnReverted, TurnUnreverted};
-use crate::history::History;
+use crate::event::{Body, Event, TurnReverted};
+use crate::history::{History, Point};
 use crate::id::{CommandId, Seq, TurnId};
 use crate::origin::By;
 use crate::time::Timestamp;
@@ -30,6 +34,8 @@ pub(super) struct ReadingBack {
     by: By,
     turns: Vec<TurnId>,
     from: Seq,
+    /// 读回来再找最近那一句（施工 UN-2）：不写回合编号的撤销、重做。
+    pick: bool,
     /// 读回的时候到的后台命令结束（施工 7-2，`jobs.rs`）：读回来、记了撤销再照先后送进去。
     pub(super) later: Vec<Input>,
     /// 重做的撤销（施工 4-7 再补）：读回来先看最后一轮是不是人的话开的，记了撤销接着重发、开新的一轮。
@@ -53,6 +59,7 @@ impl Session {
         if self.turn.is_some() {
             return vec![rejected(id, Reason::TurnRunning)];
         }
+        let pick = turn.is_none();
         let Some(turn) = turn.or_else(|| self.ledger.last_turn()) else {
             return vec![rejected(id, Reason::NothingToRevert)];
         };
@@ -60,17 +67,21 @@ impl Session {
             return vec![rejected(id, Reason::UnknownTurn)];
         };
         match self.ledger.read_back_from(turn) {
-            Some(from) => self.read_back_first(id, by, turns, from, None),
-            None => self.reverted(id, by, at, turns, None),
+            Some(from) => self.read_back_first(id, by, (turns, pick), from, None),
+            None => {
+                let point = pick.then(|| self.history.point(turn)).flatten();
+                self.reverted(id, by, at, undoing(turns, point), None)
+            }
         }
     }
 
     /// 撤到还算数的压缩：先出 [`Action::ReadBack`]，读回来再记（[`Session::read_back`]）。重做的带着 `redo`（施工 4-7 再补）。
+    /// `pick` 的读回来再找最近那一句（施工 UN-2）。
     pub(super) fn read_back_first(
         &mut self,
         id: CommandId,
         by: By,
-        turns: Vec<TurnId>,
+        (turns, pick): (Vec<TurnId>, bool),
         from: Seq,
         redo: Option<Redo>,
     ) -> Vec<Action> {
@@ -79,6 +90,7 @@ impl Session {
             by,
             turns,
             from,
+            pick,
             later: Vec::new(),
             redo,
         });
@@ -91,11 +103,11 @@ impl Session {
         id: CommandId,
         by: By,
         at: Timestamp,
-        turns: Vec<TurnId>,
+        revert: TurnReverted,
         redo: Option<Redo>,
     ) -> Vec<Action> {
-        let stop = self.stop_undone(&turns, &by, &id);
-        let body = Body::TurnReverted(TurnReverted { turns });
+        let stop = self.stop_undone(revert.span(), &by, &id);
+        let body = Body::TurnReverted(revert);
         let event = self.record(at, by, Some(id.clone()), body);
         let mut actions = self.settled(id, at, event, redo);
         actions.extend(stop);
@@ -128,8 +140,9 @@ impl Session {
             id,
             by,
             turns,
+            pick,
             later,
-            redo,
+            mut redo,
             ..
         }) = self.reading.take_if(|_| fits)
         else {
@@ -138,6 +151,13 @@ impl Session {
         let mut history = History::whole();
         for event in events {
             history.append(event);
+        }
+        let point = turns
+            .first()
+            .filter(|_| pick)
+            .and_then(|turn| history.point(*turn));
+        if let Some(redo) = redo.as_mut() {
+            redo.point = point.clone();
         }
         if let Some(reason) = redo
             .as_ref()
@@ -151,8 +171,9 @@ impl Session {
         }
         history.jobs_from(&self.history);
         self.history = history.owned_by(self.id.clone());
-        let stop = self.stop_undone(&turns, &by, &id);
-        let body = Body::TurnReverted(TurnReverted { turns });
+        let revert = undoing(turns, point);
+        let stop = self.stop_undone(revert.span(), &by, &id);
+        let body = Body::TurnReverted(revert);
         let event = self.record(at, by, Some(id.clone()), body);
         self.history.settle();
         let recall = self.recall();
@@ -178,11 +199,11 @@ impl Session {
     /// `nothing_to_unrevert`。那一次撤掉了压缩的，压缩跟着回来，不读磁盘；检查点换了、重读过文件的，紧跟着 `Append` 出
     /// `Recall`（施工 6-9）。记在一边的回报这时开得了，由最后那条接着开一轮，和恢复那一条同一批（施工 7-2，`jobs.rs`）。
     pub(super) fn unrevert(&mut self, id: CommandId, by: By, at: Timestamp) -> Vec<Action> {
-        let Some(turns) = self.ledger.last_reverted().map(<[TurnId]>::to_vec) else {
+        let Some(unreverted) = self.ledger.last_undo() else {
             return vec![rejected(id, Reason::NothingToUnrevert)];
         };
         let checkpoint = self.checkpoint_seq();
-        let body = Body::TurnUnreverted(TurnUnreverted { turns });
+        let body = Body::TurnUnreverted(unreverted);
         let event = self.record(at, by, Some(id.clone()), body);
         let recall = match self.checkpoint_seq() == checkpoint {
             true => None,
@@ -221,6 +242,19 @@ impl Session {
         }
         self.accept(id, accepted);
         vec![Action::Append(events)]
+    }
+}
+
+/// 撤销那一条：照 `point` 只撤最后一轮的一截（施工 UN-2），没有的整轮撤。只撤一截的那一轮一定是撤的唯一一轮：不写回合编号
+/// 的撤销只撤最后一轮。
+pub(super) fn undoing(turns: Vec<TurnId>, point: Option<Point>) -> TurnReverted {
+    match point {
+        Some(Point { from, messages }) => TurnReverted {
+            turns,
+            from: Some(from),
+            messages,
+        },
+        None => TurnReverted::whole(turns),
     }
 }
 

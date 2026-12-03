@@ -344,7 +344,7 @@ All commands and their arguments are in [Slash commands](../commands.md). The co
 |---|---|
 | `/new` | Starts a new session |
 | `/sessions` (`/resume`) | Opens the session list, so you can switch to another session |
-| `/undo`, `/restore` | Undoes the last turn; restores the turn you just undid |
+| `/undo`, `/restore` | Undoes the last message you sent; brings back what you just undid |
 | `/edit` | Puts your last message back in the input box to edit; press Enter when done to run it again |
 | `/model`, `/effort` | Changes the model or the thinking effort |
 | `/persona`, `/preset` | Changes the persona or the preset |

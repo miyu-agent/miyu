@@ -79,9 +79,9 @@ Besides the core commands, the terminal UI has the following commands of its own
 
 | Command | Alias | Arguments | What it does | Also in the web UI |
 |---|---|---|---|---|
-| `/undo` | `/rewind` | | Undoes the last turn; it rolls back only the conversation and does not change the files back | Yes |
-| `/restore` | | | Restores the turn you just undid | Yes |
-| `/redo` | | | Undoes the last turn and runs your original message again | Yes |
+| `/undo` | `/rewind` | | Undoes the last message you sent; it rolls back only the conversation and does not change the files back | Yes |
+| `/restore` | | | Brings back what you just undid | Yes |
+| `/redo` | | | Undoes the last message you sent and runs it again | Yes |
 | `/edit` | | | Puts your last message back in the input box for you to edit; press Enter when you are done to run it again | Yes |
 | `/stop` | | | Same as the core `/stop` | Yes |
 | `/clear` | `/reset` | | Same as the core `/clear` | Yes |
@@ -123,9 +123,9 @@ Besides the core commands, the web UI has the following commands of its own. The
 
 | Command | Alias | Arguments | What it does |
 |---|---|---|---|
-| `/undo` | `/rewind` | | Undoes the last turn; it rolls back only the conversation and does not change the files back |
-| `/restore` | | | Restores the turn you just undid |
-| `/redo` | | | Undoes the last turn and runs your original message again |
+| `/undo` | `/rewind` | | Undoes the last message you sent; it rolls back only the conversation and does not change the files back |
+| `/restore` | | | Brings back what you just undid |
+| `/redo` | | | Undoes the last message you sent and runs it again |
 | `/edit` | | | Edits your last message and runs it again when you are done |
 | `/compact` | | `[<instructions>]` | Compacts the context right away |
 | `/clear` | `/reset` | | Same as the core `/clear` |

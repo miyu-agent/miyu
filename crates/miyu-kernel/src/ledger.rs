@@ -38,7 +38,7 @@ use shape::{asked_call, check_call_ids, in_turn_only, tool_call_id};
 use triggers::Triggers;
 
 pub use error::LedgerError;
-use undo::Undone;
+use undo::{Compaction, Undone};
 
 /// 一个会话的日志的账本。
 ///
@@ -68,6 +68,8 @@ pub struct Ledger {
     /// 开过、还没撤掉的回合，照先后，压缩以前的也在：撤销能撤到压缩以前（施工 6-9）。撤销拿走后面的一截，恢复原样
     /// 放回，开一轮接在最后，所以一直是排好的。
     turns: Vec<TurnId>,
+    /// 撤过一截的回合和撤掉的那一截从第几条起，照先后（施工 UN-2）：那一轮还在 `turns` 里，那一截里订的通知不再算。
+    cut: Vec<(TurnId, Seq)>,
     /// 还能恢复的几次撤销，最近的一次在最后。下一轮开始、压缩了，就都不能恢复了（`02-内核.md` 第六节「撤销与恢复」）。
     undone: Vec<Undone>,
     /// 正在进行的回合里排着队的消息：回合中途来的 `message.user`，还没被哪次请求看到过。
@@ -99,6 +101,7 @@ impl Default for Ledger {
             questioning: BTreeSet::new(),
             compactions: Vec::new(),
             turns: Vec::new(),
+            cut: Vec::new(),
             undone: Vec::new(),
             queued: BTreeSet::new(),
             jobs: Jobs::default(),
@@ -275,8 +278,8 @@ impl Ledger {
                 recapped.upto
             )),
             Body::MessageWithdrawn(withdrawn) => self.check_withdrawal(&withdrawn.messages),
-            Body::TurnReverted(reverted) => self.check_revert(&reverted.turns),
-            Body::TurnUnreverted(unreverted) => self.check_unrevert(&unreverted.turns),
+            Body::TurnReverted(reverted) => self.check_revert(reverted.span()),
+            Body::TurnUnreverted(unreverted) => self.check_unrevert(unreverted.span()),
             Body::ToolNested(nested) => {
                 match nested.id.parent() {
                     Parent::Call(call) => {
@@ -477,23 +480,17 @@ impl Ledger {
                 if let Some(turn) = event.turn {
                     self.compactions.push(Compaction {
                         turn,
+                        seq: event.seq,
                         upto: compacted.upto,
                     });
                 }
                 self.undone.clear();
             }
-            Body::TurnReverted(reverted) => self.record_revert(&reverted.turns),
+            Body::TurnReverted(reverted) => self.record_revert(reverted.span()),
             Body::TurnUnreverted(_) => self.record_unrevert(),
             _ => {}
         }
     }
-}
-
-/// 一次还算数的压缩：在哪一轮、替代到哪。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Compaction {
-    turn: TurnId,
-    upto: Seq,
 }
 
 #[cfg(test)]

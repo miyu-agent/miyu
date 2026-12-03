@@ -7,11 +7,15 @@
 //!
 //! 最后一轮不是人说的话开的（回报叫醒的、另一个会话的话开的、手动压缩、清空单开的、重启以后接着干的），或者一轮都
 //! 没有：拒绝，`not_redoable`，一个原因码管两种。换过的那一句一块都不剩：拒绝，`empty_message`。
+//!
+//! 和撤销一样撤到你最近说的那一句（施工 UN-2，`revert.rs`、`history/point.rs`）：最后一轮里你中途说的、她听到了的最近一句
+//! 在的，只撤那一截，重发跟着撤的那几句（最后一句照 `text`、`attachments` 换），由最后一句开新的一轮。
 
 use super::action::{Action, Reason};
 use super::{Session, rejected};
 use crate::block::Block;
 use crate::event::{Body, Event, MessageUser, said_by_the_person};
+use crate::history::Point;
 use crate::id::{CommandId, Seq, TurnId};
 use crate::origin::By;
 use crate::time::Timestamp;
@@ -26,6 +30,8 @@ pub(super) struct Redo {
     text: Option<Vec<Block>>,
     /// 开这一轮的那一句里的附件换成的块；`None` 是照原来的。
     attachments: Option<Vec<Block>>,
+    /// 只撤一截的（施工 UN-2）：重发跟着撤的那几句，换的是最后一句。
+    pub(super) point: Option<Point>,
 }
 
 /// 开回合 `turn` 的那一句，照有效历史看。
@@ -42,7 +48,7 @@ impl Redo {
     /// 这一次重做能不能照 `events`（照序号排好的有效历史）做：能的没有，不能的交回原因码。开这一轮的那一句不是人说的话、
     /// 说不准的，`not_redoable`；换过以后一块都不剩的，`empty_message`。
     pub(super) fn refusal(&self, events: &[Event]) -> Option<Reason> {
-        match opener(events, self.turn) {
+        match self.opener(events) {
             Opener::Person(event) if self.edited(said(event)).is_empty() => {
                 Some(Reason::EmptyMessage)
             }
@@ -74,12 +80,48 @@ impl Redo {
     }
 }
 
+impl Redo {
+    /// 换的那一句：只撤一截的是跟着撤的最后一句，不然是开这一轮的那一句（施工 UN-2）。
+    fn opener<'a>(&self, events: &'a [Event]) -> Opener<'a> {
+        let Some(point) = &self.point else {
+            return opener(events, self.turn);
+        };
+        let last = point.messages.last().and_then(|seq| {
+            events
+                .binary_search_by_key(seq, |event| event.seq)
+                .ok()
+                .map(|k| &events[k])
+        });
+        match last {
+            Some(event) if said_by_the_person(event) => Opener::Person(event),
+            Some(_) => Opener::Not,
+            None => Opener::Unknown,
+        }
+    }
+
+    /// 撤掉拿走的里面要重发的那一句：只撤一截的是跟着撤的那几句，不然是不带那一轮编号的人话（排着接过来的、开这一轮的）。
+    fn resent(&self, event: &Event) -> bool {
+        match &self.point {
+            Some(point) => point.messages.contains(&event.seq),
+            None => event.turn != Some(self.turn),
+        }
+    }
+
+    /// 由哪一句开新的一轮：只撤一截的是跟着撤的最后一句，不然是原来开这一轮的那一句。
+    fn opens(&self, trigger: Option<Seq>) -> Option<Seq> {
+        match &self.point {
+            Some(point) => point.messages.last().copied(),
+            None => trigger,
+        }
+    }
+}
+
 impl Session {
     /// 重做最后一轮。有回合在进行的，`turn_running`；一轮都没有、最后一轮不是人说的话开的，`not_redoable`；换过的那一句
     /// 一块都不剩的，`empty_message`：都当场拒绝，什么都不记。
     ///
-    /// 能不能重做照有效历史看：那一轮的开头、触发的那一条都在的当场判。它们压缩掉了的（那一轮中途压过），撤它反正要
-    /// 读回日志，读回来再判（[`Session::read_back`]）。撤销照撤销的规矩记，`turns` 只有这一轮、`by` 是重做的人、`cause`
+    /// 能不能重做照有效历史看：不用读回的当场判。那一轮中途压过的，撤它反正要读回日志，读回来再找最近那一句、再判
+    /// （[`Session::read_back`]，施工 UN-2）。撤销照撤销的规矩记，`turns` 只有这一轮、`by` 是重做的人、`cause`
     /// 是这个命令；重发和新的一轮跟在撤销后面（[`Session::resend`]）。
     pub(super) fn redo(
         &mut self,
@@ -95,18 +137,27 @@ impl Session {
         let Some(turn) = self.ledger.last_turn() else {
             return vec![rejected(id, Reason::NotRedoable)];
         };
+        let back = self.ledger.read_back_from(turn);
+        // 要读回的，读回来再找最近那一句（施工 UN-2）：这一轮的检查点替代掉了前面一段。
+        let point = match back {
+            Some(_) => None,
+            None => self.history.point(turn),
+        };
         let redo = Redo {
             turn,
             text,
             attachments,
+            point,
         };
-        let refusal = redo.refusal(self.history.events());
-        let known = !matches!(opener(self.history.events(), turn), Opener::Unknown);
-        match (refusal, self.ledger.read_back_from(turn)) {
-            // 说不准的，读回来再判；开头、触发的那一条不在有效历史里，又不用读回：照账本不会有，当作重做不了，不猜。
-            (Some(reason), from) if known || from.is_none() => vec![rejected(id, reason)],
-            (_, Some(from)) => self.read_back_first(id, by, vec![turn], from, Some(redo)),
-            (_, None) => self.reverted(id, by, at, vec![turn], Some(redo)),
+        match (redo.refusal(self.history.events()), back) {
+            // 要读回的一律读回来再判（施工 UN-2）：读回来才找得到最近那一句。开头、触发的那一条不在有效历史里，又不用读回：
+            // 照账本不会有，当作重做不了，不猜。
+            (_, Some(from)) => self.read_back_first(id, by, (vec![turn], true), from, Some(redo)),
+            (Some(reason), None) => vec![rejected(id, reason)],
+            (None, None) => {
+                let revert = super::revert::undoing(vec![turn], redo.point.clone());
+                self.reverted(id, by, at, revert, Some(redo))
+            }
         }
     }
 
@@ -124,7 +175,7 @@ impl Session {
         });
         let said: Vec<(Seq, By, MessageUser)> = undone
             .iter()
-            .filter(|event| event.turn != Some(redo.turn))
+            .filter(|event| redo.resent(event))
             .filter_map(|event| match &event.body {
                 Body::MessageUser(message) if said_by_the_person(event) => {
                     Some((event.seq, event.by.clone(), (**message).clone()))
@@ -132,6 +183,7 @@ impl Session {
                 _ => None,
             })
             .collect();
+        let trigger = redo.opens(trigger);
         let mut events = Vec::new();
         let mut opener = None;
         for (seq, by, message) in said {

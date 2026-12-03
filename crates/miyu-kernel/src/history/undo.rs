@@ -5,19 +5,23 @@
 use std::collections::BTreeSet;
 
 use super::History;
-use crate::event::{Body, ErrorClass, Event, said_by_the_person};
+use crate::event::{Body, ErrorClass, Event, Span, said_by_the_person};
 use crate::id::{Seq, TurnId};
 
 impl History {
-    /// 撤掉这几轮：`turn` 是它们的事件，和它们接过去的、人亲口说的话，一起拿走，放在一边。
-    pub(super) fn revert(&mut self, turns: &[TurnId]) {
-        let turns: BTreeSet<TurnId> = turns.iter().copied().collect();
-        let taken = self.taken_over(&turns);
+    /// 撤掉这几轮：`turn` 是它们的事件，和它们接过去的、人亲口说的话，一起拿走，放在一边。第一轮只撤一截的（施工 UN-2）：
+    /// 那一轮只拿走 [`Span::covers`] 管到的，它的开头还在，开它的话、接过去的话都不拿。
+    pub(super) fn revert(&mut self, span: Span<'_>) {
+        let whole: BTreeSet<TurnId> = span
+            .turns
+            .iter()
+            .skip(usize::from(span.partial()))
+            .copied()
+            .collect();
+        let taken = self.taken_over(&whole);
         let (gone, kept): (Vec<Event>, Vec<Event>) = std::mem::take(&mut self.events)
             .into_iter()
-            .partition(|event| {
-                event.turn.is_some_and(|turn| turns.contains(&turn)) || taken.contains(&event.seq)
-            });
+            .partition(|event| span.covers(event.turn, event.seq) || taken.contains(&event.seq));
         self.events = kept;
         self.undone.push(gone);
     }
@@ -91,25 +95,7 @@ impl History {
     /// 请求看到哪里，看它记下的 `model.called`（暂停着没发出去的那一条不算）和回复里的 `seen`。
     fn left_queued(&self, turn: TurnId) -> impl Iterator<Item = &Event> {
         let in_turn = move |event: &&Event| event.turn == Some(turn);
-        let heard = self
-            .events
-            .iter()
-            .filter(in_turn)
-            .filter_map(|event| match &event.body {
-                // 暂停着明知放不下、没发出去的那一次不算（施工 6-6 上）：排着的话她没听到，由下一轮接过去。
-                Body::ModelCalled(called)
-                    if called
-                        .error
-                        .as_ref()
-                        .is_some_and(|error| error.class == ErrorClass::CompactionPaused) =>
-                {
-                    None
-                }
-                Body::ModelCalled(called) => Some(called.seen),
-                Body::MessageAssistant(reply) => Some(reply.seen),
-                _ => None,
-            })
-            .max();
+        let heard = self.events.iter().filter(in_turn).filter_map(heard).max();
         self.events
             .iter()
             .filter(in_turn)
@@ -143,5 +129,23 @@ impl History {
             .binary_search_by_key(&seq, |event| event.seq)
             .ok()
             .map(|k| &self.events[k])
+    }
+}
+
+/// 这一条是一次请求、她在里面听到了第几条为止：`model.called` 和回复的 `seen`。暂停着明知放不下、没发出去的那一次不算
+/// （施工 6-6 上）：排着的话她没听到，由下一轮接过去。撤到最近一句（施工 UN-2，`point.rs`）照同一个判法认「听到了」。
+pub(super) fn heard(event: &Event) -> Option<Seq> {
+    match &event.body {
+        Body::ModelCalled(called)
+            if called
+                .error
+                .as_ref()
+                .is_some_and(|error| error.class == ErrorClass::CompactionPaused) =>
+        {
+            None
+        }
+        Body::ModelCalled(called) => Some(called.seen),
+        Body::MessageAssistant(reply) => Some(reply.seen),
+        _ => None,
     }
 }

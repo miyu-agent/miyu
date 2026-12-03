@@ -8,6 +8,7 @@ use crate::ledger::Ledger;
 mod fit;
 mod jobs;
 mod ordered;
+mod point;
 mod recall;
 mod settle;
 mod shelf;

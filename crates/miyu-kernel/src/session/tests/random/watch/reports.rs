@@ -32,8 +32,9 @@ pub(in super::super) struct Reports {
 /// 看守记着的一个任务。
 #[derive(Clone)]
 pub(in super::super) struct Job {
-    /// 派它的那一轮、那次调用。
+    /// 派它的那一轮、那次调用的结果是第几条（施工 UN-2：只撤一截的照它认）、那次调用。
     turn: TurnId,
+    seq: Seq,
     pub(in super::super) call: CallId,
     /// 子代理的会话；后台命令没有。
     pub(in super::super) session: Option<SessionId>,
@@ -180,6 +181,7 @@ impl Watch {
                     if let Effect::JobStarted(started) = effect {
                         let job = Job {
                             turn: event.turn.expect("工具结果带着回合"),
+                            seq: event.seq,
                             call: result.call_id,
                             session: started.session.clone(),
                             over: false,
@@ -352,10 +354,9 @@ impl Watch {
 
     /// 派它的那一轮撤掉了。
     fn hidden(&self, job: &JobId) -> bool {
-        self.reports
-            .jobs
-            .get(job)
-            .is_none_or(|job| !self.undo.effective.contains(&job.turn))
+        self.reports.jobs.get(job).is_none_or(|job| {
+            !self.undo.effective.contains(&job.turn) || self.undo.gone.contains(&job.seq)
+        })
     }
 
     /// 没人看着的一次性会话。

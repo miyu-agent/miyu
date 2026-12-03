@@ -6,8 +6,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::event::{Body, CompactTrigger, Effect, Event, State};
-use crate::id::TurnId;
+use super::mark::Mark;
+use crate::event::{Body, CompactTrigger, Effect, Event, Span, State};
 
 /// 写过的每一份，照先后。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -22,10 +22,8 @@ struct Written {
     package: Option<String>,
     /// 换上的那一份。
     state: State,
-    /// 写它的那一轮：撤销、恢复照它改 `undone`。
-    turn: Option<TurnId>,
-    /// 写它的那一轮撤掉了：恢复了就不算。
-    undone: bool,
+    /// 写它的那一条、被几次撤销盖着（施工 UN-2）：撤掉了的不算当前的。
+    mark: Mark,
 }
 
 impl States {
@@ -35,8 +33,7 @@ impl States {
             self.written.push(Written {
                 package,
                 state,
-                turn: event.turn,
-                undone: false,
+                mark: Mark::of(event),
             });
         };
         match &event.body {
@@ -55,8 +52,8 @@ impl States {
                     }
                 }
             }
-            Body::TurnReverted(reverted) => self.mark(&reverted.turns, true),
-            Body::TurnUnreverted(unreverted) => self.mark(&unreverted.turns, false),
+            Body::TurnReverted(reverted) => self.mark(reverted.span(), true),
+            Body::TurnUnreverted(unreverted) => self.mark(unreverted.span(), false),
             _ => {}
         }
     }
@@ -64,7 +61,7 @@ impl States {
     /// 每个包当前的状态，照包的编号排：清掉了的、写过的都撤掉了的不在里面。
     pub(super) fn current(&self) -> BTreeMap<String, State> {
         let mut current = BTreeMap::new();
-        for written in self.written.iter().filter(|written| !written.undone) {
+        for written in self.written.iter().filter(|written| !written.mark.undone()) {
             match &written.package {
                 None => current.clear(),
                 Some(package) if written.state.is_empty() => {
@@ -78,12 +75,10 @@ impl States {
         current
     }
 
-    /// 在这几轮里写的，标成撤掉了没有。
-    fn mark(&mut self, turns: &[TurnId], undone: bool) {
+    /// 撤销、恢复管到的那一截里写的，记下多被盖了一次、少被盖了一次。
+    fn mark(&mut self, span: Span<'_>, undo: bool) {
         for written in &mut self.written {
-            if written.turn.is_some_and(|turn| turns.contains(&turn)) {
-                written.undone = undone;
-            }
+            written.mark.note(span, undo);
         }
     }
 }

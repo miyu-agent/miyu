@@ -89,6 +89,10 @@ pub struct Projector {
     prepared: BTreeMap<Seq, (Option<Usage>, Option<u64>)>,
     /// 最近一条撤销说明：改回的文件、停掉的任务记在它上面。
     reverted: Option<EntryId>,
+    /// 还能恢复的几次撤销：撤销说明那一条、这一次藏起来的几条，最近的在最后（施工 UN-2：恢复只放回这一次藏的）。
+    undone: Vec<(EntryId, Vec<EntryId>)>,
+    /// 压缩那一条（`c<替代到的那一条>`）落了盘的序号（施工 UN-2：只撤一截的照它认压缩在不在那一截里）。
+    landed: BTreeMap<EntryId, Seq>,
     /// 最近一次说话的端点、模型。
     model: (Option<ProviderId>, Option<ModelName>),
     /// 最后一条落了盘的序号，和它后面已经有几条只在视图流里的旁白。
@@ -144,6 +148,8 @@ impl Projector {
             compacting: None,
             prepared: BTreeMap::new(),
             reverted: None,
+            undone: Vec::new(),
+            landed: BTreeMap::new(),
             model: (None, None),
             last: (0, 0),
             turns: Vec::new(),
@@ -163,7 +169,11 @@ impl Projector {
             EventBody::WorkspaceChanged(changed) => self.workspace(event, changed),
             EventBody::SessionRecapped(recap) => self.recap(event, recap),
             EventBody::CommandRan(_) => self.settle(),
-            EventBody::TurnStarted(started) => self.started(event, started),
+            EventBody::TurnStarted(started) => {
+                // 开了一轮，以前的撤销恢复不了（施工 UN-2）。
+                self.undone.clear();
+                self.started(event, started);
+            }
             EventBody::TurnJoined(joined) => self.joined(event, joined),
             EventBody::TurnEnded(ended) => self.ended(event, ended),
             EventBody::TurnReverted(reverted) => self.reverted(event, reverted),

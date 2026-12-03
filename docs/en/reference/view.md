@@ -53,7 +53,7 @@ Each entry is one object, with the common fields `id`, `kind`, `turn` (which tur
 | `compaction` | `trigger` (`auto`, `manual`, `overflow`), `state` (`running`, `done`, `failed`), `written`, `expected`, `prepared`, `before`, `after`, `took_ms`, `usage`, `instructions`, `truncated` (when the summary request was too long and some of the oldest groups were cut, this is how many were cut, and the earliest part is not in the summary; left out when nothing was cut); fetch the summary text with `view.detail` |
 | `cleared` | The context was cleared |
 | `paused` | Automatic compaction was paused: `reason`, `failures` |
-| `reverted` | Some turns were undone: `turns`, `said`, `jobs` |
+| `reverted` | Some turns were undone: `turns`, `said`, `jobs`. When only one message was undone, only the undone part of that turn is hidden: those messages and the replies, tool calls and compactions after the AI heard them; a restore shows again only what that undo hid |
 | `job` | A background job finished: `job`, `job_kind`, `title`, `mark` (`done`, `failed`, `stopped`), `report`, `command`, `output` (`{blob, chars}`), `exit_code`, `signal`, `took_ms`, `nested` (present when the command's script called tools, the same as on `tool`) |
 | `lines` | A watched background command printed a batch of lines (`job.lines`): `job`, `title`, `command`, `text` (the whole batch, at most 4000 characters; a batch that was cut has a line in the middle saying how much was left out), `lines` (how many lines), `omitted` (how many characters were left out). This doesn't mean the job has ended: its row in `jobs` is still running |
 | `answered` | A set of questions was answered: `questions`, `answers`, `by` |

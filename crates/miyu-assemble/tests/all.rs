@@ -20,3 +20,4 @@ mod probe_vision;
 mod random_logs;
 mod redo;
 mod sample_session;
+mod undo_point;

@@ -174,6 +174,7 @@ impl Projector {
         if !self.at.contains_key(&id) {
             self.notice(id.clone(), event.at, Notice::Compaction(running()));
         }
+        self.landed.insert(id.clone(), event.seq);
         let prepared = std::mem::take(&mut self.prepared)
             .remove(&compacted.upto)
             .filter(|_| compacted.prepared);

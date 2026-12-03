@@ -8,12 +8,16 @@ use miyu_kernel::time::Timestamp;
 use super::counted;
 
 mod old;
+mod point;
 mod same;
 
 /// 撤的几轮 `turns` 里有几次压缩（`clears` 的数清空）：照 [`counted`] 一条条认。
 fn compactions(log: &[Event], turns: &[TurnId], clears: bool) -> usize {
     log.iter()
-        .filter(|event| counted(event, turns) == Some(clears))
+        .filter(|event| {
+            let undone = event.turn.is_some_and(|turn| turns.contains(&turn));
+            counted(event, undone) == Some(clears)
+        })
         .count()
 }
 

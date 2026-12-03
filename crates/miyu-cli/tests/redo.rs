@@ -75,7 +75,7 @@ async fn the_last_ask_is_done_again() {
     let log = home.log(&session);
     assert!(
         log.iter().any(|event| matches!(&event.body,
-            Body::TurnReverted(TurnReverted { turns }) if turns.len() == 1)),
+            Body::TurnReverted(TurnReverted { turns, .. }) if turns.len() == 1)),
         "撤掉了上一轮"
     );
     assert_eq!(said(&home, &session), ["hi", "hi"], "原话又发了一次");
