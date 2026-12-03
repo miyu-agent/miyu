@@ -11,4 +11,4 @@ pkgdesc="A TUI agent harness that's user-friendly, RAM-efficient, good-looking a
 arch=('any')
 url='https://github.com/miyu-agent/miyu'
 license=('AGPL-3.0-or-later')
-depends=('miyu-core=@PKGVER@' 'miyu-tui=@PKGVER@')
+depends=('miyu-core>=@PKGVER@' 'miyu-tui>=@PKGVER@')

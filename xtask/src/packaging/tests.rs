@@ -127,15 +127,15 @@ fn every_template_is_filled_with_its_own_version_and_hashes() {
         "{tui}"
     );
     assert!(
-        tui.contains("'miyu-core=2026.11.0rc1'"),
-        "终端要同一版的核心：{tui}"
+        tui.contains("'miyu-core>=2026.11.0rc1'"),
+        "终端要不旧于这一版的核心（paru 按层一个个装，钉死同一版会断）：{tui}"
     );
     assert!(tui.contains(&format!("sha256sums_x86_64=('{}')", hash('b'))));
 
     let agent = out(&scratch, "aur/miyu-agent/PKGBUILD");
     assert!(agent.contains("pkgver=2026.11.0rc1\n"), "{agent}");
     assert!(
-        agent.contains("depends=('miyu-core=2026.11.0rc1' 'miyu-tui=2026.11.0rc1')"),
+        agent.contains("depends=('miyu-core>=2026.11.0rc1' 'miyu-tui>=2026.11.0rc1')"),
         "终端版只依赖核心、终端：{agent}"
     );
 

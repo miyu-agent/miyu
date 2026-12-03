@@ -238,7 +238,7 @@ fn the_pacman_packages_are_filled_from_the_part_hashes() {
     pacman(&root(), &options, &arches, &out).unwrap();
     let tui = fs::read_to_string(out.join("pacman/miyu-tui/PKGBUILD")).unwrap();
     assert!(tui.contains("pkgver=2026.11.0rc6.1\n"), "{tui}");
-    assert!(tui.contains("'miyu-core=2026.11.0rc6.1'"), "{tui}");
+    assert!(tui.contains("'miyu-core>=2026.11.0rc6.1'"), "{tui}");
     assert!(
         tui.contains("_version=2026.11.0-rc.6\n"),
         "零件的文件名不变：{tui}"

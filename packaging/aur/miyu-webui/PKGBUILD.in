@@ -17,7 +17,7 @@ pkgdesc='Miyu, an AI assistant that runs on your own computer: the web interface
 arch=('x86_64' 'aarch64')
 url='https://github.com/miyu-agent/miyu'
 license=('AGPL-3.0-or-later')
-depends=('miyu-core=@RELEASE_PKGVER@' 'glibc' 'gcc-libs')
+depends=('miyu-core>=@RELEASE_PKGVER@' 'glibc' 'gcc-libs')
 options=('!strip' '!debug')
 source_x86_64=("miyu-webui-${_version}-linux-x86_64.tar.gz::${url}/releases/download/v${_release}/webui-${_version}-linux-x86_64.tar.gz")
 source_aarch64=("miyu-webui-${_version}-linux-aarch64.tar.gz::${url}/releases/download/v${_release}/webui-${_version}-linux-aarch64.tar.gz")

@@ -16,7 +16,7 @@ arch=('x86_64' 'aarch64')
 url='https://github.com/miyu-agent/miyu'
 license=('AGPL-3.0-or-later')
 # 直接链接的是 gtk3、cairo、gdk-pixbuf2、glib2；托盘走 ksni（StatusNotifierItem），不要 ayatana 的托盘库。
-depends=('miyu-core=@RELEASE_PKGVER@' 'miyu-webui=@RELEASE_PKGVER@' 'gtk3' 'cairo' 'gdk-pixbuf2' 'glib2' 'glibc' 'gcc-libs')
+depends=('miyu-core>=@RELEASE_PKGVER@' 'miyu-webui>=@RELEASE_PKGVER@' 'gtk3' 'cairo' 'gdk-pixbuf2' 'glib2' 'glibc' 'gcc-libs')
 options=('!strip' '!debug')
 source_x86_64=("miyu-applet-${_version}-linux-x86_64.tar.gz::${url}/releases/download/v${_version}/miyu-applet-${_version}-linux-x86_64.tar.gz")
 source_aarch64=("miyu-applet-${_version}-linux-aarch64.tar.gz::${url}/releases/download/v${_version}/miyu-applet-${_version}-linux-aarch64.tar.gz")
