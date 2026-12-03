@@ -188,6 +188,8 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
         | "extension.enable"
         | "extension.disable"
         | "extension.restart"
+        | "extension.stop"
+        | "extension.start"
         | "extension.status"
         | "project.list"
         | "project.create"

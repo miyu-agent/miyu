@@ -2,8 +2,8 @@
 //!
 //! 一个包一格：看管它的任务、任务报上来的状态。开关存在 `extensions.json`，没写的照清单的 `start`（`always` 的开着）。
 //! 核心起来时照开关拉起开着的（[`Core::start_extensions`]），停的时候一起请它们退出（[`Core::stop_extensions`]）；有开着、没停下的，
-//! 核心不算空闲。开、关、重启经协议（`methods.rs`），一件件办。看管一个包怎么拉起、退避、停下在 `supervise.rs`，标准错误的文件
-//! 在 `stderr.rs`。
+//! 核心不算空闲。开、关、重启、只停只起进程（施工 EX-9）经协议（`methods.rs`），一件件办。看管一个包怎么拉起、退避、停下在
+//! `supervise.rs`，标准错误的文件在 `stderr.rs`，这次运行里人叫停了的在 `stops.rs`。
 
 pub(crate) mod afters;
 mod approval;
@@ -16,14 +16,13 @@ mod ports;
 mod provider_key;
 mod state;
 pub(crate) mod stderr;
+mod stops;
 mod supervise;
 mod table;
 
 pub(crate) use approval::{declared, described, forget as forget_switch, held, named};
 pub(crate) use instance::Instance;
-pub(crate) use methods::{
-    disable, enable, entry, restart, restart_process, set_on, status, write as write_switches,
-};
+pub(crate) use methods::{call, entry, restart_process, set_on, status, write as write_switches};
 pub(crate) use offers::offer;
 pub(crate) use ports::{claim as claim_port, list as list_ports, release as release_port};
 pub(crate) use state::{Cell, Reason, State, Status};
@@ -78,6 +77,8 @@ pub(crate) struct Extensions {
     pub(crate) guards: guards::Guards,
     /// 工具调用后的通知的表和每个扩展的队列（施工 HK-2，`afters.rs`）。
     pub(crate) afters: afters::Afters,
+    /// 这次运行里人叫停了的（施工 EX-9，`stops.rs`）。
+    pub(crate) stops: stops::Stops,
 }
 
 impl Extensions {
@@ -96,6 +97,7 @@ impl Extensions {
             offers: offers::Offers::default(),
             guards: guards::Guards::default(),
             afters: afters::Afters::default(),
+            stops: stops::Stops::default(),
         }
     }
 
@@ -294,8 +296,13 @@ impl Core {
         }
     }
 
-    /// 拉起包 `id` 那一份。
+    /// 拉起包 `id` 那一份：这次运行里人叫停了的不拉起，记成停下 `requested`（施工 EX-9）。人要拉起的（开、`start`、`restart`）
+    /// 先抹掉记号再来。
     pub(crate) fn launch(self: &Arc<Self>, id: &str, manifest: &Manifest) {
+        if self.extensions.stops.has(id) {
+            self.extensions.hold(id, Reason::Requested);
+            return;
+        }
         self.extensions.launch(self, &Instance::of(id), manifest);
     }
 

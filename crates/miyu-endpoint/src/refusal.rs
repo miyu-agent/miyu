@@ -121,12 +121,6 @@ impl Refusal {
         reason: "not_an_extension",
         data: None,
     };
-    /// 重启一个关着的扩展（施工 9-4 上）。
-    pub(crate) const EXTENSION_OFF: Refusal = Refusal {
-        code: REFUSED,
-        reason: "extension_off",
-        data: None,
-    };
     /// 没有这个会话。
     /// `model.embed`：配置的 `models.embedding` 是 `off`，或者要本机的却没装内置模型（施工 X-17）。
     pub(crate) const EMBEDDING_OFF: Refusal = Refusal {

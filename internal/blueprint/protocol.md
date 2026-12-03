@@ -224,7 +224,7 @@
 | `package.page` | 不靠网页打开后台页：核心按需起本机的后台页服务，回宿主页的 `{"url"}`；只给人（施工 BP-3，`package-pages.md`「不靠网页打开软件后台」第 3 条） |
 | `bus.call`、`bus.list` | 用户态总线（施工 BUS-2，设计 67）：照名字找到提供的包、拼上前缀转过去（同 `package.call`，在后台答，参数里的 blob 交给被调的一方）；列出总线上的名字、可不可用、每一家登记上了哪几个方法（`methods`，施工 BUS-3补）。`bus` 流推 `bus.changed`，带整份名字 |
 | `package.methods` | 核心拉起的扩展登记它的后台页要调的方法（施工 F-6 中，`package-pages.md`） |
-| `extension.status`、`extension.enable`、`extension.disable`、`extension.restart` | 核心拉起的扩展：列状态、开、关、重启（施工 9-4 上，`extensions.md`） |
+| `extension.status`、`extension.enable`、`extension.disable`、`extension.restart`、`extension.stop`、`extension.start` | 核心拉起的扩展：列状态、开、关、重启（施工 9-4 上，`extensions.md`）；只停、只起进程，不动开关（施工 EX-9） |
 | `check` | 查人手写的文件：配置、密钥文件、人格，照磁盘上现在的字（施工 8-30，`cli/check.md`） |
 | `memory.list`、`memory.search`、`memory.remember`、`memory.update`、`memory.forget` | 人不经过她列、搜、记、改、忘和清空记忆（施工 R-3 补，`memory.md`「协议」） |
 | `memory.turns`、`memory.restore` | 搜以前的对话；恢复作废的一条（施工 R-12 下，`memory.md`「协议」） |
@@ -938,9 +938,9 @@
 - `package.methods {"methods": [{"name", "timeout_ms"?}]}`：只给核心拉起的扩展，别的连接 `not_an_extension`；换掉这个包上一次登记的，回应 `{"methods": 个数}`；写法不对的 `bad_params`。
 - `package.call {"package", "method", "params"?}`：核心发 `method.call {"method", "params", "from"?, "language"?}` 给那个扩展（`language` 是调的连接这一刻的界面语言，施工 ML-1），回什么交回什么；在后台答。人的连接哪个包登记了的都调得到，不带 `from`。扩展照包编号只调得到自己（施工 BUS-5，设计 67 B5；原来施工 X-18 让它调别的包导出的）：`package` 不是它自己的回 `own_package_only`（`data.package` 是它写的编号；先于找包，那个包在不在、方法导没导出都是这一句），跨包走 `bus.call`；调自己要声明 `packages.call`，只调得到自己清单 `[export]` 里的，转过去带 `from`（它自己的编号）。拒绝：`unknown_package`、`program_not_running`、`unregistered`（`data.method`）、`method_failed`（`data.message`、`data.code`）、`method_timeout`；扩展调的另有 `own_package_only`、`needs_approval`（`data.capabilities` 是 `["packages.call"]`）、`not_exported`（`data.method`）。
 
-**`extension.status`、`extension.enable`、`extension.disable`、`extension.restart`**（施工 9-4 上，`extensions.md`「对外的样子」）
+**`extension.status`、`extension.enable`、`extension.disable`、`extension.restart`、`extension.stop`、`extension.start`**（施工 9-4 上、EX-9，`extensions.md`「对外的样子」）
 
-`status` 不带参数，回应 `{"extensions": [...]}`，照编号排，只列读成了的 `process` 包；`disable`、`restart` 带 `{"package"}`，`enable` 带 `{"package", "approve"?}`（批的能力名，施工 9-4 下上），回应是那一个。一个的格子见 `extensions.md` 的表：`package`、`name`（照连接的语言挑）、`start`、`on`、`state`（`off`、`starting`、`running`、`waiting`、`stopped`）、`failures`，在跑的带 `pid`，在等的带 `retry_in`，停下的带 `reason` 和标准错误的最后几行 `stderr`；声明了能力的带 `capabilities`（`[{id, name, summary}]`），还有没批的带 `unapproved`（施工 9-4 下上）。`enable`、`disable` 先写开关再动进程；`restart` 关着的回 `extension_off`；要的能力还有没批的，`enable` 没盖住、`restart` 回 `needs_approval`（`data.capabilities`）。没有这个包、清单读不成的 `unknown_package`，界面包 `not_an_extension`。扩展自己调回 `local_only`。
+`status` 不带参数，回应 `{"extensions": [...]}`，照编号排，只列读成了的 `process` 包；`disable`、`restart`、`stop`、`start` 带 `{"package"}`，`enable` 带 `{"package", "approve"?}`（批的能力名，施工 9-4 下上），回应是那一个。一个的格子见 `extensions.md` 的表：`package`、`name`（照连接的语言挑）、`start`、`on`、`state`（`off`、`starting`、`running`、`waiting`、`stopped`）、`failures`，在跑的带 `pid`，在等的带 `retry_in`，停下的带 `reason` 和标准错误的最后几行 `stderr`；声明了能力的带 `capabilities`（`[{id, name, summary}]`），还有没批的带 `unapproved`（施工 9-4 下上）。`enable`、`disable` 先写开关再动进程；`stop`、`start` 只动进程、不动开关（施工 EX-9，`extensions.md`「怎么走」第 10 条）：`stop` 以后 `state` 是 `stopped`、`reason` 是 `requested`（不带 `stderr`），这次运行里不再拉起，停着的再停照收、关着的什么都不做；`start` 抹掉叫停的记号、拉起，在跑的不动；`restart`、`start` 关着的回 `extension_off`（`data.package` 是包的编号）；要的能力还有没批的，`enable` 没盖住、`restart`、`start` 回 `needs_approval`（`data.capabilities`）。没有这个包、清单读不成的 `unknown_package`，界面包 `not_an_extension`。扩展自己调回 `local_only`。
 
 **`persona.get`**（施工 P-1 上，`personas.md`「怎么走」第 8 条）
 
@@ -1602,7 +1602,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `nothing_to_delete` | -32010 | `preset.delete`、`persona.delete` 删的在你那一层本来就没有（施工 P-3 中、下） |
 | `unknown_file` | -32010 | `check` 写的文件不是 Miyu 读的那几种（施工 8-30） |
 | `not_a_directory` | -32010 | `session.set_workspace` 换到的是文件（施工 9-7 上）；`/workspace` 也一样（施工 9-7 下） |
-| `unknown_package`、`not_an_extension`、`extension_off` | -32010 | `extension.*`：没有这个包、清单读不成；是界面包；重启一个关着的（施工 9-4 上，`extensions.md`）。`package.remove`、`package.install {"package"}` 也回 `unknown_package`（施工 F-5 上） |
+| `unknown_package`、`not_an_extension`、`extension_off` | -32010 | `extension.*`：没有这个包、清单读不成；是界面包；重启、启动（施工 EX-9）一个关着的，`data.package` 是它的编号（施工 9-4 上，`extensions.md`）。`package.remove`、`package.install {"package"}` 也回 `unknown_package`（施工 F-5 上） |
 | `unknown_source` | -32010 | `package.install` 写的 `from` 没有这个软件源：配置里没加、写错了（施工 U23 下下） |
 | `not_a_ui_package`、`prefs_too_big` | -32010 | `prefs.*`、订 `prefs` 流：装着的包不是界面包；并好的整份超过 64 KiB，`data` 带 `size`、`limit`（施工 HP-1，「头自己的设置」） |
 | `depends_missing`、`package_depended` | -32010 | `package.install`：依赖的包没装、装着的版本不够下限（施工 PK-2），`data.missing`（照清单写的原样）；`package.remove`、`package.disable`：别的装着的包依赖它，`data.by`（施工 F-11，`packages.md`「依赖」） |
@@ -1615,7 +1615,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `unknown_widget`、`bad_widget_content` | -32010 | `widget.set`、`widget.clear`：块不在这个包的清单里（`data.widget`）；内容写法不对（`data.path`、`data.problem`）（施工 X-15 中，`widgets.md`） |
 | `avatar_not_image`、`avatar_too_big` | -32010 | `persona.set` 的 `avatar`：不是 PNG、JPEG、WebP；超过 1 MiB 或 1024 像素，`data` 带量到的和上限（施工 P-5，`personas.md`「头像」） |
 | `background_not_image`、`background_too_big` | -32010 | `persona.set` 的 `background`：不是 PNG、JPEG、WebP；超过 5 MiB 或 4096 像素，`data` 同头像的（施工 P-6，`personas.md`「主题色、背景图」） |
-| `needs_approval` | -32010 | `extension.enable`、`extension.restart`：要的能力还有没批的，`data.capabilities` 是那几个（施工 9-4 下上，`extensions.md`「能力」）；`provide` 登记写了 `runs_commands` 的工具、包没批 `tools.commands` 的，`data.capabilities` 是 `["tools.commands"]`（施工 XG-1 下，`providers.md`「会跑命令的」） |
+| `needs_approval` | -32010 | `extension.enable`、`extension.restart`、`extension.start`：要的能力还有没批的，`data.capabilities` 是那几个（施工 9-4 下上，`extensions.md`「能力」）；`provide` 登记写了 `runs_commands` 的工具、包没批 `tools.commands` 的，`data.capabilities` 是 `["tools.commands"]`（施工 XG-1 下，`providers.md`「会跑命令的」） |
 | `session_not_found` | -32010 | 没有这个会话，删了的也是 |
 | `unknown_call` | -32010 | `view.detail` 的会话日志里没有这次调用的结果：编号对不上，或者还没回（施工 9-6 三补）；没有替代到这个序号的压缩（施工 9-8 中） |
 | `shell_not_allowed` | -32010 | `session.send` 的 `shell` 不是人在头里打的：带 `from`、`as` 的，扩展说的，场所会话（施工 SH-1 上） |

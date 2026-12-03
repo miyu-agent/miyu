@@ -126,23 +126,10 @@ pub(crate) fn call<'a>(
         "view.detail" => {
             answer(move || async move { crate::view::detail(core, peer, params(request)?).await })
         }
-        "extension.status" => {
-            answer(move || async move { Ok(crate::extensions::status(core, peer)) })
-        }
-        "extension.enable" => {
-            answer(
-                move || async move { crate::extensions::enable(core, peer, params(request)?).await },
-            )
-        }
-        "extension.disable" => {
-            answer(
-                move || async move { crate::extensions::disable(core, peer, params(request)?).await },
-            )
-        }
-        "extension.restart" => {
-            answer(
-                move || async move { crate::extensions::restart(core, peer, params(request)?).await },
-            )
+        // 扩展的方法（施工 EX-9 起照 `project.*` 交给 `extensions/methods.rs` 分）。
+        "extension.status" | "extension.enable" | "extension.disable" | "extension.restart"
+        | "extension.stop" | "extension.start" => {
+            answer(move || async move { crate::extensions::call(core, peer, request).await })
         }
         // 端口登记（施工 IM-5）。
         "port.claim" => {

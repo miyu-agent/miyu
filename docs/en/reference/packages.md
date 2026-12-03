@@ -15,7 +15,7 @@ This page covers the methods that manage packages, extension processes and the M
 | [`package.clean`](#packageclean) | Deletes downloaded package files |
 | [`package.upgrades`, `package.upgrade`](#packageupgrades-packageupgrade) | Lists the packages that can be upgraded; upgrades them |
 | [`package.file`, `package.call`, `package.page`](#packagefile-packagecall-packagepage) | Reads a file of a package page; calls a method a package's program registered; opens a package page without the web interface |
-| [`extension.status`, `extension.enable`, `extension.disable`, `extension.restart`](#extensionstatus-extensionenable-extensiondisable-extensionrestart) | Shows the status of extension processes and switches them |
+| [`extension.status`, `extension.enable`, `extension.disable`, `extension.restart`, `extension.stop`, `extension.start`](#extensionstatus-extensionenable-extensiondisable-extensionrestart-extensionstop-extensionstart) | Shows the status of extension processes, switches them, and only stops or only starts their processes |
 | [`driver.check`](#drivercheck) | Checks that an extension's model drivers encode steadily (restarts the extension) |
 | [`mcp.list`, `mcp.restart`, `mcp.set`, `mcp.remove`](#mcplist-mcprestart-mcpset-mcpremove) | Manages the MCP servers in the system config: lists, restarts, adds or replaces, removes them |
 | [`mcp.login`](#mcplogin) | Gets the authorization page when a URL MCP server needs a browser login |
@@ -165,6 +165,8 @@ These two methods upgrade packages from the package source. They only touch pack
 - Shipped built-in packages: turning one off removes it, and turning it on installs it back.
 - `restart`: restarts the extension process and its MCP servers, and the count of consecutive failures starts over from zero.
 
+Turning a package off disables it, and the commands, tools and settings it brings all go away. If you only want an extension that is on to stop running for a while, and the package to stay on, use `extension.stop`, and later `extension.start` to start it again. Calling `enable` on an extension that is on but whose process was stopped starts it again.
+
 **Errors**
 
 | `data.reason` | When |
@@ -197,7 +199,13 @@ These two methods upgrade packages from the package source. They only touch pack
 | `own_package_only` | Called by an extension: `package` isn't its own id, and `data.package` is the id it wrote. Use `bus.call` across packages |
 | `needs_approval`, `not_exported` | An extension calling itself: it hasn't declared `packages.call`; the method isn't in its manifest's `[export]` (see `data.method`) |
 
-## `extension.status`, `extension.enable`, `extension.disable`, `extension.restart`
+## `extension.status`, `extension.enable`, `extension.disable`, `extension.restart`, `extension.stop`, `extension.start`
+
+`enable` and `disable` are the extension's switch, which means they enable and disable the package, and the change is written to `etc/extensions.json` in the data root. `stop` and `start` only stop or start the extension's process and leave the switch alone, the same way `systemctl stop` and `systemctl start` do:
+
+- `stop` asks the process to exit and waits for it; then `state` becomes `stopped` and `reason` is `requested`. For the rest of this run of the core, the core does not start it again on its own: it is not restarted after a crash, and it is not started after the package is upgraded. The package stays on, so the commands it brings, the tools it registered and its settings are all still there, and in `package.list` its `status` is `stopped` and `enabled` is `true`. Calling `stop` on an extension that is already stopped succeeds; calling it on an extension that is off does nothing and returns the extension as it is.
+- `start` starts its process. An extension that is running, or waiting to be restarted, is left as it is, and the call still succeeds.
+- After the core restarts, it starts extensions by their switches: an extension that is on starts as usual, whether or not it was stopped during the last run. `start`, `restart`, `enable`, `disable` and removing the package also undo a `stop`.
 
 **Params**: `status` takes none; the other methods take `package`, and `enable` also takes `approve`. **Response**: `status` returns `{"extensions": [...]}`, and the other methods return the one extension. Each extension has these fields:
 
@@ -210,12 +218,12 @@ These two methods upgrade packages from the package source. They only touch pack
 | `failures` | How many times in a row it has failed |
 | `pid` | The id of the running process |
 | `retry_in` | Present only while waiting: how many milliseconds until the next start |
-| `reason`, `stderr` | Present only when stopped: why it stopped (`failed_repeatedly`, `config_error`, `needs_approval`, `needs_login` for a URL server that needs a browser login…), and the last lines of its stderr |
+| `reason`, `stderr` | Present only when stopped: why it stopped (`requested` when `stop` stopped it, `failed_repeatedly`, `config_error`, `needs_approval`, `needs_login` for a URL server that needs a browser login…), and the last lines of its stderr (there is no `stderr` for `requested`) |
 | `capabilities`, `unapproved` | The capabilities it declares `[{id, name, summary}]`, and those not yet approved |
 
 To keep the status up to date, subscribe to the `extensions` stream.
 
-**Errors**: `unknown_package`; `not_an_extension` (it is a UI package); `extension_off` (an extension that's off was restarted); `needs_approval`.
+**Errors**: `unknown_package`; `not_an_extension` (it is a UI package); `extension_off` (`restart` or `start` was called on an extension that is off, and `data.package` is its id); `needs_approval` (`enable` did not approve all the capabilities it needs, or `restart` or `start` was called on an extension with capabilities not yet approved).
 
 ## `driver.check`
 

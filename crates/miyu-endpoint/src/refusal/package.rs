@@ -119,6 +119,10 @@ impl Refusal {
     pub(crate) fn skill_shared(name: &str) -> Refusal {
         Refusal::with("skill_shared", "name", serde_json::json!(name))
     }
+    /// 重启（施工 9-4 上）、启动（施工 EX-9，`extension.start`）一个停用着的扩展：`data.package` 是它的编号。
+    pub(crate) fn extension_off(package: &str) -> Refusal {
+        Refusal::with("extension_off", "package", serde_json::json!(package))
+    }
     /// 重启关着的包（施工 X-4，`package.restart`）。
     pub(crate) const PACKAGE_OFF: Refusal = Refusal {
         code: REFUSED,

@@ -38,7 +38,9 @@ extension.config
 extension.disable
 extension.enable
 extension.restart
+extension.start
 extension.status
+extension.stop
 feature.offer
 feature.set
 fs.find

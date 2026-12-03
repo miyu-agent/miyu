@@ -61,7 +61,7 @@ name = { en = "Open IM connections", zh = "打开通讯平台接入界面" }
 
 1. `program_missing`：要程序的包（扩展、界面、小程序），程序不在包文件夹的 `bin/`、也不在 `miyu` 旁边（找法同 `packages.md`「转交」，施工 F-8 上再补）。
 2. `off`：关着。扩展、带了服务的 `bundle` 的开关关着；出厂的包卸掉了（`removed: true`）。
-3. `running`、`starting`、`stopped`：扩展照 `extension.status` 的 `state`，`waiting` 算 `starting`。停下的原因照旧在 `extension.status`。`bundle` 照它带的 MCP 服务合起来算（施工 X-3 上）：有停下的 `stopped`，都在跑的 `running`，别的 `starting`；每个服务的状态、停下的原因随 X-4 给头。
+3. `running`、`starting`、`stopped`：扩展照 `extension.status` 的 `state`，`waiting` 算 `starting`。停下的原因照旧在 `extension.status`；人用 `extension.stop` 停了进程的（施工 EX-9）也是 `stopped`，`enabled` 照旧是 `true`，和停用的 `off` 分得开。`bundle` 照它带的 MCP 服务合起来算（施工 X-3 上）：有停下的 `stopped`，都在跑的 `running`，别的 `starting`；每个服务的状态、停下的原因随 X-4 给头。
 4. `ready`：别的。内置包装着，小程序、界面的程序在；只带技能、脚本的 `bundle`（施工 X-13 上，没有开关，技能、脚本照预设开关）。
 
 头照它写「运行中」「启动中」「已停止」「已停用」「已启用」「程序未安装」。
@@ -88,6 +88,7 @@ name = { en = "Open IM connections", zh = "打开通讯平台接入界面" }
 | 界面、小程序、吉祥物包、主题包，只带技能、脚本、内容的 `bundle`（施工 UX-1 补：人人有开关） | 照 `extensions.json` 的 `on`，没写的开着 | 记成开着 | 记成关着：它带来的都不在（`packages.md`「关掉某个包」） | `not_restartable` |
 
 1. 参数 `{package}`，`package.enable` 另可带 `approve`（同 `extension.enable`）。回应同 `package.list` 的一项。`package.restart` 关着的 `package_off`。
+   - 停用和停进程是两回事（施工 EX-9，项目主人 2026-12-03 定）：这张表的开关是停用，关着的包带来的一切都不在；开着的扩展只想停一下进程、包照样开着的，用 `extension.stop`、`extension.start`（`extensions.md`「怎么走」第 10 条）。`package.enable` 开一个开着却被停了进程的扩展，照样拉起它。
 2. 没有的包 `unknown_package`；程序不在的 `program_missing`（施工 BS-1 上中起没有必需的包）。
 3. 信息页的「卸载」照旧是 `package.remove`：出厂的包卸掉和关掉是一回事，头只给一处（列表的开关）；装上的包卸掉是删文件，只在信息页给。
 

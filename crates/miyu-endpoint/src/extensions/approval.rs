@@ -184,9 +184,11 @@ pub(crate) fn named<'a>(
 }
 
 /// 卸掉了包 `id`（施工 F-8 五补，设计 31 第三节第 3 条「重装回来从头设」）：开关的文件里它开没开、批过什么一起删掉；都没有的不写
-/// 文件。写不成的记一行 `WARN`，卸照样算成了。
+/// 文件，这次运行里叫停的记号（施工 EX-9）也忘掉。写不成的记一行 `WARN`，卸照样算成了。
 pub(crate) async fn forget(core: &Core, id: &str) {
     let _one_at_a_time = core.extensions.one_at_a_time().await;
+    // 叫停的记号（施工 EX-9）一起忘：升级是先照去掉它的清单换一遍再装上，那一下不能忘，卸成了才忘。
+    core.extensions.stops.clear(id);
     let (mut switches, version) = super::read_switches(core);
     let on = switches.on.remove(id).is_some();
     let approved = switches.approved.remove(id).is_some();

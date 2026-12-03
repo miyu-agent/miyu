@@ -139,7 +139,7 @@
 | `depends_missing`、`package_depended` | 依赖没有安装，或者已安装的版本低于下限；其他软件包依赖它 | `missing`、`by` |
 | `program_missing` | 找不到软件包的程序 | |
 | `not_restartable`、`package_off` | 没有可以重启的内容；软件包关闭着 | |
-| `extension_off` | 重启了一个关闭着的扩展 | |
+| `extension_off` | 重启、启动了一个停用着的扩展 | `package` |
 | `no_drivers` | `driver.check` 的软件包没有声明模型驱动 | |
 | `driver_busy` | `driver.check` 需要重启扩展，但是此刻有会话正在通过它的驱动调用模型 | `running` |
 | `port_taken` | 扩展要登记的端口已经被其他扩展登记了（`port.claim`）；错误里不说明是谁 | |

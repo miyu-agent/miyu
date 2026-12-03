@@ -15,7 +15,7 @@
 | [`package.clean`](#packageclean) | 清除下载过的包文件 |
 | [`package.upgrades`、`package.upgrade`](#packageupgradespackageupgrade) | 列出可以升级的软件包；升级 |
 | [`package.file`、`package.call`、`package.page`](#packagefilepackagecallpackagepage) | 读取后台页的文件；调用软件包的程序登记的方法；不通过网页界面打开后台页 |
-| [`extension.status`、`extension.enable`、`extension.disable`、`extension.restart`](#extensionstatusextensionenableextensiondisableextensionrestart) | 查看扩展进程的状态，开关扩展进程 |
+| [`extension.status`、`extension.enable`、`extension.disable`、`extension.restart`、`extension.stop`、`extension.start`](#extensionstatusextensionenableextensiondisableextensionrestartextensionstopextensionstart) | 查看扩展进程的状态，开关扩展进程，只停止、只启动扩展进程 |
 | [`driver.check`](#drivercheck) | 检查扩展提供的模型驱动编码是否稳定（会重启扩展） |
 | [`mcp.list`、`mcp.restart`、`mcp.set`、`mcp.remove`](#mcplistmcprestartmcpsetmcpremove) | 管理系统配置里的 MCP 服务：列出、重启、添加或替换、删除 |
 | [`mcp.login`](#mcplogin) | 网址形式的 MCP 服务需要浏览器登录时，获取授权页 |
@@ -165,6 +165,8 @@
 - 出厂的内置包：关闭是卸载，开启是装回来。
 - `restart`：重启扩展的进程和它带的 MCP 服务，连续失败的次数从零开始重新计算。
 
+关闭软件包就是停用它，它带来的命令、工具、配置都不再出现。如果只是想让开启着的扩展暂时停止运行、软件包保持开启，使用 `extension.stop`，之后用 `extension.start` 重新启动它。对一个开启着、但进程被停止了的扩展调用 `enable` 时，核心会重新启动它。
+
 **出错**
 
 | `data.reason` | 什么时候 |
@@ -197,7 +199,13 @@
 | `own_package_only` | 由扩展调用时：`package` 不是它自己，`data.package` 是它写的那个编号。跨软件包要使用 `bus.call` |
 | `needs_approval`、`not_exported` | 扩展调用自己时：没有声明 `packages.call`；清单 `[export]` 里没有这个方法（见 `data.method`） |
 
-## `extension.status`、`extension.enable`、`extension.disable`、`extension.restart`
+## `extension.status`、`extension.enable`、`extension.disable`、`extension.restart`、`extension.stop`、`extension.start`
+
+`enable`、`disable` 是扩展的开关，也就是启用、停用这个软件包，修改记在数据根的 `etc/extensions.json` 里。`stop`、`start` 只停止、只启动扩展的进程，不修改开关，做法和 `systemctl stop`、`systemctl start` 相同：
+
+- `stop` 请进程退出，等它退出以后，`state` 变成 `stopped`、`reason` 是 `requested`。在核心这一次运行期间，核心不会再自动启动它：它不会因为崩溃而被重新启动，软件包升级以后也不会被启动。软件包仍然开启着，它带的命令、登记的工具、配置都还在，`package.list` 里它的 `status` 是 `stopped`、`enabled` 是 `true`。对已经停止的扩展调用 `stop` 照样成功；对停用着的扩展调用 `stop` 时什么都不做，返回它此刻的样子。
+- `start` 启动它的进程。正在运行、或者正在等待重新启动的扩展不受影响，照样成功。
+- 核心重启以后，核心按开关启动扩展：开启着的扩展照常启动，不管上一次运行时有没有被 `stop` 过。`start`、`restart`、`enable`、`disable` 以及卸载软件包，也都会取消 `stop` 的效果。
 
 **参数**：`status` 没有参数；其他方法的参数是 `package`，`enable` 另外可以带 `approve`。**回应**：`status` 返回 `{"extensions": [...]}`，其他方法返回那一个扩展。每一个扩展的字段如下：
 
@@ -210,12 +218,12 @@
 | `failures` | 连续失败了几次 |
 | `pid` | 正在运行的进程号 |
 | `retry_in` | 正在等待时才有：多少毫秒以后重新启动 |
-| `reason`、`stderr` | 停下时才有：停下的原因（`failed_repeatedly`、`config_error`、`needs_approval`、网址形式的服务需要浏览器登录时的 `needs_login`……）、标准错误输出的最后几行 |
+| `reason`、`stderr` | 停下时才有：停下的原因（`requested` 表示被 `stop` 停止，`failed_repeatedly`、`config_error`、`needs_approval`、网址形式的服务需要浏览器登录时的 `needs_login`……）、标准错误输出的最后几行（`requested` 时没有 `stderr`） |
 | `capabilities`、`unapproved` | 声明的能力 `[{id, name, summary}]`、还没有批准的能力 |
 
 要一直获得最新的状态，就订阅 `extensions` 流。
 
-**出错**：`unknown_package`；`not_an_extension`（这是界面包）；`extension_off`（重启了一个关闭着的扩展）；`needs_approval`。
+**出错**：`unknown_package`；`not_an_extension`（这是界面包）；`extension_off`（`restart`、`start` 了一个停用着的扩展，`data.package` 是它的编号）；`needs_approval`（`enable` 没有批准完它需要的能力，或者 `restart`、`start` 了一个还有能力没有批准的扩展）。
 
 ## `driver.check`
 

@@ -67,6 +67,8 @@ pub(crate) enum Reason {
     NeedsApproval,
     /// 网址的 MCP 服务要浏览器登录（施工 X-42 上）：人登录了（`mcp.login`）、令牌存进密钥文件才重连。
     NeedsLogin,
+    /// 人叫停的（施工 EX-9，`extension.stop`）：开关照旧开着，这次运行里不再拉起，`extension.start` 才拉起。
+    Requested,
 }
 
 impl Reason {
@@ -80,6 +82,7 @@ impl Reason {
             Reason::ProtocolMismatch => "protocol_mismatch",
             Reason::NeedsApproval => "needs_approval",
             Reason::NeedsLogin => "needs_login",
+            Reason::Requested => "requested",
         }
     }
 }

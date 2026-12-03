@@ -1,6 +1,7 @@
-//! 扩展的四个方法（施工 9-4 上，`internal/blueprint/extensions.md`「对外的样子」）：`extension.status` 列起来时读到的 `process` 包，
-//! `extension.enable`、`extension.disable` 先写开关再动进程，`extension.restart` 请它退出、重新拉起。开、关、重启一件件办。扩展
-//! 自己调不了（`connection.rs` 先拒）。要的能力还有没批的，`enable` 要带上 `approve` 批、`restart` 拒绝（施工 9-4 下上，
+//! 扩展的方法（施工 9-4 上，`internal/blueprint/extensions.md`「对外的样子」）：`extension.status` 列起来时读到的 `process` 包，
+//! `extension.enable`、`extension.disable` 先写开关再动进程，`extension.restart` 请它退出、重新拉起；`extension.stop`、
+//! `extension.start` 只停、只起进程，不动开关（施工 EX-9：停用和停进程是两回事）。开、关、重启、停、起一件件办。扩展
+//! 自己调不了（`connection.rs` 先拒）。要的能力还有没批的，`enable` 要带上 `approve` 批、`restart`、`start` 拒绝（施工 9-4 下上，
 //! `approval.rs`）。
 
 use std::path::Path;
@@ -13,13 +14,15 @@ use miyu_config::package::{Manifest, PackageKind};
 use miyu_store::extensions::{self as file, Switches};
 
 use super::approval::{self, needs_approval};
-use super::{State, TARGET, on, processes, read_switches, stderr, switches_path};
+use super::{Reason, State, TARGET, on, processes, read_switches, stderr, switches_path};
 use crate::Core;
 use crate::hello::Peer;
+use crate::methods::params;
 use crate::personas::pick;
 use crate::refusal::Refusal;
+use crate::wire::Request;
 
-/// `disable`、`restart` 的参数。
+/// `disable`、`restart`、`stop`、`start` 的参数。
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackageParams {
@@ -36,6 +39,23 @@ pub(crate) struct EnableParams {
     /// 批的能力的名字：可以不写。
     #[serde(default)]
     approve: Option<Vec<String>>,
+}
+
+/// 分发 `extension.*`（施工 EX-9 从 `methods.rs` 挪过来：那边到了行数上限）。
+pub(crate) async fn call(
+    core: &Arc<Core>,
+    peer: Peer,
+    request: &Request,
+) -> Result<Value, Refusal> {
+    match request.method.as_str() {
+        "extension.status" => Ok(status(core, peer)),
+        "extension.enable" => enable(core, peer, params(request)?).await,
+        "extension.disable" => disable(core, peer, params(request)?).await,
+        "extension.restart" => restart(core, peer, params(request)?).await,
+        "extension.stop" => stop(core, peer, params(request)?).await,
+        "extension.start" => start(core, peer, params(request)?).await,
+        _ => Err(Refusal::UNKNOWN_METHOD),
+    }
 }
 
 /// `extension.status`：起来时读到的 `process` 包，照编号排。订阅扩展的推送时的回应也是它（施工 9-4 补）。
@@ -89,6 +109,8 @@ pub(crate) async fn turn_on(
     switches.on.insert(id.to_string(), true);
     write(core, id, &switches, version.as_deref())?;
     crate::provide::restore(core, id);
+    // 开就是要它跑：这次运行里叫停过的照样拉起（施工 EX-9）。
+    core.extensions.stops.clear(id);
     core.launch(id, manifest);
     // 它带的 MCP 服务跟着起（施工 X-3 下）。
     core.start_services(id, manifest);
@@ -117,6 +139,8 @@ pub(crate) async fn turn_off(core: &Arc<Core>, peer: Peer, id: &str) -> Result<V
     let (mut switches, version) = read_switches(core);
     switches.on.insert(id.to_string(), false);
     write(core, id, &switches, version.as_deref())?;
+    // 停用盖过叫停：状态是关着，再开照常拉起（施工 EX-9）。
+    core.extensions.stops.clear(id);
     core.extensions.halt(id).await;
     crate::provide::withdraw(core, id);
     // 它带的 MCP 服务跟着停、工具出目录（施工 X-3 下）。
@@ -135,7 +159,8 @@ pub(crate) async fn restart(
     restart_process(core, peer, &params.package).await
 }
 
-/// 重启扩展 `id` 的进程（`extension.restart`；施工 X-4 起 `package.restart` 也走这里，它另外重启带的 MCP 服务）。
+/// 重启扩展 `id` 的进程（`extension.restart`；施工 X-4 起 `package.restart` 也走这里，它另外重启带的 MCP 服务）。叫停了的照样
+/// 拉起，记号抹掉（施工 EX-9，同 `systemctl restart`）。
 pub(crate) async fn restart_process(
     core: &Arc<Core>,
     peer: Peer,
@@ -143,17 +168,59 @@ pub(crate) async fn restart_process(
 ) -> Result<Value, Refusal> {
     let manifest = &extension(core, id)?;
     let _one_at_a_time = core.extensions.ops.lock().await;
+    let switches = startable(core, id, manifest)?;
+    core.extensions.halt(id).await;
+    core.launch(id, manifest);
+    Ok(one(core, id, manifest, &switches, peer))
+}
+
+/// `extension.stop`（施工 EX-9）：请它退出、等它退出，这次运行里不再拉起（崩溃重启、装卸升级以后照开关拉起的都不拉），记成停下
+/// `requested`。开关、工具、带的 MCP 服务都不动。停用着的什么都不做，照样回那一项；停着的再停照收。
+pub(crate) async fn stop(
+    core: &Arc<Core>,
+    peer: Peer,
+    params: PackageParams,
+) -> Result<Value, Refusal> {
+    let id = params.package.as_str();
+    let manifest = &extension(core, id)?;
+    let _one_at_a_time = core.extensions.ops.lock().await;
+    let (switches, _) = read_switches(core);
+    if on(&switches, id, manifest) {
+        core.extensions.stops.mark(id);
+        core.extensions.halt(id).await;
+        core.extensions.hold(id, Reason::Requested);
+    }
+    Ok(one(core, id, manifest, &switches, peer))
+}
+
+/// `extension.start`（施工 EX-9）：抹掉叫停的记号、拉起；在跑的、在等着再拉起的不动。停用着的拒绝 `extension_off`，要的能力还有
+/// 没批的拒绝 `needs_approval`（同 `restart`）。
+pub(crate) async fn start(
+    core: &Arc<Core>,
+    peer: Peer,
+    params: PackageParams,
+) -> Result<Value, Refusal> {
+    let id = params.package.as_str();
+    let manifest = &extension(core, id)?;
+    let _one_at_a_time = core.extensions.ops.lock().await;
+    let switches = startable(core, id, manifest)?;
+    core.launch(id, manifest);
+    Ok(one(core, id, manifest, &switches, peer))
+}
+
+/// 人要拉起扩展 `id`（`restart`、`start`）以前查一遍：停用着的拒绝 `extension_off`，要的能力还有没批的拒绝 `needs_approval`；
+/// 都过了抹掉叫停的记号（施工 EX-9），交回读到的开关。
+fn startable(core: &Core, id: &str, manifest: &Manifest) -> Result<Switches, Refusal> {
     let (switches, _) = read_switches(core);
     if !on(&switches, id, manifest) {
-        return Err(Refusal::EXTENSION_OFF);
+        return Err(Refusal::extension_off(id));
     }
     let left = approval::unapproved(core, id, manifest);
     if !left.is_empty() {
         return Err(needs_approval(&left));
     }
-    core.extensions.halt(id).await;
-    core.launch(id, manifest);
-    Ok(one(core, id, manifest, &switches, peer))
+    core.extensions.stops.clear(id);
+    Ok(switches)
 }
 
 /// 编号是 `id` 的 `process` 包的清单：没有、读不成的 `unknown_package`，是界面的 `not_an_extension`。
@@ -227,7 +294,7 @@ fn one(core: &Core, id: &str, manifest: &Manifest, switches: &Switches, peer: Pe
 }
 
 /// 一个进程这时的细节（施工 X-4 从 `one` 挪出来，软件包列表上的 MCP 服务也用）：在跑的带 `pid`（网址的 MCP 服务没有，施工 X-32 上），在等的带 `retry_in`（还差几毫秒），
-/// 停下的带 `reason` 和标准错误 `stderr_file` 的最后几行 `stderr`。
+/// 停下的带 `reason` 和标准错误 `stderr_file` 的最后几行 `stderr`；人叫停的（施工 EX-9）不带 `stderr`：不是出了错。
 pub(crate) fn details(item: &mut Value, state: State, stderr_file: &Path) {
     match state {
         State::Starting { pid: Some(pid) } | State::Running { pid: Some(pid) } => {
@@ -239,7 +306,9 @@ pub(crate) fn details(item: &mut Value, state: State, stderr_file: &Path) {
         }
         State::Stopped(reason) => {
             item["reason"] = json!(reason.as_str());
-            if let Some(tail) = stderr::tail(stderr_file) {
+            if reason != Reason::Requested
+                && let Some(tail) = stderr::tail(stderr_file)
+            {
                 item["stderr"] = json!(tail);
             }
         }

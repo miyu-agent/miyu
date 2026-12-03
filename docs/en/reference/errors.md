@@ -139,7 +139,7 @@ The errors of this kind are `protocol_mismatch`, `bad_token`, `bad_code`, `bad_l
 | `depends_missing`, `package_depended` | A dependency isn't installed, or the installed version is below its floor; another package depends on this one | `missing`, `by` |
 | `program_missing` | The package's program wasn't found | |
 | `not_restartable`, `package_off` | There is nothing to restart; the package is off | |
-| `extension_off` | An extension that's off was restarted | |
+| `extension_off` | An extension that's off was restarted or started | `package` |
 | `no_drivers` | The package given to `driver.check` declares no model driver | |
 | `driver_busy` | `driver.check` must restart the extension, but a session is calling a model through its driver right now | `running` |
 | `port_taken` | Another extension has already claimed the port the extension wants to claim (`port.claim`); the error doesn't say which one | |
