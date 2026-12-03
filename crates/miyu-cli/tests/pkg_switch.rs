@@ -58,7 +58,7 @@ async fn disable_then_enable_switches_a_package_and_says_so() {
     assert!(
         listed
             .lines()
-            .any(|line| line.starts_with("tool ") && line.ends_with(" P（已关闭）")),
+            .any(|line| line.starts_with("tool ") && line.ends_with(" P（已停用）")),
         "{listed}"
     );
 

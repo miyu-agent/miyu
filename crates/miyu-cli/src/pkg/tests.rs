@@ -19,7 +19,7 @@ fn a_package_is_one_aligned_line_and_only_what_people_need() {
         [
             "bad         （清单有误：第一行不是 TOML）",
             "basesystem  基础系统",
-            "kit         笔记（已关闭）",
+            "kit         笔记（已停用）",
             "net         联网（已卸载）",
         ],
         "照编号排；关着的标一句（施工 UX-1 补）"

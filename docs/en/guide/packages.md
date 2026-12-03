@@ -215,7 +215,7 @@ The following commands show installed packages and their files:
 
 | Command | What it prints |
 |---|---|
-| `miyu pkg list` (the same as `miyu pkg`) | Installed packages, one per line, in the format `<id>  <name>`. One that is off is followed by `(off)`, a removed shipped package by `(removed)`, and one whose manifest is wrong by `(invalid: <what is wrong>)`. |
+| `miyu pkg list` (the same as `miyu pkg`) | Installed packages, one per line, in the format `<id>  <name>`. One that is disabled is followed by `(disabled)`, a removed shipped package by `(removed)`, and one whose manifest is wrong by `(invalid: <what is wrong>)`. |
 | `miyu pkg files <id>` | Lists the files it installed, one per line, in the format `<id> <absolute path>`. |
 | `miyu pkg owns <path>` | Prints `<path> is owned by <id>`; if the path is inside the package's directory but the file was not there at install time, it says `<path> is in the directory of <id> but was not installed with it`; if no package has the path, it reports `no package owns <path>`, and the exit code is `1`. |
 | `miyu pkg check [<id>]` | Checks whether installed files were changed: a package with no problem gets one line, `<id>: OK`; a package with problems gets one line per file, `modified`, `missing` or `extra`. If a file was changed or is missing, the exit code is `1`; `extra` is only a notice, and files the package writes itself while running count as extra too. Shipped packages are not checked; for packages installed by the system package manager, only whether the manifest can be read and whether the program is there are checked. |

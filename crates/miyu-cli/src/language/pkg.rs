@@ -230,8 +230,8 @@ impl Language {
     /// 关着的包（施工 UX-1 补：`enabled` 是 `false`）接在名字后面的那一截。
     pub(crate) fn off_mark(&self) -> &'static str {
         match self {
-            Language::Chinese => "（已关闭）",
-            Language::English => " (off)",
+            Language::Chinese => "（已停用）",
+            Language::English => " (disabled)",
         }
     }
 
