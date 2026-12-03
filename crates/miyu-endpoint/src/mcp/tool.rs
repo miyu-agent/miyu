@@ -155,7 +155,10 @@ impl Tool for McpTool {
             let called = tokio::time::timeout(self.timeout, asked).await;
             match called {
                 Err(_) => self.timed_out(),
-                Ok(Ok(called)) => content::done(called, &self.texts),
+                Ok(Ok(called)) => match content::settled(called, &self.texts).await {
+                    Some(done) => done,
+                    None => self.crashed(),
+                },
                 Ok(Err(Failed::Closed)) => self.unavailable(),
                 Ok(Err(Failed::Rpc { message, .. })) => failed(message),
                 Ok(Err(error)) => {

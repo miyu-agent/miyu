@@ -139,7 +139,7 @@ async fn too_wide_images_are_refused() {
         site.call("read", serde_json::json!({"file_path": "wide.png"}))
             .await
             .1,
-        "\"wide.png\" is 9000×10 pixels, over the 8000-pixel image side limit. A smaller copy made with a command can be read.\n"
+        "\"wide.png\" is 9000×10 pixels, over the 2000-pixel image side limit. A smaller copy made with a command can be read.\n"
     );
     let said = done.human.expect("有说法");
     assert_eq!(said.key, "software/basesystem/read/image-too-wide");
@@ -154,10 +154,10 @@ async fn too_wide_images_are_refused() {
         done.effects,
         [read_effect(&site, "wide.png", &png(9000, 10))]
     );
-    // 每边正好 8000 的照读；高过了也拦。
-    site.file("work/square.png", &png(8000, 8000));
+    // 每边正好 2000 的照读（施工 IMG-1）；高过了也拦。
+    site.file("work/square.png", &png(2000, 2000));
     assert_eq!(read(&site, "square.png").await.images.len(), 1);
-    site.file("work/tall.png", &png(10, 8001));
+    site.file("work/tall.png", &png(10, 2001));
     assert!(read(&site, "tall.png").await.error);
 }
 
@@ -191,7 +191,7 @@ fn the_description_says_images_are_read_too() {
     );
 }
 
-/// 超了上限、解得开的图缩到上限以内交回，另写一句原来多大、缩到多大（施工 I-S）；报读过的是原来那一份的哈希。
+/// 超了上限、解得开的图缩到上限以内交回，另写一句原来多大、缩到多大（施工 I-S；每边 2000，施工 IMG-1）；报读过的是原来那一份的哈希。
 #[tokio::test]
 async fn an_oversized_real_image_is_scaled_down_and_said_so() {
     use std::io::Cursor;
@@ -207,17 +207,50 @@ async fn an_oversized_real_image_is_scaled_down_and_said_so() {
     let [picture] = done.images.as_slice() else {
         panic!("交回一张图");
     };
-    assert_eq!((picture.width, picture.height), (8000, 26));
+    assert_eq!((picture.width, picture.height), (2000, 6));
     assert_eq!(picture.media_type, MediaType::parse("image/jpeg").unwrap());
     assert_eq!(
         site.call("read", serde_json::json!({"file_path": "real.png"}))
             .await
             .1,
-        "\"real.png\" is 9000×30 pixels, scaled down to 8000×26 to fit the image limit.\n"
+        "\"real.png\" is 9000×30 pixels, scaled down to 2000×6 to fit the image limit.\n"
     );
     assert_eq!(
         done.human.expect("有说法").key,
         "software/basesystem/read/image-scaled"
     );
     assert_eq!(done.effects, [read_effect(&site, "real.png", &real)]);
+}
+
+/// 一张真的 `side` × `side` 的 PNG。
+fn real_square(side: u32) -> Vec<u8> {
+    let mut real = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+        side,
+        side,
+        image::Rgb([9, 99, 9]),
+    ))
+    .write_to(&mut real, image::ImageFormat::Png)
+    .expect("编得了");
+    real.into_inner()
+}
+
+/// 每边 2000（施工 IMG-1）：3000×3000 的缩到 2000×2000；1500×1500 的原样交回，一个字节不动。
+#[tokio::test]
+async fn a_three_thousand_square_is_read_at_two_thousand_and_a_smaller_one_untouched() {
+    let site = Site::new();
+    site.file("work/big.png", &real_square(3000));
+    let done = read(&site, "big.png").await;
+    let [picture] = done.images.as_slice() else {
+        panic!("交回一张图");
+    };
+    assert_eq!((picture.width, picture.height), (2000, 2000));
+    let small = real_square(1500);
+    site.file("work/small.png", &small);
+    let done = read(&site, "small.png").await;
+    let [picture] = done.images.as_slice() else {
+        panic!("交回一张图");
+    };
+    assert_eq!(picture.bytes, small, "一个字节不动");
+    assert_eq!((picture.width, picture.height), (1500, 1500));
 }

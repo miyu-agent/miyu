@@ -47,7 +47,7 @@ Give exactly one of `path` and `data`. Because `data` sits on one line and a lin
 
 **How the type is recognized**: from the content only, never from the extension.
 
-1. PNG, JPEG, GIF and WebP files whose size can be read are recognized as images, with the recognized media type. Images are at most 5 MiB and at most 8000 pixels on each side.
+1. PNG, JPEG, GIF and WebP files whose size can be read are recognized as images, with the recognized media type. Images are at most 5 MiB and at most 8000 pixels on each side; larger ones are scaled down first, and ones that can't be scaled down are refused. `blob.put` stores images of up to 8000 pixels on a side as they are, because persona backgrounds and other pictures are uploaded through it too; when an image is sent into a session as an attachment, the core scales anything over 2000 pixels on a side down to 2000 pixels (see `session.send` in [Sessions](sessions.md)).
 2. Content that starts with `%PDF-` is recognized as `application/pdf`.
 3. Anything else takes the `media_type` you gave; without one, content that is entirely valid UTF-8 text is `text/plain`, and anything else is `application/octet-stream`. If you give `application/pdf` or `image/…` as the `media_type` and the content doesn't match, the type you gave is ignored.
 

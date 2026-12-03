@@ -198,6 +198,7 @@ fn each_error_class_reads_into_its_own_variant() {
         ("auth", ErrorClass::Auth),
         ("quota", ErrorClass::Quota),
         ("content_policy", ErrorClass::ContentPolicy),
+        ("image_too_large", ErrorClass::ImageTooLarge),
         ("other", ErrorClass::Unclassified),
         ("bad_stream", ErrorClass::BadStream),
         ("empty_reply", ErrorClass::EmptyReply),

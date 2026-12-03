@@ -1,4 +1,4 @@
-use super::{MAX_BYTES, MAX_SIDE, fits, kind, measure};
+use super::{MAX_BYTES, MAX_SIDE, STORED_SIDE, fits, kind, measure, stored_fits};
 
 #[test]
 fn the_first_bytes_tell_the_kind() {
@@ -46,4 +46,14 @@ fn only_pictures_within_both_limits_fit() {
     assert!(!fits(MAX_BYTES + 1, 1, 1));
     assert!(!fits(1, MAX_SIDE + 1, 1));
     assert!(!fits(1, 1, MAX_SIDE + 1));
+}
+
+/// 新进来的每边 2000、存着的再认一遍容忍到 8000（施工 IMG-1）。
+#[test]
+fn new_pictures_fit_at_two_thousand_and_stored_ones_at_eight() {
+    assert_eq!((MAX_SIDE, STORED_SIDE), (2000, 8000));
+    assert!(!fits(1, 2001, 1), "新进来的超 2000 要缩");
+    assert!(stored_fits(1, 8000, 8000), "以前收下的 8000 照认");
+    assert!(!stored_fits(1, 8001, 1));
+    assert!(!stored_fits(MAX_BYTES + 1, 1, 1));
 }

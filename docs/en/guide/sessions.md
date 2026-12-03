@@ -252,7 +252,7 @@ Archives form their own group in the session list, called `Archived`.
 
 ## Giving the AI files and images
 
-You can give the AI images, PDFs, text and other files. The AI sees images directly; if the model cannot read a kind of file, the interface tells you. One attachment is at most 20 MiB; an image is at most 5 MiB and no more than 8000 pixels on each side.
+You can give the AI images, PDFs, text and other files. The AI sees images directly; if the model cannot read a kind of file, the interface tells you. One attachment is at most 20 MiB; an image is at most 5 MiB and no more than 8000 pixels on each side. When an image goes into a session and one of its sides is over 2000 pixels, Miyu scales it down to at most 2000 pixels on each side before the AI sees it; your original file is not changed.
 
 Terminal interface:
 

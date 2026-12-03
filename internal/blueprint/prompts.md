@@ -1170,13 +1170,13 @@ No files found
 
 #### `software/basesystem/read/image-too-wide.txt`
 
-- 什么时候加进来：图的宽或者高大过 8000 像素
-- token：TX-1 后 35（o200k 数，改前 42）；原来 42
-- 为什么加：同上（施工 4-13）。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法
-- 指纹：`79305062`
+- 什么时候加进来：图的宽或者高大过 2000 像素、又缩不了（施工 IMG-1 以前是 8000）
+- token：TX-1 后 35（o200k 数，改前 42）；原来 42；IMG-1 只改数字，照旧 35
+- 为什么加：同上（施工 4-13）。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法。施工 IMG-1（2026-12-03）：上限改成 2000
+- 指纹：`a2bf0ad5`
 
 ```text
-"{path}" is {width}×{height} pixels, over the 8000-pixel image side limit. A smaller copy made with a command can be read.
+"{path}" is {width}×{height} pixels, over the 2000-pixel image side limit. A smaller copy made with a command can be read.
 ```
 
 #### `software/basesystem/glob/more.txt`

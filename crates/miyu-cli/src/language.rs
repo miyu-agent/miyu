@@ -247,6 +247,10 @@ impl Language {
             "auth" => ("认证失败", "authentication failed"),
             "quota" => ("额度用完", "out of quota"),
             "content_policy" => ("内容被拦截", "blocked by content policy"),
+            "image_too_large" => (
+                "图片超出模型的尺寸限制",
+                "an image exceeds the model's size limit",
+            ),
             "bad_stream" => ("响应流异常", "malformed response stream"),
             "empty_reply" => ("响应为空", "empty response"),
             "bad_summary" => ("摘要提取失败", "summary extraction failed"),

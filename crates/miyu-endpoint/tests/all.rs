@@ -44,6 +44,7 @@ mod answer;
 mod attach;
 mod attach_path_only;
 mod attach_send;
+mod attach_sides;
 mod audit_ext_commands;
 mod audit_extension_core_key;
 mod audit_login_race;

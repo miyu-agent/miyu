@@ -86,6 +86,60 @@ fn a_picture_is_handed_over_and_anything_else_is_named() {
     );
 }
 
+/// 一张真的 `side` × `side` 的 PNG，写成 base64。
+fn square(side: u32) -> String {
+    let image = image::RgbImage::from_pixel(side, side, image::Rgb([200, 40, 40]));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image)
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+    base64::engine::general_purpose::STANDARD.encode(out.into_inner())
+}
+
+/// 超了上限的图先缩（施工 IMG-1，原来整张丢）：3000×3000 的交回 2000×2000 的 JPEG；1500 的一个字节不动；只有文件头、缩不了的
+/// 照旧写一行说没给她。带图的在阻塞线程里换，结果一样。
+#[tokio::test]
+async fn a_picture_over_the_limit_is_shrunk_before_it_is_dropped() {
+    let small = square(1500);
+    let big = called(vec![
+        Content::Image {
+            data: square(3000),
+            mime: "image/png".to_string(),
+        },
+        Content::Image {
+            data: small.clone(),
+            mime: "image/png".to_string(),
+        },
+    ]);
+    let got = settled(big, &texts()).await.expect("换得了");
+    assert_eq!(got.images.len(), 2);
+    let shrunk = &got.images[0];
+    assert_eq!((shrunk.width, shrunk.height), (2000, 2000));
+    assert_eq!(shrunk.media_type.as_str(), "image/jpeg");
+    assert_eq!(picture::measure(&shrunk.bytes), Some((2000, 2000)));
+    let kept = &got.images[1];
+    let original = base64::engine::general_purpose::STANDARD
+        .decode(small)
+        .unwrap();
+    assert_eq!(kept.bytes, original, "不超的一个字节不动");
+    assert_eq!(kept.media_type.as_str(), "image/png");
+    // 只有文件头的 3000×10：量得出、解不开。
+    let mut header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();
+    header.extend_from_slice(&3000u32.to_be_bytes());
+    header.extend_from_slice(&10u32.to_be_bytes());
+    header.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    let data = base64::engine::general_purpose::STANDARD.encode(header);
+    let done = done(
+        called(vec![Content::Image {
+            data,
+            mime: "image/png".to_string(),
+        }]),
+        &texts(),
+    );
+    assert!(done.images.is_empty());
+    assert_eq!(words(&done), ["[image/png, 33 bytes, not shown]"]);
+}
+
 /// 链接写成 `[名字](地址)`，没名字的写地址；带文字的资源照文字，二进制的写一行，都没有的写地址；认不出的照紧凑的 JSON。
 #[test]
 fn links_resources_and_unknown_content_become_lines() {

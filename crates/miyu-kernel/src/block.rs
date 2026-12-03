@@ -83,6 +83,37 @@ pub struct Image {
     pub path: Option<SourcePath>,
 }
 
+/// 发给模型的图每边最多几个像素：2000（施工 IMG-1，2026-12-03 项目主人定，`internal/blueprint/tools/read.md`「读图片」）。
+/// Anthropic 一次请求里的图超过 20 张时每边只收 3000（官方文档写 2000），超了整个请求 400；图跟着对话每次都发，张数迟早
+/// 过 20，所以不论几张都照它：新进来的缩到它以内，日志里已经有的大图发请求时换成缩好的那一份（`miyu-session` 的
+/// `route/scaled.rs`）。
+pub const IMAGE_SIDE: u32 = 2000;
+
+impl Image {
+    /// 发出去的宽、高（施工 IMG-1）：照比例缩到长边不超过 [`IMAGE_SIDE`]，本来就不超的原样。估用量照它算，和执行器换上的
+    /// 那一份一样大。
+    #[must_use]
+    pub fn sent_size(&self) -> (u32, u32) {
+        scaled_size(self.width, self.height, IMAGE_SIDE)
+    }
+}
+
+/// 宽 `width`、高 `height` 照比例缩到长边不超过 `side`（向下取整，每边至少 1）；本来就不超的原样。缩图（`miyu_tool::picture`）
+/// 和估用量共用这一份，缩出来多大和估的一样。
+#[must_use]
+pub fn scaled_size(width: u32, height: u32, side: u32) -> (u32, u32) {
+    let long = width.max(height);
+    if long <= side {
+        return (width, height);
+    }
+    let scale = |n: u32| {
+        u32::try_from(u64::from(n) * u64::from(side) / u64::from(long))
+            .unwrap_or(side)
+            .max(1)
+    };
+    (scale(width), scale(height))
+}
+
 /// 文件。
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct File {

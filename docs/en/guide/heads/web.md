@@ -198,7 +198,7 @@ In the input box you can refer to files with `@` and pick skills with `$`:
 ### Attachments
 
 - You can drag files into the window, paste into the input box, or choose them with `@`. On touch devices, the input box has a paper-clip button, `Add attachment`.
-- You can add at most 10 attachments at a time; each can be at most 20 MiB, and images at most 5 MiB and no more than 8000 pixels per side.
+- You can add at most 10 attachments at a time; each can be at most 20 MiB, and images at most 5 MiB and no more than 8000 pixels per side. After you send them, images with a side over 2000 pixels are scaled down to at most 2000 pixels per side before the AI sees them.
 - If a file is over the limits, the web interface looks for the original file on this computer. If it finds it, it hands only the path to the AI, and the card in the box is marked `Path`; if not, the card is marked `Not found`, and you can click it to fill in the full path.
 - The original file is identified by name, size and modification time. The search goes first through the session's workspace, then through Downloads, Desktop, Documents, Videos, Pictures and Music under your home folder, and finally through the whole home folder. It skips folders starting with a dot, `node_modules`, `target`, the macOS Library and the Windows `AppData`, and searches until the time limit. On Linux with `plocate` installed, and on macOS, it first asks the system's existing index (`plocate`, Spotlight), which answers at once and also finds files on external drives. Windows has no index to ask, so it can only search folder by folder; a file it cannot find is `Not found`.
 - Files inside the data root (by default `~/.miyu`, on Windows `%USERPROFILE%\.miyu`) cannot be attachments.

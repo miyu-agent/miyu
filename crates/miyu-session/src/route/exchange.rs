@@ -6,6 +6,8 @@
 //! 主请求编码时前面没变的历史接着用会话留着的那一份（施工 V-42，[`miyu_drivers::Memo`]；什么时候放掉见 [`Kept`]，施工
 //! LW-3）：发出去的字节和整份编的一个都不差；旁路请求、一次性的照旧整份编。
 //!
+//! 编码前先把日志里哪一边超过 2000 像素的图换成缩好的那一份（施工 IMG-1，`route/scaled.rs`），扩展驱动也一样。
+//!
 //! 请求体边编边发（施工 V-38）：照原样发的图片、PDF 只核对、量大小，发的时候 HTTP 执行器才从 blob 一小块一小块地读出来编
 //! （[`StoreBlobs`]）；照字放进消息的文件照旧取整份。编码完，交进来的请求（主请求那一份）、取来的字节、线上的中间结构当场
 //! 放掉，等模型回答时手里不留整份请求。
@@ -95,6 +97,11 @@ pub(super) async fn exchange(
     on: impl FnMut(Progress) + Send,
 ) -> Exchanged {
     let mut watch = Watch::start(lead);
+    // 日志里的大图换成缩好的那一份（施工 IMG-1，`scaled.rs`）：看得了图的端点才换，没有大图的原样。
+    let request = match sees_images(ready) {
+        true => super::scaled::scaled(request, blobs).await,
+        false => request,
+    };
     let driver = match &ready.speaker {
         Speaker::Builtin(driver) => driver.as_ref(),
         // 扩展提供的驱动（施工 MD-2）：不编码、不走 HTTP，经端口交给扩展。
@@ -161,6 +168,14 @@ pub(super) async fn exchange(
                 wire: None,
             }
         }
+    }
+}
+
+/// 这一次的端点看不看得了图：内置驱动照这一次调用能收什么，扩展驱动照它声明的。
+fn sees_images(ready: &Ready) -> bool {
+    match &ready.speaker {
+        Speaker::Builtin(_) => ready.call.inputs.images,
+        Speaker::Extension(reached) => reached.reach.images,
     }
 }
 

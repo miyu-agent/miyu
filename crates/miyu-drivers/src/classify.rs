@@ -1,8 +1,8 @@
 //! 出错分类（`internal/designs/05-内核接口.md` 第七节「出错怎么分」）：HTTP 状态、响应头、响应体，分成
 //! 内核的六类，附带要等多久和原话。
 //!
-//! 照 opencode 的先后，先对上的算：上下文超长、被内容策略拦截、额度用完（施工 Q-4 中从认证失败里分出来）、认证失败、
-//! 限速、可重试、其他。说法的清单用 opencode、pi 收集的并集，全部小写以后找子串：纯逻辑层没有正则。
+//! 照 opencode 的先后，先对上的算：上下文超长、图片太大（施工 IMG-1）、被内容策略拦截、额度用完（施工 Q-4 中从认证失败里分出来）、
+//! 认证失败、限速、可重试、其他。说法的清单用 opencode、pi 收集的并集，全部小写以后找子串：纯逻辑层没有正则。
 
 use miyu_kernel::event::{CallError, ErrorClass};
 use serde_json::Value;
@@ -91,6 +91,13 @@ const RATE_PHRASES: [&str; 5] = [
     "service unavailable",
 ];
 
+/// 图片太大的说法（施工 IMG-1）：Anthropic 的原话，「图超过 20 张时每边超过 3000 像素」「每边超过 8000 像素」两句都是第一个，
+/// 「一张超过 5 MB」是第二个。
+const IMAGE_PHRASES: [&str; 2] = [
+    "image dimensions exceed max allowed size",
+    "image exceeds 5 mb maximum",
+];
+
 /// 内容策略的错误码。
 const POLICY_CODES: [&str; 8] = [
     "content_filter",
@@ -146,6 +153,8 @@ pub fn classify(failure: &Failure<'_>) -> Classified {
         && (is_code(&OVERFLOW_CODES) || says(&OVERFLOW_PHRASES));
     let class = if overflow || status == Some(413) {
         ErrorClass::ContextTooLong
+    } else if client_side && says(&IMAGE_PHRASES) {
+        ErrorClass::ImageTooLarge
     } else if client_side && (is_code(&POLICY_CODES) || says(&POLICY_PHRASES)) {
         ErrorClass::ContentPolicy
     } else if status == Some(402) || says(&QUOTA_PHRASES) {

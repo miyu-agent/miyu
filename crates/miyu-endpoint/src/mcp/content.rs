@@ -1,5 +1,5 @@
 //! 服务回来的内容换成结果块（施工 X-3 上，`mcp.md`「怎么走」第四条第 3、4 款）：文字照原文；图照 `read` 认的四种、量得出
-//! 尺寸、不超上限的交回成图（执行器存成 blob、接在块后面），别的写一行说没给她；声音、二进制的资源同样写一行；链接写成
+//! 尺寸的交回成图（执行器存成 blob、接在块后面），超了上限的先缩到上限以内（施工 IMG-1，同 `read`），缩不了的写一行说没给她；声音、二进制的资源同样写一行；链接写成
 //! `[名字](地址)`；带文字的资源照文字；认不出的照紧凑的 JSON；一段文字都没有、有结构化结果的照紧凑的 JSON。文字加起来超过
 //! [`LIMIT`] 个字符的留前面那么多，末尾写一行截掉了多少。结构化结果不管有没有文字，都原样交给脚本（`Done.data`，施工 M-2，
 //! 设计 `39-脚本调工具.md` 第六节第 3 条：原来有文字时它被丢掉）；出错的不交。
@@ -19,7 +19,23 @@ pub(super) const LIMIT: usize = 100_000;
 /// 没写类型的二进制资源算什么类型。
 const OCTETS: &str = "application/octet-stream";
 
-/// 一次调用回来的 `called` 换成结局：`isError` 的算出错。
+/// 同 [`done`]，带图的挪到阻塞线程里换（施工 IMG-1）：超了上限的图要解码、缩，一张大图几百毫秒，不占着运行时的线程。没有图的
+/// （多数）当场换。阻塞线程崩了的是空的。
+pub(super) async fn settled(called: Called, texts: &Texts) -> Option<Done> {
+    let pictured = called
+        .content
+        .iter()
+        .any(|item| matches!(item, Content::Image { .. }));
+    if !pictured {
+        return Some(done(called, texts));
+    }
+    let texts = texts.clone();
+    tokio::task::spawn_blocking(move || done(called, &texts))
+        .await
+        .ok()
+}
+
+/// 一次调用回来的 `called` 换成结局：`isError` 的算出错。超了上限的图在这里缩，带图的经 [`settled`] 调。
 pub(super) fn done(called: Called, texts: &Texts) -> Done {
     let mut pieces: Vec<String> = Vec::new();
     let mut images = Vec::new();
@@ -80,7 +96,8 @@ pub(super) fn done(called: Called, texts: &Texts) -> Done {
     }
 }
 
-/// base64 的 `data` 认成一张图：解得开、是 `read` 认的四种、量得出尺寸、不超上限的才算。
+/// base64 的 `data` 认成一张图：解得开、是 `read` 认的四种、量得出尺寸的才算。超了上限（5 MiB、每边 2000）的先缩到上限以内
+/// （施工 IMG-1，[`picture::shrink()`]，原来整张丢），缩不了的不算；没超的一个字节不动。
 fn image(data: &str) -> Option<Picture> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
@@ -88,14 +105,20 @@ fn image(data: &str) -> Option<Picture> {
     let head = &bytes[..bytes.len().min(picture::HEAD)];
     let media_type = MediaType::parse(picture::kind(head)?).ok()?;
     let (width, height) = picture::measure(&bytes)?;
-    if !picture::fits(bytes.len() as u64, width, height) {
-        return None;
+    if picture::fits(bytes.len() as u64, width, height) {
+        return Some(Picture {
+            bytes,
+            media_type,
+            width,
+            height,
+        });
     }
+    let shrunk = picture::shrink(&bytes)?;
     Some(Picture {
-        bytes,
-        media_type,
-        width,
-        height,
+        media_type: MediaType::parse(shrunk.media_type).ok()?,
+        bytes: shrunk.bytes,
+        width: shrunk.width,
+        height: shrunk.height,
     })
 }
 

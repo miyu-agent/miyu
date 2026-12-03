@@ -174,6 +174,8 @@ Miyu needs a configured model and key before it can hold a conversation. The com
 
 `Models cooling down. Try again later.` and `No model is available.` mean that the provider rate-limited you, the quota ran out, or the provider could not be reached, so Miyu set that model aside for a while. For how many times it retries, how long the cooldown lasts, and how to use a pool to switch to another model, see [Models](models.md#rate-limits-and-used-up-quota).
 
+If every request fails with `An image exceeds the model's size limit…`, an image in this session is larger than the model service accepts: for example, when a request carries more than 20 images, Anthropic only accepts images of at most 3000 pixels on each side, so it refuses the whole request. Because the image goes out with every request, retrying and `/compact` don't help; you can use `/undo` to remove the turn with that image, or `/clear` to clear the context. Miyu now scales images down to at most 2000 pixels on each side before sending them to the model, so this should rarely happen.
+
 ## A command was refused, or it keeps waiting for confirmation
 
 A command the AI runs can be stopped by the permission settings, or left waiting for confirmation. The common cases:

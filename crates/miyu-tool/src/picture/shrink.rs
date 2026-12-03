@@ -1,5 +1,6 @@
-//! 超了上限的图缩到上限以内（施工 I-S，2026-10-22 项目主人排：超上限缩到上限，不报错）。她读到的、脚本交回的、人附的图都
-//! 照这一份：每边不超过 [`MAX_SIDE`]、字节不超过 [`MAX_BYTES`]。
+//! 超了上限的图缩到上限以内（施工 I-S，2026-10-22 项目主人排：超上限缩到上限，不报错）。她读到的、脚本交回的、人附的、MCP
+//! 交回的图，和执行器给日志里已经有的大图做的那一份（施工 IMG-1），都照这一份：每边不超过 [`MAX_SIDE`]、字节不超过
+//! [`MAX_BYTES`]。
 //!
 //! - 解码有上限（[`DECODE_LIMIT`]），太大解不开的照旧当超了上限：一张几亿像素的图不值得吃掉几个 GiB 内存。
 //! - 先照长边缩到 [`MAX_SIDE`]；编出来还超字节的，每次再缩到四分之三，最多几次。
@@ -9,6 +10,7 @@ use std::io::Cursor;
 
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, ImageReader, Limits};
+use miyu_kernel::block::scaled_size;
 
 use super::{MAX_BYTES, MAX_SIDE};
 
@@ -63,7 +65,8 @@ type Encode<'a> = &'a dyn Fn(&DynamicImage, bool) -> Option<(Vec<u8>, &'static s
 fn within(bytes: &[u8], (limit, side): (u64, u32), encode: Encode<'_>) -> Option<Shrunk> {
     let image = decode(bytes)?;
     let alpha = image.color().has_alpha();
-    let (mut width, mut height) = bounded(image.width(), image.height(), side);
+    // 和估用量共用一份算法（施工 IMG-1）：缩出来多大和估的一样。
+    let (mut width, mut height) = scaled_size(image.width(), image.height(), side);
     for _ in 0..TRIES {
         let resized = image.resize_exact(width, height, FilterType::Triangle);
         let (bytes, media_type) = encode(&resized, alpha)?;
@@ -90,16 +93,6 @@ fn decode(bytes: &[u8]) -> Option<DynamicImage> {
     limits.max_alloc = Some(DECODE_LIMIT);
     reader.limits(limits);
     reader.decode().ok()
-}
-
-/// 宽 `width`、高 `height` 照比例缩到长边不超过 `side`；本来就不超的原样。
-fn bounded(width: u32, height: u32, side: u32) -> (u32, u32) {
-    let long = width.max(height);
-    if long <= side {
-        return (width, height);
-    }
-    let scale = |n: u32| ((u64::from(n) * u64::from(side) / u64::from(long)) as u32).max(1);
-    (scale(width), scale(height))
 }
 
 /// 编成 `encoding`：透明照留。

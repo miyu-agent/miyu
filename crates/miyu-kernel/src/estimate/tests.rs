@@ -193,6 +193,24 @@ fn every_kind_of_block_is_counted() {
     assert_eq!(message(&media, &Pixels), 1 + 500 + 7);
 }
 
+/// 一边超过 2000 的图照执行器换上的那一份的尺寸算（施工 IMG-1）：4000×1000 算成 2000×500，不超的照原样。
+#[test]
+fn a_big_image_counts_at_the_size_it_is_sent() {
+    let image = |width, height| Message::User {
+        blocks: vec![Block::Image(Image {
+            blob: ContentHash::of(b"png"),
+            name: None,
+            media_type: MediaType::parse("image/png").unwrap(),
+            width,
+            height,
+            path: None,
+        })],
+    };
+    assert_eq!(message(&image(4000, 1000), &Pixels), 1000);
+    assert_eq!(message(&image(1000, 4000), &Pixels), 1000);
+    assert_eq!(message(&image(2000, 1000), &Pixels), 2000);
+}
+
 #[test]
 fn the_anchor_is_the_latest_finished_call_with_usage() {
     let history = history(vec![

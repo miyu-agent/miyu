@@ -80,6 +80,8 @@ miyu-goal = { path = "../miyu-goal" }
 miyu-knowledge = { path = "../miyu-knowledge" }
 # 自己的集成测试用上剧本端口。
 miyu-session = { path = ".", features = ["testkit"] }
+# 测试里造真的大图，查发请求时换成缩好的那一份（施工 IMG-1）：和 miyu-tool 用的是同一个。
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # 测试里的假服务器：本机回环上的 HTTP/1.1（施工 3-7 下）。
 miyu-http = { path = "../miyu-http", features = ["testkit"] }
 # 测试里弄坏会话列表的索引（施工 3-8 七补）：和 miyu-store 用的是同一个。

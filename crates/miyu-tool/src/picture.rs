@@ -4,13 +4,20 @@
 //! 看开头的字节认格式，不看扩展名；只认 DeepSeek 收的四种。量宽高只看文件头，不解码。上限取几家接口里最严的：图跟着
 //! 对话每次都发出去，一张被供应商拒掉的图，会让这个会话以后的请求都失败，所以超了的进来时就处理：施工 I-S 起先缩到上限以内
 //! （[`shrink()`]），缩不了的才拦下。
+//!
+//! 上限分两道（施工 IMG-1）：新进来的照 [`fits`]（每边 [`MAX_SIDE`]，超了缩）；已经存着的 blob 再认一遍（`session.send` 造块、
+//! `model.call` 的图）照 [`stored_fits`]（每边 [`STORED_SIDE`]，IMG-1 以前的上限），不把以前收下的附件拒掉：它们发请求时由
+//! 执行器换成缩好的那一份（`miyu-session` 的 `route/scaled.rs`）。
 
 /// 认格式要看开头几个字节。
 pub const HEAD: usize = 12;
 /// 一张图最多几个字节：5 MiB。几家接口里最严的（Anthropic 5 MB）。
 pub const MAX_BYTES: u64 = 5 * 1024 * 1024;
-/// 每边最多几个像素。几家接口里最严的（Anthropic 8000，DeepSeek 8192）。
-pub const MAX_SIDE: u32 = 8000;
+/// 新进来的图每边最多几个像素：2000（施工 IMG-1，[`miyu_kernel::block::IMAGE_SIDE`]）。Anthropic 一次请求里的图超过 20 张时
+/// 每边只收 3000（官方文档写 2000），平时 8000；DeepSeek 8192。
+pub const MAX_SIDE: u32 = miyu_kernel::block::IMAGE_SIDE;
+/// 已经存着的图再认一遍时每边容忍几个像素：8000，IMG-1 以前新进来的上限。
+pub const STORED_SIDE: u32 = 8000;
 
 /// 开头的字节是哪种图：交回媒体类型。不是 PNG、JPEG、GIF、WebP 的是空的（DeepSeek 只收这四种；BMP、TIFF、HEIC
 /// 这些照旧不当图）。
@@ -38,9 +45,15 @@ pub fn measure(bytes: &[u8]) -> Option<(u32, u32)> {
     ))
 }
 
-/// 这么大的图收不收：不超过 [`MAX_BYTES`] 个字节、每边不超过 [`MAX_SIDE`] 个像素的才收，正好在线上的也收。
+/// 新进来的这么大的图原样收不收：不超过 [`MAX_BYTES`] 个字节、每边不超过 [`MAX_SIDE`] 个像素的原样收，正好在线上的也收；
+/// 超了的先缩（[`shrink()`]）。
 pub fn fits(bytes: u64, width: u32, height: u32) -> bool {
     bytes <= MAX_BYTES && width <= MAX_SIDE && height <= MAX_SIDE
+}
+
+/// 已经存着的这么大的图再认一遍时认不认（施工 IMG-1）：不超过 [`MAX_BYTES`] 个字节、每边不超过 [`STORED_SIDE`] 个像素的认。
+pub fn stored_fits(bytes: u64, width: u32, height: u32) -> bool {
+    bytes <= MAX_BYTES && width <= STORED_SIDE && height <= STORED_SIDE
 }
 
 mod shrink;

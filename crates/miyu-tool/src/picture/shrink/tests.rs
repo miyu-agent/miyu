@@ -21,11 +21,11 @@ fn a_too_wide_picture_comes_down_to_the_side_limit() {
         Rgb([200, 100, 50]),
     )));
     let shrunk = shrink(&wide).expect("缩得了");
-    assert_eq!((shrunk.width, shrunk.height), (8000, 26));
+    assert_eq!((shrunk.width, shrunk.height), (2000, 6));
     assert_eq!(shrunk.media_type, "image/jpeg", "没透明的编 JPEG");
     assert_eq!(
         measure(&shrunk.bytes),
-        Some((8000, 26)),
+        Some((2000, 6)),
         "量出来的和说的一样"
     );
     assert!(fits(shrunk.bytes.len() as u64, shrunk.width, shrunk.height));
@@ -40,7 +40,7 @@ fn transparency_stays_png() {
     )));
     let shrunk = shrink(&clear).expect("缩得了");
     assert_eq!(shrunk.media_type, "image/png");
-    assert_eq!((shrunk.width, shrunk.height), (8000, 80));
+    assert_eq!((shrunk.width, shrunk.height), (2000, 20));
 }
 
 #[test]
@@ -58,6 +58,23 @@ fn too_many_bytes_shrinks_again_until_it_fits() {
     assert!(shrunk.bytes.len() as u64 <= limit);
     assert!(shrunk.width < 240, "缩过不止一次：{}", shrunk.width);
     assert_eq!(shrunk.width, shrunk.height, "照比例");
+}
+
+/// 每边上限 2000（施工 IMG-1）：3000×3000 的缩到 2000×2000，和估用量算的发出去的尺寸一样。
+#[test]
+fn a_three_thousand_square_comes_down_to_two_thousand() {
+    let big = png(DynamicImage::ImageRgb8(RgbImage::from_pixel(
+        3000,
+        3000,
+        Rgb([10, 120, 200]),
+    )));
+    let shrunk = shrink(&big).expect("缩得了");
+    assert_eq!((shrunk.width, shrunk.height), (2000, 2000));
+    assert_eq!(measure(&shrunk.bytes), Some((2000, 2000)));
+    assert_eq!(
+        (shrunk.width, shrunk.height),
+        miyu_kernel::block::scaled_size(3000, 3000, MAX_SIDE)
+    );
 }
 
 #[test]

@@ -33,7 +33,7 @@ use miyu_store::root::DataRoot;
 
 use crate::Core;
 use crate::refusal::Refusal;
-use miyu_tool::attachment::{Kind, fit, kind};
+use miyu_tool::attachment::{Kind, fit, fit_sent};
 
 mod grants;
 mod keep;
@@ -265,7 +265,7 @@ fn get_blocking(
 }
 
 /// 一个附件造成一块：blob 要在，照内容再认一遍；名字照头交回来的，图片也带（施工 3-9 四补）；原来的路径照头交回来的
-/// （施工 3-9 五补）。
+/// （施工 3-9 五补）。哪一边超过 2000 像素的图缩到 2000、另存成 blob，块照缩好的写（施工 IMG-1，[`fit_sent`]）。
 fn block(
     blobs: &Blobs,
     blob: ContentHash,
@@ -274,28 +274,34 @@ fn block(
     path: Option<SourcePath>,
 ) -> Result<Block, Refusal> {
     let bytes = read_blob(blobs, &blob)?;
-    Ok(
-        match kind(&bytes, Some(given)).map_err(|_| Refusal::ATTACHMENT_TOO_BIG)? {
-            Kind::Image {
-                media_type,
-                width,
-                height,
-            } => Block::Image(Image {
-                blob,
-                name: Some(name),
-                media_type,
-                width,
-                height,
-                path,
-            }),
-            Kind::File { media_type } => Block::File(File {
-                blob,
-                name,
-                media_type,
-                path,
-            }),
-        },
-    )
+    let fitted = fit_sent(bytes, Some(given)).map_err(|_| Refusal::ATTACHMENT_TOO_BIG)?;
+    let blob = match fitted.shrunk_from {
+        None => blob,
+        Some(_) => blobs.put(&fitted.bytes).map_err(|error| {
+            tracing::warn!(target: TARGET, error = %error, "attachment not stored");
+            Refusal::INTERNAL
+        })?,
+    };
+    Ok(match fitted.kind {
+        Kind::Image {
+            media_type,
+            width,
+            height,
+        } => Block::Image(Image {
+            blob,
+            name: Some(name),
+            media_type,
+            width,
+            height,
+            path,
+        }),
+        Kind::File { media_type } => Block::File(File {
+            blob,
+            name,
+            media_type,
+            path,
+        }),
+    })
 }
 
 /// 在阻塞线程里：读来源、认、存。

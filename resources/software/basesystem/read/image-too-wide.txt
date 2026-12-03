@@ -1,1 +1,1 @@
-"{path}" is {width}×{height} pixels, over the 8000-pixel image side limit. A smaller copy made with a command can be read.
+"{path}" is {width}×{height} pixels, over the 2000-pixel image side limit. A smaller copy made with a command can be read.

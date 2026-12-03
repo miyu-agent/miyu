@@ -337,8 +337,10 @@ fn blocks_of(blocks: &[Block], price: &dyn Price) -> u64 {
                 }
             }
             Block::Unknown(raw) => bytes = bytes.saturating_add(raw.get().len()),
+            // 照发出去的尺寸算（施工 IMG-1）：日志里一边超过 2000 的大图，执行器换成缩好的那一份发。
             Block::Image(image) => {
-                media = media.saturating_add(price.image(image.width, image.height))
+                let (width, height) = image.sent_size();
+                media = media.saturating_add(price.image(width, height));
             }
             Block::File(_) => media = media.saturating_add(price.file()),
             // 只有路径的附件（施工 AT-1）：请求里是一句带名字、路径、大小的话，照这一块规范的 JSON 算，和那一句差不多长；

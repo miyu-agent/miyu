@@ -939,6 +939,7 @@
     "view/error/class/no_model": "使えるモデルがありません",
     "view/error/class/cooling": "すべてのモデルがクールダウン中",
     "view/error/class/content_policy": "コンテンツポリシーによりブロック",
+    "view/error/class/image_too_large": "画像がモデルのサイズ上限を超えています。/undo で画像を含むターンを取り消すか、/clear でコンテキストをクリアしてください",
     "view/error/class/bad_stream": "応答ストリームが異常です",
     "view/error/class/empty_reply": "応答が空です",
     "view/error/class/output_limit": "応答が出力上限を超えました",

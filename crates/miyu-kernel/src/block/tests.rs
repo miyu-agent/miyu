@@ -201,3 +201,24 @@ fn broken_blocks_are_errors() {
         "bad driver family",
     );
 }
+
+/// 发出去的尺寸（施工 IMG-1）：长边缩到 2000、照比例、向下取整、每边至少 1；不超的原样，正好 2000 的也原样。
+#[test]
+fn an_image_is_sent_with_its_long_side_at_most_two_thousand() {
+    assert_eq!(scaled_size(4000, 3000, IMAGE_SIDE), (2000, 1500));
+    assert_eq!(scaled_size(3000, 4000, IMAGE_SIDE), (1500, 2000));
+    assert_eq!(scaled_size(9000, 30, IMAGE_SIDE), (2000, 6));
+    assert_eq!(scaled_size(9000, 1, IMAGE_SIDE), (2000, 1), "至少 1");
+    assert_eq!(scaled_size(2000, 2000, IMAGE_SIDE), (2000, 2000));
+    assert_eq!(scaled_size(1500, 800, IMAGE_SIDE), (1500, 800));
+    assert_eq!(scaled_size(u32::MAX, 7, IMAGE_SIDE), (2000, 1));
+    let image = Image {
+        blob: ContentHash::parse(HASH).unwrap(),
+        name: None,
+        media_type: MediaType::parse("image/jpeg").unwrap(),
+        width: 6000,
+        height: 4000,
+        path: None,
+    };
+    assert_eq!(image.sent_size(), (2000, 1333));
+}

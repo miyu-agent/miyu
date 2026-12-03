@@ -102,6 +102,25 @@ fn a_kernel_error_explains_with_its_class_only() {
     );
 }
 
+/// 图片太大（施工 IMG-1）：原话前面加一句怎么办，叫人撤回或者清空，原话照留。
+#[test]
+fn an_image_too_large_says_what_to_do_before_the_providers_words() {
+    let mut stage = stage();
+    let said = "At least one of the image dimensions exceed max allowed size for many-image requests: 3000 pixels";
+    stage.model([Line::fails(ErrorClass::ImageTooLarge, said)]);
+    stage.say("go");
+    let entries = same(&stage);
+    let end = json(of_kind(&entries, "end")[0]);
+    assert_eq!(end["error"]["class"], "image_too_large", "{end}");
+    assert_eq!(
+        end["explain"],
+        format!(
+            "An image exceeds the model's size limit. Use /undo to remove the turn with the image, or /clear to clear the context: {said}"
+        ),
+        "{end}"
+    );
+}
+
 #[test]
 fn a_failing_command_beside_another_tool_does_not_red_the_whole_line() {
     let mut stage = stage();

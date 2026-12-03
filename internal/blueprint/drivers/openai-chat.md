@@ -208,6 +208,7 @@
 | 类 | 条件 |
 |---|---|
 | `context_too_long` | 413；或者 4xx、没有限速的说法，又是超长的错误码或者有超长的说法 |
+| `image_too_large` | 4xx，又有图片太大的说法（施工 IMG-1） |
 | `content_policy` | 4xx，又是内容策略的错误码或者有内容策略的说法 |
 | `quota` | 402；或者有额度的说法（施工 Q-4 中从 `auth` 里分出来） |
 | `auth` | 401、403 |
@@ -219,6 +220,7 @@
 4. 清单，都照小写比。「错误码是」指 `code` 或 `type` 正好是其中一个；「说法」指找说法的字里有这一截：
    - 超长的错误码：`context_length_exceeded`、`model_context_window_exceeded`、`request_too_large`。
    - 超长的说法（23 句）：`prompt is too long`、`prompt too long`、`input is too long`、`too large for model`、`exceeds the context window`、`context window exceeds`、`maximum context length`、`context length exceeded`、`context_length_exceeded`、`context length is only`、`greater than the context length`、`longer than the model`、`exceeds the available context size`、`the configured context size`、`exceeded model token limit`、`token limit exceeded`、`too many tokens`、`tokens in request more than max tokens allowed`、`reduce the length of the messages`、`maximum prompt length is`、`maximum allowed input length`、`range of input length should be`、`exceed context limit`（Anthropic 的老模型输入加 `max_tokens` 超了窗口时这样说，施工 8-12 加，两家共用）。
+   - 图片太大的说法（施工 IMG-1，Anthropic 的原话）：`image dimensions exceed max allowed size`（图超过 20 张时一边超过 3000 像素、一边超过 8000 像素都是这一句）、`image exceeds 5 mb maximum`。
    - 限速的说法：`rate limit`、`rate_limit`、`too many requests`、`throttling`、`service unavailable`。
    - 内容策略的错误码：`content_filter`、`responsibleaipolicyviolation`、`content_policy_violation`、`image_content_policy_violation`、`refusal`、`cyber_policy`、`bio_policy`、`misalignment_policy_violation`。
    - 内容策略的说法：`violating our usage policy`、`blocked by content filtering policy`、`content policy`、`content-policy`、`content_policy`、`contentpolicy`、`rejected as a result of our safety system`、`prohibited use policy`（Google 生成式 AI 的禁用政策，施工 AG-1：中转把拒绝说明放进出错事件时照它认）。

@@ -2391,6 +2391,7 @@ name = "miyu-session"
 version = "2026.11.0"
 dependencies = [
  "base64 0.22.1",
+ "image",
  "miyu-basesystem",
  "miyu-config",
  "miyu-drivers",

@@ -106,7 +106,7 @@ const SHRINK_READ: u64 = 64 * 1024 * 1024;
 /// 大过 [`SHRINK_READ`] 的不交。
 fn read(path: &Path) -> Result<Picture, &'static str> {
     const UNREADABLE: &str = "not readable";
-    const TOO_BIG: &str = "larger than 5 MiB or 8000 pixels a side and could not be scaled down";
+    const TOO_BIG: &str = "larger than 5 MiB or 2000 pixels a side and could not be scaled down";
     let file = miyu_fs::open_file(path).map_err(|_| UNREADABLE)?;
     let size = file.metadata().map_err(|_| UNREADABLE)?.len();
     if size > SHRINK_READ {

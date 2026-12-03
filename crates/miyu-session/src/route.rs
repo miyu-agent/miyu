@@ -56,6 +56,7 @@ mod pool;
 mod probe;
 mod quota;
 mod retire;
+mod scaled;
 mod search;
 mod send;
 pub(crate) mod shared;

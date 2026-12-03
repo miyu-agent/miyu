@@ -450,3 +450,38 @@ fn anthropic_error_bodies() {
     assert_eq!(stream.error.class, ErrorClass::Retryable);
     assert_eq!(stream.error.message, "Overloaded");
 }
+
+/// 图片太大（施工 IMG-1）：Anthropic 图超过 20 张时有一张超过 3000 像素的那句原话、超过 8000 的、超过 5 MB 的，都认成
+/// `image_too_large`，原话照留；流里来的（没有状态码）也是；5xx 的不算。
+#[test]
+fn an_image_too_large_is_its_own_class() {
+    let body = |message: &str| {
+        format!(
+            r#"{{"type":"error","error":{{"type":"invalid_request_error","message":"{message}"}},"request_id":"req_1"}}"#
+        )
+    };
+    let many = "messages.41.content.1.image.source.base64.data: At least one of the image dimensions exceed max allowed size for many-image requests: 3000 pixels";
+    for message in [
+        many,
+        "messages.0.content.1.image.source.base64.data: At least one of the image dimensions exceed max allowed size: 8000 pixels",
+        "messages.0.content.1.image.source.base64: image exceeds 5 MB maximum: 7340032 bytes > 5242880 bytes",
+    ] {
+        assert_eq!(
+            class(Some(400), &[], &body(message)).0,
+            ErrorClass::ImageTooLarge,
+            "{message}"
+        );
+        assert_eq!(
+            class(None, &[], &body(message)).0,
+            ErrorClass::ImageTooLarge
+        );
+    }
+    let got = classify(&failure(Some(400), &[], &body(many)));
+    assert_eq!(got.error.message, format!("HTTP 400: {many}"));
+    assert_eq!(got.error.class.as_str(), "image_too_large");
+    assert_eq!(
+        class(Some(500), &[], &body(many)).0,
+        ErrorClass::Retryable,
+        "服务端的错照可重试"
+    );
+}

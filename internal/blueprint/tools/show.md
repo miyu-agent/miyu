@@ -53,7 +53,7 @@
 2. 照 `resolve` 换成真实的位置（链接换成它指向的，权限也照它判，同 `read`），再照 `open_file` 打开（同附件 `attach.rs`）：没有的、是目录的、不是普通文件的、读不了的照共用的几句（`common/*.txt`）。
 3. 照打开的那个句柄取大小和修改时间（不另 stat 路径，免得中间被换掉；修改时间换成 UTC 毫秒的时刻，`miyu_tool::modified_at`，换不成的照读不了），再读开头至多 1 MiB（`KIND_HEAD`）认种类。不限大小、不存 blob（施工 SW-1，2026-11-12 项目主人定：以前照附件的 20 MiB 挡，录好的视频展示不了）。
 4. 认种类（`show/kind.rs`），只看读到的那一截，照先后：
-   1. 图片（`miyu_tool::picture` 认得出、量得出宽高的四种）：媒体类型照认出的，带宽高。只给人看，不照给模型的图的上限（5 MiB、8000 像素）挡。
+   1. 图片（`miyu_tool::picture` 认得出、量得出宽高的四种）：媒体类型照认出的，带宽高。只给人看，不照给模型的图的上限（5 MiB、每边 2000 像素，施工 IMG-1 以前是 8000）挡。
    2. 开头是 `%PDF-` 的：`application/pdf`。
    3. 音视频（施工 D-5 补，网页报、项目主人 2026-10-23 指出展示的 mp4、mp3 只能下载；`show/kind/media.rs`）：照前 64 字节的文件头认浏览器放得了的七种。`ftyp` 的是 `video/mp4`，牌子是 `M4A `、`M4B ` 的是 `audio/mp4`，QuickTime（`qt  `）不认；EBML 头、文档类型写 `webm` 的是 `video/webm`，Matroska 不认；`ID3` 开头或者 MPEG 第三层帧同步的是 `audio/mpeg`（AAC 的 ADTS 不算）；`fLaC` 是 `audio/flac`；`RIFF`…`WAVE` 是 `audio/wav`；`OggS` 是 `audio/ogg`。
    4. 后缀 `.svg`：`image/svg+xml`，不带宽高。

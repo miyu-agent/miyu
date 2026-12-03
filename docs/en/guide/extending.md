@@ -219,7 +219,7 @@ print("Drew 1 chart.")
 ```
 
 - Images are taken in file-name order, at most 4; PNG, JPEG, GIF and WebP are supported, recognized by file content and not by extension.
-- An image over 5 MiB, or with a side over 8000 pixels, is scaled down first; one that cannot be scaled down is not handed to the AI.
+- An image over 5 MiB, or with a side over 2000 pixels, is scaled down first; one that cannot be scaled down is not handed to the AI.
 - Only regular files directly in this folder count, and links are not followed.
 - The AI does not know about an image that was not handed over; the run log has a `script image dropped` line.
 - If this call was killed because it timed out, no images are handed over; if the exit code is other than `0`, they are still handed over.

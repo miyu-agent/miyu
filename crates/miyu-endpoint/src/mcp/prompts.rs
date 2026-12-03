@@ -113,8 +113,11 @@ pub(super) async fn list(shared: &Shared, client: &Client, wait: Duration) -> Ve
 
 /// 取回来的几条消息换成块（施工 X-39）：照工具结果的规矩（`content::done`：文字照原文、太长的截、四种图、声音和二进制的资源
 /// 写一行），`assistant` 的照原文并进来，前面不另加标记（会丢掉谁说的，Claude Code 也是这么并的）。空的文字块不要。交回文字块
-/// 和图（调的一方存成 blob、接在后面）；字读不出来的（安装坏了）没有。
-pub(crate) fn said(core: &Core, messages: Vec<Message>) -> Option<(Vec<Block>, Vec<Picture>)> {
+/// 和图（调的一方存成 blob、接在后面；超了上限的缩过，施工 IMG-1）；字读不出来的（安装坏了）、缩图的阻塞线程崩了的没有。
+pub(crate) async fn said(
+    core: &Core,
+    messages: Vec<Message>,
+) -> Option<(Vec<Block>, Vec<Picture>)> {
     let texts = Texts::load(core)?;
     let called = Called {
         content: messages
@@ -124,7 +127,7 @@ pub(crate) fn said(core: &Core, messages: Vec<Message>) -> Option<(Vec<Block>, V
         structured: None,
         is_error: false,
     };
-    let done = content::done(called, &texts);
+    let done = content::settled(called, &texts).await?;
     let blocks = done
         .blocks
         .into_iter()

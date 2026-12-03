@@ -199,7 +199,7 @@ impl Refusal {
         reason: "attachment_unreadable",
         data: None,
     };
-    /// 附件太大（施工 3-9 三补）：超过 20 MiB；图片超过 5 MiB，或者哪一边超过 8000 像素。分块上传
+    /// 附件太大（施工 3-9 三补）：超过 20 MiB；图片超过 5 MiB，或者哪一边超过 8000 像素、又缩不了。分块上传
     /// `blob.open`、`blob.close` 共用这一种（施工 W-5）。
     pub(crate) const ATTACHMENT_TOO_BIG: Refusal = Refusal {
         code: REFUSED,

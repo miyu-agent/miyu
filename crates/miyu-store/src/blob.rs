@@ -19,6 +19,8 @@
 //!
 //! 只核对、只量大小（[`Blobs::check`]），和打开了从某个位置读（[`Blobs::open_at`]），施工 V-38：发请求时照原样发的图片、
 //! PDF 不整份取进内存，发的时候才一小块一小块地读出来编成 base64。
+//!
+//! 大图缩好的那一份记在哪（施工 IMG-1）在 `blob/scaled.rs`：[`Blobs::scaled`]、[`Blobs::keep_scaled`]。
 
 use std::collections::HashMap;
 use std::fmt;
@@ -34,7 +36,10 @@ use miyu_kernel::id::{ContentHash, Hasher};
 use crate::durable::{create_dir, create_temp, discard, sync_data, sync_data_at, sync_dir};
 
 pub mod grants;
+mod scaled;
 mod upload;
+
+pub use scaled::Scaled;
 
 /// 放临时文件的目录。和前两位的目录（两位十六进制）撞不上。
 const TMP: &str = "tmp";

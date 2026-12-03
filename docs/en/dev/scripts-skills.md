@@ -126,7 +126,7 @@ shutil.copy("frame-01.png", os.environ["MIYU_IMAGES_DIR"])
 print("Grabbed 1 frame.")
 ```
 
-- Images are taken in file-name order, at most 4, in PNG, JPEG, GIF or WebP. An image over 5 MiB, or over 8000 pixels on a side, is first scaled down to fit before it is handed over; one that can't be scaled down, or a file over 64 MiB, is not handed over.
+- Images are taken in file-name order, at most 4, in PNG, JPEG, GIF or WebP. An image over 5 MiB, or over 2000 pixels on a side, is first scaled down to fit before it is handed over; one that can't be scaled down, or a file over 64 MiB, is not handed over.
 - Only regular files directly in the folder count, and links are not followed: copy the images in, and don't link them.
 - An image that doesn't fit these rules is not handed over, and the AI doesn't learn of it; the run log has a `script image dropped` line saying which script and why (without the file name).
 - A call stopped at its timeout hands over no images; a call with a non-zero exit code still hands them over.

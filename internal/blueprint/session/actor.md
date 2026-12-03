@@ -32,7 +32,7 @@
 | `crates/miyu-session/src/backlog.rs` | 订阅时要补发的那一截：补到哪一条、在阻塞线程里读出来（施工 3-8 六补），照序号读、读的时候写成要推的行（施工 V-37 下） |
 | `crates/miyu-session/src/config.rs` | 会话从哪取配置（`ConfigSource`、`Configs`、`fixed`），回合开始时冻结的一份（`TurnConfig`）；造会话、载入时先取一份（施工 8-4）；一次性调用照端点交的一份冻结（`Turn::new`，施工 8-20） |
 | `crates/miyu-session/src/port.rs` | 请求模型的端口：`Models`、`ModelPort`、`Reports`（辅助请求的回报另走一路，`Reports::aside`，施工 3-8 四补；五补起回顾、起标题共用，`purpose()` 交回用途）、`Cancel`；`Models::one_shot()` 交回模型调用口的一次性入口（施工 8-20，测试照剧本回的端口没有） |
-| `crates/miyu-session/src/route.rs`、`route/send.rs`、`route/pool.rs`、`route/choice.rs`、`route/ended.rs` | 端口的真实现：每个会话的路由，照配置挑供应商、钉 key，经驱动和 HTTP 执行器请求（施工 8-6 取代 `http.rs`）；池里挑成员、池的限额（`route/pool.rs`，施工 8-8）；排候选、挑没在冷却的（`route/choice.rs`），说完了记冷却、换端点、成了才钉（`route/ended.rs`，施工 8-9）。施工 8-20 起它是模型调用口的会话入口（`models.md`「怎么走」第十二条）：挑、发、记冷却调底子（`route/base.rs`、`route/choice.rs`、`route/pool.rs`、`route/exchange.rs`、`route/ended.rs` 的 `Attempt`），会话自己的（退回 `models.chat`、钉 key、钉成员、说到一半断了、限额）在 `route.rs`、`route/send.rs` 的 `Tried`；会话留着的编好的历史和没有主请求满 3 分钟放掉它的定时在 `route/kept.rs`（施工 LW-3） |
+| `crates/miyu-session/src/route.rs`、`route/send.rs`、`route/pool.rs`、`route/choice.rs`、`route/ended.rs` | 端口的真实现：每个会话的路由，照配置挑供应商、钉 key，经驱动和 HTTP 执行器请求（施工 8-6 取代 `http.rs`）；池里挑成员、池的限额（`route/pool.rs`，施工 8-8）；排候选、挑没在冷却的（`route/choice.rs`），说完了记冷却、换端点、成了才钉（`route/ended.rs`，施工 8-9）。施工 8-20 起它是模型调用口的会话入口（`models.md`「怎么走」第十二条）：挑、发、记冷却调底子（`route/base.rs`、`route/choice.rs`、`route/pool.rs`、`route/exchange.rs`、`route/ended.rs` 的 `Attempt`），会话自己的（退回 `models.chat`、钉 key、钉成员、说到一半断了、限额）在 `route.rs`、`route/send.rs` 的 `Tried`；会话留着的编好的历史和没有主请求满 3 分钟放掉它的定时在 `route/kept.rs`（施工 LW-3）；请求里的大图换成缩好的那一份在 `route/scaled.rs`（施工 IMG-1，第 8 条第 7 款） |
 | `crates/miyu-session/src/route/once.rs`、`once/reply.rs` | 模型调用口的一次性入口 `OneShot`（施工 8-20）：不属于哪个会话，和会话的路由共用底子；协议的 `model.call` 调它 |
 | `crates/miyu-session/src/route/sight.rs` | 会话入口替看不了图的模型看图（施工 8-17）：取会话钉的看图模型（施工 VM-1），没钉的取 `models.vision`，经一次性入口发，结果交给 `Sight`（第 8 条第 6 款） |
 | `crates/miyu-session/src/clock.rs` | 会话的时钟、新的会话编号 |
@@ -272,6 +272,11 @@
    4. 说完、出错：先交给路由记（施工 8-9，`route/ended.rs`：出错的照分类记冷却，还有别的候选的说换了端点；成了的清零、钉住的池钉到它、会话的 key 换成它），再报说完了，带用量，出错的分类和原话，要等多久（供应商说的，换了端点的是别的候选都在冷却时要等多久），换了端点的带 `failover`。
    5. 被叫停：什么都不再报。
 6. **替它看图**（施工 8-17，`route/sight.rs`，`models.md`「怎么走」第十三条）：限额的 `blind` 照模型资料的 `inputs`（`Facts::driver_inputs`），池里有一个认得出的成员看不了图就算看不了（钉住的、轮换的一样；钉住的池出错换了成员、限额跟着换成那个成员的，这一轮剩下的照它，下一轮开始照整个池重算）。`describe` 取会话钉的看图模型（施工 VM-1：`ForSession.vision` 造端口时收下，回合开始 `ModelPort::turn` 换成内核这时的 `Session::vision()`），没钉的照这一轮的配置取 `models.vision`：都没有的当场 `unseen`（`no vision model configured: set models.vision`）；配了的派一个任务，带着会话的 span，经一次性入口（`OneShot`，用这个路由的 `Routes`、blob 存处）发，用途 `vision`，`max_tokens` 不写。一次性入口没答成的 `unseen`，原话照它的（模型出错的前面带分类）；答成了的正文去掉前后空白，空的 `unseen`（`the vision reply has no text`），不空的 `seen`（真发给的供应商、模型，转述）。
+7. **大图换成缩好的**（施工 IMG-1，2026-12-03 项目主人定，`route/scaled.rs`）：第 5 款取 blob 之前（扩展驱动交出去之前也一样，主请求、旁路请求、一次性的都经这里），端点看得了图的（内置驱动照这一次调用的 `inputs.images`，扩展驱动照它声明的），请求里哪一边超过 2000 像素（`miyu_kernel::block::IMAGE_SIDE`）的图块换成缩好的那一份：blob、媒体类型、宽、高照缩好的，名字、原来的路径不动。为什么：Anthropic 一次请求里的图超过 20 张时每边只收 3000，超了整个请求 400；IMG-1 以前图每边收到 8000，日志里的原图逐字节回放，一个会话跨过 20 张以后每次请求、摘要请求都 400。
+   1. 不看一共几张，超了就换：只在超过 20 张时才换的话，跨过 20 张那一刻前缀变一次。
+   2. 缩好的只算一次（在阻塞线程里）：原图照 `miyu_tool::picture::shrink` 缩（同新进来的，`tools/read.md`「读图片」第 4 款），存成 blob，记下原图对它（`store.md` 第 9 条第 7 款）；以后照记下的发同一份字节，不重新解码。不能每次现缩：`image` 升级会让 JPEG 的字节变，前缀跟着断。记下的缩好的 blob 没了的照原图再缩一遍、再记。
+   3. 一张大图都没有的请求（几乎全部）不拷、不跳阻塞线程，发出去的字节和以前一个都不差。原图取不出来、解不开的照原图发，记一行 `WARN big image not scaled`（`blob`、`error`），取不出来的照旧由第 5 款第 2 点报缺了哪一个；记不下的记一行 `WARN scaled image not kept`，这一次照样用缩好的。
+   4. 原图不删不改，日志不改，界面照旧显示原图；看不了图的端点不换，替它看的转述照原图的 blob 找。旧会话第一次照换过的发，前缀从第一张大图起变，这一次缓存不命中，以后照常命中。
 
 **9. 停下**
 
@@ -323,6 +328,8 @@ actor 退出以后：等着回应的命令、要订阅的、要停下的，都�
 | — | （载入以后、会话停了以后） | — | 载入交回把手、actor 的任务结束它占的放掉以后，在阻塞线程里把堆里空着的还给系统（施工 V-2 再补，`heap.md`） |
 | INFO | `loaded` | `events`（几条）；`read_ms`、`snapshot_ms`、`memory_ms`、`scan_ms`、`replay_ms`、`total_ms`：读、解日志，读快照，接上记忆，几样从日志重建的（看过的文件、任务、发给谁、累计用量），内核重放，各用了多少毫秒，和载入一共用了多少（含等模型目录读完；施工 V-2 中、下） | 载入，起 actor 之前 |
 | INFO | `request` | `seen`、`endpoint`、`model`、`changed`（变了的才有）、`tools`（这一次请求的工具名，照请求里的先后用逗号连起来；没有工具的不写，施工 FX-8） | 第 7 条 |
+| WARN | `big image not scaled` | `blob`（原图）、`error` | 日志里的大图缩不了：原图取不出来、解不开、缩好的存不进（第 8 条第 7 款），这一次照原图发 |
+| WARN | `scaled image not kept` | `blob`（原图）、`error` | 缩好的记不下（第 8 条第 7 款）：这一次照样用，下一次再缩一遍 |
 | DEBUG | `request timed` | `seen`；`kernel_us`、`assemble_us`、`estimate_us`、`fingerprint_us`、`messages`（主请求才有）；`wait_us`、`blobs_us`、`encode_us`、`drop_us`、`bytes` | 请求体编好、交给 HTTP 执行器之前，紧挨着 `http` 的 `sent`（施工 YC-14，`timing.rs`）。用时是微秒的整数，键名带 `_us`。`kernel_us`：出 `CallModel` 的那一次 `Session::handle` 整个用了多久（组装、看图、判线、算指纹）；后三格是出了动作以后照同一份历史、同一份请求各重跑一遍量的（内核不读时钟），不在 `kernel_us` 里：再组装一遍、再估一遍用量（一次 `handle` 里估三四遍）、再算一遍指纹；`messages` 是请求里几条消息。`wait_us`：从交给端口到发的任务开始（记 `request` 那一行、挑端点、排到任务）；`blobs_us`：列出、取好编码要的 blob；`encode_us`：补占位工具、压输出上限、编成片段清单；`drop_us`：放掉请求和取来的字节；`bytes`：请求体多大。请求体的哈希不在这以前算，跟着送出去的字节一路算（`http.md`）。辅助请求（回顾、起标题、摘要）也记，没有内核那几格；扩展驱动的、一次性入口的不带 `seen`，扩展驱动的不记。只在 `DEBUG` 开着时量：重跑的那三样只读、结果扔掉，发出去的请求一个字节不变 |
 | DEBUG | `turn start timed` | `turn`（回合编号，即 `turn.started` 的序号）；`config_us`、`config_wait_us`、`persona_us`、`persona_wait_us`、`skills_us`、`skills_wait_us`、`line_us`、`line_wait_us`、`extensions_us`、`project_us`、`project_wait_us`、`total_us`（每个回合都有）；`memory_us`、`summary_us`、`summary_wait_us`、`card_us`、`card_wait_us`、`recall_us`、`recall_wait_us`、`knowledge_us`、`knowledge_wait_us`（问了那一件才有） | 回合开始的挂接点都等完、`TurnStartHooksDone` 交给内核之前（施工 PF-3，`timing/turn.rs`）。微秒的整数。`turn_start` 串着的几段：`config_us` 冻结这一轮的配置；`persona_us`、`skills_us` 刷新人格、找技能，两样并着（人格换了照新快照再找一次技能，加进 `skills_us`）；`line_us` 压缩触发线；然后记忆、知识库、扩展、项目指令一起等最慢的那一个：`memory_us` 记忆整个那一件，里面 `summary_us`、`card_us` 并着、再 `recall_us`；`knowledge_us` 知识库自动想起；`extensions_us` 问扩展；`project_us` 项目指令。各件的用时含 300 毫秒的限时（过了的另记 `turn start hook timed out`）。`_wait_us`：那一段里阻塞线程（`blocking.rs`）来回等的，交出去到那边开始做、加上那边做完到这一头接着跑，不算那边做活的时间；被抢 CPU 时一跳排队多久看它。`total_us` 从冻结配置之前到这一行，含几段之间同步的活（换模型解析、权限、交技能）。只在 `DEBUG` 开着时量，平常不读时钟；注入、交给内核的一个字节不变 |
 | WARN | `no model` | `why`：`no_model` 的原话 | 路由挑不出端点，当场说完（第 8 条第 3 条，施工 8-6） |
@@ -441,6 +448,8 @@ actor 退出以后：等着回应的命令、要订阅的、要停下的，都�
 | `crates/miyu-session/tests/watched.rs`（施工 7-9） | 有没有头看着：一次性会话有头订阅着，后台命令结束叫醒她；走了一个头还有一个照样叫醒；订阅都放下了只记下；造会话以后没人订阅过的当没人看着，后来有头订阅也不因为以前的开轮 |
 | `crates/miyu-session/src/clock/tests.rs` | 时钟不往回走、1970 年以前当 0、出了范围停在最后一刻；会话编号是那一刻的 UUIDv7；同一毫秒里连造一千个照先后 |
 | `crates/miyu-session/tests/http.rs` | 经路由请求假服务器回复（施工 8-6 起配置指到它）；限速照服务器说的等；打断断开连接；缺 blob 出错、不发；回复断了接着说（开关照档案）；卡住的回复照空闲超时；图片照字节发出去 |
+| `crates/miyu-session/tests/http_scaled.rs`（施工 IMG-1） | 第 8 条第 7 款：日志里一张 4000×3000 的图，连说两轮，两次主请求里的图字节一样、是 2000×1500 的 JPEG；原图不改；第一轮以后删掉原图，第二轮照记下的发（没再解码）；日志照记原图 |
+| `crates/miyu-session/src/route/scaled/tests.rs`（施工 IMG-1） | 没有大图的原样借着、不碰磁盘；大图换成缩好的、小图不动、原图和交进来的请求不改，原图没了第二次照样换上同一份；解不开的、取不出来的照原图 |
 | `crates/miyu-session/tests/route.rs`（施工 8-6） | key 照会话编号挑、重启（停了再载入、换一个路由）还是它；钉着的取不到照写的先后取下一个；没配 `models.chat`、key 一个都取不到、供应商没有、推不出驱动和地址的当场 `no_model`、不发；没写 key 的不带认证头；开着的会话钉着造它时的模型，`models.chat` 改了只影响新会话；钉着的那一家没了，退回这一轮的 `models.chat`、以后钉在它上面；造的时候没配的，配好以后下一轮用上；窗口照配置 |
 | `crates/miyu-session/tests/route_failover.rs`（施工 8-9） | 换端点：429 换到别的 key 当场再来、成了以后一直用它；钉住的池换到下一个成员、成了才钉、推 `model.changed`、`Handle` 的限额跟着换；轮换的池跳过冷却中的成员、不推；说到一半断了还发给原来那一个；只有一个候选的照旧在它上面再来；全在冷却的不发、交 `cooling`、原话列出每个候选；换端点数进 5 次；请求本身有错的不换、不记冷却（`models.md`「守着它的」） |
 | `crates/miyu-session/tests/failover_log.rs`（施工 8-9） | `endpoint cooling`、`failover` 两行带会话编号，key 只写第几个，值不在日志里 |

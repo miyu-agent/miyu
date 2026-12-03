@@ -51,7 +51,7 @@
 | `crates/miyu-view/tests/markdown_presets.rs`、`markdown_ranges.rs`、`markdown_extras.rs`（施工 SE-1 中下中） | `agent`、`chat` 各一整段逐字对，结果截头尾、`full` 不截，开关盖过预设；`context` 照真会话从检查点起、压缩撤掉了回到更早、`{"turns": N}`；要人确认的那一次、提问、脚本里调的工具（真会话）三种写法，`full` 取 blob |
 | `crates/miyu-view/tests/markdown_attached.rs`（施工 SE-1 中下下） | `agent` 连接是中文时旁白、占位整段英文逐字对，`read` 照旧跟语言；`assets: files` 人附的、结果里的、她发的图写成链接，取不到的照占位、记下；`children: append` 的子会话照任务编号、撤掉的那一步派的不带，小标题和开头列表三种写法，密钥、token 估算照整份 |
 | `crates/miyu-view/tests/markdown_attached.rs` 的 `a_path_only_attachment_is_written_as_its_path_and_never_copied`（施工 AT-1） | 只有路径的附件：条目没有 `blob`、`media_type` 照样读写；占位写路径；`assets: files` 不拷、不算取不到 |
-| `resources/core/human/<语言>.json` | `said` 的 `view/…`：收起那一行的字（照网页演示 `timeline.summary` 搬来，两个头一字不差）、准备中的显示名、「会话 短编号」「父会话」、出错说明（照终端的 `error_classes`、`status_hints`） |
+| `resources/core/human/<语言>.json` | `said` 的 `view/…`：收起那一行的字（照网页演示 `timeline.summary` 搬来，两个头一字不差）、准备中的显示名、「会话 短编号」「父会话」、出错说明（照终端的 `error_classes`、`status_hints`；`image_too_large` 的分类名是一句怎么办，接在原话前面，施工 IMG-1） |
 
 ### 对外的样子
 

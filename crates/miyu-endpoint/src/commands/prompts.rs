@@ -187,8 +187,9 @@ pub(super) fn run<'a>(
             // 到时没答同扩展的命令（施工 X-39 补）。
             Err(_) => return Err(Refusal::COMMAND_UNAVAILABLE),
         };
-        let (mut blocks, pictures) =
-            crate::mcp::prompts::said(core, messages).ok_or(Refusal::INTERNAL)?;
+        let (mut blocks, pictures) = crate::mcp::prompts::said(core, messages)
+            .await
+            .ok_or(Refusal::INTERNAL)?;
         if let Some(tail) = tail {
             blocks.push(Block::Text(Text { text: tail }));
         }

@@ -206,6 +206,7 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 | 400 `invalid_request_error`，`prompt is too long: <M> tokens > <N> maximum` | `context_too_long`，交出超了多少、上限 N | 超长的说法；「超了多少」「报了的上限」已经认这种写法 |
 | 400 `invalid_request_error`，`… exceed context limit: …` | `context_too_long`（超了多少、上限不解析） | 新加的那一句 |
 | 400 `invalid_request_error`，`Output blocked by content filtering policy` | `content_policy` | 内容策略的说法 |
+| 400 `invalid_request_error`，`… At least one of the image dimensions exceed max allowed size for many-image requests: 3000 pixels`（图超过 20 张时有一张一边超过 3000）、`… exceed max allowed size: 8000 pixels`、`… image exceeds 5 MB maximum: …` | `image_too_large`（施工 IMG-1） | 图片太大的说法 |
 | 400 别的 | `other` | |
 | 401 `authentication_error`、403 `permission_error` | `auth` | 401、403 |
 | 402 `billing_error` | `quota`（施工 Q-4 中从 `auth` 里分出来） | 402 |
@@ -328,7 +329,7 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 ### 还没有的
 
 - 1 小时的缓存、空闲续命（保温）：随投放层那一步（`08-上下文投影.md` 第六节）。
-- 一张图的官方公式（`ImagePrice`）：现在照策略的固定数。图太大（5 MB、8000 像素以上）先缩：现在照发，报 400 算 `other`。
+- 一张图的官方公式（`ImagePrice`）：现在照策略的固定数。（图太大先缩施工 IMG-1 做了：新进来的每边缩到 2000，日志里已经有的大图发请求时换成缩好的那一份，`session/actor.md`「8. 经路由请求」第 7 款；万一还报，照 `image_too_large` 分。）
 - 1M 上下文的 beta 头：要头才给 1M 的模型（Sonnet 4.5 这类）不发头，撞一次超长以后照「用出来的」窗口算（`models.md` 第二条第 9 条）。
 - 工具参数边生成边流（`eager_input_streaming`）、引用（citations）、文件接口（`file_id`）、思考预算。
 - 服务端工具（施工 HT-5 只做了解码、带回）：Miyu 自己往请求的 `tools` 里开服务端工具的设置；`pause_turn` 续接（要内核支持「最后一条是 assistant 的请求」，现在照「收尾」算 `other`）；和核心的工具并行时的那一次搜索（下一次响应里才来的结果块对不上，不理）；`usage.server_tool_use` 的次数不另记（回复里这种块的个数就是）。没有真端点实测：带回时不带正文的 `citations`、请求的 `tools` 里没声明这件工具，照文档推断这一家收，待有 key 的人实测；不收的话整对不带回、一律写成字（改 `hosted::written_back` 一处）。

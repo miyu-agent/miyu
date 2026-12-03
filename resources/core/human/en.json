@@ -956,6 +956,7 @@
     "view/error/class/no_model": "No usable model",
     "view/error/class/cooling": "All models are cooling down",
     "view/error/class/content_policy": "Blocked by content policy",
+    "view/error/class/image_too_large": "An image exceeds the model's size limit. Use /undo to remove the turn with the image, or /clear to clear the context",
     "view/error/class/bad_stream": "Malformed response stream",
     "view/error/class/empty_reply": "Empty response",
     "view/error/class/output_limit": "Reply exceeded the output limit",

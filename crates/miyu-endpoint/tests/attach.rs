@@ -276,7 +276,7 @@ async fn refusals_are_in_the_heads_language() {
     );
 }
 
-/// 超了上限、解得开的图存之前缩到上限以内（施工 I-S）：回的宽高、媒体类型照缩完的，存进去的就是缩完的那一份。
+/// 超了存着的上限（每边 8000）、解得开的图存之前缩（施工 I-S），缩到给模型的每边 2000（施工 IMG-1）：回的宽高、媒体类型照缩完的，存进去的就是缩完的那一份。
 #[tokio::test]
 async fn an_oversized_real_image_is_stored_scaled_down() {
     use std::io::Cursor;
@@ -292,10 +292,10 @@ async fn an_oversized_real_image_is_stored_scaled_down() {
     assert_eq!(result["kind"], "image", "{reply}");
     assert_eq!(
         (result["width"].clone(), result["height"].clone()),
-        (json!(8000), json!(26))
+        (json!(2000), json!(6))
     );
     assert_eq!(result["media_type"], "image/jpeg");
     let blob = ContentHash::parse(result["blob"].as_str().expect("有编号")).expect("合写法");
     let stored = Blobs::new(home.root.blobs()).get(&blob).expect("存进去了");
-    assert_eq!(miyu_tool::picture::measure(&stored), Some((8000, 26)));
+    assert_eq!(miyu_tool::picture::measure(&stored), Some((2000, 6)));
 }

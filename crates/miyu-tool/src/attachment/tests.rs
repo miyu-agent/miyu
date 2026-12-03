@@ -1,4 +1,4 @@
-use crate::picture::{MAX_BYTES, MAX_SIDE};
+use crate::picture::{MAX_BYTES, STORED_SIDE};
 use miyu_kernel::id::MediaType;
 
 use super::{Kind, TooBig, kind};
@@ -45,9 +45,10 @@ fn a_measurable_picture_is_an_image_whatever_the_head_says() {
 
 #[test]
 fn pictures_over_the_limits_are_too_big_and_the_limits_themselves_fit() {
-    assert!(kind(&png(MAX_SIDE, MAX_SIDE, 0), None).is_ok());
-    assert_eq!(kind(&png(MAX_SIDE + 1, 10, 0), None), Err(TooBig));
-    assert_eq!(kind(&png(10, MAX_SIDE + 1, 0), None), Err(TooBig));
+    // 再认一遍照存着的上限（施工 IMG-1）：以前收下的 8000 照认。
+    assert!(kind(&png(STORED_SIDE, STORED_SIDE, 0), None).is_ok());
+    assert_eq!(kind(&png(STORED_SIDE + 1, 10, 0), None), Err(TooBig));
+    assert_eq!(kind(&png(10, STORED_SIDE + 1, 0), None), Err(TooBig));
     let header = png(1, 1, 0).len();
     let exact = MAX_BYTES as usize - header;
     assert!(kind(&png(1, 1, exact), None).is_ok(), "正好 5 MiB 的收");
@@ -92,4 +93,41 @@ fn other_files_take_what_the_head_said_unless_it_claims_pdf_or_image() {
         kind(b"\x00", Some(media("image/png"))),
         file("application/octet-stream")
     );
+}
+
+/// 一张真的 `width` × `height` 的 PNG（不透明）。
+fn real_png(width: u32, height: u32) -> Vec<u8> {
+    let image = image::RgbImage::from_pixel(width, height, image::Rgb([30, 60, 90]));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image)
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+    out.into_inner()
+}
+
+/// 进会话照给模型的上限（施工 IMG-1）：3000×3000 的缩到 2000×2000、记下原来多大；1500 的一个字节不动；只有文件头、缩不了的
+/// 照存着的上限原样收（以前收下的不拒）。存（`fit`）照存着的上限，3000 的原样存：人格的背景图也经它存。
+#[test]
+fn a_picture_over_two_thousand_is_shrunk_when_it_goes_into_a_session() {
+    let big = real_png(3000, 3000);
+    let fitted = super::fit_sent(big.clone(), None).unwrap();
+    assert_eq!(
+        fitted.kind,
+        Kind::Image {
+            media_type: media("image/jpeg"),
+            width: 2000,
+            height: 2000,
+        }
+    );
+    assert_eq!(fitted.shrunk_from, Some((3000, 3000)));
+    let stored = super::fit(big.clone(), None).unwrap();
+    assert_eq!(stored.bytes, big, "存的时候不缩");
+    let small = real_png(1500, 1500);
+    let fitted = super::fit_sent(small.clone(), None).unwrap();
+    assert_eq!(fitted.bytes, small, "一个字节不动");
+    assert_eq!(fitted.shrunk_from, None);
+    let broken = png(3000, 10, 0);
+    let fitted = super::fit_sent(broken.clone(), None).unwrap();
+    assert_eq!(fitted.bytes, broken, "缩不了的照原样");
+    assert_eq!(super::fit_sent(png(8001, 10, 0), None), Err(TooBig));
 }

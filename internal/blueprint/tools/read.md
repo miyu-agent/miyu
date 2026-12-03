@@ -126,10 +126,11 @@ Did you mean "notes.txt"?
 1. 认格式，看开头的字节，不看扩展名：PNG（`89 50 4E 47 0D 0A 1A 0A`）、JPEG（`FF D8 FF`）、GIF（`GIF87a`、`GIF89a`）、WebP（`RIFF`，第 9 到 12 个字节是 `WEBP`）。这四种是 DeepSeek 收的；别的图（BMP、TIFF、HEIC）照旧当二进制。
 2. 文件大过 64 MiB 的：不读内容，出错，图的文件太大（「出错」），`size` 写成 MiB、一位小数，例如 `70.3 MiB`（施工 I-S 前是 5 MiB）。
 3. 整份读进来，量宽高（`imagesize`，只看文件头，不解码）。量不出的当二进制。
-4. 超了上限（大过 5 MiB，或者宽、高大过 8000 像素）的：缩到上限以内交回（施工 I-S，2026-10-22 项目主人定，`miyu_tool::picture::shrink`）：长边缩到 8000，编出来还超 5 MiB 的每次再缩到四分之三；有透明的编成 PNG，别的 JPEG（质量 85）；动图只留第一帧；解码最多分配 512 MiB。交回缩好的图，另写一句 `read/image-scaled.txt`（原来多大、缩到多大），说法 `read/image-scaled`。缩不了的（解不开、缩到最小还超）照旧出错：超 5 MiB 的说文件太大，没超的说图的边太长。
+4. 超了上限（大过 5 MiB，或者宽、高大过 2000 像素；施工 IMG-1 以前是 8000）的：缩到上限以内交回（施工 I-S，2026-10-22 项目主人定，`miyu_tool::picture::shrink`）：长边照比例缩到 2000（向下取整、每边至少 1，`miyu_kernel::block::scaled_size`，估用量也照它），编出来还超 5 MiB 的每次再缩到四分之三；有透明的编成 PNG，别的 JPEG（质量 85）；动图只留第一帧；解码最多分配 512 MiB。交回缩好的图，另写一句 `read/image-scaled.txt`（原来多大、缩到多大），说法 `read/image-scaled`。缩不了的（解不开、缩到最小还超）照旧出错：超 5 MiB 的说文件太大，没超的说图的边太长。
 5. 不然交回一张图片：字节、媒体类型（`image/png`、`image/jpeg`、`image/gif`、`image/webp`）、宽高（`tools/interface.md`「工具交回的」），执行器存成 blob、换成图片块。不另写字：驱动在这条结果里写现成的那一句，把图挪到后面一条 `user` 消息里（`drivers/openai-chat.md` 第 7 条）。说法 `read/image`。
 6. 第 2 到第 5 款都报 `file.read`：整份文件（原来那一份，缩过的也是）的哈希，没有 `lines`。`offset`、`limit` 不管。
-- 上限取几家接口里最严的：Anthropic 每边 8000 像素、5 MB，DeepSeek 每边 8192 像素、32 MiB。图跟着对话每次都发出去，一张被供应商拒掉的图会让这个会话以后的请求都失败，所以读的时候就处理。
+- 上限取几家接口里最严的：Anthropic 5 MB、每边 8000 像素，一次请求里的图超过 20 张时每边 3000（实测的报错原话；官方文档写 2000），DeepSeek 每边 8192 像素、32 MiB。图跟着对话每次都发出去，张数迟早过 20，一张被供应商拒掉的图会让这个会话以后的请求都失败，所以读的时候就处理。
+- 每边 2000（施工 IMG-1，2026-12-03 项目主人定）：原来每边 8000，一个会话累计 21 张以上、有一张一边在 3000 到 8000 之间的，以后每次请求、摘要请求都 400。取 2000 不取 3000：照官方文档写的那个数，留出余量。日志里已经有的大图不改，发请求时执行器换成缩好的那一份（`session/actor.md`「8. 经路由请求」第 7 款）。
 - 施工 I-S 起自己缩图（推翻原来的「不自己缩图，她能用命令缩」）：项目主人要超了上限缩到上限、不报错；人附的、脚本交回的图也照同一份缩（`protocol.md` 的 `blob.put`、`skills.md`「脚本」）。
 
 ### 出错
@@ -144,7 +145,7 @@ Did you mean "notes.txt"?
 | 不是普通文件，也不是目录 | `"{path}" is not a regular file or a directory.`（`read/not-a-file.txt`） | `read/not-a-file`，字段 `path` |
 | 二进制文件 | `"{path}" is a binary file.`（`read/binary.txt`） | `read/binary`，字段 `path` |
 | 图的文件太大 | `"{path}" is {size}, over the 5 MiB image limit. A smaller copy made with a command can be read.`（`read/image-too-big.txt`） | `read/image-too-big`，字段 `path`、`size` |
-| 图的边太长 | `"{path}" is {width}×{height} pixels, over the 8000-pixel image side limit. A smaller copy made with a command can be read.`（`read/image-too-wide.txt`） | `read/image-too-wide`，字段 `path`、`width`、`height` |
+| 图的边太长 | `"{path}" is {width}×{height} pixels, over the 2000-pixel image side limit. A smaller copy made with a command can be read.`（`read/image-too-wide.txt`） | `read/image-too-wide`，字段 `path`、`width`、`height` |
 
 - 参数不对的 `{error}` 是 JSON 解析的原话，例如 ``missing field `file_path` at line 1 column 12``。
 - 读的时候出错的 `{error}`：换不成的那几句见 `fs.md`「出错」，别的是系统的原话。
@@ -187,7 +188,7 @@ Did you mean "notes.txt"?
 | 测试 | 守哪几条 |
 |---|---|
 | `crates/miyu-basesystem/tests/read.rs` | 从资源目录造、参数格式一字不差、报的路径；资源坏了说是哪一份；行号和翻页；`path`、`filePath`；`~`、空的、二进制；列目录、翻页、过了结尾；没有的、参数不对、FIFO；相近的名字；一次最多 2000 行；`file.read` 的范围和整份的哈希，二进制的也报、没有范围，目录、没有的不报；读过的二进制 `write` 盖得了 |
-| `crates/miyu-basesystem/tests/read_image.rs` | 四种格式交回图片、不另写字、扩展名不算数；说法和宽高；太大的（正好 5 MiB 的照读）、太宽太高的（正好 8000 的照读）拦下、照样报读过、整份的哈希；量不出的当二进制；`offset`、`limit` 不管；说明写着图片（施工 4-13） |
+| `crates/miyu-basesystem/tests/read_image.rs` | 四种格式交回图片、不另写字、扩展名不算数；说法和宽高；太大的（正好 5 MiB 的照读）、太宽太高又缩不了的（正好 2000 的照读）拦下、照样报读过、整份的哈希；3000×3000 的缩到 2000×2000、1500 的一个字节不动（施工 IMG-1）；量不出的当二进制；`offset`、`limit` 不管；说明写着图片（施工 4-13） |
 | `crates/miyu-basesystem/src/read/image/tests.rs` | 开头的字节认格式，差一点的不算；大小写成 MiB 一位小数 |
 | `crates/miyu-basesystem/src/read/lines/tests.rs` | 行号加制表符、CRLF、过了结尾、结尾的换行；空的、二进制、BOM；UTF-16 两种字节序；截长行；64 KiB；整份的哈希；一行只留开头、UTF-16 边读边解和整份读进来的逐字一样（截线前后、`\r` 落在截线上、截在多字节字中间、坏字节、代理对、落单代理、半个码元）；叫停了不读下去（审计 E-3）；页外的行只数不解，一批输入、一批从哪起读几行（页前、页后、最后一行、过了结尾、停在 64 KiB），和每一行都解的老读法逐字一样、哈希照旧，只跳过时叫停了也不往下读（施工 V-31） |
 | `crates/miyu-basesystem/tests/read_memory.rs`（审计 E-3，只在 Linux 上） | 读 64 MiB 没换行的 UTF-8、64 MiB 的 UTF-16 的第一页，进程峰值多分的不过 16 MiB |
