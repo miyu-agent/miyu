@@ -168,13 +168,14 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 | 工具报的 | 记进 `tool.result` 的 `effects` |
 |---|---|
 | 读了：路径、第几行到第几行、整份文件的内容哈希 | `file.read`：照原样 |
-| 改了：路径、改前的内容（新建的没有）、改后的内容 | `file.changed`：改前、改后各算出哈希；一边是 UTF-8、不长过 `INLINE_MOST`（32 KiB）的照原文写进 `before_text`、`after_text`，不存 blob（施工 V-18）；别的存成 blob。新建的改前是空的 |
+| 改了：路径、改前的内容（新建的没有）、改后的内容 | `file.changed`：改前、改后各算出哈希；一边是 UTF-8、不长过 `INLINE_MOST`（32 KiB）的照原文写进 `before_text`、`after_text`，不存 blob（施工 V-18）；长过 `DIFF_MOST_BYTES`（1 MiB，`miyu-kernel` 的 `event/effect.rs`，和 `view.detail` 算差异的上限是同一个数）的只记哈希、不存 blob，效果标上 `too_big`（施工 AUD-9，内存审计 M-6）；别的存成 blob。新建的改前是空的 |
 | 移进了回收站：路径、回收站里的位置 | `file.trashed`：照原样 |
 | 派出去一个任务（施工 7-5） | `job.started`：照原样 |
 | 给子代理留了言（施工 7-7） | `job.messaged`：照原样 |
 
 - 路径都是换成真实位置以后的，写成字；不是 UTF-8 的地方换成 `�`。
 - 存不成的（磁盘满了之类）：照样算出哈希记下，记一行 `WARN` `effect content not stored`（`error`）。看差异时取不出来，说 `missing`（`protocol.md` 的 `view.detail`）。
+- 超过 1 MiB 的不存（施工 AUD-9，2026-12-04 项目主人定）：撤销自施工 U-1 起不改回文件，存下来的改前改后只给 `view.detail` 看差异用，差异一边超过 1 MiB 本来就不算。原来一份 4.8 MB 的文件改两百次，数据根多 927 MB 谁也用不上的 blob（内存审计 M-6）。以前的日志里存了的照旧取得到；以前没有 `too_big` 这一格，照存了 blob 读，取出来超过 1 MiB 的照样说太大。会话里快照的总量上限、回收不做（正式版以后再看）。
 - 先存 blob，再写引用它的事件（`store.md`）；施工 IO-1 起 blob、日志都不强制写盘，断电以后引用它的事件可能还在、它却没了，照缺了办（`store.md` 第 9 条第 4 款）。写进事件的那两格跟着工具结果写进日志，不建 blob：一次真任务存的十来个 blob 几乎都是这种，那时每个要同步两三次（施工 V-18 量的）。32 KiB 照常见的源文件定：一次改动最多给日志多写两份。
 - 工具交回的图片（施工 4-13）：同一个阻塞线程里存成 blob，换成图片块（`blob`、`media_type`、`width`、`height`；不带名字，`kernel/blocks.md` 第 14 条），照先后接在内容块后面。存不成的：这次调用照崩了算（第 7 条），记一行 `ERROR` `image not stored`（`error`）：少了字节的图，以后每次请求都发不出去。
 
@@ -246,7 +247,7 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 | `crates/miyu-session/tests/nested_calls.rs`（施工 M-2） | 假 `shell` 经端口调：落了盘才答；拒了的不记；编号照调的先后；有 `data` 的存它的一行 JSON；出错的带字；图丢掉；结束回合不算；都记在 `shell` 的结果前面。打断：在跑的掐掉、记「已取消」；嵌套调用里跑的没有任务、子代理、提问、目标、端口 |
 | `crates/miyu-session/tests/tool_log.rs` | 开始跑、跑完、出错、叫停、崩了、目录里没有各一行；停在改之前的带 `stopped=true`；叫它停过又掐掉的多一行 `WARN`；参数、工具交回的字不进日志 |
 | `crates/miyu-session/tests/stop.rs` | 打断时在跑的写：叫它停只举旗、不掐，停在改之前的记「已取消」；叫它停的时候已经改完的照记；不停的，又打断一次就掐掉 |
-| `crates/miyu-session/src/effects/tests.rs` | 改前改后小的写进效果、不建 blob 目录，正好 32 KiB 的写、多一个字节的存成 blob，不是 UTF-8 的存成 blob（施工 V-18）、别的照原样过去；存不成的照样有哈希；载入时重建看过的不留原文（施工 V-18）；读过的记整份的哈希、写过的记改后的、删了的拿掉、后来的盖前面的；从日志重建的和一路记下的一样 |
+| `crates/miyu-session/src/effects/tests.rs` | 改前改后小的写进效果、不建 blob 目录，正好 32 KiB 的写、多一个字节的存成 blob，不是 UTF-8 的存成 blob（施工 V-18）；正好 1 MiB 的存、多一个字节的只记哈希、标 `too_big`，接着改大文件一个 blob 都不多存（施工 AUD-9）、别的照原样过去；存不成的照样有哈希；载入时重建看过的不留原文（施工 V-18）；读过的记整份的哈希、写过的记改后的、删了的拿掉、后来的盖前面的；从日志重建的和一路记下的一样 |
 | `crates/miyu-session/src/pictures/tests.rs` | 交回的图片存成 blob，块里是哈希、媒体类型、宽高，照先后；存不下来的交回空的（施工 4-13） |
 | `crates/miyu-session/tests/write.rs` | 先读后写，日志里两次结果的效果对得上、效果里写着改前改后、没另存 blob（施工 V-18）；重新载入以后读过的照样算、删了的不再算看过（施工 ED-2 起都拿读过以后又被改了的看出来）；改完一次接着改不用重读；执行的命令（完全放开）记进日志、退出码在说法里 |
 | `crates/miyu-session/tests/read.rs`、`search.rs` | 真的 `read`、`glob`、`grep` 在会话里跑：工作区里的读得到、搜得到；边界以外的也读得到、搜得到，没人能确认也不用问（施工 5-4 上）；数据根里的读得到（施工 RO-2）；从上面往下搜不进数据根 |

@@ -28,6 +28,7 @@ pub(super) fn changed(call_id: CallId) -> Input {
             after: hash("B"),
             before_text: None,
             after_text: None,
+            too_big: false,
         })],
         stopped: false,
         end_turn: false,

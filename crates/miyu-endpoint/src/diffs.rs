@@ -9,8 +9,8 @@ use miyu_kernel::event::FileChanged;
 use miyu_kernel::id::ContentHash;
 use miyu_store::blob::Blobs;
 
-/// 一边最多多少字节：1 MiB。
-pub(crate) const MOST_BYTES: u64 = 1 << 20;
+/// 一边最多多少字节：1 MiB，和执行器存不存 blob 是同一个数（施工 AUD-9）。
+pub(crate) const MOST_BYTES: u64 = miyu_kernel::event::DIFF_MOST_BYTES;
 
 /// 算不出差异的原因（`view.detail` 的 `skipped`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,12 +34,17 @@ impl Skipped {
     }
 }
 
-/// 改了的文件改前、改后的内容：照 [`side`] 取，效果里写着、哈希对得上的原文先用。
+/// 改了的文件改前、改后的内容：照 [`side`] 取，效果里写着、哈希对得上的原文先用。标着 `too_big` 的（有一边超过
+/// [`MOST_BYTES`]、没存 blob）不取。
 ///
 /// # Errors
 ///
-/// 一边取不出来、超过 [`MOST_BYTES`]。
+/// 一边取不出来、超过 [`MOST_BYTES`]、标着 `too_big`。
 pub(crate) fn sides(blobs: &Blobs, changed: &FileChanged) -> Result<(Vec<u8>, Vec<u8>), Skipped> {
+    // 有一边长过上限、执行器只记了哈希（施工 AUD-9）：不去取，照太大说。
+    if changed.too_big {
+        return Err(Skipped::TooBig);
+    }
     let then = match (&changed.before, &changed.before_text) {
         (Some(hash), Some(text)) if ContentHash::of(text.as_bytes()) == *hash => {
             text.as_bytes().to_vec()

@@ -1,9 +1,11 @@
 //! `grep`（`10-自带软件.md` 第三节、第十节，施工 4-4 下）：照正则搜文件内容，遵守 `.gitignore`。参数照 Claude Code
 //! 的常用几个；三种输出：只列文件（默认）、匹配的行、每个文件几处；照 `head_limit`、`offset` 分页。
 //!
-//! 怎么搜在 [`search`]，怎么写给她看在 [`render`]；走目录、比模式和 `glob` 共用（[`crate::walk`]、
+//! 怎么搜在 [`search`]，一行只读开头一截在 [`clip`]，带前后行地收、收够就停在 [`collect`]，怎么写给她看在 [`render`]；走目录、比模式和 `glob` 共用（[`crate::walk`]、
 //! [`crate::pattern`]）。
 
+mod clip;
+mod collect;
 mod render;
 mod search;
 
@@ -202,7 +204,7 @@ fn grep(texts: &Texts, call: &Call, args: &Args, stop: &Stop) -> Done {
     let page = args.page();
     match args.output_mode.unwrap_or_default() {
         Mode::FilesWithMatches => {
-            let mut searcher = search::searcher(0, 0);
+            let mut searcher = search::searcher();
             let found: Vec<PathBuf> = place
                 .matching(call, stop, |file| {
                     search::matches(&mut searcher, &matcher, file).then_some(())
@@ -213,7 +215,7 @@ fn grep(texts: &Texts, call: &Call, args: &Args, stop: &Stop) -> Done {
             render::files(texts, &shown, &found, page)
         }
         Mode::Count => {
-            let mut searcher = search::searcher(0, 0);
+            let mut searcher = search::searcher();
             let counted = place.matching(call, stop, |file| {
                 search::count(&mut searcher, &matcher, file)
             });
@@ -221,13 +223,11 @@ fn grep(texts: &Texts, call: &Call, args: &Args, stop: &Stop) -> Done {
         }
         Mode::Content => {
             let files = place.files(call, stop);
-            // 一次最多写 64 KiB，一行至少一个字节：不限的也用不着收多过这么多行。多收一行，才知道后面还有没有。
-            let need = page
-                .offset
-                .saturating_add(page.limit.min(OUTPUT_BYTES))
-                .saturating_add(1);
-            let lines = search::lines(&matcher, &files, page, need, stop);
-            render::lines(texts, &shown, &lines, page)
+            // 一次最多写 64 KiB，一行至少一个字节：不限的也用不着收多过这么多处。多收一处，才知道后面还有没有。`offset`
+            // 前面的只数不留（施工 AUD-9）。
+            let need = page.limit.min(OUTPUT_BYTES).saturating_add(1);
+            let collected = search::lines(&matcher, &files, page, need, stop);
+            render::lines(texts, &shown, &collected, page)
         }
     }
 }

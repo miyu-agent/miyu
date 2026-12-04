@@ -42,6 +42,7 @@ fn changed(
         after: ContentHash::of(after),
         before_text: texts.0.map(str::to_string),
         after_text: texts.1.map(str::to_string),
+        too_big: false,
     }
 }
 
@@ -83,4 +84,19 @@ fn texts_in_the_effect_are_used_before_blobs() {
     blobs.put(b"a\n").expect("存得进");
     assert_eq!(sides(&blobs, &old), Ok((b"a\n".to_vec(), b"b\n".to_vec())));
     drop(std::fs::remove_dir_all(scratch));
+}
+
+/// 执行器标了 `too_big` 的（施工 AUD-9）：两边的 blob 都没有，照太大说，不说取不出来。
+#[test]
+fn a_change_marked_too_big_is_too_big_without_looking_for_blobs() {
+    let blobs = Blobs::new(std::env::temp_dir().join("miyu-diffs-never-made"));
+    let mut big = changed(Some(b"a\n"), b"b\n", (None, None));
+    assert_eq!(sides(&blobs, &big), Err(Skipped::Missing), "没标的照旧去取");
+    big.too_big = true;
+    assert_eq!(sides(&blobs, &big), Err(Skipped::TooBig));
+    assert_eq!(
+        MOST_BYTES,
+        miyu_kernel::event::DIFF_MOST_BYTES,
+        "和执行器同一个数"
+    );
 }

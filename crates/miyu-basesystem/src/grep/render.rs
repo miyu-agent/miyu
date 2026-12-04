@@ -2,12 +2,12 @@
 //!
 //! - 只列文件：一行一个路径。每个文件几处：`路径:个数`。一共几条是知道的，多的写一共几条、下一次从哪接。
 //! - 匹配的行：ripgrep 的写法，Claude Code 原样给模型。`路径:行号:内容`；前后带出来的行是 `路径-行号-内容`；
-//!   带前后行时，不连着的两段之间一行 `--`。搜够数就停了，不数一共几条，多的只说还有、从哪接。
+//!   带前后行时，不连着的两段之间一行 `--`。搜够数、收满了就停了，不数一共几条，多的只说还有、从哪接。
 //! - 一次最多 [`OUTPUT_BYTES`]，到了就停在那一条。
 
 use miyu_tool::Done;
 
-use super::search::Found;
+use super::search::Collected;
 use super::{Page, Texts};
 use crate::common::{OUTPUT_BYTES, Shown, said, said_n};
 use crate::load::say;
@@ -83,11 +83,12 @@ fn counted(texts: &Texts, rows: &[String], page: Page, key: &str) -> Done {
     Done::ok(text).said(human)
 }
 
-/// 匹配的行。`found` 是每个文件里收下的行，照先后；一共收下的匹配多过这一页，就是后面还有。
-pub(super) fn lines(texts: &Texts, shown: &Shown, found: &[Found], page: Page) -> Done {
+/// 匹配的行。`collected` 是每个文件里收下的行，照先后；一共收下的匹配多过这一页、收满了停下的，就是后面还有。
+pub(super) fn lines(texts: &Texts, shown: &Shown, collected: &Collected, page: Page) -> Done {
+    let found = &collected.found;
     let total: usize = found
         .iter()
-        .map(|file| file.lines.iter().filter(|line| line.matched).count())
+        .map(|file| file.skipped + file.lines.iter().filter(|line| line.matched).count())
         .sum();
     if total == 0 {
         return Done::ok(say(&texts.no_matches, &[])).said(said("grep/none"));
@@ -105,6 +106,7 @@ pub(super) fn lines(texts: &Texts, shown: &Shown, found: &[Found], page: Page) -
         let path = shown.path(&file.path);
         // 这一页要写的那几行匹配的行号：前后带出来的行，照离它们远近定写不写。
         let mut wanted = Vec::new();
+        seen += file.skipped;
         for line in file.lines.iter().filter(|line| line.matched) {
             if seen >= page.offset && seen - page.offset < page.limit {
                 wanted.push(line.number);
@@ -141,7 +143,7 @@ pub(super) fn lines(texts: &Texts, shown: &Shown, found: &[Found], page: Page) -
     }
     let to = page.offset + shown_matches;
     let from = (page.offset + 1).to_string();
-    if full || total > to {
+    if full || collected.cut || total > to {
         text.push_str(&say(
             &texts.more_matches,
             &[

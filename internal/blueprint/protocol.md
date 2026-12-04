@@ -1338,7 +1338,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 | `action` | `write`（`file.changed`：新建、覆盖、编辑）或 `trash`（`file.trashed`，没有差异） |
 | `diff` | 整份差异，几行字：和撤销回应的同一套（`protocol/undo.md` 第 8 条第 5 款）——统一格式、上下文 3 行，每段 `@@ -旧起始,行数 +新起始,行数 @@` 起头，不带 `---`、`+++`，文件末尾没有换行的不写那一句；不截断。两边一样的是空的 |
 | `added`、`removed` | 新增、删掉了几行，照整份差异数；有 `diff` 的才有 |
-| `skipped` | 算不出差异的原因，有它的没有 `diff`、`added`、`removed`：`too_big`（一边超过 1 MiB）、`binary`（不是 UTF-8）、`missing`（改前改后的 blob 取不出来） |
+| `skipped` | 算不出差异的原因，有它的没有 `diff`、`added`、`removed`：`too_big`（一边超过 1 MiB；效果标了 `too_big` 的那一边没存 blob，不去取，施工 AUD-9）、`binary`（不是 UTF-8）、`missing`（改前改后的 blob 取不出来） |
 
 ```json
 {"id":"d1","jsonrpc":"2.0","result":{"files":[{"action":"write","added":1,"diff":["@@ -1,3 +1,3 @@"," a","-b","+B"," c"],"path":"/home/me/proj/a.txt","removed":1}],"output":"Updated \"/home/me/proj/a.txt\"."}}

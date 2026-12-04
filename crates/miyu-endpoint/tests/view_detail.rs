@@ -7,6 +7,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use miyu_kernel::event::{Body, Effect};
+use miyu_kernel::id::ContentHash;
 use miyu_session::testkit::{Play, Script};
 use miyu_tool::Catalog;
 
@@ -151,6 +152,41 @@ async fn a_new_file_starts_from_nothing_and_a_big_one_says_why() {
         file.get("diff").is_none() && file.get("added").is_none(),
         "{file}"
     );
+}
+
+/// 内存审计 M-6（施工 AUD-9）：超过 1 MiB 的改动只记哈希、不存 blob，看差异照「太大」说；1 MiB 以内、超过 32 KiB 的照旧存
+/// 成 blob、照旧算得出差异。
+#[tokio::test]
+async fn a_change_past_one_mebibyte_is_not_kept_and_says_too_big() {
+    let home = Home::new();
+    let mid = format!("{}\n", "m".repeat(100_000));
+    let mid2 = format!("{}\n", "n".repeat(100_000));
+    let big = "x".repeat(1_100_000);
+    let big2 = "y".repeat(1_100_000);
+    let plays = vec![
+        write(&mid),
+        write(&mid2),
+        write(&big),
+        write(&big2),
+        Play::Says("好了。"),
+    ];
+    let (mut client, session) = ran(&home, plays).await;
+    let blobs = miyu_store::blob::Blobs::new(home.root.blobs());
+    let kept = |content: &str| blobs.get(&ContentHash::of(content.as_bytes())).is_ok();
+    assert!(kept(&mid) && kept(&mid2), "1 MiB 以内的照旧存");
+    assert!(!kept(&big) && !kept(&big2), "超过 1 MiB 的不存");
+    let calls = calls(&home, &session);
+    let reply = detail(&mut client, &session, &calls[1].0).await;
+    let file = &reply["result"]["files"][0];
+    assert_eq!(
+        (&file["added"], &file["removed"]),
+        (&json!(1), &json!(1)),
+        "{reply}"
+    );
+    for call in [&calls[2].0, &calls[3].0] {
+        let reply = detail(&mut client, &session, call).await;
+        assert_eq!(reply["result"]["files"][0]["skipped"], "too_big", "{reply}");
+    }
 }
 
 #[tokio::test]

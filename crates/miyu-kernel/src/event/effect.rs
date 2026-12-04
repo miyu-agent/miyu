@@ -87,7 +87,16 @@ pub struct FileChanged {
     /// 改后的原文，同 [`FileChanged::before_text`]。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after_text: Option<String>,
+    /// 改前、改后有一边长过 [`DIFF_MOST_BYTES`]，那一边只记了哈希、没存 blob（施工 AUD-9，内存审计 M-6）：差异算不了，看的时候说
+    /// 太大。内核不读它。没有的不写这一格，字节和以前一样；以前的日志里没有这一格，照存了 blob 读。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub too_big: bool,
 }
+
+/// 改了的文件一边最多多少字节还算差异、还存下来（施工 AUD-9，内存审计 M-6）：1 MiB。算差异的一方（`view.detail`）超过它的
+/// 不算，存 blob 的一方超过它的就不存：撤销自施工 U-1 起不改回文件，存下来的只给看差异用，一份 4.8 MB 的文件改两百次，原来
+/// 要存 927 MB 谁也用不上的 blob。
+pub const DIFF_MOST_BYTES: u64 = 1 << 20;
 
 /// `file.trashed`：把一个文件移进了回收站（施工 4-6 下才有工具报它）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

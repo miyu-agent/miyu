@@ -138,6 +138,7 @@ Undo works as follows:
 - The background commands and subagents that the undone part sent out and that are still running are stopped together, and the reply says how many were stopped.
 - If the context was compacted or cleared in the undone part, the context goes back to how it was before the compaction or clear.
 - In the terminal interface and the web interface, the message you undid is put back in the input box. If the AI is answering and you have a queued message that has not been sent yet, `/undo` first takes back the queued message.
+- Undoing only rolls back the conversation; files the AI changed are not changed back, so use a tool such as git to restore them when you need to. In the terminal interface and the web interface, you can expand the step where the AI changed a file to see the diff of that change. If the file was over 1 MiB before or after the change, Miyu only records that the file was changed and does not keep its contents, so you cannot see the diff of that change.
 
 Restore has to be done before you send the next message. If you undid several times in a row, you can restore them one at a time. After a redo, you can no longer restore.
 

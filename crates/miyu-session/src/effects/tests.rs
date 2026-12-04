@@ -85,6 +85,7 @@ fn small_changed_contents_ride_in_the_effect_and_the_rest_pass_through() {
                 after: ContentHash::of(b"new\n"),
                 before_text: Some("old\n".to_string()),
                 after_text: Some("new\n".to_string()),
+                too_big: false,
             }),
             Effect::FileChanged(FileChanged {
                 path: scratch.0.join("b.txt").to_string_lossy().into_owned(),
@@ -92,6 +93,7 @@ fn small_changed_contents_ride_in_the_effect_and_the_rest_pass_through() {
                 after: ContentHash::of(b"b\n"),
                 before_text: None,
                 after_text: Some("b\n".to_string()),
+                too_big: false,
             }),
             Effect::FileTrashed(FileTrashed {
                 path: text,
@@ -184,6 +186,7 @@ fn rebuilding_what_she_saw_keeps_no_texts() {
         after: ContentHash::of(b"y"),
         before_text: Some("x".to_string()),
         after_text: Some("y".to_string()),
+        too_big: false,
     })];
     scan.note(&result(2, effects));
     match &scan.results[..] {
@@ -221,6 +224,7 @@ fn changed(path: &str, content: &[u8]) -> Effect {
         after: ContentHash::of(content),
         before_text: None,
         after_text: None,
+        too_big: false,
     })
 }
 
@@ -434,4 +438,54 @@ fn a_shown_file_is_recorded_without_a_blob() {
         })]
     );
     assert!(!scratch.0.join("blobs").exists(), "不存 blob");
+}
+
+/// `blobs` 目录下有几个 blob 文件（不算 `tmp/`）。
+fn blob_files(dir: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .map(|entry| {
+            let path = entry.path();
+            match (path.is_dir(), entry.file_name() == "tmp") {
+                (true, true) => 0,
+                (true, false) => blob_files(&path),
+                (false, _) => 1,
+            }
+        })
+        .sum()
+}
+
+/// 内存审计 M-6（施工 AUD-9）：改前、改后超过 1 MiB 的那一边只记哈希、不存 blob，标上 `too_big`；正好 1 MiB 的照旧存。
+/// 原来一份 4.8 MB 的文件改两百次，存下 927 MB 谁也用不上的 blob（看差异一边超过 1 MiB 就不算）。
+#[test]
+fn a_side_past_one_mebibyte_is_hashed_but_not_kept() {
+    let scratch = Scratch::new();
+    let dir = scratch.0.join("blobs");
+    let blobs = Blobs::new(dir.clone());
+    let most = usize::try_from(DIFF_MOST_BYTES).unwrap();
+    let edge = "a".repeat(most);
+    let over = "b".repeat(most + 1);
+    let mut last = edge.clone();
+    // 改前正好 1 MiB、改后多一个字节：改前存，改后不存。
+    let changed = stored_one(&blobs, Some(edge.as_bytes()), over.as_bytes());
+    assert!(changed.too_big);
+    assert_eq!(changed.before, Some(ContentHash::of(edge.as_bytes())));
+    assert_eq!(changed.after, ContentHash::of(over.as_bytes()));
+    assert_eq!(blob_files(&dir), 1, "只存了正好 1 MiB 的那一边");
+    assert!(blobs.get(&changed.after).is_err(), "多一个字节的没存");
+    // 接着改大文件，一次都不多存。
+    for k in 0..5u8 {
+        let next = format!("{}{k}", "c".repeat(most + 10));
+        let changed = stored_one(&blobs, Some(last.as_bytes()), next.as_bytes());
+        assert!(changed.too_big);
+        last = next;
+    }
+    assert_eq!(blob_files(&dir), 1, "超过 1 MiB 的改动不再新存 blob");
+    // 1 MiB 以内的照旧存、不标。
+    let small = stored_one(&blobs, Some(b"x\n"), "d".repeat(INLINE_MOST + 1).as_bytes());
+    assert!(!small.too_big);
+    assert_eq!(blob_files(&dir), 2);
 }

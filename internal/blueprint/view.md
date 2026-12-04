@@ -27,7 +27,7 @@
 | `crates/miyu-view/tests/hosted.rs`（施工 HT-3） | 供应商侧工具：流式和翻页一字不差；流式时准备中、在跑、结果到了才定（结果在下一块开始以后才到也一样）；成了、出错、打断了没结果的 `cancelled`、说完了没结果的 `ok`；认得的名字照核心那件（搜索、读网页，收起那一行单算），不认得的写原名、算别的工具；DeepSeek 的搜索、打开网页照核心的搜索、读网页画，搜索的对象是 `queries` 的第一句（施工 DSR-4）；`via` 照显示名、没有的照编号；结果照 100 行、8 KiB 切；和核心工具在一条回复里各对各的结果，工具结果找不到它；没写成回复的拿掉；中途订阅补推的一串画得一样；在跑时 `doing` 是 `tool`；驱动在还开着的那一块上问人时参数算收全了、标题不再是准备中（施工 ACP-12，`hosted_stream.rs`） |
 | `crates/miyu-view/src/summary.rs`、`title.rs`、`estimate.rs`、`explain.rs`、`words.rs` | 收起那一行、标题那一句、照参数估的行数、出错说明；给人看的字的接口（`Words`、`Texts`）和工具分类（`Kinds`） |
 | `crates/miyu-view/tests/` | 照内核的替身跑真会话，每个测试都对照视图流和翻页最后一样（`support/mod.rs` 的 `same`）；`random.rs` 三百份随机剧本；`notices.rs` 另有切在派任务之后的一页（9-8 中）、回报的退出码和用时（9-8 三补）；`lines.rs` 另有改了文件的一步带 `files`（9-8 三补）、工具的名字照记下的、照这一刻工具目录里的、照工具名（9-8 六补）；`outputs.rs` 一步带结果原文的前面一段，切在 100 行、8 KiB、字的边界上（9-8 十四补） |
-| `crates/miyu-endpoint/tests/view_entries.rs`、`view_page.rs`、`view_detail.rs` | 真核心走一遍（9-8 中）：握手报版本；交条目的页、边界照旧、字照连接的语言；更早派出的任务照样有标题；调用的结果原文、压缩的摘要 |
+| `crates/miyu-endpoint/tests/view_entries.rs`、`view_page.rs`、`view_detail.rs` | 真核心走一遍（9-8 中）：握手报版本；交条目的页、边界照旧、字照连接的语言；更早派出的任务照样有标题；调用的结果原文、压缩的摘要；超过 1 MiB 的改动没存 blob、差异说 `too_big`，1 MiB 以内的照旧存、照旧算得出（施工 AUD-9） |
 | `crates/miyu-view/tests/shapes.rs`（施工 ED-3） | 编辑不是标准写法的（顶层一处带别名、顶层一处、`edits` 是对象带别名）：标题的对象、估的行数和标准的一样，`args` 是原文，`standard_args` 是规整过的；标准写法的不带；写入写成 `path` 的也一样；不算编辑的不规整 |
 | `crates/miyu-view/tests/forged.rs`（施工 FT-1） | 内核截掉了回答后面模型编的下一轮（`kernel/session.md`「截掉模型编的下一轮」）：流式时照增量画、看得到编的那一段，回复落了盘那一条正文换成截过的；整块都是编的那一条拿掉；视图流和翻页最后一样 |
 | `crates/miyu-view/tests/deadline.rs`（施工 CD-1） | 要人确认的那一步带 `expires_at`，到时内核替人拒以后 `decision` 是 `deny`、`by` 是内核、`expires_at` 照旧留着；没配等多久的不带；翻页和视图流一样 |

@@ -139,6 +139,7 @@ fn stopping_comes_before_restoring_files() {
                 after: ContentHash::of(b"B"),
                 before_text: None,
                 after_text: None,
+                too_big: false,
             }),
             Effect::JobStarted(JobStarted {
                 foreground: false,

@@ -15,6 +15,7 @@ mod edit;
 mod edit_shapes;
 mod glob;
 mod grep;
+mod grep_bounds;
 mod human;
 mod human_history;
 mod jobs;

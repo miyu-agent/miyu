@@ -89,6 +89,7 @@ async fn she_reads_then_writes_and_the_log_keeps_both_contents() {
             after: ContentHash::of(b"new\n"),
             before_text: Some("old\n".to_string()),
             after_text: Some("new\n".to_string()),
+            too_big: false,
         })]
     );
     // 小的内容写在效果里，不另存 blob（施工 V-18）。
@@ -183,6 +184,7 @@ async fn she_reads_then_edits_twice_without_reading_again() {
             after: ContentHash::of(after),
             before_text: Some(String::from_utf8(before.to_vec()).expect("是文字")),
             after_text: Some(String::from_utf8(after.to_vec()).expect("是文字")),
+            too_big: false,
         })
     };
     assert_eq!(results[1].effects, [changed(b"one\ntwo\n", b"one\n2\n")]);

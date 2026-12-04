@@ -25,6 +25,7 @@ impl Watch {
                 after: ContentHash::of(b"after"),
                 before_text: None,
                 after_text: None,
+                too_big: false,
             })
         };
         let mut effects = match n % 3 {

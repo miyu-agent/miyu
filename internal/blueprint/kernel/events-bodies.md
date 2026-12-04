@@ -302,6 +302,7 @@
 | | `before` | 改前的内容的哈希。新建的写 `null`；没有这一格的，也当新建读 |
 | | `after`，必有 | 改后的内容的哈希 |
 | | `before_text`、`after_text`，可以没有 | 改前、改后的原文（施工 V-18，`03-事件模型.md` E4）：那一边是 UTF-8、不长过 32 KiB（32,768 字节）的才写，这时它不另存 blob；新建的改前、大的、不是 UTF-8 的不写，照哈希取 blob。读的一方先用它，它的哈希和 `before`、`after` 对不上的当没写（`protocol.md` 的 `view.detail`）。有效历史不留（`kernel/history.md`「有效历史收事件」第 9 条）。以前的日志没有 |
+| | `too_big`，可以没有 | 改前、改后有一边长过 1 MiB（`DIFF_MOST_BYTES`），那一边只记了哈希、没存 blob（施工 AUD-9）：`view.detail` 不去取，差异照 `too_big` 说。只写 `true`，没有的不写、字节和以前一样；以前的日志没有，照存了 blob 读 |
 | `file.trashed` | `path`，必有 | 移进了回收站：移走之前的位置 |
 | | `trash`，必有 | 回收站里的位置，各平台自己的写法：撤销时照它移回来 |
 | `job.started` | `job`，必有 | 任务编号（`kernel/ids.md`）：派出去的那次调用报一条，这就是任务开始的记录，不另记事件（`agents.md`，施工 7-1） |
@@ -316,7 +317,7 @@
 | `package.state` | `package`，必有；`state`，可以没有（没有的当 `{}`） | 扩展的工具结果带的包的会话状态（施工 TW-1）：写法同事件 `package.state` 的 `body`。有效历史照每个包最近一份没撤掉的算（`history/states.rs`），交给头、压缩时把 `note` 写进检查点 |
 | `file.shown` | `path`、`name`、`media_type`、`size`，必有；`modified`、`title`、`language`、`width`、`height`，可以没有（`modified` 施工 SW-1 起都写，以前记的没有） | `show` 给人看了一个文件（施工 D-5，`tools/show.md`）：施工 SW-1 起不存内容，只记真实路径、展示那一刻的大小和修改时间，头照这几格选怎么显示、照 `path` 或 `session.shown` 读，同一个 `path` 再来一条换掉那一张；以前记的多一格 `blob`，照样读得进（不认、不写出去）；不发给模型，内核不读 |
 
-- 改前改后的内容：小的由执行器照原文写进 `before_text`、`after_text`，别的存成 blob；效果里都有它们的哈希（`session/tools.md` 第 2 条）。
+- 改前改后的内容：小的由执行器照原文写进 `before_text`、`after_text`，超过 1 MiB 的只记哈希、标 `too_big`，别的存成 blob；效果里都有它们的哈希（`session/tools.md` 第 2 条）。
 - 缺了 `kind`、认识的种类缺了必有的格、哈希或者任务编号不合写法的，读不进来。
 - 不认识的种类，例如第三方的工具报来的，整块原样留着，内核不解读。
 - 扩展的工具交的效果（施工 XG-1 上，`providers.md`「扩展交的效果」）：协议端点查过才交给执行器，只收文件的三种和 `todo.written`，路径要是这次调用过了链的，改前改后、读的哈希由核心自己读；从这里往下和内置工具交的分不出来。
@@ -642,7 +643,7 @@
 | `crates/miyu-kernel/src/event/turn/tests.rs` | 回合的四种：图纸上的写法、没有 `trigger` 的不写这一格（施工 6-8）、每种结束原因、不认识的原样留着、坏的说是哪一种 |
 | `crates/miyu-kernel/src/event/message/tests.rs` | `message.assistant` 图纸上的写法、`seen` 必有、`interrupted` 只在是真时写；`message.withdrawn` 的写法和序号从 1 起 |
 | `crates/miyu-kernel/src/event/tool/tests.rs` | `tool.result` 的五种状态、不认识的原样留着、没真执行过的没有用时、说法怎么记；确认的两种：每种决定、没写规则、说明、理由的不写这几格；坏的说是哪一种 |
-| `crates/miyu-kernel/src/event/effect/tests.rs` | 四种效果读写一字不差；没显示行的不写 `lines`；新建的 `before` 写成 `null`、没写的当新建；不认识的原样留着；`job.started` 不认识的 `what` 原样留着、命令不写 `session`；`job.messaged` 读写一字不差（施工 7-7）；`peer.watch` 读写一字不差（`a_watch_on_another_session_round_trips`，施工 C-1）；`file.changed` 的 `before_text`、`after_text` 写了的读写一字不差、排在哈希后面，没写的不写（`small_contents_ride_along_and_are_left_out_when_absent`，施工 V-18）；坏的读不进来 |
+| `crates/miyu-kernel/src/event/effect/tests.rs` | 四种效果读写一字不差；没显示行的不写 `lines`；新建的 `before` 写成 `null`、没写的当新建；不认识的原样留着；`job.started` 不认识的 `what` 原样留着、命令不写 `session`；`job.messaged` 读写一字不差（施工 7-7）；`peer.watch` 读写一字不差（`a_watch_on_another_session_round_trips`，施工 C-1）；`file.changed` 的 `before_text`、`after_text` 写了的读写一字不差、排在哈希后面，没写的不写（`small_contents_ride_along_and_are_left_out_when_absent`，施工 V-18）；`too_big` 写了的读写一字不差、没有的读成没标（`a_change_too_big_to_keep_is_marked_and_old_lines_read_unmarked`，施工 AUD-9）；坏的读不进来 |
 | `crates/miyu-kernel/src/event/job/tests.rs` | 两种回报（施工 7-1）：图纸上的写法读写一字不差、每种 `reason` 读成自己那一种、不认识的原样留着、不写是假的几格是假时不写、没有的格不写、负的退出码、坏的说是哪一种 |
 | `crates/miyu-kernel/src/event/shell/tests.rs`（施工 SH-1 上） | `shell.ran`：图纸上的写法读写一字不差、正常结束的不写 `reason`、不认识的 `reason` 原样留着；`message.user` 的 `shell` 只在是真时写 |
 | `crates/miyu-kernel/src/event/image/tests.rs`（施工 8-17） | `image.described`：图纸上的一行读写一字不差、四格都要写、坏的说是哪一种 |

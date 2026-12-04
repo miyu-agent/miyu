@@ -16,6 +16,8 @@ globset = "0.4"
 # 搜内容：正则、按行搜、二进制跳过、前后行；和 ripgrep 是同一套（施工 4-4 下）。
 grep-regex = "0.1"
 grep-searcher = "0.1"
+# 搜之前先照 BOM 解码、再一行截到上限（施工 AUD-9）：和 grep-searcher 里面用的是同一个，MIT OR Apache-2.0。
+encoding_rs_io = "0.1"
 # 找文件、搜内容往下走目录：遵守 .gitignore、.ignore（施工 4-4 下）。
 ignore = "0.4"
 # 读文件按行切时找换行（施工 V-31）：一次比一整段。Unlicense OR MIT，工作区里本来就有（`miyu-store`、`ignore` 都用它）。
@@ -78,6 +80,11 @@ path = "tests/log.rs"
 [[test]]
 name = "read_memory"
 path = "tests/read_memory.rs"
+
+# 量 `grep` 碰到很长的一行、带很多前后行时用多少内存（施工 AUD-9，内存审计 M-14、M-15）：量整个进程的峰值常驻内存，自己一个程序。
+[[test]]
+name = "grep_memory"
+path = "tests/grep_memory.rs"
 
 # 量 `edit` 找旧串多占的堆（施工 ED-3）：换了全局的分配器记账，自己一个程序。
 [[test]]

@@ -47,6 +47,7 @@ fn the_three_kinds_round_trip() {
             after: hash(EMPTY),
             before_text: None,
             after_text: None,
+            too_big: false,
         })
     );
     let trashed = r#"{"kind":"file.trashed","path":"/home/me/notes.md","trash":"/home/me/.local/share/Trash/files/notes.md"}"#;
@@ -78,6 +79,7 @@ fn nothing_shown_has_no_lines_and_a_new_file_has_a_null_before() {
         after: hash(A),
         before_text: None,
         after_text: None,
+        too_big: false,
     });
     assert_eq!(
         serde_json::to_string(&created).unwrap(),
@@ -105,6 +107,7 @@ fn small_contents_ride_along_and_are_left_out_when_absent() {
             after: hash(A),
             before_text: None,
             after_text: Some("a".to_string()),
+            too_big: false,
         })
     );
     let both = format!(
@@ -260,4 +263,24 @@ fn a_skill_read_can_carry_its_display_names() {
             ]),
         })
     );
+}
+
+/// 有一边超过 1 MiB、没存 blob 的（施工 AUD-9）：标着 `too_big`，写在最后，读写一字不差；没标的不写这一格，以前的日志里
+/// 没有这一格的照没标读（上面几条）。
+#[test]
+fn a_change_too_big_to_keep_is_marked_and_old_lines_read_unmarked() {
+    let marked = format!(
+        r#"{{"kind":"file.changed","path":"/big","before":"{EMPTY}","after":"{A}","too_big":true}}"#
+    );
+    match round_trip(&marked) {
+        Effect::FileChanged(changed) => assert!(changed.too_big),
+        other => panic!("{other:?}"),
+    }
+    let old =
+        format!(r#"{{"kind":"file.changed","path":"/big","before":"{EMPTY}","after":"{A}"}}"#);
+    match round_trip(&old) {
+        Effect::FileChanged(changed) => assert!(!changed.too_big),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(super::DIFF_MOST_BYTES, 1 << 20, "图纸写的是 1 MiB");
 }

@@ -1909,6 +1909,7 @@ name = "miyu-basesystem"
 version = "2026.11.0"
 dependencies = [
  "base64 0.22.1",
+ "encoding_rs_io",
  "globset",
  "grep-regex",
  "grep-searcher",

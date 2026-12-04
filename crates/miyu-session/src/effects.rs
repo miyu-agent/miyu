@@ -1,11 +1,12 @@
 //! 效果（`internal/designs/10-自带软件.md` 第五节，施工 4-6 上）：工具报的效果带着改前改后的内容，这里换成哈希，小的照原文
-//! 写在效果里、别的存成 blob（施工 V-18，`internal/blueprint/session/tools.md` 第 2 条），写成内核的效果；照内核的效果记下她看过的文件，会话里记、载入时从日志里重建，走的是同一个函数。
+//! 写在效果里、超过 1 MiB 的只记哈希（施工 AUD-9）、别的存成 blob（施工 V-18，`internal/blueprint/session/tools.md` 第 2 条），写成内核的效果；照内核的效果记下她看过的文件，会话里记、载入时从日志里重建，走的是同一个函数。
 //! 撤掉的那几轮里看过的、改过的不算（施工 4-7 上）：撤销、恢复落了盘，照日志重算一遍。
 
 use std::path::{Path, PathBuf};
 
 use miyu_kernel::event::{
-    Body, Effect, Event, FileChanged, FileRead, FileShown, FileTrashed, TurnReverted,
+    Body, DIFF_MOST_BYTES, Effect, Event, FileChanged, FileRead, FileShown, FileTrashed,
+    TurnReverted,
 };
 use miyu_kernel::id::{ContentHash, Seq, TurnId};
 use miyu_store::blob::Blobs;
@@ -32,6 +33,8 @@ pub(crate) fn store(blobs: &Blobs, effects: Vec<miyu_tool::Effect>) -> Vec<Effec
                 before,
                 after,
             } => {
+                let too_big =
+                    before.as_ref().is_some_and(|content| too_big(content)) || too_big(&after);
                 let (before, before_text) = before.map_or((None, None), |content| {
                     let (hash, text) = keep(blobs, content);
                     (Some(hash), text)
@@ -43,6 +46,7 @@ pub(crate) fn store(blobs: &Blobs, effects: Vec<miyu_tool::Effect>) -> Vec<Effec
                     after,
                     before_text,
                     after_text,
+                    too_big,
                 })
             }
             miyu_tool::Effect::Trashed { path, trash } => Effect::FileTrashed(FileTrashed {
@@ -202,8 +206,12 @@ pub(crate) fn reverts(events: &[Event]) -> bool {
 /// 定。写进去的跟着工具结果落盘、不单独同步；一次改动最多给日志多写两份。
 pub(crate) const INLINE_MOST: usize = 32 * 1024;
 
-/// 改了的文件的一边：UTF-8、不长过 [`INLINE_MOST`] 的交回哈希和原文，不存 blob；别的存成 blob，只交回哈希。
+/// 改了的文件的一边：UTF-8、不长过 [`INLINE_MOST`] 的交回哈希和原文，不存 blob；长过 [`DIFF_MOST_BYTES`] 的只交回哈希，
+/// 也不存（施工 AUD-9，内存审计 M-6：存下来的只给看差异用，差异一边超过它就不算）；别的存成 blob，只交回哈希。
 fn keep(blobs: &Blobs, content: Vec<u8>) -> (ContentHash, Option<String>) {
+    if too_big(&content) {
+        return (ContentHash::of(&content), None);
+    }
     if content.len() <= INLINE_MOST {
         match String::from_utf8(content) {
             Ok(text) => return (ContentHash::of(text.as_bytes()), Some(text)),
@@ -211,6 +219,11 @@ fn keep(blobs: &Blobs, content: Vec<u8>) -> (ContentHash, Option<String>) {
         }
     }
     (put(blobs, &content), None)
+}
+
+/// 这一边长过 [`DIFF_MOST_BYTES`]，不存。
+fn too_big(content: &[u8]) -> bool {
+    u64::try_from(content.len()).unwrap_or(u64::MAX) > DIFF_MOST_BYTES
 }
 
 /// 去掉改了的文件的原文，只留哈希（施工 V-18）。别的效果照原样。
