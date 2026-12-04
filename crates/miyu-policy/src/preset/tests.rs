@@ -486,7 +486,7 @@ fn a_feature_is_switched_by_the_package_it_lives_in() {
         .collect();
     assert!(file.opens("jobs"), "照它所在的包的组开");
     assert!(file.opens("memory"), "[software] 写的是包编号");
-    assert!(!file.opens("goal"), "找不到包的照功能编号算，这里没写");
+    assert!(!file.opens("knowledge"), "找不到包的照功能编号算，这里没写");
     let off = file.switching_off(["base-memory".to_string()]);
     assert!(!off.opens("memory"), "关了它所在的包");
 }

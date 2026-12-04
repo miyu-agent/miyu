@@ -97,7 +97,6 @@ impl Tools {
             memory: None,
             knowledge: None,
             packages: self.packages.clone(),
-            goals: None,
             schedules: None,
             nested: None,
             ids: None,

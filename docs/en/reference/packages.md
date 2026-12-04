@@ -347,7 +347,7 @@ This method runs a slash command: the head passes along exactly what the person 
 | `text` | string, required | Exactly what the person typed, e.g. `/stop` |
 | `cwd` | string | The head's directory; it is only used to resolve a relative path after `/workspace` |
 | `as` | object | For venue sessions: speaks for a person on the platform, as in `session.send` |
-| `prefix` | `"keep"` or `"compact"` | For commands that start a new turn (templates, MCP prompts, setting or resuming `/goal`): the person's choice when the prefix is about to change, as in `session.send` (**Prefix changing**) |
+| `prefix` | `"keep"` or `"compact"` | For commands that start a new turn (templates, MCP prompts): the person's choice when the prefix is about to change, as in `session.send` (**Prefix changing**) |
 
 **Response**: `{"command", "events", "said"}`: the canonical name (aliases are resolved to it), the events appended this time, and the reply line (in the connection's language, shown to the person as it is). A command that opens a full page returns `{"command", "opens": {"package", "widget"}, "said": ""}`, and the head opens that page.
 
@@ -363,7 +363,6 @@ This method runs a slash command: the head passes along exactly what the person 
 | `/remember <words>` | Records a memory |
 | `/dream`, `/dream stop` | Organizes memory right now (answered in the background); stops the organizing in progress, keeping what has already been merged |
 | `/clear-memory` (`/reset-memory`) | Clears the memories this session recorded |
-| `/goal` family | Shows, sets, pauses, resumes, edits or clears the standing goal |
 | `/loop <interval> <prompt>`, `/loop <prompt>`, `/loop`, `/loop off` | Sends the prompt at a fixed interval; lets the model decide when to run next (if its turn sets no next run, the loop ends and its row is removed); lets the model decide what to do and when (an autonomous loop); stops this session's loop (`/loop clear` and `/loop stop` do the same). A session has only one loop, and typing the command again replaces the old one; a command typed (or due) while the session is running a turn waits for that turn to end before running, instead of joining it; when the session's preset has loops off, the command doesn't exist. |
 
 When it is none of these, the core looks it up, in order, among your own command templates (`commands/<name>.md`), the commands extensions declare (the core forwards them to the extension, `command.call`), and the command templates packages carry. A template expands into a message sent as if the person said it: the response's `events` is that message, and `said` is empty.
@@ -383,12 +382,12 @@ The same `id` sent again counts only once: with the same parameters you get the 
 | `command_not_allowed` | This person can't use the command, or it is disabled or off in the preset; `data.why` is a sentence for people |
 | `owner_only` | Only the owner can use the command |
 | `command_unavailable`, `command_failed` | An extension's command: the extension isn't connected or didn't answer within a minute; it answered with an error (`data.why` is its own words) or without `said` (`data.why` is in the connection's language). An MCP prompt: the server isn't running, didn't list that prompt, the session isn't local, or it didn't answer in time (the server's `timeout_ms`, at most a minute); a required argument is missing (`data.why` names them in the connection's language), or the server answered with an error (`data.why` is its own words) |
-| `memory_unavailable`, `goal_unavailable` | This session has no memory, or no standing goal; see `data.why` |
+| `memory_unavailable` | This session has no memory; see `data.why` |
 | the command's own | `/clear`'s `turn_running`, `nothing_to_clear`; `/workspace`'s `path_unreadable`…, the same as for the matching method |
 
 ## `command.catalog`
 
-**Params**: `session` (optional): when it is given, only the commands this connection can type in this session without being refused are listed; without it, everything is listed, except that commands that come with a package (`/loop`, `/goal`, `/todo`) are filtered by your default preset and left out when the default preset doesn't turn that package on.
+**Params**: `session` (optional): when it is given, only the commands this connection can type in this session without being refused are listed; without it, everything is listed, except that commands that come with a package (`/loop`, `/todo`) are filtered by your default preset and left out when the default preset doesn't turn that package on.
 
 **Response**: `{"commands": [{"name", "aliases", "summary", "argument"?, "usage"?, "opens"?}…], "skills": [{"name", "summary"}…]}`, sorted by name. Skills are listed separately in `skills`: name them with `$skill-name` in the input box, and put them in `skills` when sending `session.send` (see [Sessions](sessions.md)); one message can name several skills. Skills with `user-invocable: false` are left out, and when a session is given, only the skills its preset turns on are listed. The prompts of running MCP servers are listed too: they are named `<server>:<prompt>`, `summary` is the `title` the server gives (or its `description` when there is none; not per language), and `argument` is built from the declared arguments (`<name>` for required ones, `[name]` for optional ones). `argument` hints at what follows the name, `usage` lists the forms of a command that has several, one per line (`{"form", "summary"}`), and `opens` marks commands that open a full page. `summary` and `argument` are in the connection's language.
 

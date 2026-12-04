@@ -1,5 +1,5 @@
-//! 造会话、载入时定下的几样：会话认不认几条跟着包走的命令（施工 X-8 下的 `/goal`、施工 J-2 的 `/loop`，照工具面定下，中途换了
-//! 预设下次载入照新的），关没关起来，记忆的那一间。
+//! 造会话、载入时定下的几样：会话认不认跟着包走的命令（施工 J-2 的 `/loop`，照工具面定下，中途换了预设下次载入照新的），
+//! 关没关起来，记忆的那一间。
 
 use super::Handle;
 
@@ -21,18 +21,6 @@ impl Handle {
     /// 这个会话关没关起来（施工 SU-4 中）：群、陌生人的私聊是；本机的、主人本人的私聊不是。
     pub fn confined(&self) -> bool {
         self.confined
-    }
-
-    /// 带上这个会话有没有长期目标（施工 X-8 下）。
-    #[must_use]
-    pub(crate) fn with_goals(mut self, goals: bool) -> Handle {
-        self.goals = goals;
-        self
-    }
-
-    /// 这个会话有没有长期目标（施工 X-8 下）：工具面上有 `goal`（本机的主会话、长期目标装了、预设开着）。
-    pub fn goals(&self) -> bool {
-        self.goals
     }
 
     /// 带上认不认 `/loop`（施工 J-2）。

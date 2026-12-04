@@ -60,7 +60,7 @@ From the moment a message is sent until the answer appears in the interface, it 
    - Assembly (`miyu-assemble`): the stable region (tool surface, system prompt, example dialogue) comes first, then the summary from the latest compaction, then the effective history, all arranged into one unified request.
 5. Sending the request: routing (`route.rs` in `miyu-session`) picks the provider, key and model according to the config, and switches to a candidate on error; the driver (`miyu-drivers`) encodes the unified request into the bytes each provider's API expects; the HTTP executor (`miyu-http`) sends the request and reads the response back as a stream, handing it to the driver to decode as it reads; the kernel then stitches the increments into complete content blocks. If the driver is provided by an extension, the core sends `driver.call` to the extension.
 6. Tool calls: before a call runs, it goes through the permission policy (`guard.rs` in `miyu-session`; file paths are resolved to real locations and checked against boundaries through `miyu-fs`) and the extensions' guards, and if the person must be asked, it waits for the head's answer. When it runs:
-   - Built-in tools are registered in the tool catalog (`miyu-tool`); the tools that read and write files and run commands are in `miyu-basesystem`, and memory, the knowledge base, goals and schedules each have their own crate;
+   - Built-in tools are registered in the tool catalog (`miyu-tool`); the tools that read and write files and run commands are in `miyu-basesystem`, and memory, the knowledge base and schedules each have their own crate;
    - For commands in read-only mode, `sandbox.rs` in `miyu-session` writes a spec, and the command runs wrapped by `miyu-sandbox`;
    - An extension's tools are called by the core sending `tool.call` to the extension; an MCP server's tools are called through `miyu-mcp`.
 7. Writing to disk: events are appended to the session log (`log.rs` in `miyu-store`), with one write per batch, and the operating system writes them to disk; the core does not force a sync. Only after the events are in the log does the core answer the command and push it to heads. If the core crashes, the events it wrote are still there; after a power cut or a system crash, the last few tens of seconds of writes may be lost. Rare writes such as changes to the config or secrets are synced to disk right away.
@@ -94,7 +94,6 @@ The core repository's workspace members are `crates/*` and `xtask`. The crates f
 | `miyu-mermaid` | Optional package `mermaid`: draws mermaid source as SVG | 3 executors |
 | `miyu-net` | Optional package `net`: fetches web pages to make link cards, and the tool `web_fetch` | 3 executors |
 | `miyu-memory` | The memory tools: `remember`, `forget`, `memory_search` | 3 executors |
-| `miyu-goal` | The goal tool `goal` | 3 executors |
 | `miyu-schedule` | The tools for schedules and loops: `cron_*`, `schedule_next` | 3 executors |
 | `miyu-client` | The facade for heads and components: connecting to the core, finding the data root, the types in the protocol, text for people to read | 3 executors |
 | `miyu-heap` | The process heap: limits arenas on glibc and returns memory when idle; memory accounting | 3 executors |

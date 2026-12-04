@@ -221,7 +221,7 @@ async fn events(
             };
             let current = subscription.current().cloned();
             let whose = session;
-            subscriptions.add(core, whose, subscription, Vec::new(), out.clone());
+            subscriptions.add(whose, subscription, Vec::new(), out.clone());
             current
         }
     };
@@ -356,10 +356,6 @@ fn now(core: &Core, reply: &mut Value, current: Option<&miyu_session::Current>) 
     }
     // 会话在哪个目录干活（施工 9-7 上）：之后照推过来的 `session.workspace_changed` 换。
     reply["workspace"] = json!({"cwd": current.cwd, "dirs": current.dirs});
-    // 长期目标（施工 X-8 补）：同会话状态的 `goal`，没有的不写；之后照推过来的 `goal.changed` 换。
-    if let Some(goal) = &current.goal {
-        reply["goal"] = crate::view::status::goal_of(core, goal);
-    }
     // 中途换了人格、预设的（施工 P-13）：照换成的写，换成无人格的不写 `persona`。
     if let Some(reply) = reply.as_object_mut() {
         match &current.persona {
@@ -412,7 +408,7 @@ async fn subscribe_after(
     })?;
     let current = subscription.current().cloned();
     let whose = session.clone();
-    subscriptions.add(core, whose, subscription, backlog, out.clone());
+    subscriptions.add(whose, subscription, backlog, out.clone());
     Ok((upto, current))
 }
 

@@ -43,7 +43,6 @@ mod back;
 mod caller;
 mod checked;
 mod docs;
-mod goals;
 mod halt;
 mod kit;
 mod nested;
@@ -55,7 +54,6 @@ mod sandboxed;
 use back::Running;
 pub(crate) use back::ToolBack;
 pub(crate) use docs::Look;
-pub(crate) use goals::GoalBack;
 pub(crate) use kit::ToolKit;
 pub(crate) use nested::{NestedBack, NestedRun};
 use sandboxed::confine;
@@ -92,8 +90,6 @@ pub(crate) struct Tools {
     ledger: Option<Ledger>,
     /// 能不能问人（施工 D-2）。
     asks: bool,
-    /// 有没有长期目标（施工 X-8 上）：本机的主会话才有。
-    goals: bool,
     /// 记忆（施工 R-3 中）。
     memory: Option<crate::memory::Calls>,
     /// 知识库（施工 K-1 下）。
@@ -228,7 +224,6 @@ impl Tools {
             agents: kit.agents,
             ledger: kit.ledger,
             asks: kit.asks,
-            goals: kit.goals,
             memory: kit.memory,
             knowledge: kit.knowledge,
             preset: kit.preset,
@@ -337,7 +332,6 @@ impl Tools {
             sessions,
             usage: crate::usage::for_call(self.ledger.as_ref(), usage),
             questions: questions::port(self.asks, call_id, &self.backs),
-            goals: goals::port(self.goals, call_id, &self.backs),
             nested: self.channel(call_id, &name, clicall, commands),
             memory: self
                 .memory

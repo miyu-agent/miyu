@@ -176,7 +176,6 @@ pub fn built_in() -> Vec<&'static str> {
         .map(Some)
         .chain([
             Some(miyu_memory::PACKAGE),
-            Some(miyu_goal::PACKAGE),
             Some(miyu_schedule::SCHEDULE),
             Some(miyu_schedule::LOOP),
             Some(miyu_knowledge::PACKAGE),
@@ -236,11 +235,6 @@ fn groups(resources: &ResourceRoot, found: &[Found], kit: &Kit) -> Result<Vec<Bu
     if installed(miyu_memory::PACKAGE) {
         let memory = miyu_memory::tools(resources.path()).map_err(|error| error.to_string())?;
         groups.push((miyu_memory::PACKAGE, memory));
-    }
-    // 长期目标的工具（施工 X-8 上，`goal.md`）：工具面上只给本机的主会话。
-    if installed(miyu_goal::PACKAGE) {
-        let goal = miyu_goal::tools(resources.path()).map_err(|error| error.to_string())?;
-        groups.push((miyu_goal::PACKAGE, goal));
     }
     // 定时任务、循环两个软件包（施工 J-2，设计 45）：`cron_*` 三件、`schedule_next`，预设分开开关。
     if installed(miyu_schedule::SCHEDULE) {

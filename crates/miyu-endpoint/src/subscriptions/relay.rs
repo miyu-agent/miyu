@@ -9,11 +9,9 @@ use miyu_kernel::id::SessionId;
 use miyu_session::{Ended, Pushed, Subscription};
 
 use super::lines::{lines, resync};
-use crate::Core;
 
 /// 转发的主循环：交回来的时候，这个订阅不再推了（连接不要它了的，也交回来）。
 pub(super) async fn relay(
-    core: &Core,
     session: &SessionId,
     subscription: &mut Subscription,
     replies: &mut mpsc::UnboundedReceiver<String>,
@@ -29,7 +27,7 @@ pub(super) async fn relay(
                 // 先放已经到了的推送；放着放着掉了队，这条回应也照样放出去再停。
                 let mut alive = true;
                 while let Some(next) = subscription.try_next() {
-                    if !deliver(core, session, next, out).await {
+                    if !deliver(session, next, out).await {
                         alive = false;
                         break;
                     }
@@ -39,7 +37,7 @@ pub(super) async fn relay(
                 }
             }
             next = subscription.next() => {
-                if !deliver(core, session, next, out).await {
+                if !deliver(session, next, out).await {
                     return;
                 }
             }
@@ -50,14 +48,13 @@ pub(super) async fn relay(
 /// 交一份推送出去。这个订阅不再往下了（掉了队、会话停了、连接断了），交回 `false`；掉队的、会话停了的先推一条
 /// `resync`。
 async fn deliver(
-    core: &Core,
     session: &SessionId,
     next: Result<Arc<Pushed>, Ended>,
     out: &mpsc::Sender<String>,
 ) -> bool {
     match next {
         Ok(pushed) => {
-            for line in lines(core, session, &pushed) {
+            for line in lines(session, &pushed) {
                 if out.send(line).await.is_err() {
                     return false;
                 }

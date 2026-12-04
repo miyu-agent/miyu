@@ -17,7 +17,6 @@ use super::{Actor, Stop, answer};
 use crate::TARGET;
 use crate::current::{Current, Tally};
 use crate::effects;
-use crate::goal::Goals;
 
 impl Actor {
     /// 看着落盘的那一格（施工 V-44，`onlooker.rs`）：交给 `Handle` 的那一份。
@@ -37,11 +36,6 @@ impl Actor {
             cwd: self.session.cwd().to_string(),
             dirs: self.session.dirs().to_vec(),
             tally: counted.tally.clone(),
-            goal: counted
-                .goals
-                .now()
-                .cloned()
-                .map(|goal| self.goal_run.shown(goal)),
             persona: self.session.persona().map(str::to_string),
             preset: self.session.preset().map(str::to_string),
             model: self.session.reference().map(str::to_string),
@@ -75,10 +69,9 @@ impl Actor {
         }
     }
 
-    /// 送完一批以后推给头的（施工 X-8 补、W-12 补）：长期目标变了推一份；有没有能压的变了推一条 `compactable.changed`。头一回
-    /// 算只记下：订阅的回应带着这一刻的。`moved` 是假的（这一批全是流式的碎片，施工 V-22）不看有没有能压的：变不了。
+    /// 送完一批以后推给头的（施工 W-12 补）：有没有能压的变了推一条 `compactable.changed`。头一回算只记下：订阅的回应带着
+    /// 这一刻的。`moved` 是假的（这一批全是流式的碎片，施工 V-22）不看有没有能压的：变不了。
     pub(super) fn push_now(&mut self, moved: bool) {
-        self.push_goal();
         if !moved {
             return;
         }
@@ -101,11 +94,10 @@ impl Actor {
         }));
     }
 
-    /// 载入时照整份日志算的累计（施工 9-6 上）、长期目标（施工 X-6）、有没有能恢复的撤销（施工 FX-12）：放进给头看的那一份，之后每落一批盘加上这一批。
-    pub(crate) fn count_from(&self, tally: Tally, goals: Goals) {
+    /// 载入时照整份日志算的累计（施工 9-6 上）、有没有能恢复的撤销（施工 FX-12）：放进给头看的那一份，之后每落一批盘加上这一批。
+    pub(crate) fn count_from(&self, tally: Tally) {
         let mut counted = self.counted();
         counted.tally = tally;
-        counted.goals = goals;
         // 载入时有没有能恢复的撤销（施工 FX-12）：之后内核每收下一条输入照它的换（`settle_busy`，施工 FX-13）。
         counted.restorable = self.session.restorable();
     }
@@ -143,9 +135,7 @@ impl Actor {
         {
             let mut counted = self.counted();
             counted.tally.add(&events);
-            counted.goals.add(&events);
         }
-        self.goal_run.note(&events);
         self.follow_context(&events);
         // 人换了模型、思考强度：给头看的当场照预演的换（施工 MC-1，`model/foresee.rs`）。
         self.follow_configured(&events).await;

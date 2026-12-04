@@ -97,7 +97,7 @@ const BROKEN: u64 = 12;
 const BROKEN_FULL: u64 = 1500;
 
 /// `history` 不要、正文不解的种类，合写法的正文（照 `internal/designs/samples/events/`）。`model.called` 另造（[`vary`]）。
-const UNWANTED: [(&str, &str); 10] = [
+const UNWANTED: [(&str, &str); 9] = [
     ("session.meta_changed", r#"{"title":"整理 omega"}"#),
     ("command.ran", r#"{"text":"/omega","command":"omega"}"#),
     (
@@ -108,7 +108,6 @@ const UNWANTED: [(&str, &str); 10] = [
         "question.answered",
         r#"{"call_id":"call_77_1","answers":[{"picked":["omega"]}]}"#,
     ),
-    ("goal.set", r#"{"text":"omega","limit":30}"#),
     ("todos.cleared", "{}"),
     ("package.state", r#"{"package":"todowrite","state":{}}"#),
     (

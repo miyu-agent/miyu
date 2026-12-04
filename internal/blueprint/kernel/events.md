@@ -2,7 +2,7 @@
 
 ### 是什么
 
-事件是已经发生的一件事，追加进会话的日志，一条一行 JSON，以后不改、不删；撤销、压缩也是追加一条新的。内核认识 41 种，每一种有自己的 `body`；不认识的原样留着。另有九种瞬时事件，只推给连着的头，不进日志。
+事件是已经发生的一件事，追加进会话的日志，一条一行 JSON，以后不改、不删；撤销、压缩也是追加一条新的。内核认识 36 种，每一种有自己的 `body`；不认识的原样留着。另有九种瞬时事件，只推给连着的头，不进日志。
 
 这一页写外壳、一行怎么读写、有哪些种类、瞬时事件、格式出错。每一种 `body` 的每一格见 `kernel/events-bodies.md`。
 
@@ -50,7 +50,6 @@
 | `session.meta_changed` | 改了标题、置顶；内核自己起的标题也是它（施工 3-8 五补，`kernel/session.md`「起标题」） | 改的人；内核起的是内核 | 人在回合进行中改的带上；内核起的不带（它不属于哪一轮） | `session.meta_changed.jsonl`；内核起的样子见探针存档 `internal/designs/samples/probe/title/log.jsonl` |
 | `session.recapped` | 一句回顾（施工 3-8 四补，`kernel/session.md`「回顾」）：推给头，不进上下文 | 内核 | 不带：它不属于哪一轮，撤哪一轮都不会跟着拿走（和回报一样） | `session.recapped.jsonl` |
 | `session.sealed` | 分叉出来的会话跑满了轮数，封存了（施工 C-8 下，`session/fork.md`「封存」）：不进上下文 | 内核 | 不带：和那一轮的 `turn.ended` 同一批，排在它后面 | `session.sealed.jsonl` |
-| `goal.set`、`goal.changed`、`goal.paused`、`goal.resumed`、`goal.ended` | 长期目标：设、改、停、接着跑、结束（施工 X-6，`goal.md`）：不进上下文 | 人用命令的是人，她用工具的是那次调用，替她收尾的是内核 | 回合里记的带，回合外的不带 | `goal.set.jsonl` 等五份 |
 | `dream.ended` | 整理会话跑完了一趟：做了什么（施工 DR-1，设计 41）：不进上下文，会话列表照它写 `dream.result` | 记忆模块 | 不带：回合进行中记的也不带 | `dream.ended.jsonl` |
 | `command.ran` | 人用了一个斜杠命令（施工 O-6，`kernel/session.md`「斜杠命令」）：不进上下文 | 说命令的人 | 回合进行中记的带上 | `command.ran.jsonl` |
 | `turn.started` | 回合开始 | 内核 | 它自己的序号 | `turn.started.jsonl` |
@@ -88,7 +87,7 @@
 | 格 | 类型 | JSON 里 |
 |---|---|---|
 | `at` | 时刻 | 必有 |
-| `kind` | `model.delta`、`tool.progress`、`status`、`compaction.progress`、`compaction.started`、`compaction.done`、`model.changed`、`todos.changed`、`tool.nested_started`、`compactable.changed`、`session.retitle_failed` 十一种之一；事件流上另有 `goal.changed`（下表最后一行，不是内核的） | 必有 |
+| `kind` | `model.delta`、`tool.progress`、`status`、`compaction.progress`、`compaction.started`、`compaction.done`、`model.changed`、`todos.changed`、`tool.nested_started`、`compactable.changed`、`session.retitle_failed` 十一种之一 | 必有 |
 | `turn` | 回合编号 | 没有就不写 |
 | `by` | 「谁」 | 必有 |
 | `cause` | 命令编号 | 没有就不写 |
@@ -110,7 +109,6 @@
 | `todos.changed` | 当前的待办变了（施工 D-3，`kernel/session.md`「待办」）：`todos` 现在的整份，照 `todo.written` 的写法，清空了、写过的都撤掉了的是空列表。因为全部做完而清空的多一格 `done`（做完的那一份，施工 D-3 补，`kernel/session.md`「待办」第 3 条）。写了、撤销、恢复都推；和上次告诉头的一样的不推。头照它换掉手里的那份 | 内核（`turn` 照这时的回合，没有 `cause`） |
 | `compactable.changed` | 有没有能压的变了（施工 W-12 补，终端要的：它走事件流，看不到视图流的会话状态）：`compactable`，同订阅回应、会话状态的那一格。会话 actor 每落一批盘照内核重算一次（`Session::compactable`），和上一次推的不一样才推；头一回算只记下，订阅的回应带着这一刻的。`by` 是内核，`turn`、`cause` 照内核这时的回合 |
 | `session.retitle_failed` | 人要求的重起标题（`session.retitle`）没起成（施工 TT-3，`kernel/session.md`「起标题」第 9 条最后一款）：超时（到了辅助请求的总时限）、出错、回复里取不出标题，标题没变。`error` 是那一次的错（同那一条 `model.called` 的 `error`：`class`、`message`、有的话 `status`），`human` 是给人看的那一句（`{"key": "core/sessions/retitle-failed"}`，头照 `human.get` 换成字：「更改标题失败」）。自动起的没起成不推 | 要它的人（不带 `turn`、没有 `cause`） |
-| `goal.changed` | 长期目标的样子变了（施工 X-8 补，`goal.md`「在新的架构里怎么放」第 7 条）：`goal` 现在的整份，写法同视图流会话状态的 `goal`（原文、状态、第几轮、上限、卡在哪、设下的时刻、花了多少），没有目标了的是 `null`。设、改、停、继续、结束，每开一轮，等人开口、人说了话，花的钱变了，都推；和上一次一样的不推。不进日志、不是内核的：会话 actor 每送完一批比一次、交给推送（`Pushed::Goal`），事件流照瞬时事件的写法写出去；视图流照会话状态推，不推它 | 会话 actor（`by` 是模块 `goal`，没有 `turn`、`cause`） |
 
 `model.delta` 的那一段增量：
 
@@ -144,7 +142,7 @@
 9. 外壳上多出来、不认识的格，不管：读进内存时丢掉，写出去不再有。内存里的事件不带原文，原文在日志文件里（`store.md`）。
 10. `body` 先原样读下来，看过 `kind` 再照那一种读。
 11. 认识的种类，`body` 照那一种读；读不出来就是坏数据，报错写明是哪一种的 `body`，不当成不认识的。`body` 里多出来的格同样不管。
-12. 不认识的种类，包括不认识的 `ext.*`：`Body::Unknown`，记着种类名和原样的 `body`，写出去一字不差，空格都不变。投影跳过它（`crates/miyu-assemble/src/render.rs`，`kernel/request.md`）。
+12. 不认识的种类，包括不认识的 `ext.*`：`Body::Unknown`，记着种类名和原样的 `body`，写出去一字不差，空格都不变。投影跳过它（`crates/miyu-assemble/src/render.rs`，`kernel/request.md`）。撤掉的长期目标（施工 GOAL-RM，2026-12-04 项目主人定移除）留在旧日志里的 `goal.set`、`goal.changed`、`goal.paused`、`goal.resumed`、`goal.ended` 也走这一条：账本不查、上下文不进、视图不画，载入、撤销、压缩、导出照常（`crates/miyu-endpoint/tests/old_goal.rs` 守着）。
 13. 内核自己写出去的每一行，读回来再写出去一字不差：样本测试守着。
 14. 这一层只查写法。时刻的先后不查：时钟可能往回拨。别的规矩在追加时由账本查（`kernel/history.md`）。
 

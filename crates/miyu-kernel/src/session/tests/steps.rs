@@ -1,5 +1,5 @@
 //! 步数上限照开轮的是谁（施工 AE-1，`internal/blueprint/kernel/session.md`「步数上限」）：有人看着的会话里人开的回合不限；定时任务、
-//! 长期目标（模块）开的回合照「自己开的回合」那个数停；两个都有的取小的；换策略时这一轮照新的那一份重算。
+//! 模块开的回合照「自己开的回合」那个数停；两个都有的取小的；换策略时这一轮照新的那一份重算。
 
 use std::collections::VecDeque;
 
@@ -46,10 +46,10 @@ fn schedule() -> By {
     })
 }
 
-/// 长期目标的续轮：模块 `goal` 交进来的（`miyu-session` 的 `actor/goal.rs`）。
-fn goal() -> By {
+/// 模块交进来的一句：没人在场开的回合（这里借记忆模块的名字，哪个模块都一样）。
+fn module() -> By {
     By::Module(Module {
-        id: ModuleId::parse("goal").unwrap(),
+        id: ModuleId::parse("memory").unwrap(),
     })
 }
 
@@ -119,10 +119,10 @@ fn a_scheduled_turn_stops_at_its_limit_and_a_persons_does_not() {
 }
 
 #[test]
-fn a_goal_round_stops_at_its_limit() {
+fn a_round_a_module_opens_stops_at_its_limit() {
     let mut session = session_with(attended(2));
     assert_eq!(
-        drive(&mut session, said(1, goal()), None),
+        drive(&mut session, said(1, module()), None),
         (2, Some(EndReason::StepLimit))
     );
 }

@@ -23,16 +23,16 @@ fn package(id: &str, text: &str) -> Found {
 #[test]
 fn homes_map_each_feature_to_its_package() {
     let written = "[package]\nprotocol = [1, 1]\nname = { en = \"M\" }\n\n[features.memory]\nname = { en = \"M\" }\n\n[builtin]\n";
-    let plain = "[package]\nprotocol = [1, 1]\nname = { en = \"G\" }\n\n[builtin]\n";
+    let plain = "[package]\nprotocol = [1, 1]\nname = { en = \"K\" }\n\n[builtin]\n";
     let homes = homes(&[
         package("base-memory", written),
-        package("goal", plain),
+        package("knowledge", plain),
         package("broken", ""),
     ]);
     assert_eq!(
         homes.into_iter().collect::<Vec<_>>(),
         [
-            ("goal".to_string(), "goal".to_string()),
+            ("knowledge".to_string(), "knowledge".to_string()),
             ("memory".to_string(), "base-memory".to_string()),
         ]
     );

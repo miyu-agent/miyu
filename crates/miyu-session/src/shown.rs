@@ -10,7 +10,6 @@ use miyu_kernel::origin::Model;
 use miyu_kernel::session::ContextLimits;
 
 use crate::current::Tally;
-use crate::goal::Goals;
 use crate::port::ModelPort;
 use crate::route::NONE;
 
@@ -31,8 +30,6 @@ pub struct Shown {
     pub states: std::collections::BTreeMap<String, State>,
     /// 这个会话累计的（施工 9-6 上）：造会话时是空的，载入时照整份日志算，之后每落一批盘加上这一批。
     pub tally: Tally,
-    /// 长期目标现在的样子（施工 X-6）：喂法同 `tally`。
-    pub goals: Goals,
     /// 上一次推给头的有没有能压的（施工 W-12 补，`actor/store.rs` 的 `push_now`）：还没算过的没有。
     pub compactable: Option<bool>,
     /// 有没有能恢复的撤销（施工 FX-12）：造会话时没有，载入时照内核的（`count_from`），之后内核每收下一条输入照内核的换（`actor/listing.rs` 的 `settle_busy`，施工 FX-13）。
@@ -54,7 +51,6 @@ impl Shown {
             todos_done: Vec::new(),
             states,
             tally: Tally::default(),
-            goals: Goals::default(),
             compactable: None,
             restorable: false,
         }

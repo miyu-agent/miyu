@@ -92,8 +92,6 @@ pub(super) struct Scan {
     pub(super) sent: Option<Model>,
     /// 累计的用量和计数（`Tally::of`）。
     pub(super) tally: crate::current::Tally,
-    /// 长期目标（`Goals::of`）。
-    pub(super) goals: crate::goal::Goals,
     /// 派子代理的账（施工 V-37 上）。
     pub(super) dispatched: Dispatched,
     /// 最后一条的时刻。
@@ -163,7 +161,6 @@ impl Scan {
             self.dispatched.note(event);
         }
         self.tally.add(events);
-        self.goals.add(events);
         self.last = events.last().map(|event| event.at).or(self.last);
         self.count += events.len();
     }

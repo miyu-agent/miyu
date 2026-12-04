@@ -51,14 +51,6 @@ async fn without_a_session_every_command_is_listed_in_the_connections_language()
                 {"form": "/dream", "summary": "现在就整理"},
                 {"form": "/dream stop", "summary": "停止整理"},
             ]},
-            {"name": "goal", "aliases": [], "summary": "长期目标", "argument": "[[--rounds <轮数>] <目标> | pause | resume | clear]", "usage": [
-                {"form": "/goal", "summary": "查看进度"},
-                {"form": "/goal <目标>", "summary": "设定长期目标；已有目标时修改当前目标"},
-                {"form": "/goal --rounds <轮数> <目标>", "summary": "设定或修改时指定最多运行的轮数；0 表示不限"},
-                {"form": "/goal pause", "summary": "暂停"},
-                {"form": "/goal resume", "summary": "继续"},
-                {"form": "/goal clear", "summary": "清除"},
-            ]},
             {"name": "loop", "aliases": [], "summary": "循环执行", "argument": "[[<间隔>] <内容> | off]", "usage": [
                 {"form": "/loop", "summary": "不指定内容：由 AI 决定执行的内容和时间"},
                 {"form": "/loop <间隔> <内容>", "summary": "按固定间隔发送，例如 5m、2h"},
@@ -87,7 +79,7 @@ async fn without_a_session_package_commands_follow_the_default_preset() {
     client.hello().await;
     let reply = client.call("c1", "command.catalog", json!({})).await;
     let listed = names(&reply);
-    for gone in ["goal", "loop", "todo"] {
+    for gone in ["loop", "todo"] {
         assert!(
             !listed.iter().any(|name| name == gone),
             "{gone}：{listed:?}"

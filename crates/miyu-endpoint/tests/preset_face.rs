@@ -222,10 +222,6 @@ async fn preset_get_lists_features_with_their_tools() {
         listed.contains(&("memory", true, true)),
         "常规开发开着记忆（施工 P-15）"
     );
-    assert!(
-        listed.contains(&("goal", true, true)),
-        "长期目标装了（施工 X-8 上）"
-    );
     assert_eq!(
         feature(&dev, "read")["tools"],
         json!([{"name": "read", "label": "读取", "on": true}]),

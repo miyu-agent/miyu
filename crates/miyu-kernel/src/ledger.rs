@@ -17,8 +17,6 @@ use crate::origin::By;
 
 mod error;
 mod forked;
-mod goal;
-pub use goal::GoalStage;
 mod jobs;
 mod nested;
 mod peers;
@@ -83,8 +81,6 @@ pub struct Ledger {
     triggers: Triggers,
     /// 封存了没有（施工 C-8 下，`ledger/seal.rs`）。
     sealing: Sealing,
-    /// 长期目标在不在、停没停（施工 X-6，`ledger/goal.rs`）。
-    goals: GoalStage,
     /// 还活着的父级下面了结过的嵌套调用（施工 M-1，`ledger/nested.rs`）。
     nested: Settled,
 }
@@ -108,7 +104,6 @@ impl Default for Ledger {
             peers: Peers::default(),
             triggers: Triggers::default(),
             sealing: Sealing::default(),
-            goals: GoalStage::default(),
             nested: Settled::default(),
         }
     }
@@ -220,7 +215,6 @@ impl Ledger {
         }
         self.check_turn(event)?;
         self.sealing.check(self.open, event)?;
-        self.goals.check(event)?;
         match &event.body {
             Body::TurnJoined(joined) => self.triggers.check_joined(joined),
             Body::SessionCreated(created) => jobs::check_created(created),
@@ -426,7 +420,6 @@ impl Ledger {
         self.peers.record(event, peer);
         self.triggers.record(event);
         self.sealing.record(event);
-        self.goals.record(event);
         self.nested.record(event);
         match &event.body {
             Body::TurnStarted(_) => {

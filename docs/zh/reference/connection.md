@@ -120,7 +120,7 @@
 
 | `stream` | 推什么 | `subscribe` 的回应 |
 |---|---|---|
-| `events` | 一个会话的事件，原样推送 | 会话这时的状态：`model`、`limits`、`permission`、`usage`、`jobs`、`workspace`、`default_workspace`（会话的默认工作区）、`compactable`（这时有没有可以压缩的内容，也就是 `session.compact` 会不会返回 `nothing_to_compact`；变化时推送 `compactable.changed`），有的话还有 `compaction_line`（会话钉住的压缩触发线）、`persona`、`preset`、`todos`、`goal`、`vision`（会话钉住的多模态模型）、`nested`（正在运行的 `miyu call`：`[{id, name, args, at}]`，`at` 是各自开始的时刻）、`title`（会话的标题，起过标题的会话才有）；填写了 `after` 时还有 `upto` |
+| `events` | 一个会话的事件，原样推送 | 会话这时的状态：`model`、`limits`、`permission`、`usage`、`jobs`、`workspace`、`default_workspace`（会话的默认工作区）、`compactable`（这时有没有可以压缩的内容，也就是 `session.compact` 会不会返回 `nothing_to_compact`；变化时推送 `compactable.changed`），有的话还有 `compaction_line`（会话钉住的压缩触发线）、`persona`、`preset`、`todos`、`vision`（会话钉住的多模态模型）、`nested`（正在运行的 `miyu call`：`[{id, name, args, at}]`，`at` 是各自开始的时刻）、`title`（会话的标题，起过标题的会话才有）；填写了 `after` 时还有 `upto` |
 | `view` | 一个会话的视图投影（处理好、可以直接显示的条目） | 和上面相同，另外加上最新一页条目和完整的会话 `status` |
 | `config` | 配置的变化 | `{}` |
 | `sessions` | 会话列表里有一项变化了 | `{"sessions": [<项>…]}`，包含全部会话 |

@@ -323,7 +323,7 @@ AI 也可以自己决定这一轮不说话（使用工具 `qq_skip_reply`、`tg_
 
 详细的见 [权限和沙盒](../permissions.md#通讯平台上的会话)。另外还有以下几点：
 
-- 没有子代理和长期目标，也不能向人提问，见 [让 AI 自己接着干](../automation.md)。
+- 没有子代理，也不能向人提问，见 [让 AI 自己接着干](../automation.md)。
 - MCP 服务出厂只提供给本机的会话，在 `mcp.<服务名>.venues` 里加上 `private`、`group` 才会提供给这些会话，见 [配置键全表](../config-keys.md)。脚本和技能按照它们的 `Venues` 提供，见 [扩展 Miyu](../extending.md)。
 - 别人让 AI 抓网页时有额外的限制，见 [联网搜索和抓网页](../web-search.md#通讯平台上别人让-ai-抓取的网页)。
 - 设置里写的关于你的内容（`profile.about`）不会带进群聊。

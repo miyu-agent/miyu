@@ -323,7 +323,7 @@ Group sessions, and private chats that are not with you, are locked-down session
 
 For details, see [Permissions and sandbox](../permissions.md#sessions-on-chat-platforms). There are also the following points:
 
-- There are no subagents or goals, and it cannot ask people questions; see [Letting the AI keep working on its own](../automation.md).
+- There are no subagents, and it cannot ask people questions; see [Letting the AI keep working on its own](../automation.md).
 - MCP servers are given only to local sessions when shipped; they are given to these sessions only after you add `private` or `group` to `mcp.<server name>.venues`; see [Config key reference](../config-keys.md). Scripts and skills are given according to their `Venues`; see [Extending Miyu](../extending.md).
 - There are extra limits when other people ask the AI to fetch web pages; see [Web search and fetching pages](../web-search.md#when-someone-else-asks-the-ai-to-fetch-on-a-chat-platform).
 - What you wrote about yourself in Settings (`profile.about`) is not included in group chats.

@@ -33,7 +33,6 @@ mod after;
 mod back;
 mod driver_asks;
 mod extract;
-mod goal;
 mod guarding;
 mod halt;
 mod injects;
@@ -125,8 +124,6 @@ pub(crate) struct Actor {
     shown: Arc<Mutex<Shown>>,
     /// 人格的文件改了，下一个回合换上（施工 P-1 再补，`persona.rs`）：造会话、载入时交，测试里造的没有。
     persona: Option<persona::Refresh>,
-    /// 长期目标的续轮账（施工 X-7，`goal.rs`）：授权、等人开口只在内存里。
-    goal_run: goal::GoalRun,
     /// 最后一次有动静：收件箱、执行器送回来一封（会话表问退不退的不算），空闲够不够照它算（施工 V-2 再补，`life.rs`）。
     quiet: Instant,
     /// 封存了的退得下了的那面旗，和 `Handle` 共用（施工 V-51，`handle/retire.rs`）：每办完一封照账立起、放下（`life.rs`）。
@@ -209,7 +206,6 @@ impl Actor {
             handed,
             shown,
             persona: None,
-            goal_run: goal::GoalRun::default(),
             quiet: Instant::now(),
             rest: shelf::Rest::new(),
             unread: None,
@@ -234,16 +230,6 @@ impl Actor {
         loop {
             // 封存了的没事了就告诉会话表来问退不退（施工 V-51，`life.rs`）。
             self.offer_retire();
-            // 长期目标的续轮（施工 X-7，`goal.rs`）：每办完一封都回到这里看一眼，收件箱空了才开（人优先）。只在 `drain` 收尾时看
-            // 不够：收件箱里正好有一封只要答一下的信（头要会话状态）时不开，办那一封又不经过 `drain`，续轮就卡住了。
-            if let Some(input) = self.goal_round() {
-                if self.drain(VecDeque::from([input])).await.is_err() {
-                    return;
-                }
-                continue;
-            }
-            // 后台命令还在跑、续轮先不开的（施工 X-7 再补，`goal.rs`）：等满保底时长醒一次，回到上面照常开。
-            let wake = self.goal_run.wake;
             let due = self.rest.due;
             let input = tokio::select! {
                 biased;
@@ -278,8 +264,6 @@ impl Actor {
                         return;
                     }
                 },
-                () = tokio::time::sleep_until(wake.unwrap_or_else(tokio::time::Instant::now)),
-                    if wake.is_some() => continue,
                 // 歇着满 3 分钟收成槽（施工 LW-10 下，`shelf.rs`）。
                 () = tokio::time::sleep_until(due.unwrap_or_else(tokio::time::Instant::now)),
                     if due.is_some() => {

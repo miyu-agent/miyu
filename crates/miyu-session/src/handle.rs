@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use miyu_kernel::event::{Event, Transient, TypedCommand};
+use miyu_kernel::event::{Event, Transient};
 use miyu_kernel::id::{CommandId, JobId, SessionId, VenueId};
 use miyu_kernel::ledger::PeerWatching;
 use miyu_kernel::origin::By;
@@ -59,8 +59,6 @@ pub struct Handle {
     /// 这个会话的记忆放在哪一间（施工 R-3 补）：协议、`/remember` 照它找；范围 `off` 的、核心没交记忆的没有。和 actor 共用：
     /// 中途换了人格的跟着换（施工 P-13）。
     memory: crate::memory::RoomCell,
-    /// 有没有长期目标（施工 X-8 下）：造会话、载入时工具面上有 `goal` 的才有，`/goal` 照它判；中途换了预设，下次载入照新的。
-    goals: bool,
     /// 认不认 `/loop`（施工 J-2）：造会话、载入时工具面上有 `schedule_next` 的才认（循环这个包装了、预设开着）；中途换了
     /// 预设，下次载入照新的。
     loops: bool,
@@ -79,12 +77,10 @@ pub struct Handle {
 pub(crate) enum Message {
     /// 一个命令，和等它回应的那一头。命令装在盒子里：场所消息的格多了（施工 E-4 上的 `place`）以后它比别的种类大出两百多
     /// 字节，收件箱里每一封都照最大的那一种占地方（clippy 的 `large_enum_variant`）。
-    /// `typed` 是人敲的那一行（施工 FX-15，`handle/commands.rs`）：`/goal <目标>` 交它，续轮的第一轮带上。
     Command {
         id: CommandId,
         by: By,
         command: Box<Command>,
-        typed: Option<TypedCommand>,
         reply: oneshot::Sender<Outcome>,
     },
     /// 要订阅：从这一刻起的推送都交给它。一个订阅算一个在看着的头（施工 7-9）。
@@ -206,7 +202,6 @@ impl Handle {
             watched,
             shown,
             memory: crate::memory::RoomCell::default(),
-            goals: false,
             loops: false,
             prefix: Arc::default(),
             confined: false,
@@ -448,19 +443,15 @@ impl Handle {
 
 /// 推给订阅者的一份。
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "一份推送装在 Arc 里交给每个订阅者，只造一次，不按枚举的大小一份份拷；瞬时事件装盒子反倒每条多一次分配"
+)]
 pub enum Pushed {
     /// 落了盘的几条事件，照先后。
     Events(Vec<Event>),
     /// 一条瞬时事件：不落盘（`03-事件模型.md` 第五节）。
     Transient(Transient),
-    /// 长期目标的样子变了（施工 X-8 补，`actor/goal.rs`）：这一刻的整份，同会话状态的 `goal`；没有目标的是没有。事件流照它
-    /// 推 `goal.changed`，视图流照会话状态推。
-    Goal {
-        /// 变了的那一刻。
-        at: miyu_kernel::time::Timestamp,
-        /// 现在的样子。
-        goal: Option<crate::goal::Goal>,
-    },
 }
 
 /// 会话停了：写不进去、出了 bug、有计划地停下了，或者没人拿着了。

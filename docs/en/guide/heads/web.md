@@ -218,7 +218,7 @@ The row under the input box holds the following:
 
 The ring shows how much of the window the context fills. While compacting, after a failed compaction, or when the context is over the window, this cell turns red and says `Compacting context`, `Context compaction failed` or `Context exceeds the window`. Extensions' UI blocks may also sit on the right.
 
-There is also a row above the input box: on the left is the run status line (what the AI is doing, how long it has taken, and retries), and on the right are the goal and the next loop time. When the window has no room for the right sidebar (or the right sidebar is turned off), to-dos sit above this row; when the window is wide enough, they are in the `To-do` card in the right sidebar.
+There is also a row above the input box: on the left is the run status line (what the AI is doing, how long it has taken, and retries), and on the right is the next loop time. When the window has no room for the right sidebar (or the right sidebar is turned off), to-dos sit above this row; when the window is wide enough, they are in the `To-do` card in the right sidebar.
 
 ## Timeline
 

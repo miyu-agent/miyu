@@ -259,7 +259,7 @@ fn mixed() -> Vec<String> {
         VIA,
         // 子会话、父会话发来的。
         r#"{"kind":"session","id":"01a0cf12-7e40-7d1b-8c3a-51d49f03b21c"}"#,
-        // 模块注入的（长期目标的续轮）。
+        // 模块注入的（撤掉的长期目标留在旧日志里的续轮这种）。
         r#"{"kind":"module","id":"goal"}"#,
         // 别的 harness。
         r#"{"kind":"harness","name":"claude"}"#,

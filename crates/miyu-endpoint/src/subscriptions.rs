@@ -144,11 +144,10 @@ impl Subscriptions {
             .is_some_and(|forwarder| !forwarder.view && forwarder.pushing.load(Ordering::Acquire))
     }
 
-    /// 订阅会话 `session`（推送里的金额照配置的币种排）：起一个转发任务，先把补发的 `backlog`（照 [`event_lines`] 写好的
+    /// 订阅会话 `session`：起一个转发任务，先把补发的 `backlog`（照 [`event_lines`] 写好的
     /// 行）照先后写进 `out`（不补的是空的），再写推送。原来有一个的，换掉：旧的放完已经交给它的回应再退。
     pub(crate) fn add(
         &mut self,
-        core: &Arc<Core>,
         session: SessionId,
         subscription: Subscription,
         backlog: Vec<String>,
@@ -157,7 +156,6 @@ impl Subscriptions {
         let (replies, waiting) = self.later.open(session.clone());
         let pushing = Arc::new(AtomicBool::new(true));
         let task = tokio::spawn(forward(
-            Arc::clone(core),
             session.clone(),
             subscription,
             backlog,
@@ -398,7 +396,6 @@ impl Drop for Subscriptions {
 /// 转发一个订阅：先补发 `backlog`，再转推送。推送停了（掉了队、会话停了），接着转这个会话的回应，直到连接不要它了；
 /// 交回订阅。
 async fn forward(
-    core: Arc<Core>,
     session: SessionId,
     mut subscription: Subscription,
     backlog: Vec<String>,
@@ -407,7 +404,7 @@ async fn forward(
     pushing: Arc<AtomicBool>,
 ) -> Subscription {
     if replay(backlog, &out).await {
-        relay::relay(&core, &session, &mut subscription, &mut replies, &out).await;
+        relay::relay(&session, &mut subscription, &mut replies, &out).await;
     }
     pushing.store(false, Ordering::Release);
     while let Some(reply) = replies.recv().await {

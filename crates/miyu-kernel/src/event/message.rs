@@ -17,7 +17,7 @@ pub struct MessageUser {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub venue: Option<VenueMessage>,
     /// 人敲的斜杠命令发出的这一句：人敲的那一行。命令模板、MCP 提示词展开成的（施工 X-14 上，`internal/blueprint/slash.md`
-    /// 「模板」第 4 条），人敲 `/loop`、`/goal <目标>` 当场开的第一轮（施工 FX-15）。`blocks` 是发给模型的那段，模型照它看；
+    /// 「模板」第 4 条），人敲 `/loop` 当场开的第一轮（施工 FX-15）。`blocks` 是发给模型的那段，模型照它看；
     /// 给人看的地方（时间线、撤销的回执、会话列表）照这一行。别的消息没有，不进请求。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<TypedCommand>,

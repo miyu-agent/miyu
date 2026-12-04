@@ -167,8 +167,6 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
         lineage.as_ref().map(|lineage| &lineage.parent),
         attended,
     );
-    let goals = Agents::lists_sessions(&venue, lineage.as_ref().map(|lineage| &lineage.parent));
-    let on_face = parts.face.iter().any(|tool| tool.name == miyu_tool::GOAL);
     let loops = parts
         .face
         .iter()
@@ -385,7 +383,6 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
             agents,
             ledger,
             asks,
-            goals,
             memory: calls,
             knowledge: shelves.clone(),
             shelves: shelves_open,
@@ -453,7 +450,6 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
             Ok(
                 Handle::new(ids, inbox, busy, oneshot, watched, shown, leaving)
                     .with_memory(room)
-                    .with_goals(on_face)
                     .with_confined(confined)
                     .with_loops(loops)
                     .with_waiting(on_person)

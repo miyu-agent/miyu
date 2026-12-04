@@ -82,20 +82,23 @@ fn a_package_or_group_is_told_apart_from_the_feature_itself() {
     let mut preset = file(
         Unlisted::Off,
         &[("todowrite", false)],
-        &[("tasks", true), ("goal", true), ("base-net", true)],
+        &[("tasks", true), ("knowledge", true), ("base-net", true)],
         &[],
     );
     preset.groups = BTreeMap::from([
         ("base-todowrite".to_string(), vec!["tasks".to_string()]),
         ("base-loop".to_string(), vec!["tasks".to_string()]),
-        ("base-goal".to_string(), vec!["tasks".to_string()]),
+        ("base-knowledge".to_string(), vec!["tasks".to_string()]),
     ]);
     assert_eq!(
         preset.decided("todowrite", "base-todowrite"),
         (false, By::Preset)
     );
     assert_eq!(preset.decided("loop", "base-loop"), (true, By::Group));
-    assert_eq!(preset.decided("goal", "base-goal"), (true, By::Preset));
+    assert_eq!(
+        preset.decided("knowledge", "base-knowledge"),
+        (true, By::Preset)
+    );
     assert_eq!(preset.decided("web-fetch", "base-net"), (true, By::Group));
     assert_eq!(
         preset.decided("web-fetch", "base-env"),

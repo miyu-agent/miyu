@@ -64,12 +64,11 @@ In the tables below, the `In read-only` column says what the tool does after you
 | `ask_user` | `Ask` | It asks you one or more questions with options and waits for your answer. | It works as usual. | `base-ask-user` | See the details below. |
 | `show` | `Show` | It shows you a file directly, such as an image, video, audio, web page, PDF or code. | It works as usual. | `base-show` | The AI does not get the file's content; it only knows that the file was shown to you. There is no size limit. |
 
-### To-dos and goals
+### To-dos
 
 | Tool | Shown as | What it does | In read-only | Shipped package | Limits |
 |---|---|---|---|---|---|
 | `todowrite` | `Todos` | It keeps this session's to-do list, which you can see too. The whole list is replaced each time. | It works as usual. | `base-todowrite` | |
-| `goal` | `Goal` | It views, sets and completes this session's goal, or reports being stuck. While a goal is active, the session starts the next turn by itself as soon as it goes idle. | It works as usual. | `base-goal` | At least 3 turns must have run before it can report being stuck. It is only given to main sessions on this machine. |
 
 ### Schedules
 

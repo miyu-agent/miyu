@@ -269,7 +269,6 @@ impl Tools {
                 .map(|memory| memory.port(turn, compacted, origin, at, &config)),
             knowledge: crate::knowledge::port(self.knowledge.as_ref(), &config),
             packages: self.packages.clone(),
-            goals: None,
             schedules: None,
             nested: None,
             ids: Some(CallIds {

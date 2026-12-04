@@ -114,7 +114,6 @@ pub(super) fn taken_when_sealed(command: &Command) -> bool {
         | Command::Compact { .. }
         | Command::Clear
         | Command::ClearTodos
-        | Command::SetState(_)
-        | Command::Goal(_) => false,
+        | Command::SetState(_) => false,
     }
 }

@@ -231,13 +231,8 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         workspace_from: created.workspace_from.clone(),
     });
     let asks = Agents::asks(&created.venue, tasked.as_ref(), attended);
-    let has_goals = Agents::lists_sessions(&created.venue, tasked.as_ref());
     // 能选的人格同池，照快照读回（施工 P-2 补）。
     let agents_personas = Agents::personas_in(&snapshot.tools);
-    let on_face = snapshot
-        .tools
-        .iter()
-        .any(|tool| tool.name == miyu_tool::GOAL);
     // 改名以前造的快照里冻着旧名字（施工 WK-2，`miyu_tool::RENAMED`）：照样认 `/loop`，下一个回合工具面换成新名字的。
     let loops = snapshot.tools.iter().any(|tool| {
         tool.name == miyu_tool::SCHEDULE_NEXT
@@ -272,10 +267,10 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
     let mut clock = scan.last.map_or_else(Clock::default, Clock::since);
     let count = scan.count;
     let scanning = Instant::now();
-    // 她看过的文件（施工 4-6 上）、派出去的任务（施工 7-4）、最近发给了谁（施工 8-8）、累计的用量和计数（施工 9-6 上）、长期
-    // 目标（施工 X-6）读日志时一路记下了（施工 V-15）：订阅的回应照它答，之后每落一批盘加上这一批。
+    // 她看过的文件（施工 4-6 上）、派出去的任务（施工 7-4）、最近发给了谁（施工 8-8）、累计的用量和计数（施工 9-6 上）读日志时
+    // 一路记下了（施工 V-15）：订阅的回应照它答，之后每落一批盘加上这一批。
     let seen = scan.seen.seen();
-    let (roster, sent, tally, goals) = (scan.roster, scan.sent, scan.tally, scan.goals);
+    let (roster, sent, tally) = (scan.roster, scan.sent, scan.tally);
     let scanned = scanning.elapsed();
     let replaying = Instant::now();
     let placed = scan.dispatched.placed(environment.clone());
@@ -412,7 +407,6 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
             agents,
             ledger,
             asks,
-            goals: has_goals,
             memory: calls,
             knowledge: shelves.clone(),
             shelves: shelves_open,
@@ -429,7 +423,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         clock,
         config,
     );
-    actor.count_from(tally, goals);
+    actor.count_from(tally);
     let (busy, watched, leaving) = (actor.busy(), actor.watched(), actor.leaving());
     let (shown, on_person, onlookers) = (actor.shown(), actor.waiting(), actor.onlookers());
     if let Some(upstream) = upstream {
@@ -485,7 +479,6 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
     };
     let handle = Handle::new(ids, inbox, busy, created.oneshot, watched, shown, leaving)
         .with_memory(room)
-        .with_goals(on_face)
         .with_confined(confined)
         .with_loops(loops)
         .with_waiting(on_person)

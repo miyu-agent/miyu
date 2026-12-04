@@ -367,7 +367,6 @@ async fn presets_are_listed_and_read_by_layer() {
             ("env-machine", "本机系统", true, true),
             ("env-profile", "用户身份", true, true),
             ("glob", "找文件", true, true),
-            ("goal", "长期目标", true, true),
             ("grep", "搜内容", true, true),
             ("history", "翻查本会话", true, true),
             ("jobs", "后台运行", true, true),

@@ -52,8 +52,8 @@
 
 ### 装包时查（施工 X-14 上补）
 
-1. `packages.md`「冲突」多一样 `slash`：包的 `commands/` 里读得成的命令名，和装着的别的包的、核心内置的（名字和别名，`Commands::reserved`）比；内置的那几条记在拥有它的包上（`Slash::package`：`/todo` 是 `todowrite`，`/remember`、`/dream`、`/clear-memory` 是 `memory`，`/goal` 是 `goal`，`/loop` 是 `loop`；`/clear`、`/stop`、`/workspace` 是核心自带的，没有包，施工 BS-1 下下），拥有它的包自己不算。命令行写「斜杠命令 review 已在 kit 中」、英文 `slash command review exists in kit`；撞了核心自带的，`data.conflicts` 那一条写 `core: true`、不写包，命令行写「斜杠命令 stop 是核心自带的」、英文 `slash command stop is built into the core`。
-1. 跟着包的命令包没装的就没有这条（施工 BS-1 下下，项目主人 2026-10-27 定）：`command.catalog` 不列，`command.run` 照「没有这条命令」认（先看模板），装包时不和它比、名字空出来；装着但预设关了、群里用不了的照旧回 `memory_unavailable`、`goal_unavailable` 和为什么。
+1. `packages.md`「冲突」多一样 `slash`：包的 `commands/` 里读得成的命令名，和装着的别的包的、核心内置的（名字和别名，`Commands::reserved`）比；内置的那几条记在拥有它的包上（`Slash::package`：`/todo` 是 `todowrite`，`/remember`、`/dream`、`/clear-memory` 是 `memory`，`/loop` 是 `loop`；`/clear`、`/stop`、`/workspace` 是核心自带的，没有包，施工 BS-1 下下），拥有它的包自己不算。命令行写「斜杠命令 review 已在 kit 中」、英文 `slash command review exists in kit`；撞了核心自带的，`data.conflicts` 那一条写 `core: true`、不写包，命令行写「斜杠命令 stop 是核心自带的」、英文 `slash command stop is built into the core`。
+1. 跟着包的命令包没装的就没有这条（施工 BS-1 下下，项目主人 2026-10-27 定）：`command.catalog` 不列，`command.run` 照「没有这条命令」认（先看模板），装包时不和它比、名字空出来；装着但预设关了、群里用不了的照旧回 `memory_unavailable` 和为什么。
 2. 看一眼（`preview: true`）多一格 `slash`：包带的模板的名字；读不成的另列在 `skipped`（同技能、脚本）。命令行「包含：」照它印「斜杠命令 /<名字>」。
 
 ### `miyu check`（施工 X-14 上补）
@@ -65,7 +65,7 @@
 1. 每条命令（内置的、模板、扩展声明的、整页的）一档：`admin`（本人、对应表里认得的外部身份、场所里管理的人，就是原来那一关 `may_run`）、`anyone`（谁都过身份这一关）、`off`（谁都不过）。
 2. 照这个先后定：系统配置 `commands.<名字>.access`（`config.md`，只写在系统配置里，立即生效）；扩展清单 `[[slash]]` 的 `access`（出厂值）；都没有的是 `admin`。模板命令没有出厂值。
 3. `off` 的谁打都回 `command_not_allowed`，`data.why`「/<名字> 已停用。」（`commands/unavailable/off`）；`command.catalog` 写不写会话都不列它；整页的命令也不开。
-4. `anyone` 只放过身份这一关：命令自己的限制照旧（`/workspace` 只给主人本人回 `owner_only`，记忆、长期目标要开着，模板照预设开关）。
+4. `anyone` 只放过身份这一关：命令自己的限制照旧（`/workspace` 只给主人本人回 `owner_only`，记忆要开着，模板照预设开关）。
 5. 设置页不画（`hidden`）：带名字的这一段两个头还没有画法；要画的时候头照 `command.catalog` 一条一个下拉。
 6. 怎么回给群里的人归桥：接入QQ 照项目主人定的，被拒的那一句只回给主人和管理的人，别人被拒不出声。
 

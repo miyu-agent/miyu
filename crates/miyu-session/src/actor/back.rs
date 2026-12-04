@@ -71,12 +71,6 @@ impl Actor {
             Back::Tool(back) => return self.tools.back(at, back),
             Back::Guarded { waiting, verdict } => self.guards_answered(at, waiting, verdict),
             Back::Nested(back) => return self.tools.nested_back(at, back),
-            // `goal` 工具交来的（施工 X-8 上，`goal/asked.rs`）。
-            Back::Goal {
-                call_id,
-                ask,
-                reply,
-            } => return self.goal_asked(at, call_id, ask, reply),
             // 扩展驱动进行中要人确认（施工 ACP-8，`driver_asks.rs`）。
             Back::DriverAsk {
                 seen,

@@ -198,9 +198,8 @@ async fn interrupting_the_shell_cancels_what_runs_under_it() {
         under.jobs.is_none()
             && under.agents.is_none()
             && under.questions.is_none()
-            && under.goals.is_none()
             && under.nested.is_none(),
-        "嵌套调用里跑的不能起任务、派子代理、问人、改目标，也不再开端口"
+        "嵌套调用里跑的不能起任务、派子代理、问人，也不再开端口"
     );
     let log = home.log(handle.id());
     let settled = nested(&log);

@@ -157,7 +157,7 @@ fn shipped_package_words_avoid_construction_slang() {
         texts(&json, &package.to_string_lossy(), &mut all);
         tables += 1;
     }
-    assert!(tables >= 7, "出厂软件包的字表读全了：{tables}");
+    assert!(tables >= 6, "出厂软件包的字表读全了：{tables}");
     let wrong: Vec<String> = all
         .iter()
         .filter(|(_, text)| SLANG.iter().any(|word| text.contains(word)))

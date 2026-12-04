@@ -5,7 +5,6 @@
 
 use super::*;
 
-mod goal;
 mod hosted;
 mod jobs;
 mod manual;

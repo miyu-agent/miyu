@@ -1,6 +1,6 @@
 //! 文件改了、前缀要变时发送前问一声（施工 OV-1 下，`internal/construction/OV-1-同名覆盖工具说明和提示词.md` 第十节）：握手声明了
 //! `caps.prefix_ask` 的头，你的覆盖改过以后头一句拒 `prefix_changing`、带改了的文件；带 `keep` 的照常说、这一轮照新的拼；
-//! 照新的拼过了不再问；重做、开轮的命令、设长期目标也问；没声明的头不问；带 `compact` 的先压缩再说。
+//! 照新的拼过了不再问；重做、开轮的命令也问；没声明的头不问；带 `compact` 的先压缩再说。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,7 +11,6 @@ use miyu_endpoint::Core;
 use miyu_kernel::event::Body;
 use miyu_session::testkit::{Play, Script};
 
-use crate::goal_command::goal_tools;
 use crate::prompt_override::latest_system;
 use crate::support::*;
 
@@ -72,8 +71,7 @@ async fn an_edited_prefix_is_asked_before_the_next_turn() {
         Play::Says("四。"),
     ])
     .window(1_000_000);
-    // 带长期目标的工具：`/goal` 才开得了。
-    let core = home.core_with_tools(&script, goal_tools(), TOKEN);
+    let core = home.core_with(&script, TOKEN);
     let mut asking = Client::connect(Arc::clone(&core));
     hello_asking(&mut asking).await;
     let session = asking.create("c1", "~").await;
@@ -125,14 +123,6 @@ async fn an_edited_prefix_is_asked_before_the_next_turn() {
         )
         .await;
     assert_eq!(reason(&run), "prefix_changing", "{run}");
-    let goal = asking
-        .call(
-            "r3",
-            "command.run",
-            json!({"session": session, "text": "/goal finish the job"}),
-        )
-        .await;
-    assert_eq!(reason(&goal), "prefix_changing", "{goal}");
     let run = asking
         .call(
             "r4",
@@ -190,38 +180,6 @@ async fn an_edited_prefix_is_asked_before_the_next_turn() {
     assert!(latest_system(&home, &session).contains("Third about local paths."));
 }
 
-/// `/goal` 设定照命令带的 `prefix` 放行：不带的拒，带 `keep` 的设上、开一轮。
-#[tokio::test]
-async fn a_goal_is_set_once_the_change_is_let_through() {
-    let home = Home::new();
-    std::fs::create_dir_all(home.root.prompt_overrides().join("core")).expect("建得了");
-    let script = Script::new([Play::Says("一。"), Play::Says("做完了。")]);
-    let core = home.core_with_tools(&script, goal_tools(), TOKEN);
-    let mut asking = Client::connect(Arc::clone(&core));
-    hello_asking(&mut asking).await;
-    let session = asking.create("c1", "~").await;
-    asking.say("s1", &session, "在吗").await;
-    home.until_turns(&session, 1).await;
-    edit(&home, &core, "Mine about local paths.\n").await;
-    let text = "/goal --rounds 1 finish the job";
-    let refused = asking
-        .call(
-            "g1",
-            "command.run",
-            json!({"session": session, "text": text}),
-        )
-        .await;
-    assert_eq!(reason(&refused), "prefix_changing", "{refused}");
-    let kept = asking
-        .call(
-            "g2",
-            "command.run",
-            json!({"session": session, "text": text, "prefix": "keep"}),
-        )
-        .await;
-    assert_eq!(reason(&kept), "ok", "{kept}");
-}
-
 /// 改技能不问（施工 PT-2 上，原来是误报）：技能那一块钉在快照里、中途变了走尾巴注入，system 不变、前缀缓存不断，问人「前缀要
 /// 变了」是假的。改了自己的技能以后下一句照常说，两轮的 system 一字不差。
 #[tokio::test]
@@ -233,7 +191,7 @@ async fn an_edited_skill_does_not_ask_because_the_prefix_stays() {
         "---\nname: notes\ndescription: Take notes.\n---\nWrite them down.\n",
     );
     let script = Script::new([Play::Says("一。"), Play::Says("二。")]);
-    let core = home.core_with_tools(&script, goal_tools(), TOKEN);
+    let core = home.core_with(&script, TOKEN);
     let mut asking = Client::connect(Arc::clone(&core));
     hello_asking(&mut asking).await;
     let session = asking.create("c1", "~").await;
@@ -271,7 +229,7 @@ async fn an_edited_skill_does_not_ask_because_the_prefix_stays() {
 async fn an_override_in_a_new_folder_is_asked_too() {
     let home = Home::new();
     let script = Script::new([Play::Says("一。"), Play::Says("二。")]);
-    let core = home.core_with_tools(&script, goal_tools(), TOKEN);
+    let core = home.core_with(&script, TOKEN);
     let mut asking = Client::connect(Arc::clone(&core));
     hello_asking(&mut asking).await;
     let session = asking.create("c1", "~").await;

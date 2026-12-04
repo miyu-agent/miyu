@@ -453,7 +453,6 @@ mod advisor;
 mod channel;
 mod drivers;
 mod fork;
-mod goal;
 mod hosted;
 mod mcp_tools;
 mod memory;
@@ -465,7 +464,6 @@ mod texts;
 mod tool_texts;
 mod venues;
 
-pub use goal::GoalRounds;
 pub use mcp_tools::ToolText;
 pub use overlay::PROMPTS;
 pub use project_docs::ProjectDocTexts;

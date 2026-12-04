@@ -15,7 +15,6 @@ mod context;
 mod cost;
 mod dream;
 mod effect;
-mod goal;
 mod image;
 mod job;
 mod message;
@@ -41,9 +40,6 @@ pub use dream::DreamEnded;
 pub use effect::{
     DIFF_MOST_BYTES, Effect, FileChanged, FileRead, FileShown, FileTrashed, JobKind, JobMessaged,
     JobStarted, PeerWatch, Todo, TodoStatus, TodoWritten,
-};
-pub use goal::{
-    GoalChanged, GoalEnded, GoalOutcome, GoalPaused, GoalResumed, GoalSet, round_command, round_of,
 };
 pub use image::ImageDescribed;
 pub use job::{ChildReason, ChildReported, JobLines, JobReason, JobReported};
@@ -238,16 +234,6 @@ bodies! {
     VenueRecalled(VenueRecalled) = "venue.recalled",
     /// 她的一句话实际发到了平台上（施工 O-13 上，桥经 `events.append` 记）。
     VenueDelivered(Box<VenueDelivered>) = "venue.delivered",
-    /// 设了一个长期目标（施工 X-6）。
-    GoalSet(GoalSet) = "goal.set",
-    /// 改了长期目标的原文或上限（施工 X-6）。
-    GoalChanged(GoalChanged) = "goal.changed",
-    /// 长期目标停下（施工 X-6）。
-    GoalPaused(GoalPaused) = "goal.paused",
-    /// 长期目标接着跑（施工 X-6）。
-    GoalResumed(GoalResumed) = "goal.resumed",
-    /// 长期目标结束了（施工 X-6）。
-    GoalEnded(GoalEnded) = "goal.ended",
     /// 整理会话跑完了一趟（施工 DR-1）。
     DreamEnded(DreamEnded) = "dream.ended",
 }

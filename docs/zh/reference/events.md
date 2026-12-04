@@ -36,7 +36,7 @@
 | `turn.started`、`turn.ended` | 一轮开始、一轮结束；`turn.ended` 的 `reason` 是 `completed`、`interrupted`、`error`、`restarted` 等。 |
 | `turn.joined` | 已经记下的几条消息并入了正在运行的这一轮。 |
 | `turn.reverted`、`turn.unreverted` | 撤回了几轮；恢复了最近一次撤回。`turns` 是撤回的几轮。只撤回你最近说的一句时（见 [`session.revert`](sessions.md#sessionrevertsessionunrevert)）多两格：`from` 是序号，`turns` 里第一轮中序号不小于它的事件都撤掉了，前面的保留；`messages` 是跟着撤掉的那几句话的序号，都比 `from` 小。撤回整轮时没有这两格。`turn.unreverted` 照它恢复的那一条 `turn.reverted` 原样写这三格。 |
-| `message.user` | 人（或者其他会话、其他 agent、平台上的人）说的一句话；人用 `!` 输入的命令多带一个 `shell: true`，`blocks` 是那一行命令。由人敲的斜杠命令发出的那一句多带 `command`：`{"name", "text"}`，`name` 是命令名，`text` 是人敲的那一行（去掉了前后空白），例如 `{"name": "loop", "text": "/loop 5m 看看 CI"}`；命令模板、MCP 提示词展开的那一句，人敲 `/loop` 当场开的第一轮（`by` 是 `schedule`），`/goal <目标>` 当场开的第一轮（`by` 是模块 `goal`）都带，之后到点的、续轮不带。头显示 `text`，`blocks` 是发给 AI 的内容；`command` 不进给 AI 的请求。只给出路径的附件（见 `session.send` 的第 3 条）在 `blocks` 里写成 `{"type": "path", "name", "path", "size"?}`：它没有 blob，`size` 是头填写的字节数。 |
+| `message.user` | 人（或者其他会话、其他 agent、平台上的人）说的一句话；人用 `!` 输入的命令多带一个 `shell: true`，`blocks` 是那一行命令。由人敲的斜杠命令发出的那一句多带 `command`：`{"name", "text"}`，`name` 是命令名，`text` 是人敲的那一行（去掉了前后空白），例如 `{"name": "loop", "text": "/loop 5m 看看 CI"}`；命令模板、MCP 提示词展开的那一句，人敲 `/loop` 当场开的第一轮（`by` 是 `schedule`）都带，之后到点的不带。头显示 `text`，`blocks` 是发给 AI 的内容；`command` 不进给 AI 的请求。只给出路径的附件（见 `session.send` 的第 3 条）在 `blocks` 里写成 `{"type": "path", "name", "path", "size"?}`：它没有 blob，`size` 是头填写的字节数。 |
 | `message.withdrawn` | 正在排队、AI 还没有听到的消息被退回了。 |
 | `message.assistant` | 模型一次响应的完整内容：正文、思考、工具调用和供应商侧工具（`hosted_tool`：供应商自己运行的一次工具，例如供应商那边的搜索，核心不执行它，只如实记下；带 `call_id`、`name`、`args`，有结果的另外带 `outcome`：`{"text", "failed"?, "cut"?}`，`cut` 表示结果超过 64 KiB，后面的部分被截掉了）。如果模型在回答后面编出了下一轮（一行开头是一个角色词，后面模仿这一次请求里人这一边的标签或者群消息的那一行），这一段在写入磁盘以前就被截掉了，这里只有截剩下的内容；流式推送的 `model.delta` 是原样的内容，应当以这一条事件为准。 |
 | `model.called` | 一次模型请求的记录：用了哪个模型、用量、花费，出错时带 `error`。回复被截过的带 `cut`，每一块文字一项：`[{"block", "at", "bytes", "role"}]`（`block` 是第几块，和 `model.delta` 的 `index` 相同；`at` 是从那一块原文的第几个字节开始截；`bytes` 是截掉了多少字节；`role` 是那个角色词：`user`、`assistant`、`system`、`human`、`tool`）。截掉的原文不记录；没有截过的就不写。 |
@@ -55,7 +55,6 @@
 | `image.described` | 一张图片的转述：看不了图片的模型，由多模态模型替它看过。 |
 | `todos.cleared` | 待办清单清空了。 |
 | `package.state` | 软件包的程序直接换上了它在这个会话里的一份状态（`{"package", "state"}`，见 [扩展](extensions.md)）。 |
-| `goal.set`、`goal.changed`、`goal.paused`、`goal.resumed`、`goal.ended` | 长期目标设下、修改、暂停、继续、结束。 |
 | `dream.ended` | 一次记忆整理运行完了：新记了几条、改了几条、作废了几条，有没有写摘要，是不是被叫停的。 |
 | `venue.recalled`、`venue.delivered` | 平台上有人撤回了一条消息；AI 的话发送到了平台上。 |
 | `ext.<前缀>.<名字>` | 扩展自己记录的事件（通过 `events.append` 记录；前缀是清单里的 `prefix`，没有写的时候是软件包编号）。 |
@@ -77,5 +76,4 @@
 | `todos.changed` | 当前的整份待办清单。 |
 | `package.state_changed` | 一个软件包在这个会话里给头看的状态变了：`{"package", "state": {"widgets"?}}`，状态清掉时 `state` 是 `{}`。 |
 | `compactable.changed` | 有没有可以压缩的内容变了：`{"compactable": <布尔>}`，和订阅回应里的 `compactable` 相同，表示 `session.compact` 会不会返回 `nothing_to_compact`。 |
-| `goal.changed` | 长期目标现在的整份内容。 |
 | `session.retitle_failed` | 人要求的重起标题（[`session.retitle`](sessions.md#sessionretitle)）没有成功，标题没有变：`{"error", "human"}`，`error` 是那一次请求的错误（`class`、`message`，有的话还有 `status`），`human` 是给人看的那一句 `{"key": "core/sessions/retitle-failed"}`，根据 [`human.get`](misc.md#humanget) 的 `said` 换成文字（`更改标题失败`）。`by` 是提出要求的人。核心自己起标题失败时不推送这条事件。 |

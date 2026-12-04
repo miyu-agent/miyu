@@ -35,7 +35,6 @@ mod default_workspace;
 mod driver_ask;
 mod effects;
 mod embed;
-mod goal;
 mod guard;
 mod handle;
 mod heap;
@@ -86,7 +85,6 @@ pub use current::{Current, Tally};
 pub use embed::{
     EmbedSetup, Embedder, IDLE as EMBED_IDLE, MAX_TEXT as MAX_EMBED_TEXT, Unavailable,
 };
-pub use goal::{Goal, GoalState, Goals};
 pub use handle::context::{Charged, Context, Spent, SystemPart};
 pub use handle::{Ended, Handle, Hold, Pushed, Retire, Retiring, Stopped, Subscription};
 pub use heap::trim_soon;

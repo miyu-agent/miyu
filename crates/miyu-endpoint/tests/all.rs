@@ -6,11 +6,10 @@
 mod bus;
 mod content;
 mod core_stop;
-mod goal_command;
-mod goal_heads;
 mod list_bridge;
 mod model_embed;
 mod new_ids;
+mod old_goal;
 mod package_call_ext;
 mod package_events;
 mod page_extras;

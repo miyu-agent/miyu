@@ -60,7 +60,7 @@
    - 组装（`miyu-assemble`）：稳定区（工具面、system、示范对话）排在最前，接着是最近一次压缩的摘要，然后是有效历史，排成一份统一的请求。
 5. 发送请求：路由（`miyu-session` 的 `route.rs`）按照配置挑选供应商、密钥、模型，出错时换用候选；驱动（`miyu-drivers`）把统一的请求编码成各家接口要的字节；HTTP 执行器（`miyu-http`）把请求发出去并流式读回响应，边读边交给驱动解码；内核再把增量拼成完整的内容块。如果驱动是扩展提供的，核心会向扩展发送 `driver.call`。
 6. 工具调用：执行之前，先经过权限策略（`miyu-session` 的 `guard.rs`；文件路径通过 `miyu-fs` 换成真实位置并检查边界）和扩展的守卫，需要询问人的就等待头的答复。执行时：
-   - 内置工具登记在工具目录（`miyu-tool`）里，读写文件、运行命令的那几个工具在 `miyu-basesystem`，记忆、知识库、长期目标、定时任务各在自己的 crate 里；
+   - 内置工具登记在工具目录（`miyu-tool`）里，读写文件、运行命令的那几个工具在 `miyu-basesystem`，记忆、知识库、定时任务各在自己的 crate 里；
    - 只读模式下的命令由 `miyu-session` 的 `sandbox.rs` 写好规格，再由 `miyu-sandbox` 包起来运行；
    - 扩展的工具由核心向扩展发送 `tool.call` 来调用；MCP 服务的工具通过 `miyu-mcp` 调用。
 7. 写入磁盘：事件追加进会话日志（`miyu-store` 的 `log.rs`），一批事件写入一次，交给系统写到磁盘上，不强制同步。只有写进日志之后，核心才回应命令、才推送给头。核心崩溃时，写进去的事件都在；断电、系统崩溃时，最后几十秒写的可能丢失。改配置、改密钥这类很少发生的写入会立即同步到磁盘。
@@ -94,7 +94,6 @@
 | `miyu-mermaid` | 可选软件包 `mermaid`：把 mermaid 源码画成 SVG | 3 执行器 |
 | `miyu-net` | 可选软件包 `net`：抓取网页生成链接卡片，以及工具 `web_fetch` | 3 执行器 |
 | `miyu-memory` | 记忆的工具：`remember`、`forget`、`memory_search` | 3 执行器 |
-| `miyu-goal` | 长期目标的工具 `goal` | 3 执行器 |
 | `miyu-schedule` | 定时任务和循环的工具：`cron_*`、`schedule_next` | 3 执行器 |
 | `miyu-client` | 给头和组件用的门面：连接核心、找到数据根、协议里的类型、给人看的文字 | 3 执行器 |
 | `miyu-heap` | 进程的堆：在 glibc 上限制 arena、空闲时归还内存；内存记账 | 3 执行器 |

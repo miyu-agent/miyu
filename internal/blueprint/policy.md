@@ -48,7 +48,7 @@
 | `tools` | `ToolEntry` 的列表 | 工具面，照名字排好。一件都没有的不写这一格 |
 | `core` | `CoreTexts` | 随核心附带的字 |
 | `step_limit` | 整数或 `null` | 一个回合最多请求几次模型，每一轮都照它；`null` 是不限（施工 AE-1，下面「步数上限」）：有人看着的主会话是 `null`，没人看着的主会话照预设 `[limits] unattended_steps`（出厂 500），通用子代理 800 |
-| `auto_step_limit` | 整数 | 不是人开的回合（定时任务、长期目标的续轮、重启接着干、回报叫醒、别的会话和 harness 发来的……）最多请求几次模型，内核取它和 `step_limit` 里小的（施工 AE-1）：主会话照预设 `[limits] unattended_steps`（出厂 500），通用子代理 800。排在 `step_limit` 后面。以前造的快照里没有（那时 `step_limit` 一律是 `null`），不读成不限：照 `attended` 读成出厂的，有人看着的 `(null, 500)`，没人看着的 `(500, 500)`；没有的不写，旧快照字节、哈希不变 |
+| `auto_step_limit` | 整数 | 不是人开的回合（定时任务、重启接着干、回报叫醒、别的会话和 harness 发来的……）最多请求几次模型，内核取它和 `step_limit` 里小的（施工 AE-1）：主会话照预设 `[limits] unattended_steps`（出厂 500），通用子代理 800。排在 `step_limit` 后面。以前造的快照里没有（那时 `step_limit` 一律是 `null`），不读成不限：照 `attended` 读成出厂的，有人看着的 `(null, 500)`，没人看着的 `(500, 500)`；没有的不写，旧快照字节、哈希不变 |
 | `attended` | 布尔 | 有没有人能确认 |
 | `resumes` | 整数 | 有计划的重启打断了一轮，再起来时接着干：从人最后说的那句话起最多接几次，现在是 3（`kernel/session.md`「载入和崩溃」第 6 条，施工 RS-1） |
 | `compaction` | 对象 | 压缩用的数：`reserve_cap` 输出预留的上限、`margin` 余量、`image`、`file` 估算时一张图、一个文件各算多少 token、`tail` 尾巴的上限，现在是 20000、13000、2000、2000、16000（施工 6-2）。以前造的快照里没有，读成没有；没有的不写。6-2（上）造的没有 `tail`，读成 16000。`rebuild` 压后重建的数（施工 6-5）。`pause` 熔断的数：`failures` 连续失败几次、`turns` 几个回合内又到线算快、`refills` 连着快几次，现在都是 3（施工 6-6 上）；以前造的没有，读成没有：不熔断。`shorten` 截短重试的数：`tries` 最多再试几次、`percent` 没说超多少时截百分之几，现在是 3、20（施工 6-6 中）；以前造的没有，或者只有数、没有字的，不截短。`line_percent`、`margin_percent` 压缩线、余量各至多窗口的百分之几，现在是 85、5，排在 `margin` 后面（施工 6-11 再补，`compaction.md` 第二条第 2 条）；以前造的没有，读成 85、5：老会话也照它。`line_percent` 造会话时照配置 `compaction.line` 写，回合开始照会话钉的、配置的换（施工 CT-1，`Snapshot::with_line`；下面「压缩触发线」） |

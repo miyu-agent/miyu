@@ -27,13 +27,12 @@ order = [
     "base-packages",
 ]
 
-# 任务和定时（施工 FG-1，设计 52 第一节）：待办、定时、循环从基础系统挪来，长期目标原来不在组里。
+# 任务和定时（施工 FG-1，设计 52 第一节）：待办、定时、循环从基础系统挪来。
 [tasks]
 name = { en = "Tasks and schedules", zh = "任务和定时", ja = "タスクと定期実行" }
-summary = { en = "To-do lists, long-running goals, scheduled and loop tasks", zh = "待办清单、长期目标、定时任务和循环任务", ja = "ToDo リスト、長期目標、定期実行とループタスク" }
+summary = { en = "To-do lists, scheduled and loop tasks", zh = "待办清单、定时任务和循环任务", ja = "ToDo リスト、定期実行とループタスク" }
 order = [
     "base-todowrite",
-    "base-goal",
     "base-schedule",
     "base-loop",
 ]

@@ -102,7 +102,7 @@ impl Actor {
     }
 
     /// 还有事的是哪一样（[`Hold::ALL`] 的先后，交头一个碰上的）：退下了会丢掉、或者要等它办完的。`tight`（内存紧）的不算
-    /// 记忆抽取上着、还没响的闹钟（[`Retiring::Tight`]）。一样样往下查，碰上就停：后面几样（任务表、长期目标）要拿锁、要算。
+    /// 记忆抽取上着、还没响的闹钟（[`Retiring::Tight`]）。一样样往下查，碰上就停：后面几样（任务表）要拿锁、要算。
     fn hold(&self, tight: bool) -> Option<Hold> {
         if !self.session.vacant() {
             Some(Hold::Turn)
@@ -120,8 +120,6 @@ impl Actor {
             Some(Hold::Peers)
         } else if !self.inbox.is_empty() || !self.back.is_empty() {
             Some(Hold::Mail)
-        } else if super::goal::GoalRun::keeps(self.counted().goals.now()) {
-            Some(Hold::Goal)
         } else {
             None
         }

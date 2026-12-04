@@ -84,7 +84,7 @@
 | `usage` | 查用量的端口（`Arc<dyn UsagePort>`，施工 8-15）：执行器照这一次调用抄好这个会话的编号、派出去那一刻内核算的上下文、这一轮的 `usage.currency`（`tools/session_usage.md`）。只有派的是 `session_usage`、核心开着用量汇总的才有；没有的是空的，`session_usage` 照什么都没花答 |
 | `packages` | 看软件包的端口（`Arc<dyn PackagesPort>`，施工 F-10 上）：协议端点造会话、载入时交进来，执行器原样带进每一次调用（`tools/packages.md`）。只有 `packages` 用；测试里的假调用、核心没交的没有，`packages` 说看不了 |
 | `questions` | 提问的端口（`Arc<dyn QuestionPort>`，施工 D-2）：执行器照这一次调用造，交来的题经它送进内核、回答落了盘送回来（`session/tools.md`「1e. 问人」）。只有能问人的会话有（有人能回答的本机主会话），只有 `ask_user` 用；没有的（测试里的假调用、子会话、`miyu ask` 开的、场所会话）是空的，`ask_user` 照这里没人能回答出错 |
-| `nested` | 脚本调工具的端口（`Arc<dyn NestedPort>`，施工 M-2）：执行器照每一次直接调的 `shell` 造一个，挂在这次调用下面；`shell` 交给通道的那一头（施工 M-3），通道每收一个请求 `call(工具名, 参数原文)` 一次，等内核记过、落了盘答回来（`Nested`：`Settled` 带结局、拒绝的那一句、跑完的字和 `data`、有没有丢掉图，`Refused` 带没收下的原因）。别的工具、嵌套调用里跑的、测试里的假调用没有。嵌套调用里跑的 `Call` 没有 `jobs`、`agents`、`messages`、`sessions`、`usage`、`questions`、`goals`、`packages`、`nested`，有记忆、知识库、设置 |
+| `nested` | 脚本调工具的端口（`Arc<dyn NestedPort>`，施工 M-2）：执行器照每一次直接调的 `shell` 造一个，挂在这次调用下面；`shell` 交给通道的那一头（施工 M-3），通道每收一个请求 `call(工具名, 参数原文)` 一次，等内核记过、落了盘答回来（`Nested`：`Settled` 带结局、拒绝的那一句、跑完的字和 `data`、有没有丢掉图，`Refused` 带没收下的原因）。别的工具、嵌套调用里跑的、测试里的假调用没有。嵌套调用里跑的 `Call` 没有 `jobs`、`agents`、`messages`、`sessions`、`usage`、`questions`、`packages`、`nested`，有记忆、知识库、设置 |
 
 - `Seen`：换成真实位置以后的路径 → 她最后一次看到的整份文件的内容哈希（`sha256:` 加 64 位小写十六进制）。
 - 任务端口（施工 7-3）：`start(Background)` 把起好的后台命令交给执行器的任务表，交回编号，当场返回；收不下的（输出的文件建不起来、会话已经停了），任务表整组杀掉它，交回出错。`Background` 两格：`output` 是一段段交出来的输出（已经照前台的规矩合法化，读完了就没有了），`process` 是 `Process`：`wait()` 等它结束、交回 `Exit`（退出码或者信号），`kill()` 整组杀、已经结束了的什么都不做。两个端口比的是不是同一个（`Call` 照格子比较时用）。

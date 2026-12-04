@@ -199,7 +199,7 @@ impl Session {
                 pinned,
                 project,
             } => apart::sync(|| self.set_meta(id, by, at, (title, pinned, project))),
-            Command::Retitle => apart::sync(|| self.retitle(id, by, at)),
+            Command::Retitle => apart::sync(|| self.retitle(id, by)),
             Command::SetWorkspace { cwd, dirs } => {
                 apart::sync(|| self.set_workspace(id, by, at, cwd, dirs))
             }
@@ -241,7 +241,6 @@ impl Session {
             Command::Recap => apart::sync(|| self.recap(id)),
             Command::Report(reported) => apart::sync(|| self.report(id, by, at, reported)),
             Command::PeerIdle { status } => apart::sync(|| self.peer_idle(id, by, at, status)),
-            Command::Goal(change) => apart::sync(|| self.goal(id, by, at, change)),
             Command::EndDream(ended) => apart::sync(|| self.end_dream(id, by, at, ended)),
         }
     }

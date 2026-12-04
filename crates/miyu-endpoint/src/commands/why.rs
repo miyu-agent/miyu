@@ -1,6 +1,6 @@
 //! 用不了的命令为什么用不了（施工 O-6 再补，2026-10-09 项目主人在网页上验收：带了人格、预设没开记忆的会话打 `/remember`，
 //! 不知道为什么）：`command.run` 拒绝的 `data.why`，照连接的语言。记忆用不了的说具体：会话的预设没开记忆，带上预设的名字，人
-//! 才知道去哪改。长期目标用不了的（施工 X-8 下）同样说具体：预设没开；群里、私聊、子代理照拒绝的那一句。别的照拒绝的那一句。
+//! 才知道去哪改。别的照拒绝的那一句。
 //! 包没装的（施工 BS-1 下下起）没有这条命令，不走这里。
 //!
 //! 核心自己说的出错原因同样照连接的语言（施工 X-39 补）：提示词缺了哪几个参数，扩展的命令回答里没有 `said`。服务、扩展回的原话
@@ -13,12 +13,6 @@ use super::{Said, words};
 use crate::Core;
 use crate::hello::Peer;
 use crate::refusal::Refusal;
-
-/// 长期目标这个功能的编号：预设的 `[features]` 照它（施工 PN-3 起和包编号分开，设计 48 第三节第 1 条）。
-const GOAL_FEATURE: &str = "goal";
-
-/// 长期目标这个包的编号（同 `miyu_goal::PACKAGE`；端点不依赖软件包的 crate）：`/goal` 跟着它装没装。
-pub(super) const GOAL_PACKAGE: &str = "base-goal";
 
 /// 提示词缺了必填的参数：几个名字照这门语言的 `commands/joiner` 连起来。
 pub(super) fn missing_arguments(missing: Vec<String>) -> Said {
@@ -42,7 +36,6 @@ pub(super) fn no_reply(name: &str) -> Said {
 pub(super) async fn why(core: &Core, peer: &Peer, handle: &Handle, refused: &Refusal) -> String {
     let said = match refused.reason {
         reason if reason == Refusal::MEMORY_UNAVAILABLE.reason => memory(core, peer, handle).await,
-        reason if reason == Refusal::GOAL_UNAVAILABLE.reason => goal(core, peer, handle).await,
         _ => None,
     };
     if let Some(said) = said {
@@ -52,23 +45,6 @@ pub(super) async fn why(core: &Core, peer: &Peer, handle: &Handle, refused: &Ref
         }
     }
     refused.message(peer.locale).to_string()
-}
-
-/// 长期目标为什么用不了（施工 X-8 下）：本机的主会话预设没开的；别的（群里、私聊、子代理，说不准的）是 `None`。没装的
-/// （施工 BS-1 下下起）没有这条命令，走不到这里。
-async fn goal(core: &Core, peer: &Peer, handle: &Handle) -> Option<Said> {
-    let listed = listed(core, handle).await?;
-    if handle.venue().as_str() != crate::list::LOCAL || listed.parent.is_some() {
-        return None;
-    }
-    preset_off(
-        core,
-        peer,
-        listed.preset?,
-        GOAL_FEATURE,
-        "commands/unavailable/goal-preset-off",
-    )
-    .await
 }
 
 /// 会话表里的这一条；查不到的没有。

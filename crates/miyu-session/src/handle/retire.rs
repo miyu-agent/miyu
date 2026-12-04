@@ -69,15 +69,13 @@ pub enum Hold {
     Peers,
     /// 收件箱、回报的路里还有没办的。
     Mail,
-    /// 长期目标还要接着续轮。
-    Goal,
     /// 1 秒内没答上：手里那一封办得慢，当它还有事。
     Slow,
 }
 
 impl Hold {
     /// 全部，照 actor 查的先后。
-    pub const ALL: [Hold; 11] = [
+    pub const ALL: [Hold; 10] = [
         Hold::Turn,
         Hold::Watched,
         Hold::Handles,
@@ -87,7 +85,6 @@ impl Hold {
         Hold::Memory,
         Hold::Peers,
         Hold::Mail,
-        Hold::Goal,
         Hold::Slow,
     ];
 
@@ -103,7 +100,6 @@ impl Hold {
             Hold::Memory => "memory",
             Hold::Peers => "peers",
             Hold::Mail => "mail",
-            Hold::Goal => "goal",
             Hold::Slow => "slow",
         }
     }

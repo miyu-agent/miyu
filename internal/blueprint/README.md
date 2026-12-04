@@ -59,7 +59,6 @@
 | `tools/package.md` | 她装、卸软件包：访问类别 `install` 照级别问人，问人的卡片带看一眼的那一份（施工 F-10 下） |
 | `tools/ask_user.md` | 问人一组题、等回答（施工 D-2） |
 | `tools/todowrite.md` | 这个会话的待办清单，每次整份换（施工 D-3） |
-| `tools/goal.md` | 长期目标的工具：看、设、报完成、报卡住（施工 X-8 上） |
 | `cli/ask.md`、`cli/acp.md`、`cli/undo.md`、`cli/redo.md`、`cli/compact.md`、`cli/recap.md`、`cli/rename.md`、`cli/session.md`、`cli/config.md`、`cli/login.md`、`cli/setup.md`、`cli/kb.md`、`cli/dev.md`、`cli/rescue.md`、`cli/main.md` | 每条命令一页（`cli/acp.md` 施工 ACP-6，`cli/kb.md` 施工 K-7 下，`cli/rescue.md` 施工 RC-1，`cli/dev.md` 施工 MD-3，`cli/compact.md` 施工 6-8，`cli/redo.md` 施工 4-7 再补，`cli/recap.md` 施工 3-8 四补，`cli/rename.md` 施工 3-8 五补，`cli/config.md` 施工 8-2，`cli/login.md` 施工 8-5，`cli/setup.md` 施工 8-11）；主程序 |
 | `sandbox.md` | 沙盒：规格、助手 `miyu-sandbox`、探测、找助手（施工 5-1 起） |
 | `sandbox/linux.md` | 沙盒在 Linux 上怎么收紧：只用 Landlock，整盘能读、只管写（施工 5-2 起，5-3 改成只管写） |
@@ -75,7 +74,7 @@
 | `extensions.md` | 扩展进程：核心拉起 `process` 包、开关、退避重启、随核心退出、`extension.*`（施工 9-4 上起） |
 | `providers.md` | 提供者：扩展经 `provide` 登记工具，核心反向调用 `tool.call`（施工 O-2 上起） |
 | `mcp.md` | MCP 适配器：现成的 MCP 服务接进来，两个时代都认（草稿，等项目主人过） |
-| `goal.md` | 长期目标：交代一件要做很久的事，她自己一轮轮做下去（草稿，等项目主人过） |
+| `goal.md` | 长期目标：撤掉了（施工 GOAL-RM，2026-12-04 项目主人定移除，自己接着做的改用 `/loop` 和 `schedule_next`），这一页和 `tools/goal.md` 一起删掉；旧日志里的 `goal.*` 照不认识的种类留着、跳过（`kernel/events.md`「种类」） |
 | `slash.md` | 软件包和自己放的斜杠命令：命令模板展开成一句发给 AI，扩展的命令交给包的程序（施工 X-14） |
 | `widgets.md` | 界面块：清单的 `[[widget]]`、扩展能力 `widgets`、程序推内容、头订阅 `widgets`、整页的命令：图纸，2026-10-15 起草，X-15 照它施工 |
 | `skills.md` | 技能和脚本：技能照公开格式、她用 `read` 读正文；脚本照旧版开头注释接成工具（草稿，等项目主人过） |

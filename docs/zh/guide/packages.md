@@ -335,7 +335,6 @@ Miyu 出厂带 31 个软件包，编号都以 `base-` 开头。出厂的软件�
 | `base-session-usage` | 用量查询 | 查看这个会话用了多少 token（`session_usage`）。 | 基础系统 |
 | `base-packages` | 软件包 | 查看、安装软件包（`packages`、`package`）。 | 基础系统 |
 | `base-todowrite` | 待办清单 | 给手头的任务列一张待办清单（`todowrite`）。 | 任务和定时 |
-| `base-goal` | 长期目标 | 交给 AI 一件需要做很久的事，AI 会自己一轮一轮地做下去（`/goal`）。 | 任务和定时 |
 | `base-schedule` | 定时任务 | AI 可以把一句话定好时间，在以后发给自己（`cron_create`、`cron_delete`、`cron_list`）。 | 任务和定时 |
 | `base-loop` | 循环任务 | 用 `/loop` 让一件事反复运行（`schedule_next`）。 | 任务和定时 |
 | `base-env` | 注入环境信息 | 告诉 AI 时间、工作目录、权限级别、会话编号、模型信息、Harness 版本、本机系统、用户身份，这八项可以各自开关。 | 注入环境信息 |

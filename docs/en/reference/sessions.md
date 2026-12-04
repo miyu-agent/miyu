@@ -500,7 +500,7 @@ Lists everything you asked in a session, in order. Heads build a "jump to a prom
 | `at` | Its time, written the same way as an event's `at` |
 | `text` | The first line, trimmed, at most 100 characters; for a prompt expanded from a slash-command template, the line you typed (the same rule as `preview` in `session.list`). It is empty when the prompt has only images or files |
 
-- **Only what you said here is listed**: what you said locally and what a bridge relayed for you from a private chat on a platform are listed; messages from child or parent sessions, messages from other people on a platform (a group message recognized as yours still counts as from a platform person), injected messages (such as the rounds of a long-running goal), and messages handed in by other harnesses or by schedules aren't listed.
+- **Only what you said here is listed**: what you said locally and what a bridge relayed for you from a private chat on a platform are listed; messages from child or parent sessions, messages from other people on a platform (a group message recognized as yours still counts as from a platform person), injected messages, and messages handed in by other harnesses or by schedules aren't listed.
 - **It follows the effective history**: reverted prompts are left out, unreverted ones come back, a redo (editing the last prompt) lists the final version, and withdrawn queued messages are left out; compacted prompts are still listed.
 - **A forked session** lists only its own prompts; the prompts in the part it was forked from are listed in the parent.
 

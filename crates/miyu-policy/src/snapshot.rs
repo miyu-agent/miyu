@@ -53,7 +53,7 @@ pub struct Snapshot {
     /// 一个回合最多请求几次模型，每一轮都照它；没有就是不限（`02-内核.md` 第六节「工具怎么调、下一步怎么走」）。有人看着的
     /// 主会话没有，别的照会话的种类给（施工 AE-1，`steps.rs`）。
     pub step_limit: Option<u32>,
-    /// 不是人开的回合（定时任务、长期目标的续轮、重启接着干、回报叫醒……）最多请求几次模型（施工 AE-1，`steps.rs`）：内核取它和 `step_limit` 里小的。
+    /// 不是人开的回合（定时任务、重启接着干、回报叫醒……）最多请求几次模型（施工 AE-1，`steps.rs`）：内核取它和 `step_limit` 里小的。
     /// 以前造的快照里没有，读成照 `attended` 算的出厂数（`steps.rs` 的 `step_limits`），不读成不限；没有的不写，旧快照的字节
     /// 不变。
     #[serde(default, skip_serializing_if = "Option::is_none")]

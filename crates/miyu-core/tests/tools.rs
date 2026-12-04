@@ -1,10 +1,9 @@
-//! 核心起来时登记基础系统（施工 4-4 上）：工具目录里有读的三件（施工 4-4 下）、写的三件（施工 4-6）、`shell`（施工 4-8）、`history`（施工 6-4）、`subagent`（施工 7-5，7-5 再补改名）、`advisor`（施工 ADV-2）、`jobs`（施工 7-4）、`send_message`（施工 7-7，施工 C-5 从 `message_agent` 改名）、`sessions`（施工 C-3）、`session_usage`（施工 8-15）、`ask_user`（施工 D-2）和 `todowrite`（施工 D-3），记忆这个软件包的 `remember`、`forget`、`memory_search`（施工 R-3 中），长期目标这个软件包的 `goal`（施工 X-8 上），联网这个软件包的 `web_fetch`（施工 N-1）、`web_search`（施工 N-2 上）；资源目录坏了，
+//! 核心起来时登记基础系统（施工 4-4 上）：工具目录里有读的三件（施工 4-4 下）、写的三件（施工 4-6）、`shell`（施工 4-8）、`history`（施工 6-4）、`subagent`（施工 7-5，7-5 再补改名）、`advisor`（施工 ADV-2）、`jobs`（施工 7-4）、`send_message`（施工 7-7，施工 C-5 从 `message_agent` 改名）、`sessions`（施工 C-3）、`session_usage`（施工 8-15）、`ask_user`（施工 D-2）和 `todowrite`（施工 D-3），记忆这个软件包的 `remember`、`forget`、`memory_search`（施工 R-3 中），联网这个软件包的 `web_fetch`（施工 N-1）、`web_search`（施工 N-2 上）；资源目录坏了，
 //! 说是哪一份。
 
 use std::path::Path;
 
 use miyu_core::packages::NET;
-use miyu_goal::PACKAGE as GOAL;
 use miyu_knowledge::PACKAGE as KNOWLEDGE;
 use miyu_memory::PACKAGE as MEMORY;
 use miyu_store::packages::{Found, Packages};
@@ -54,7 +53,6 @@ fn the_catalog_has_the_base_system() {
             "edit",
             "forget",
             "glob",
-            "goal",
             "grep",
             "history",
             "jobs",
@@ -99,10 +97,6 @@ fn a_builtin_without_its_manifest_brings_no_tools() {
             "没装记忆，没有 {tool}"
         );
     }
-    assert!(
-        !names_without(&[GOAL]).contains(&"goal".to_string()),
-        "没装长期目标，没有 goal"
-    );
     let without_knowledge = names_without(&[KNOWLEDGE]);
     for tool in ["kb_search", "kb_read", "kb_save", "kb_edit", "kb_delete"] {
         assert!(
@@ -121,8 +115,8 @@ fn a_builtin_without_its_manifest_brings_no_tools() {
     without.extend([KNOWLEDGE, NET]);
     assert_eq!(
         names_without(&without),
-        ["forget", "goal", "memory_search", "remember"],
-        "没装基础系统组、知识库、联网，只有记忆的三件和长期目标的一件"
+        ["forget", "memory_search", "remember"],
+        "没装基础系统组、知识库、联网，只有记忆的三件"
     );
     let without_shell = names_without(&["base-shell"]);
     assert!(
@@ -137,21 +131,21 @@ fn a_builtin_without_its_manifest_brings_no_tools() {
         "sessions 包带着 send_message 一起没"
     );
     let mut only_knowledge: Vec<&str> = group();
-    only_knowledge.extend([MEMORY, GOAL, NET]);
+    only_knowledge.extend([MEMORY, NET]);
     assert_eq!(
         names_without(&only_knowledge),
         ["kb_delete", "kb_edit", "kb_read", "kb_save", "kb_search"],
         "只装知识库（施工 K-1 下、K-3），只有它的五件"
     );
     let mut only_net: Vec<&str> = group();
-    only_net.extend([MEMORY, GOAL, KNOWLEDGE]);
+    only_net.extend([MEMORY, KNOWLEDGE]);
     assert_eq!(
         names_without(&only_net),
         ["web_fetch", "web_search"],
         "只装联网（施工 N-1、N-2 上），只有它的两件"
     );
     let mut none: Vec<&str> = group();
-    none.extend([MEMORY, GOAL, KNOWLEDGE, NET]);
+    none.extend([MEMORY, KNOWLEDGE, NET]);
     assert!(names_without(&none).is_empty());
 }
 

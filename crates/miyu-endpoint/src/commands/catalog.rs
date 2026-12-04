@@ -55,7 +55,7 @@ pub(crate) async fn catalog(
         .filter(|slash| super::registry::present(core, slash.as_ref()));
     let declared = declared::found(core);
     let (listed, templates, declared, handle): Found<'_> = match params.session {
-        // 不写会话的（施工 CC-1）：跟着包的命令照替谁干活的人的默认预设筛，开会话的话那个包没开的不列（`/loop`、`/goal` 在
+        // 不写会话的（施工 CC-1）：跟着包的命令照替谁干活的人的默认预设筛，开会话的话那个包没开的不列（`/loop` 在
         // 会话里照工具面上有没有那件工具认，没开的敲了是 `unknown_command`）。
         None => {
             let default = crate::presets::default_of(core);

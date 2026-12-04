@@ -62,7 +62,7 @@ pub(super) struct Replay {
     /// 最后结束的那个回合。
     ended: Option<Ended>,
     /// 从人最后说的那句话起，重启以后接着干开过几轮（施工 RS-1，`internal/blueprint/kernel/session.md`「载入和崩溃」第 6 条）：
-    /// 只有人（[`By::is_person`]）说一句话从 0 数，回合中途插进来的也是；回报、留言、别的会话、定时任务、长期目标的续轮叫醒
+    /// 只有人（[`By::is_person`]）说一句话从 0 数，回合中途插进来的也是；回报、留言、别的会话、定时任务叫醒
     /// 的回合都不清零。原来是别的回合一开就清零：接着干的那一轮放一条后台命令去重启、自己结束，命令的回报叫醒的下一轮把它
     /// 清掉，次数就永远数不满。
     resumed: u32,
@@ -281,8 +281,6 @@ impl Loader {
             session.duty.not_resumed();
         }
         events.extend(recovered);
-        // 长期目标照日志还跑着的，记成停着（施工 X-7）：核心重启以后不自己接着跑。
-        events.extend(session.pause_goal_on_load(at));
         if events.is_empty() {
             actions.extend(session.report_up());
         } else {

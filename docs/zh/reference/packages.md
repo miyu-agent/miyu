@@ -347,7 +347,7 @@
 | `text` | 字符串，必写 | 人输入的原文，例如 `/stop` |
 | `cwd` | 字符串 | 头所在的目录，只用来解析 `/workspace` 后面的相对路径 |
 | `as` | 对象 | 场所会话使用：代表平台上的人，和 `session.send` 相同 |
-| `prefix` | `"keep"` 或 `"compact"` | 开始新一轮的命令（模板、MCP 提示词、`/goal` 的设定和继续）在前缀要改变时人做的选择，和 `session.send` 的「前缀要变」相同 |
+| `prefix` | `"keep"` 或 `"compact"` | 开始新一轮的命令（模板、MCP 提示词）在前缀要改变时人做的选择，和 `session.send` 的「前缀要变」相同 |
 
 **回应**：`{"command", "events", "said"}`：分别是正式名称（别名会换成正式名称）、这一次追加的事件、回执的那一句话（使用连接的语言，原样给人看）。打开整页的命令返回 `{"command", "opens": {"package", "widget"}, "said": ""}`，头打开那一页。
 
@@ -363,7 +363,6 @@
 | `/remember <话>` | 记下一条记忆 |
 | `/dream`、`/dream stop` | 立即整理记忆（在后台回应）；停下正在运行的整理，已经合并的部分保留 |
 | `/clear-memory`（`/reset-memory`） | 清除这个会话记下的记忆 |
-| `/goal` 系列 | 查看、设定、暂停、继续、修改、清除长期目标 |
 | `/loop <间隔> <话>`、`/loop <话>`、`/loop`、`/loop off` | 每隔一段时间说一次；由模型自己决定下一次什么时候运行（如果它那一轮里没有决定，循环就结束，这一行被删除）；由模型自己决定做什么、下一次什么时候（自主循环）；停掉这个会话的循环（`/loop clear`、`/loop stop` 效果相同）。一个会话只有一个循环，再输入一次就替换原来的循环；会话正在运行一轮时输入的命令（到点触发的也一样）会等这一轮结束再运行，不插进这一轮；会话的预设没有开启循环时，没有这条命令 |
 
 不是这些命令时，核心依次在这几处查找：你自己放的命令模板（`commands/<名字>.md`）、扩展声明的命令（核心转给扩展，`command.call`）、软件包带的命令模板。模板会展开成一句话，当作这个人说的话发出去：回应的 `events` 是那一句话，`said` 是空的。
@@ -383,12 +382,12 @@
 | `command_not_allowed` | 这个人不能使用这个命令，或者命令已经停用、预设没有开启，`data.why` 是给人看的一句话 |
 | `owner_only` | 只有主人本人能使用 |
 | `command_unavailable`、`command_failed` | 扩展的命令：扩展没有连接上、一分钟内没有回应；扩展回应了错误（`data.why` 是原话）、回应里没有 `said`（`data.why` 使用连接的语言）。MCP 的提示词：服务没有在运行、没有列出这一个提示词、不是本机的会话、到时间没有回应（按服务的 `timeout_ms`，最多一分钟）；缺少必填的参数（`data.why` 用连接的语言说明缺哪几个）、服务返回了错误（`data.why` 是原话） |
-| `memory_unavailable`、`goal_unavailable` | 这个会话没有记忆，或者没有长期目标，见 `data.why` |
+| `memory_unavailable` | 这个会话没有记忆，见 `data.why` |
 | 命令自己的 | `/clear` 的 `turn_running`、`nothing_to_clear`，`/workspace` 的 `path_unreadable`……，和对应的方法相同 |
 
 ## `command.catalog`
 
-**参数**：`session`（可以不写）：写了时只列出这个连接在这个会话里输入后不会被拒绝的命令；不写时列出全部，随软件包来的命令（`/loop`、`/goal`、`/todo`）按你的默认预设筛选，默认预设没有开启那个软件包时不列出。
+**参数**：`session`（可以不写）：写了时只列出这个连接在这个会话里输入后不会被拒绝的命令；不写时列出全部，随软件包来的命令（`/loop`、`/todo`）按你的默认预设筛选，默认预设没有开启那个软件包时不列出。
 
 **回应**：`{"commands": [{"name", "aliases", "summary", "argument"?, "usage"?, "opens"?}…], "skills": [{"name", "summary"}…]}`，按名字排列。技能另外列在 `skills` 里：在输入框里用 `$技能名` 点名，发送 `session.send` 时写进 `skills`（见 [会话](sessions.md)），一句话里可以点名几个技能；`user-invocable: false` 的技能不列出，写了会话时只列出预设开启着的技能。正在运行的 MCP 服务的提示词也在里面：名字是 `<服务名>:<提示词名>`，`summary` 是服务写的 `title`（没有时使用 `description`，不区分语言），`argument` 按声明的参数拼成（必填的写成 `<名字>`，可选的写成 `[名字]`）。`argument` 是名字后面跟什么的提示，`usage` 是有几种写法的命令，一行一种（`{"form", "summary"}`），`opens` 表示打开整页的命令。`summary`、`argument` 使用连接的语言。
 

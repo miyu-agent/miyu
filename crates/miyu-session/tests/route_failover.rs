@@ -89,7 +89,7 @@ fn statuses(pushed: &[Arc<Pushed>]) -> Vec<Status> {
                 TransientBody::Status(status) => Some(status.clone()),
                 _ => None,
             },
-            Pushed::Events(_) | Pushed::Goal { .. } => None,
+            Pushed::Events(_) => None,
         })
         .collect()
 }
@@ -103,7 +103,7 @@ fn changes(pushed: &[Arc<Pushed>]) -> Vec<ModelChanged> {
                 TransientBody::ModelChanged(changed) => Some((**changed).clone()),
                 _ => None,
             },
-            Pushed::Events(_) | Pushed::Goal { .. } => None,
+            Pushed::Events(_) => None,
         })
         .collect()
 }

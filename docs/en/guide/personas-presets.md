@@ -181,7 +181,7 @@ The other tables:
 | `[features]` | `<feature id> = true` or `false` | Whether one feature is on |
 | `[software]` | `<package id or group name> = true` or `false` | Whether a whole package or a whole group is on |
 | `[tools]` | `<tool name> = false` | Turns off a single tool within the features that are on. Only `false` can be written |
-| `[limits]` | `unattended_steps = <positive integer>` | The most times a turn can call the model when no one is watching; `500` if not written. It applies to sessions on chat platforms, sessions a schedule starts new, `miyu ask`, and, in a session someone is watching, the turns you did not start (for example turns run by a schedule or by a goal continuing) |
+| `[limits]` | `unattended_steps = <positive integer>` | The most times a turn can call the model when no one is watching; `500` if not written. It applies to sessions on chat platforms, sessions a schedule starts new, `miyu ask`, and, in a session someone is watching, the turns you did not start (for example turns run by a schedule) |
 
 Whether a feature is on is decided in the following order: first, whether `[features]` names it; then, whether `[software]` names the package it is in; then, whether `[software]` names the group that package is in; if none of these names it, `unlisted` decides. Naming something that is not installed is not an error.
 
@@ -201,7 +201,7 @@ The groups you can write in `[software]`:
 | Group name | Name in the interface | What the group contains |
 |---|---|---|
 | `basesystem` | Base system | Read files, New file, Edit files, Find files, Search contents, Move to trash, Commands, Background, Call tools from the command line, Subagents, Ask the flagship model, Questions, Show to the user, Messages between sessions, Session history, Usage lookup, Packages |
-| `tasks` | Tasks and schedules | To-do list, Long-running goals, Scheduled tasks, Loop tasks |
+| `tasks` | Tasks and schedules | To-do list, Scheduled tasks, Loop tasks |
 | `environment` | Injected environment | The eight environment info items, automatic injection of AGENTS docs |
 | `persona` | Persona | Persona memory, Persona reminders |
 | `research` | Research | Web search, Knowledge base |

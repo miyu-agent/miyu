@@ -32,12 +32,11 @@ The core registers the following commands:
 | `/remember` | | `<text>` | Records a memory | [Memory](memory.md) |
 | `/dream` | | `[stop]` | Organizes memory right away; with `stop`, stops the organizing | [Memory](memory.md) |
 | `/clear-memory` | `/reset-memory` | | Clears the memories recorded in this session | [Memory](memory.md) |
-| `/goal` | | `[[--rounds <rounds>] <goal> \| pause \| resume \| clear]` | Without arguments, shows progress; with a goal, sets a long-term goal, or changes it if one already exists, and `--rounds` sets the maximum number of rounds; `pause` pauses, `resume` continues, `clear` removes it | [Letting the AI keep working on its own](automation.md) |
 | `/loop` | | `[[<interval>] <text> \| off]` | Says the text once every interval, written like `5m` or `2h`; without an interval, the AI decides when the next time is; with nothing at all, the AI decides on its own what to do and when; `off` stops this session's loop. If you give an interval but no text, it replies with the command's usage | [Letting the AI keep working on its own](automation.md) |
 
-`/todo`, `/remember`, `/dream`, `/clear-memory`, `/goal` and `/loop` belong to their own packages: if the package is not installed, or the session's preset does not turn on that feature, the command list does not show the command.
+`/todo`, `/remember`, `/dream`, `/clear-memory` and `/loop` belong to their own packages: if the package is not installed, or the session's preset does not turn on that feature, the command list does not show the command.
 
-In the web UI, if a new session has not started yet, typing a core command does not start the session; instead it replies with a hint on the spot. `/goal <goal>` and `/loop <text>` are the exceptions: like a first message, they start the session first. Typing just `/loop` does not start a session and shows the hint `Type what to say on each loop`; to start an autonomous loop, you need to send a first message to start the session, and then type the command.
+In the web UI, if a new session has not started yet, typing a core command does not start the session; instead it replies with a hint on the spot. `/loop <text>` is the exception: like a first message, it starts the session first. Typing just `/loop` does not start a session and shows the hint `Type what to say on each loop`; to start an autonomous loop, you need to send a first message to start the session, and then type the command.
 
 ## Commands from packages and ones you add yourself
 
@@ -87,7 +86,6 @@ Besides the core commands, the terminal UI has the following commands of its own
 | `/clear` | `/reset` | | Same as the core `/clear` | Yes |
 | `/compact` | | `[<instructions>]` | Compacts the context right away; you can add instructions for the summary after it | Yes |
 | `/recap` | | | Recaps what is being done, what is finished and what is left | Yes |
-| `/goal` | | Same as the core one | Long-term goal, same as the core `/goal` | The core one |
 | `/rename` | | `[<title> \| -]` | Changes the title; without arguments, has the AI pick a new title; `-` removes the title you set | Yes |
 | `/theme` | | | Picks the colors | No |
 | `/icons` | | | Switches between the `nerd` and `plain` icon sets | No |

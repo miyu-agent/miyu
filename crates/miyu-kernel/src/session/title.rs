@@ -49,10 +49,6 @@ pub(super) struct Naming {
     tries: u32,
     /// 最近一条有正文的回复在哪一轮。
     answered: Option<TurnId>,
-    /// 最近设下的长期目标的原文（施工 X-8 补）：人还没说过话、只有续轮的会话照它起标题。
-    goal: Option<String>,
-    /// 有过不是模块发的话（人、场所里的人、别的会话、别的 harness）。
-    spoke: bool,
     /// 人要求重起、还没起成（施工 TT-1），记着要它的是谁（施工 TT-2：起好的标题记成他起的）。只在内存里，载入以后没有。
     /// 标题一动（起好了、人又改了）就放下；没起成的也放下。
     asked: Option<By>,
@@ -72,8 +68,6 @@ impl Naming {
             }
             Body::ModelCalled(called) if called.purpose == Some(Purpose::Title) => self.tries += 1,
             Body::MessageAssistant(reply) if said(&reply.blocks) => self.answered = event.turn,
-            Body::GoalSet(set) => self.goal = Some(set.text.clone()),
-            Body::MessageUser(_) if !matches!(event.by, By::Module(_)) => self.spoke = true,
             _ => {}
         }
     }
@@ -81,11 +75,6 @@ impl Naming {
     /// 还要起：不是子会话，没说不起，标题没动过，试过的不到 `tries` 次。
     fn wanted(&self, tries: u32) -> bool {
         !self.child && !self.quiet && !self.named && self.tries < tries
-    }
-
-    /// 只有续轮的会话的目标原文（施工 X-8 补）：设过目标、还没有谁说过话。
-    fn goal_only(&self) -> Option<&str> {
-        self.goal.as_deref().filter(|_| !self.spoke)
     }
 }
 
@@ -101,11 +90,8 @@ impl Session {
     /// 该起标题了就起（「落了盘」里，`turn.ended` 落了盘的回合是 `closed`）：照这一刻落了盘的有效历史组装，名字是照到的
     /// 那一条。组装不出来的（快照里没有起标题的字、有效历史里没有带正文的回答）不起，也不算试过。
     ///
-    /// 只有续轮的会话（施工 X-8 补：人在空会话里直接 `/goal`，她自己设了目标以后人还没说话的不算，那时已经有人的话）：不请求
-    /// 模型，拿目标原文当标题，`session.meta_changed`（`by` 内核）当场追加。有效历史里只有续轮消息，模型会照它的标签起名。
-    ///
     /// 人要求重起、等着这一轮完的（施工 TT-1）：随便哪一轮的 `turn.ended` 落了盘就起，别的几条不看。
-    pub(super) fn title_up(&mut self, at: Timestamp, closed: &[TurnId]) -> Option<Action> {
+    pub(super) fn title_up(&mut self, closed: &[TurnId]) -> Option<Action> {
         let titles = self.policy.titles?;
         let answered = self.naming.answered?;
         let due = match self.naming.asked {
@@ -115,7 +101,7 @@ impl Session {
         if self.titling.is_some() || self.restarting || !due {
             return None;
         }
-        self.title_now(at, titles)
+        self.title_now()
     }
 
     /// 人要求重起标题（`session.retitle`，施工 TT-1）：收下就回，不等模型；标题经 `session.meta_changed` 到，`by` 是这里的
@@ -123,14 +109,14 @@ impl Session {
     ///
     /// 有一次在路上的并进去；没有的当场照 [`Session::title_now`] 起；这时组装不出来、回合正在进行的等这一轮完
     /// （[`Session::title_up`]）；空闲着也组装不出来、策略里没有起标题的数的，拒绝，`nothing_to_title`。
-    pub(super) fn retitle(&mut self, id: CommandId, by: By, at: Timestamp) -> Vec<Action> {
-        let Some(titles) = self.policy.titles else {
+    pub(super) fn retitle(&mut self, id: CommandId, by: By) -> Vec<Action> {
+        if self.policy.titles.is_none() {
             return vec![rejected(id, Reason::NothingToTitle)];
-        };
+        }
         self.naming.asked = Some(by);
         let started = match self.titling.is_some() {
             true => None,
-            false => self.title_now(at, titles),
+            false => self.title_now(),
         };
         if started.is_none() && self.titling.is_none() && self.turn.is_none() {
             self.naming.asked = None;
@@ -142,14 +128,9 @@ impl Session {
         actions
     }
 
-    /// 照这一刻落了盘的有效历史起一次：只有续轮的拿目标原文当场记下，别的组装请求发出去（人要求重起的喂最近几轮，自动起的
-    /// 只喂第一轮）；组装不出来的没有。人要的那一条记成他起的（施工 TT-2）。
-    fn title_now(&mut self, at: Timestamp, titles: super::Titles) -> Option<Action> {
-        if let Some(goal) = self.naming.goal_only().map(str::to_string) {
-            let by = self.naming.asked.clone();
-            let event = self.titled(at, by, shorten(goal.trim(), titles.chars));
-            return Some(Action::Append(vec![event]));
-        }
+    /// 照这一刻落了盘的有效历史起一次：组装请求发出去（人要求重起的喂最近几轮，自动起的只喂第一轮）；组装不出来的没有。人要的
+    /// 那一条记成他起的（施工 TT-2）。
+    fn title_now(&mut self) -> Option<Action> {
         let history = self.history.until(self.stored?);
         // 人要求重起的喂最近几轮，自动起的只喂第一轮（施工 TT-1）：指令、上限是同一份。
         let (request, upto) = match self.naming.asked {

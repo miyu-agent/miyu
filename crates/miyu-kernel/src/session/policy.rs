@@ -30,7 +30,7 @@ pub struct Policy {
     pub tools: BTreeMap<String, ToolRule>,
     /// 一个回合最多请求几次模型；没有就是不限（`02-内核.md` 第六节「工具怎么调、下一步怎么走」）。每一轮都照它。
     pub step_limit: Option<u32>,
-    /// 不是人开的回合最多请求几次模型（施工 AE-1）：开这一轮的那一条不是人说的（定时任务、长期目标的续轮、重启接着干、
+    /// 不是人开的回合最多请求几次模型（施工 AE-1）：开这一轮的那一条不是人说的（定时任务、重启接着干、
     /// 回报叫醒、别的会话和 harness 发来的……），照它和 [`Policy::step_limit`] 里小的那个（[`Policy::steps_for`]）；没有就是只照
     /// `step_limit`。有人看着只对人自己开的那一轮成立：人不在场时被叫醒、被接着干的就是没人看着。数由策略层给，内核不写死。
     pub auto_step_limit: Option<u32>,

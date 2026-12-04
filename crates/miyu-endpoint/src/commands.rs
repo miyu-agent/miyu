@@ -3,8 +3,8 @@
 //!
 //! 认哪些命令照登记表（施工 O-6 三补，[`registry`]）：核心自己的 `/clear`（别名 `/reset`）、`/stop`、`/workspace` 在
 //! `basic.rs`，会话的上下文上限 `/context` 在 `context.rs`（施工 CTX-2）；记忆的 `/remember`、`/dream` 在 `memory/slash.rs`；
-//! 长期目标的 `/goal` 在 `goal.rs`；看、清待办的 `/todo` 在 `todo.rs`（施工 D-3 再补）。各自写名字、别名、跟不跟字、
-//! 在不在后台答、谁能用、怎么执行；这里只认、判身份、记下、写回执，不再写死名字。
+//! 看、清待办的 `/todo` 在 `todo.rs`（施工 D-3 再补）。各自写名字、别名、跟不跟字、在不在后台答、谁能用、怎么执行；这里只认、
+//! 判身份、记下、写回执，不再写死名字。
 //!
 //! 命令本身照请求的编号交给内核，内核照编号只生效一次；`command.ran` 用派生的编号 `<编号>/ran` 记，执行了的才记。
 //! 执行之前先查这个编号执行过没有（施工 YC-7补，[`resent`]）：命令先做事、再交内核记，只靠内核去重的话重发的已经又做了一遍。
@@ -50,7 +50,7 @@ pub(crate) struct RunParams {
     /// 头所在的目录：只用来接 `/workspace` 后面相对的路径（施工 9-7 下）。
     #[serde(default)]
     cwd: Option<String>,
-    /// 前缀要变了时人选的（施工 OV-1 下，`sessions/prefix.rs`）：开新一轮的命令（模板、提示词、设定和继续长期目标）照它。
+    /// 前缀要变了时人选的（施工 OV-1 下，`sessions/prefix.rs`）：开新一轮的命令（模板、提示词）照它。
     #[serde(default)]
     prefix: Option<crate::sessions::prefix::Choice>,
     /// 发命令的那个连接握手报的头的种类（施工 VN-1）：不从参数读，分发时照连接填；开轮的命令说的话记上它。
@@ -76,13 +76,12 @@ pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
     }
 }
 
-/// 核心起来时的登记表：核心自己的、记忆的、长期目标的（施工 O-6 三补）。
+/// 核心起来时的登记表：核心自己的、记忆的、跟着包走的（施工 O-6 三补）。
 pub(crate) fn builtin() -> Commands {
     let mut commands = Commands::default();
     basic::register(&mut commands);
     context::register(&mut commands);
     crate::memory::slash::register(&mut commands);
-    goal::register(&mut commands);
     looping::register(&mut commands);
     todo::register(&mut commands);
     commands
@@ -190,7 +189,6 @@ fn fresh<'a>(
             rest,
             text: params.text.trim(),
             head: params.cwd.as_deref(),
-            prefix: params.prefix,
         };
         let Ran { mut events, said } = slash.run(call).await?;
         let note = Command::Ran {
@@ -346,7 +344,6 @@ mod basic;
 mod catalog;
 mod context;
 mod declared;
-mod goal;
 mod looping;
 mod pages;
 mod prompts;

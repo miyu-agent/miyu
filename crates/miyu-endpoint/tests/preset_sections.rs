@@ -51,7 +51,6 @@ const SHIPPED: [Shipped; 5] = [
         "任务和定时",
         &[
             ("todowrite", "待办清单"),
-            ("goal", "长期目标"),
             ("schedule", "定时任务"),
             ("loop", "循环任务"),
         ],
@@ -247,7 +246,7 @@ async fn shipped_presets_are_sectioned_like_the_table() {
 
     let full = get(&mut client, "full").await;
     let opened = matches_shipped(&full, |_, _| (true, "default"));
-    assert_eq!(opened.len(), 35 + 2, "全部功能：都开着");
+    assert_eq!(opened.len(), 34 + 2, "全部功能：都开着");
 
     let dev = get(&mut client, "dev").await;
     let opened = matches_shipped(&dev, |group, feature| match (group, feature) {

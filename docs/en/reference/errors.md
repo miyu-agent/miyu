@@ -71,7 +71,6 @@ The errors of this kind are `protocol_mismatch`, `bad_token`, `bad_code`, `bad_l
 | `not_ambient`, `already_answered` | The `to` of `session.respond` is wrong | `messages` |
 | `unknown_call` | `view.detail` can't find that call or that compaction | |
 | `unknown_job`, `not_a_command` | There is no such job; the output being read belongs to a subagent | |
-| `goal_exists`, `no_goal`, `goal_paused`, `goal_running`, `goal_unavailable` | A goal command doesn't fit the goal's current state; this session has no standing goal | `why` |
 | `prefix_changing` | Files changed and the prefix is about to change, so the person must be asked before a new turn starts (returned only to heads that sent `caps.prefix_ask`) | `files`, `more` |
 
 ## Attachments and files

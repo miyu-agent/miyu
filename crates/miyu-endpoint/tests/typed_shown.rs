@@ -3,7 +3,6 @@
 //! - 人敲 `/loop` 当场开的第一轮，那句 `message.user` 带上人敲的那一行（`command`，同模板命令），之后到点的不带；光打 `/loop`
 //!   交进去的是出厂的那句，`by` 写 `builtin`。视图的 `user` 条目多 `command`（命令名），`from` 照抄 `by`。都不进给模型的请求。
 //! - 撤回这一轮：那句话跟着撤（同人亲口说的），回执的 `said` 是「/loop …」；循环也删掉。恢复照原样放回那一行；再发一次是换掉。
-//! - `/goal <目标>` 当场开的第一轮同样带 `command`，续轮不带。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +17,6 @@ use miyu_session::testkit::{Play, Script};
 use miyu_tool::Catalog;
 
 use crate::support::clock::{Hand, core_with_tools};
-use crate::support::venues::configured_core;
 use crate::support::*;
 
 /// 钟从这一刻起：2026-10-26T00:00:00Z。
@@ -220,44 +218,4 @@ async fn once_the_undo_is_settled_the_loop_does_not_come_back() {
     assert_eq!(reason(&restored), Some("nothing_to_unrevert"), "{restored}");
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(rows(&core).is_empty(), "撤回落定了，循环不回来");
-}
-
-#[tokio::test]
-async fn the_first_goal_round_carries_the_typed_line_and_later_rounds_do_not() {
-    let home = Home::new();
-    let script = Script::new([Play::Says("在等你确认。"), Play::Says("还在等。")])
-        .titles([Play::Says("测试")]);
-    let tools = crate::goal_command::goal_tools();
-    let mut client = Client::connect(configured_core(&home, &script, tools));
-    client.hello().await;
-    let session = client.create("c1", "~").await;
-    typed(&mut client, "k1", &session, "/goal 把测试修绿").await;
-    home.until_turns(&session, 1).await;
-    typed(&mut client, "k2", &session, "/goal pause").await;
-    typed(&mut client, "k3", &session, "/goal resume").await;
-    home.until_turns(&session, 2).await;
-    let rounds = said_by(&home.log(&session), |by| matches!(by, By::Module(_)));
-    assert_eq!(rounds.len(), 2, "{rounds:?}");
-    assert_eq!(
-        rounds[0]["body"]["command"],
-        json!({"name": "goal", "text": "/goal 把测试修绿"}),
-        "{}",
-        rounds[0]
-    );
-    assert!(
-        rounds[1]["body"].get("command").is_none(),
-        "续轮不带：{}",
-        rounds[1]
-    );
-    let shown = users(&mut client, "v1", &session).await;
-    assert_eq!(shown[0]["text"], "/goal 把测试修绿", "{shown:?}");
-    assert_eq!(shown[0]["command"], "goal");
-    assert!(shown[1].get("command").is_none());
-    let first = &script.requests()[0].1.messages;
-    assert!(
-        !serde_json::to_string(first)
-            .unwrap()
-            .contains("/goal 把测试修绿"),
-        "不进给模型的请求"
-    );
 }

@@ -335,7 +335,6 @@ Miyu ships with 31 packages, and their ids all start with `base-`. Shipped packa
 | `base-session-usage` | Usage lookup | Shows how many tokens this session has used (`session_usage`). | Base system |
 | `base-packages` | Packages | Looks up and installs packages (`packages`, `package`). | Base system |
 | `base-todowrite` | To-do list | Keeps a to-do list for the task at hand (`todowrite`). | Tasks and schedules |
-| `base-goal` | Long-running goals | You hand the AI a task that takes a long time, and the AI keeps working on it turn after turn (`/goal`). | Tasks and schedules |
 | `base-schedule` | Scheduled tasks | The AI can schedule a message to send to itself later (`cron_create`, `cron_delete`, `cron_list`). | Tasks and schedules |
 | `base-loop` | Loop tasks | Uses `/loop` to run a task again and again (`schedule_next`). | Tasks and schedules |
 | `base-env` | Injected environment | Tells the AI the time, working directory, permission level, session id, model information, Harness version, this machine's system and who you are; each of the eight can be switched on its own. | Injected environment |

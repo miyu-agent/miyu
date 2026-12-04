@@ -63,7 +63,6 @@ pub(super) async fn ask(
                 }
                 continue;
             }
-            Pushed::Goal { .. } => continue,
         };
         for event in events {
             match &event.body {

@@ -95,7 +95,6 @@ fn the_built_in_tools_declare_what_used_to_be_special_cased_by_name() {
         ("basesystem", "session_usage", Scope::Local),
         ("basesystem", "todowrite", Scope::Local),
         ("basesystem", "sessions", Scope::LocalMain),
-        ("goal", "goal", Scope::LocalMain),
         ("basesystem", "ask_user", Scope::LocalMainAttended),
         ("basesystem", "subagent", Scope::Spawn),
         ("basesystem", "shell", Scope::Any),

@@ -32,7 +32,7 @@ The user guide is written for people who use Miyu. If this is your first time, r
 | [Permissions and sandbox](permissions.md) | What the AI can do, when it asks you first, which commands are refused outright, and read-only and the sandbox. |
 | [Memory](memory.md) | What the AI remembers, when it recalls it, and how to view and clear it. |
 | [Knowledge base](knowledge.md) | Handing documents to the AI to look things up in. |
-| [Letting the AI keep working on its own](automation.md) | Subagents, background commands, schedules, loops and goals. |
+| [Letting the AI keep working on its own](automation.md) | Subagents, background commands, schedules and loops. |
 | [Web search and fetching pages](web-search.md) | Web providers, keys, and the limits on the AI going online. |
 
 ## Adding things

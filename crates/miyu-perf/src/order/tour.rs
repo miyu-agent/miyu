@@ -152,7 +152,7 @@ pub fn steps() -> Vec<Step> {
         key("退格关掉斜杠菜单", BACKSPACE, BACK),
     ];
     for (name, until) in [
-        ("/help", "设定长期目标"),
+        ("/help", "按固定间隔发送"),
         ("/status", "权限模式"),
         ("/context", "系统提示词"),
         ("/usage", "单日最高"),

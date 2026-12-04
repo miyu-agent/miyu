@@ -22,7 +22,6 @@ mod dispatch;
 mod dream;
 mod driver_ask;
 mod fork;
-mod goal;
 mod grants;
 mod input;
 mod interrupt;
@@ -81,8 +80,8 @@ pub use configure::Replaced;
 pub use driver_ask::{AutoDeny, DriverAnswer, DriverAsked};
 pub use fork::{BaseFeed, ForkFeed, ForkPlan};
 pub use input::{
-    Answer, Appended, Command, ExtEvent, GoalChange, Injection, Input, Limits, Queued, Received,
-    Reread, Verdict,
+    Answer, Appended, Command, ExtEvent, Injection, Input, Limits, Queued, Received, Reread,
+    Verdict,
 };
 pub use limits::{Breakdown, ContextLimits, Frame, Said, breakdown_in};
 pub use load::{LoadError, Loader};
@@ -286,7 +285,7 @@ impl Session {
         let closed = self.closed();
         actions.extend(closed.iter().map(|&turn| Action::RunTurnEndHooks { turn }));
         actions.extend(self.report_up());
-        actions.extend(self.title_up(at, &closed));
+        actions.extend(self.title_up(&closed));
         actions.extend(self.advance(at));
         actions
     }

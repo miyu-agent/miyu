@@ -1,11 +1,11 @@
 //! 会话状态（施工 9-8 补上，`internal/blueprint/view.md`「会话状态」）：投影算得出的那一半（在跑没跑、在等什么、正在做什么、
-//! 上下文用了多少、速度、冷却、任务表），拼上向会话要的（用量、模型、钉的看图模型和压缩触发线、权限、待办、工作区、长期目标）和订阅时定下的（人格、预设）。
+//! 上下文用了多少、速度、冷却、任务表），拼上向会话要的（用量、模型、钉的看图模型和压缩触发线、权限、待办、工作区）和订阅时定下的（人格、预设）。
 //! 视图流订阅的回应带一份，之后变了推整份 `view.status`。
 
 use serde_json::{Value, json};
 
 use miyu_kernel::id::SessionId;
-use miyu_session::{Current, Goal, Handle};
+use miyu_session::{Current, Handle};
 use miyu_view::Status;
 
 use crate::Core;
@@ -77,9 +77,6 @@ pub(crate) fn whole(
         status["workspace"] = json!({"cwd": current.cwd, "dirs": current.dirs});
         // 有没有能压的（施工 W-12）：每落一批盘重取「当前的」，变了跟着推。
         status["compactable"] = json!(current.compactable);
-        if let Some(goal) = &current.goal {
-            status["goal"] = goal_of(core, goal);
-        }
     }
     // 中途换了的照向会话要的那一份（施工 P-13）；拿不到的照订阅时定下的。
     let persona = match current {
@@ -103,26 +100,3 @@ pub(crate) fn whole(
     }
     status
 }
-
-/// 会话状态的 `goal` 那一格（施工 X-6，`internal/blueprint/view.md`「会话状态」）：原文、上限（不限的不写）、状态、卡在哪（卡住的
-/// 才有）、第几轮、停过又接着跑了几次（施工 GOAL-1，0 也写）、设下的时刻、花了多少（写法同会话状态的 `usage`，币种照配置的）。
-pub(crate) fn goal_of(core: &Core, goal: &Goal) -> Value {
-    let mut shown = json!({
-        "text": goal.text,
-        "state": goal.state.as_str(),
-        "round": goal.round,
-        "resumes": goal.resumes,
-        "since": goal.since,
-        "usage": crate::usage::tallied(core, &goal.spent),
-    });
-    if let Some(limit) = goal.limit {
-        shown["limit"] = json!(limit.get());
-    }
-    if let Some(reason) = &goal.reason {
-        shown["reason"] = json!(reason);
-    }
-    shown
-}
-
-#[cfg(test)]
-mod tests;
