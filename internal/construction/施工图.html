@@ -1587,6 +1587,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sDOC31"><span class="n">DOC-31</span>界面原话复核和内部文档遗留<span class="st">…</span></a></li>
         <li><a class="step review" href="#sDOC32"><span class="n">DOC-32</span>首页和快速上手推荐 litemiyu<span class="st">…</span></a></li>
         <li><a class="step review" href="#sDOC33"><span class="n">DOC-33</span>AGENTS.md 只留通用的规矩<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sDOC40"><span class="n">DOC-40</span>AGENTS.md 去重、拍板只在一处说<span class="st">…</span></a></li>
         <li><a class="step review" href="#sWD4"><span class="n">WD-4</span>核心字表清理成标准短句<span class="st">…</span></a></li>
         <li><a class="step review" href="#sWD5"><span class="n">WD-5</span>拒绝原因、命令行、出厂软件包的字清理<span class="st">…</span></a></li>
         <li><a class="step review" href="#sWD6"><span class="n">WD-6</span>四处给人看的字的程序问题<span class="st">…</span></a></li>
@@ -62074,6 +62075,40 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
         <div><dt>日期</dt><dd class="mono">2026-11-30</dd></div>
         <div><dt>提交</dt><dd class="mono">DOC-33</dd></div>
         <div><dt>验收</dt><dd>门禁全过；原来的规矩条目在新的两份里都找得到</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sDOC40" aria-labelledby="h-sDOC40">
+  <div class="sheet-head"><h2 id="h-sDOC40"><span class="no">DOC-40</span>AGENTS.md 去掉抬高身份的一句，要不要等拍板只在一处说</h2><span class="pill done">已完成</span></div>
+  <p class="purpose">项目主人 2026-12-04 让照提示词工程的资料优化 <code>AGENTS.md</code>。这份文件已经只写从代码里读不出来的规矩，所以只做七处小改：去掉没有用的、把说了两遍和前后对不上的合成一处、补上三句有实测依据的。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">AGENTS.md</span><span class="dir-note">DOC-40</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>去掉开头「你是顶级的 Rust 工程师……」一句：专家人设在实测里不提高正确率，仓库是什么已经由下一段说明</li>
+              <li>「什么时候等拍板、什么时候直接做」原来在「施工的规矩」第 1 条和「协作」里各说一半、对不上，合到第 1 条；「协作」里改成指过去</li>
+              <li><code>tests/all.rs</code>、「修 bug 先复现」各只留一处</li>
+              <li>新增三句：不是你做的改动、分支、工作树不碰；检查和要求对不上时停下来说明，不放宽检查、不写特例、没看到的结果不写成做过了；交回时写明没做的、没验证的和自己定下的</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">AGENTS.md</span><span class="rl">一条规矩只在一处说；章节名和「施工的规矩」的编号不变，别处引用的不用跟着改</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">DOC-40</dd></div>
+        <div><dt>名称</dt><dd>AGENTS.md 去掉抬高身份的一句，要不要等拍板只在一处说</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-04</dd></div>
+        <div><dt>提交</dt><dd class="mono">DOC-40</dd></div>
+        <div><dt>验收</dt><dd>门禁的文档几项通过；原来的规矩逐条对过，除开头那一句以外都还在</dd></div>
       </dl>
     </figcaption>
   </figure>
