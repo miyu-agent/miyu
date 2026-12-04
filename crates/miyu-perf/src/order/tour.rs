@@ -73,6 +73,8 @@ const ESC: &[u8] = b"\x1b";
 const DOWN: &[u8] = b"\x1b[B";
 const PAGE_UP: &[u8] = b"\x1b[5~";
 const PAGE_DOWN: &[u8] = b"\x1b[6~";
+/// 帮助框翻到底：八页，比帮助的总行数多，翻过头停在最后一页。
+const HELP_TO_END: &[u8] = b"\x1b[6~\x1b[6~\x1b[6~\x1b[6~\x1b[6~\x1b[6~\x1b[6~\x1b[6~";
 const BACKSPACE: &[u8] = b"\x7f";
 
 /// 逛一圈的一步：`name` 报错时说是哪一步。
@@ -151,8 +153,14 @@ pub fn steps() -> Vec<Step> {
         key("打 / 开斜杠菜单", b"/", "命令"),
         key("退格关掉斜杠菜单", BACKSPACE, BACK),
     ];
+    // 帮助框第一屏只到终端自己的命令（伪终端 45 行）：先等第一屏，再一页页翻到底（翻过头停在最后一页），等核心清单里
+    // `/loop` 的用法，顺带走到帮助框的滚动、验到核心的命令接上了（施工 GOAL-RM 改等的字以后试打包红过，RD-12）。
+    steps.extend(command("/help", "撤回你最近发出的一句话"));
+    steps.extend([
+        key("/help 往下翻到底", HELP_TO_END, "按固定间隔发送"),
+        key("/help 按 Esc 关掉", ESC, BACK),
+    ]);
     for (name, until) in [
-        ("/help", "按固定间隔发送"),
         ("/status", "权限模式"),
         ("/context", "系统提示词"),
         ("/usage", "单日最高"),
