@@ -136,7 +136,7 @@ pub(super) async fn run(
             return;
         };
         // 共用的组拿到这一次退出、收掉以后才丢（施工 XH-1、LW-28）：核心没了，组里看门的杀整组。
-        let (mut child, _kept) = match spawn_settled(&plan).await {
+        let (mut child, _kept, mut pump) = match spawn_settled(&plan).await {
             Ok(spawned) => spawned,
             Err(error) => {
                 tracing::warn!(target: TARGET, package = id, error = %error, "extension not started");
@@ -169,6 +169,8 @@ pub(super) async fn run(
         };
         let (stopping, ready_at) = watched.serve(serving, shook, &mut asked).await;
         let (status, killed) = finish(&mut child, timing.grace).await;
+        // 标准错误读完了再记状态：停下的带最后几行照文件给（施工 AUD-8）。
+        pump.drained().await;
         let code = exit_code(
             status.as_ref().and_then(std::process::ExitStatus::code),
             killed,
@@ -247,10 +249,9 @@ impl Watched<'_> {
 
 /// 起不来：往这个包的标准错误文件里写一行哪个程序、为什么。写不进去的不管。
 fn noted(plan: &Plan, error: &io::Error) {
-    use std::io::Write as _;
-    if let Ok(mut file) = stderr::open(&plan.log) {
-        drop(writeln!(
-            file,
+    use miyu_log::Sink as _;
+    if let Ok(file) = stderr::open(&plan.log) {
+        file.write_line(&format!(
             "cannot start {}: {error}",
             plan.launch.program.display()
         ));
@@ -258,7 +259,7 @@ fn noted(plan: &Plan, error: &io::Error) {
 }
 
 /// 拉起（[`spawn`]）；程序正被开着写的等 [`BUSY_WAIT`] 再试，最多 [`BUSY_TRIES`] 次。别的错误照旧交回。
-async fn spawn_settled(plan: &Plan) -> io::Result<(Child, Kept)> {
+async fn spawn_settled(plan: &Plan) -> io::Result<(Child, Kept, stderr::Pump)> {
     let mut tries = 1;
     loop {
         match spawn(plan) {
@@ -274,13 +275,13 @@ async fn spawn_settled(plan: &Plan) -> io::Result<(Child, Kept)> {
 }
 
 /// 拉起：先清掉它上一回的短命暂存、建好给它的几处（设计 55 第四节，[`miyu_store::program::PackageDirs::ready`]，只在数据根
-/// 里建），标准错误接到它的文件上，核心丢下它时杀掉。核心没了它跟着走（施工 XH-1，[`miyu_sandbox::lifeline::keep`]）：Unix 上
+/// 里建），标准错误接管道、一行行写进它的文件（[`stderr::pump`]，满了轮换），核心丢下它时杀掉。核心没了它跟着走（施工 XH-1，[`miyu_sandbox::lifeline::keep`]）：Unix 上
 /// 起在长住的子进程共用的那个组里、组里有看门的（施工 LW-28），Windows 上在核心的作业对象里；看门的起不来的记一行 `WARN`，照旧拉起。
-fn spawn(plan: &Plan) -> io::Result<(Child, Kept)> {
+fn spawn(plan: &Plan) -> io::Result<(Child, Kept, stderr::Pump)> {
     use miyu_store::program;
     let root = miyu_store::root::DataRoot::at(plan.home.clone());
     let dirs = program::PackageDirs::ready(&root, &plan.instance.package, plan.package.clone())?;
-    let errors = stderr::open(&plan.log)?;
+    let log = stderr::open(&plan.log)?;
     let mut command = plan.launch.command();
     // 环境照核心的，数据根、资源目录设成核心手上的（施工 O-18）：扩展和核心认同一份，不管核心是怎么找到它们的；主程序的真实位置
     // （施工 G-15）：核心就是 `miyu core`，扩展要拉起核心、跑 `miyu` 的子命令照它找；包文件夹由核心挑是哪一层，扩展照它读自己的
@@ -292,7 +293,7 @@ fn spawn(plan: &Plan) -> io::Result<(Child, Kept)> {
         .current_dir(&dirs.state)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(errors);
+        .stderr(Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -304,7 +305,9 @@ fn spawn(plan: &Plan) -> io::Result<(Child, Kept)> {
     });
     let mut command = Command::from(command);
     command.kill_on_drop(true);
-    Ok((command.spawn()?, kept))
+    let mut child = command.spawn()?;
+    let pump = stderr::pump(&mut child, log);
+    Ok((child, kept, pump))
 }
 
 /// 连接丢下了（标准输入关了）：等它退出，最多等 `grace`，没退的杀掉。交回它怎么退出的（等不到的没有），和是不是核心杀掉的。

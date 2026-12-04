@@ -3,8 +3,9 @@
 //!
 //! - 一个会话 actor 一份 [`SessionJobs`]：编号照日志往后数（[`JobIds`]，和派子代理的共用一串），每次调用造一个任务端口
 //!   交给工具（`run.rs`）；
-//! - 输出一直写进会话目录的 `jobs/<编号>.out`，不截；结束了存成 blob，把 `job.reported` 要的交回会话 actor，actor 交进
-//!   内核、落了盘，才从表里拿掉：表空了，结束的记录一定都落了盘；
+//! - 输出写进会话目录的 `jobs/<编号>.out` 和末尾的几段，开头、末尾留着，中间丢掉（施工 AUD-8，`spool.rs`）；结束了接成
+//!   整份、挪进 blob，把 `job.reported` 要的交回会话 actor，actor 交进内核、落了盘，才从表里拿掉：表空了，结束的记录一定
+//!   都落了盘；
 //! - 有计划地停下：在跑的各报一条 `restarted`，落了盘再整组杀；actor 因为别的停了（写不进去、panic、没人拿着了），整组
 //!   杀掉、不记，再载入时内核补 `aborted`；
 //! - 查和停（施工 7-4）：这个会话派出去的任务照日志记在 [`Roster`] 里，任务端口经它列出、读输出、停掉，后台命令和子代理
@@ -18,6 +19,7 @@ mod peek;
 mod query;
 mod roster;
 mod run;
+mod spool;
 mod stop;
 #[cfg(test)]
 mod tests;
@@ -117,7 +119,7 @@ struct Shared {
     open: AtomicBool,
     /// 会话目录：输出写在它下面的 `jobs/`。
     dir: PathBuf,
-    /// blob：结束了整份输出存进这里。
+    /// blob：结束了整份输出挪进这里。
     blobs: Blobs,
     /// 任务编号：这个会话一串，和派子代理的共用。
     ids: Arc<JobIds>,
@@ -130,7 +132,8 @@ struct Shared {
     /// 后台命令的输出写进一段、关上，回报落了盘，都叫一声（施工 V-6 上）：头带 `wait` 读 `job.output` 的等着它。actor 停了
     /// 跟着没了，等着的那一头就知道不用等了。
     changes: Arc<watch::Sender<u64>>,
-    /// 监视的命令攒批的截法（施工 MN-1 上）：快照里的那一行省略，最多 4000 个字。
+    /// 监视的命令攒批的截法（施工 MN-1 上）：快照里的那一行省略，最多 4000 个字。后台命令的输出丢了中间的，照同一行补上
+    /// （施工 AUD-8，`spool.rs`）。
     cut: miyu_kernel::session::Reports,
     /// 起它的那次调用的结果落盘以前到的先扣下（施工 RB-1，`gate.rs`）。和表的锁一起拿时先拿表的。
     gate: Mutex<Gate>,
@@ -295,6 +298,7 @@ impl SessionJobs {
                 .collect()
         };
         let blobs = self.shared.blobs.clone();
+        let cut = self.shared.cut.clone();
         let reports = blocking(move || {
             taken
                 .into_iter()
@@ -304,7 +308,7 @@ impl SessionJobs {
                         output,
                         chars,
                         tail,
-                    } = output.stored(&blobs);
+                    } = output.stored(&blobs, &cut);
                     JobReported {
                         job,
                         reason: JobReason::Restarted,

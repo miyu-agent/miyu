@@ -303,17 +303,17 @@ impl DataRoot {
     }
 
     /// 包 `id` 自己写日志的目录：`var/log/<编号>/`（施工 FH-2下，设计 55 第四节的 `MIYU_LOG_DIR`）。不建：用的一方建。核心
-    /// 记的扩展 stderr（[`DataRoot::extension_stderr`]）也落在这个目录里，叫 `stderr`、`stderr.old`，包自己不用这两个名字。
+    /// 记的扩展 stderr（[`DataRoot::extension_stderr`]）也落在这个目录里，叫 `stderr`、`stderr.1`（施工 AUD-8：满了换下的），包自己不用这两个名字。
     pub fn package_logs(&self, id: &str) -> PathBuf {
         self.logs().join(id)
     }
 
-    /// 扩展（包 `id` 的那一份）的标准错误：`var/log/<编号>/stderr`（施工 F-10；太大的挪成旁边的 `stderr.old`）。
+    /// 扩展（包 `id` 的那一份）的标准错误：`var/log/<编号>/stderr`（施工 F-10；满了换下的是旁边的 `stderr.1`，施工 AUD-8）。
     pub fn extension_stderr(&self, id: &str) -> PathBuf {
         self.package_logs(id).join("stderr")
     }
 
-    /// MCP 服务 `service` 的标准错误：`var/log/mcp/<服务名>.stderr`（施工 X-4）。
+    /// MCP 服务 `service` 的标准错误：`var/log/mcp/<服务名>.stderr`（施工 X-4；满了换下的是旁边的 `<服务名>.stderr.1`，施工 AUD-8）。
     pub fn mcp_stderr(&self, service: &str) -> PathBuf {
         self.logs().join("mcp").join(format!("{service}.stderr"))
     }

@@ -24,14 +24,15 @@
 | `crates/miyu-session/src/tools/person.rs` | 人跑的命令（施工 SH-1 上）：找跑命令的工具、调给人跑的钩子、叫停、送回 |
 | `crates/miyu-session/src/jobs.rs` | 执行器的任务表 `Jobs`（核心里一张）、一个会话 actor 的那一份 `SessionJobs`：报 `restarted`、停下时整组杀（施工 7-3） |
 | `crates/miyu-session/src/jobs/run.rs` | 交给一次调用的任务端口：领编号、建输出文件、登记，读输出的线程、等它结束的线程 |
-| `crates/miyu-session/src/jobs/output.rs` | 一条后台命令的输出文件：边跑边写，结束了存成 blob、数字 |
+| `crates/miyu-session/src/jobs/output.rs` | 一条后台命令的输出：边跑边写，读的照这时的样子开，结束了接成整份、挪进 blob、数字 |
+| `crates/miyu-session/src/jobs/spool.rs` | 输出怎么落盘（施工 AUD-8）：开头、末尾的段，只留最新两段；照盘上拼出来读（补一行省略）、结束时接成整份 |
 | `crates/miyu-session/src/jobs/batch.rs` | 监视的命令的标准输出攒成批：200 毫秒的窗口、半行 4096 字、边读边只留头尾（施工 MN-1 上） |
 | `crates/miyu-session/src/jobs/roster.rs` | 这个会话派出去的任务，照日志记着：`jobs` 列出、读、停时查（施工 7-4） |
 | `crates/miyu-session/src/jobs/query.rs`、`stop.rs` | 任务端口的列出、读、停；停后台命令、停子代理（施工 7-4）；头读后台命令的输出（`command_output`，施工 7-4 补） |
 | `crates/miyu-session/src/jobs/peek.rs` | 照子会话的日志算它在做什么（施工 7-4） |
 | `crates/miyu-session/src/actor/halt.rs` | 人停一个、父会话停下时全停（施工 7-4）；撤销停掉那几轮派出去的（`undo_jobs`）、人删了的子代理当场记回报（`Halt::Deleted`）（施工 7-8） |
 | `crates/miyu-session/src/job_ids.rs` | 任务编号的分配器 `JobIds`：一个会话 actor 一份，照日志往后数（施工 7-3、7-5 共用），子会话的带上它在父会话里的编号（施工 7-1 补） |
-| `crates/miyu-store` 的 `jobs` | 输出文件放在哪：会话目录下的 `jobs/<编号>.out`（`store.md`） |
+| `crates/miyu-store` 的 `jobs` | 输出文件放在哪：会话目录下的 `jobs/<编号>.out` 和末尾的段（`store.md`） |
 | `crates/miyu-session/src/blocking.rs` | 在阻塞线程里做完 |
 | `crates/miyu-fs` 的 `replace`、`trash` | 写回、进出回收站，和写的工具用的是同一份（`fs.md`） |
 | `resources/core/tool-results/unavailable.txt`、`crashed.txt` | 替工具写给她的两句 |
@@ -199,11 +200,11 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 执行器的任务表 `Jobs`：核心里一张，所有会话共用，核心看它空不空闲（`core.md`「停下」）。一个会话 actor 一份 `SessionJobs`，actor 造好时建：任务编号从内核照日志算的用过的最大编号（`Session::last_job_number`，撤掉的回合里用过的也算，`kernel/session.md`）往后数，子会话的带上前缀（第 1b 条第 1 条），一个 actor 一个 `JobIds`，工具并行跑时各自领、领到的不一样。表里一项的钥匙是「哪个 actor 的哪个编号」：同一个会话停了又载入，前一个 actor 起的命令还没死透时编号可能重，actor 不会。
 
 1. **收下**（任务端口的 `start`）：领一个编号；在会话目录下建 `jobs/<编号>.out`（没有 `jobs/` 的先建，Unix 上 0700；已经有的清空，`store.md`）；拿着表的锁看 actor 还在不在，在的登记进表（进程、输出文件、交来的那一刻、还没报结束）。建不起来、actor 已经停了的：整组杀掉它，另起一个线程等它（免得留下没人收的僵尸进程），交回出错。收下了起两个线程，都带着派活时的 span：
-   - 读输出的线程：一段段写进输出文件，不截。写不进去（磁盘满了之类）记一行 `WARN` `job output not written`，关上文件，之后照读不写：不让命令卡在写满的管道上。
-   - 等它结束的线程：等到了，读输出的线程最多再等 0.5 秒（还有东西拿着管道的不等它，记一行 `DEBUG` `job output still open after the command ended`），关上输出文件（之后读到的不再写），整份读出来存成 blob、数有多少个字（读不出来、存不下来的记一行 `WARN` `job output not stored`，两样都不写）。写好 `job.reported`：`exited`，退出码或者信号，用时是从收下到等到的毫秒数，输出、字数；`by` 是起它的那次调用，`cause` 是那一轮的（`kernel/session.md`「回报」第 2 条）。等不了（系统报错）的记一行 `WARN` `job not waited`，退出码、信号都不写。
+   - 读输出的线程：一段段写进输出文件，盘上有上限（施工 AUD-8，`jobs/spool.rs`，审计 M-3：原来整份写盘、5 GB 才停，结束时再抄一份）。开头 16 MiB 写进 `jobs/<编号>.out`，切在一个字后面；过了开头的写进末尾的段 `jobs/<编号>.out.<从第几个字起>`，一段写满 8 MiB 开下一段，只留最新的两段，更早的删掉（删不掉的记一行 `WARN` `job output part not removed`）。一条命令在盘上最多 32 MiB，不管它输出多少；结束时接成整份的那一下最多再多一段。读的时候照盘上拼：开头、丢了中间的那一行 `[... {count} characters omitted ...]`（`count` 是丢了的字数，开头不以换行结尾的先换一行，同子代理回报截在中间的那一行，`Reports::seam`）、留着的段；没丢的不补这一行。数值照别家：Codex 的 unified exec 在内存里留头尾各一半、共 1 MiB；Claude Code 后台命令整份写盘、5 GB 停掉；LiteMiyu 一条 100 MiB。写不进去（磁盘满了之类）记一行 `WARN` `job output not written`，关上，之后照读不写：不让命令卡在写满的管道上。
+   - 等它结束的线程：等到了，读输出的线程最多再等 0.5 秒（还有东西拿着管道的不等它，记一行 `DEBUG` `job output still open after the command ended`），关上输出文件（之后读到的不再写），照读的拼法把省略那一行和末尾的段接到 `.out` 后面、删掉段（接不成的记一行 `WARN` `job output not joined`），整个挪进 blob（`Blobs::adopt`：边读边算哈希、数有多少个字，改名进位置，不另存一份；挪不进的记一行 `WARN` `job output not stored`，两样都不写，盘上那一份留着照拼法读）。停掉它的、等它结束的两头都要这一份的，照先存好的那一份交。写好 `job.reported`：`exited`，退出码或者信号，用时是从收下到等到的毫秒数，输出、字数；`by` 是起它的那次调用，`cause` 是那一轮的（`kernel/session.md`「回报」第 2 条）。等不了（系统报错）的记一行 `WARN` `job not waited`，退出码、信号都不写。
 2. **报给 actor**：拿着表的锁看：还在表里、还没人报过的，记成报了，送进 actor 的收件箱（`Back::Job`）；已经报了（停下时报了 `restarted`）、不在表里的，什么都不做。actor 已经停了、送不进去的，从表里拿掉。拿着锁送，是为了停下时拿到锁的那一刻，自己报了的都已经在收件箱里了。起它的那次调用的结果还没落盘的先扣下（施工 RB-1，`jobs/gate.rs`）：actor 给一次调用任务端口时记下它还没落盘，端口收下的命令记下是哪次调用起的；结束、监视攒好的行（下面「监视」）、到了上限停掉的那一条（第 6 条），起它的调用还没落盘的不送、照到的先后扣着。actor 每落一批盘看一遍，记到那次调用的 `tool.result` 时，它起的不再扣、扣着的照先后送进收件箱：这时内核已经记下了 `job.started`。不扣的话，起得快、结束得也快的命令（`echo`、一起来就报错的）结束可能比结果先到内核，内核还不认得这个编号，照「对不上的不理」扔掉，之后再没人报它（`job.started` 记着、`job.reported` 永远没有，她不被叫醒，长期目标的续轮一直等）。结果里没有 `job.started` 的（工具崩了、被掐掉）照样送，内核不认，同以前；调用的结果先落了盘、命令才收下的（被打断还接着跑完的工具）不扣。不早到的照旧当场送。
 3. **落了盘才拿掉**：actor 把它写成输入 `JobEnded` 交进内核（时刻是到的那一刻），这一批落了盘才从表里拿掉。表空了，结束的记录一定都落了盘：核心看表空闲退出，不会丢了记录。
-4. **有计划地停下**（`session/actor.md` 第 9 条）：拿着表的锁，把这个会话还没报过结束的记成报了（之后它们自己退出了也不再报），在阻塞线程里关上输出文件、整份存成 blob，各写一条 `job.reported`：`restarted`，`by` 是内核，没有 `cause`，用时是到这时的，输出是到这时的，没有退出码、信号（这时还没杀）。在这以前自己退出、已经报了的，照常从收件箱里拿出来一起交。这些都落了盘，才把这个会话还在表里的都拿掉、整组杀掉（阻塞线程里杀：Windows 上要等 `taskkill`），不再收新的。
+4. **有计划地停下**（`session/actor.md` 第 9 条）：拿着表的锁，把这个会话还没报过结束的记成报了（之后它们自己退出了也不再报），在阻塞线程里关上输出文件、照第 1 条挪进 blob，各写一条 `job.reported`：`restarted`，`by` 是内核，没有 `cause`，用时是到这时的，输出是到这时的，没有退出码、信号（这时还没杀）。在这以前自己退出、已经报了的，照常从收件箱里拿出来一起交。这些都落了盘，才把这个会话还在表里的都拿掉、整组杀掉（阻塞线程里杀：Windows 上要等 `taskkill`），不再收新的。
 5. **actor 因为别的停了**（写不进去、panic、没人拿着了）：丢掉它那一份时，不再收新的，这个会话还在表里的都拿掉、关上输出、整组杀掉，不记：再载入时内核补 `aborted`（`kernel/session.md`「载入和崩溃」）。
 6. 整组杀照 `tools/shell.md`「后台」第 7 条：已经结束了的不再按编号杀。
 
@@ -217,7 +218,7 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 
 1. **名册**（`Roster`）：这个会话派出去的任务，照编号，一个一项：种类、标题、子会话、派它的那条工具结果的时刻、最后那条回报（到的时刻、`reason`、后台命令的用时和输出的 blob）。造会话时是空的，载入时照日志建（和她看过的文件一样，在内核收走日志之前），之后 actor 每写一批盘先跟着记。撤销、压缩不动它。和任务表放在同一份里（`SessionJobs`），任务端口共用。
 2. **列出**（端口的 `list`）：还在跑的（没有回报的）全部，和最近结束的 5 个（照回报到的先后，一样的照编号），合起来照编号排。用时：后台命令报了用时的照它，别的从派出去算到回报到的那一刻，还在跑的算到这一刻（系统时间）。
-3. **读输出**（端口的 `output`）：名册里没有的交回没有这个任务。后台命令：结束了、输出存成了 blob 的开 blob 的文件，别的开 `jobs/<编号>.out`，在阻塞线程里开，交给工具去一页一页读；开不了的交回没有字。头经协议读后台命令的输出（`Handle::job_output`，协议的 `job.output`，施工 7-4 补）走同一个函数，两处读的是同一份：actor 收到它，当场照名册看是什么，名册里没有的、不认识的种类交回没有这个任务，子代理交回不是后台命令（`Unreadable`），后台命令另起一个任务照这一款开文件，交回字和还在不在跑（还没有回报）；不进内核、不写盘，不占 actor。子代理：经会话表的端口 `peek` 照子会话的日志算（`peek.rs`），不载入它：最近的回答是最后一条有字的回复里的字，几段接起来；最后一次开的那一轮没有 `turn.ended` 就是还在做；这一步在跑的是那一轮最后那条回复里调了、还没有结果的工具，照先后。读不了日志的记一行 `WARN` `subagent not read`，当它什么都没说。
+3. **读输出**（端口的 `output`）：名册里没有的交回没有这个任务。后台命令：先看表、再看名册（施工 AUD-8：结束的先记进名册、这一批落完才从表里拿掉，两处总有一处找得到它挪到了哪）。还在表里的照它这时的样子开（跑着的照盘上拼，刚挪进 blob 的开 blob），不在表里、结束了、输出存成了 blob 的开 blob 的文件，别的照盘上拼（`jobs/spool.rs`：开头、省略的一行、留着的段，先都开好、量好长短，之后再写再删也读开的那一刻的），在阻塞线程里开，交给工具去一页一页读；开不了的交回没有字。头经协议读后台命令的输出（`Handle::job_output`，协议的 `job.output`，施工 7-4 补）走同一个函数，两处读的是同一份：actor 收到它，当场照名册看是什么，名册里没有的、不认识的种类交回没有这个任务，子代理交回不是后台命令（`Unreadable`），后台命令另起一个任务照这一款开文件，交回字和还在不在跑（还没有回报）；不进内核、不写盘，不占 actor。子代理：经会话表的端口 `peek` 照子会话的日志算（`peek.rs`），不载入它：最近的回答是最后一条有字的回复里的字，几段接起来；最后一次开的那一轮没有 `turn.ended` 就是还在做；这一步在跑的是那一轮最后那条回复里调了、还没有结果的工具，照先后。读不了日志的记一行 `WARN` `subagent not read`，当它什么都没说。
 4. **能不能停**：名册里没有、不认识的种类，是没有这个任务；已经有回报的（子代理报过 `done` 也算）是已经结束了。子代理报过 `done`、`aborted` 以后又被留了言的（效果 `job.messaged`，施工 7-7），它又欠一份回报、又在干活：名册照它把那一项记回还在跑，列成在跑、停得了（施工 3-8 三补：不这样，人删它、停它时父会话会一直等那一份回报）。和账本一样：留言那次调用发出以后才到的回报算回了这句留言，不记回；以 `stopped`、`undone` 报过的不会再起来，也不记回（`kernel/history.md`）。
 5. **停后台命令**：拿着表的锁，这个会话的这一项还在、还没人报过的，记成报了；在阻塞线程里整组杀掉、关上输出、整份存成 blob，写 `job.reported`：`stopped`，`by`、`cause`、`by_model` 照谁停的（下面第 7 条），用时是交给任务表到这时的，输出、字数是到这时的，没有退出码、信号；记一行 `INFO` `job stopped`（`job`）。已经报过的（正好自己退出了、停下时报了 `restarted`）什么都不做，交回已经结束了：只认先到的那一个。等着它的线程之后等到了，照常去报，表里已经记成报了，不再交第二次。
 6. **停子代理**：经会话表的端口 `stop` 停下子会话（打断它在跑的一轮，排着的退回；再照第 8 条停掉它派出去的；打断记成这个会话发的，命令编号 `<这个会话>/<编号>/stop`），停不下来的（载入不了）记一行 `WARN` `subagent not stopped`，照样往下；再 `peek` 它，这一轮说过话的，最后的回答作正文，照快照里的截法截（`Reports::cut`：超过 `jobs.report_chars` 个字留头尾各一半、中间一行写省了多少个字，和子会话自己向上回报的是同一份代码），截过的写 `truncated`；然后把 `child.reported`（`stopped`，`by_model` 照谁停的）作为子会话交来的命令，经会话表送进这个会话（`by` 是子会话，命令编号 `<这个会话>/<编号>/stopped`）。接受了记一行 `INFO` `subagent stopped`；被拒（已经有人停了它、撤销停了它）、送不进去的，记一行 `WARN` `subagent stop not recorded`，交回已经结束了。
@@ -257,9 +258,10 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 | `crates/miyu-session/tests/spawn_log.rs` | 派出去、造不成、交代被拒各一行，标题、交代的字不进日志（施工 7-5） |
 | `crates/miyu-session/src/job_ids.rs` | 编号接着用过的往下数；几个线程一起领，不重不漏（施工 7-5）；带前缀的、孙会话的三段、旧日志里的 `j1` 占着 1（施工 7-1 补） |
 | `crates/miyu-session/src/jobs/tests/early.rs`（施工 RB-1） | 起它的那次调用的结果落盘以前：结束扣着、别的调用落了盘不算、落了盘才交；监视的行、到时停掉的那一条一起扣着、落了盘照先后交；结果先落了盘再收下的不扣 |
-| `crates/miyu-session/src/jobs/tests.rs`（施工 7-3） | 假的后台命令：编号照日志往后数；输出一段段写进 `jobs/<编号>.out`；自己退出了存成 blob、字数按字数、`by` 是那次调用、`cause` 是那一轮的；落了盘才从表里拿掉；被信号杀掉的写信号；停下时只报还在跑的（`restarted`、`by` 是内核、到这时的输出、落盘之前不杀），报过的自己结束了不再报，杀的只是还在跑的，停了以后不收新的、收不下的整组杀掉；actor 停了只杀它的、别的会话的不动；输出文件建不起来的不收 |
+| `crates/miyu-session/src/jobs/spool/tests.rs`（施工 AUD-8） | 开头没写满的就是开头；两段都在、没丢的不补省略；只留最新的两段，开头不是整行的先换一行再补省略；结束时接回去、删掉段，接成的和跑着时读到的一样；开头切在一个字后面；拼成的一份能从结尾往回跳、从中间读，跳到开头前面报错；开头那一份不在的读不到 |
+| `crates/miyu-session/src/jobs/tests.rs`（施工 7-3） | 假的后台命令：编号照日志往后数；输出一段段写进 `jobs/<编号>.out`；输出 40 MiB 的盘上一直不过 33 MiB、结束了只剩 blob 一份、开头末尾在、中间补一行省略（`tests/capped.rs`，施工 AUD-8，审计 M-3）；自己退出了存成 blob、字数按字数、`by` 是那次调用、`cause` 是那一轮的；落了盘才从表里拿掉；被信号杀掉的写信号；停下时只报还在跑的（`restarted`、`by` 是内核、到这时的输出、落盘之前不杀），报过的自己结束了不再报，杀的只是还在跑的，停了以后不收新的、收不下的整组杀掉；actor 停了只杀它的、别的会话的不动；输出文件建不起来的不收 |
 | `crates/miyu-session/src/job_ids.rs` | 从用过的往后数；并行领的不重 |
-| `crates/miyu-session/tests/jobs.rs`（施工 7-3） | 真的 `shell` 放到后台：这一轮结束了命令还在跑，结束了记 `job.reported`（退出码、`by`、`cause`、不带回合编号、输出的 blob、字数、`jobs/j1.out`），闲着的她被它叫醒；撤掉、重新载入以后编号接着往后数；孙会话的后台命令三段、输出在 `jobs/j2.1.1.out`，旧日志里子会话的 `j1` 照认、`jobs` 照它列出来、接着领 `j2.2`（施工 7-1 补）；有计划地停下先记 `restarted`、落了盘再杀；没记就停了的再载入补 `aborted`、不开轮；Unix 上有收紧手段的，后台命令照样关在沙盒里 |
+| `crates/miyu-session/tests/jobs.rs`（施工 7-3） | 真的 `shell` 放到后台：这一轮结束了命令还在跑，结束了记 `job.reported`（退出码、`by`、`cause`、不带回合编号、输出的 blob、字数，`jobs/j1.out` 挪进了 blob、不在了），闲着的她被它叫醒；撤掉、重新载入以后编号接着往后数；孙会话的后台命令三段、输出在 `jobs/j2.1.1.out`，旧日志里子会话的 `j1` 照认、`jobs` 照它列出来、接着领 `j2.2`（施工 7-1 补）；有计划地停下先记 `restarted`、落了盘再杀；没记就停了的再载入补 `aborted`、不开轮；Unix 上有收紧手段的，后台命令照样关在沙盒里 |
 | `crates/miyu-session/tests/messages.rs`、`messages_log.rs`（施工 7-7） | 留言：送到 `j1` 的子会话、`by` 是这个会话、命令编号照这次调用、原话一块字、`job.messaged` 记进日志；到了深度上限的发给父；主会话写 `parent`、没派过的、派它的那一轮撤掉了的、被停掉的、对方拒收、没有会话表各一句；本机的主会话、子会话工具面里有 `send_message`，群里没有；送到、送不到各一行运行日志，留言的字不进日志 |
 | `crates/miyu-session/tests/messages_peer.rs`（施工 C-5） | 发给别的会话：命令编号、`by` 照这个会话；没人看着的一次性会话交回 `held`；限速、一模一样、对方没看的太多三种拒绝译成对应的说法 |
 | `crates/miyu-session/tests/sessions.rs`（施工 C-3） | 列会话：要本机的主会话、拿掉她自己；没有会话表的照没有别的；载入的主会话照样列；本机主会话的工具面有 `sessions`、子会话和群没有、别的一件不少；子会话调它照没有的工具拒、端口不问 |

@@ -34,7 +34,7 @@
 - **程序**：核心先在包文件夹的 `bin/` 里找程序，再到 `miyu` 所在的目录里找，不从 `PATH` 里找；启动参数是清单的 `[process] args`。
 - **环境**：扩展继承核心的环境变量，核心另外设置 `MIYU_HOME`（数据根）、`MIYU_RESOURCES`（资源目录）、`MIYU_PROGRAM`（主程序 `miyu` 的真实位置），以及这个包在各层里各自的目录（都已经创建好，给出的是真实位置）：`MIYU_APP_DIR`（包的文件夹）、`MIYU_CONFIG_DIR`、`MIYU_STATE_DIR`（也是工作目录）、`MIYU_CACHE_DIR`、`MIYU_LOG_DIR`、`MIYU_TMP_DIR`（拉起之前清空）、`MIYU_RUNTIME_DIR`，还有 `MIYU_PICTURES_DIR`、`MIYU_VIDEOS_DIR`、`MIYU_DOCUMENTS_DIR`、`MIYU_DOWNLOADS_DIR` 四个目录（数据根里的 `root/pictures/`、`root/videos/`、`root/documents/`、`root/downloads/`）。旧的变量名 `MIYU_PACKAGE_DIR`、`MIYU_PACKAGE_STATE` 在过渡期间也会一起设置。
 - **工作目录**：工作目录是这个包存放状态的目录 `var/lib/<编号>/`。
-- **标准错误**：标准错误追加写入 `var/log/<编号>/stderr`；文件超过 1 MiB 时，核心先把它改名成 `.old`。
+- **标准错误**：核心读出你的标准错误，逐行追加写入 `var/log/<编号>/stderr`；文件满 10 MiB 时，核心把它改名成 `stderr.1`（盖掉上一份）再接着写新的一份，所以最多保留两份。
 - **握手**：扩展照常发送 `hello`，不需要出示凭据。回应里的 `config` 是它自己的配置项的最终值（密钥给出的是真实的值）；批准了 `provider.key` 的扩展，回应里还多一个字段 `provider_key`（见下面「`provider_key`」）。
 - **退出**：核心关闭扩展的标准输入，就表示「请退出」；5 秒以后还没有退出的扩展会被杀掉。
 - **核心意外退出**：核心崩溃或者被强行结束时，你和你启动的子进程会跟着结束。在 Unix 上，你运行在一个属于你自己的进程组里（你不是组长），组里有一个由核心看守的进程，核心一旦消失，整组进程就会被杀掉；用 `setsid` 脱离出去、自己换了进程组的进程不在此列。在 Windows 上，你和你启动的进程都在核心的作业对象（job object）里。有计划的停止按照上一条处理。因为你不在核心的进程组里，所以在终端里按 Ctrl+C 不会传到你这里。

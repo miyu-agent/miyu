@@ -202,6 +202,8 @@ enum Running {
         child: Box<Child>,
         /// 共用的组（施工 XH-1、LW-28）：进程收掉以后才丢。
         _kept: Kept,
+        /// 读它标准错误的那一头：进程收掉以后等它读完（施工 AUD-8）。
+        pump: crate::extensions::stderr::Pump,
     },
     Remote(miyu_mcp::http::Expired, miyu_mcp::http::Challenged),
 }
@@ -210,7 +212,11 @@ impl Running {
     /// 收尾：进程照 [`finish`]；网址的没什么要等。交回怎么结束的，写成字。
     async fn finish(&mut self, grace: Duration, service: &str) -> String {
         match self {
-            Running::Child { child, .. } => finish(child, grace, service).await,
+            Running::Child { child, pump, .. } => {
+                let status = finish(child, grace, service).await;
+                pump.drained().await;
+                status
+            }
             Running::Remote(..) => "closed".to_string(),
         }
     }
@@ -243,7 +249,7 @@ async fn start(
     let service = plan.server.name.as_str();
     match &plan.how {
         How::Spawn { .. } => {
-            let (mut child, kept) = launch::spawn(plan).await.map_err(|error| {
+            let (mut child, kept, pump) = launch::spawn(plan).await.map_err(|error| {
                 tracing::warn!(target: TARGET, service, error = ?error.kind(), "mcp not started");
                 Ended::Failed(None)
             })?;
@@ -256,6 +262,7 @@ async fn start(
                 Running::Child {
                     child: Box::new(child),
                     _kept: kept,
+                    pump,
                 },
                 pid,
                 Box::new(output),
@@ -305,11 +312,10 @@ async fn start(
 /// 照旧给最后几行。写不进的不管：这只是给人看的线索。
 fn log_to(path: std::path::PathBuf) -> miyu_mcp::http::Log {
     std::sync::Arc::new(move |line: String| {
-        if let Ok(mut file) = crate::extensions::stderr::open(&path) {
-            use std::io::Write;
-            if writeln!(file, "{line}").is_err() {
-                // 写不进日志：线索丢了，服务照常。
-            }
+        // 写不进日志的不管：线索丢了，服务照常。满了照样轮换（施工 AUD-8）。
+        if let Ok(file) = crate::extensions::stderr::open(&path) {
+            use miyu_log::Sink as _;
+            file.write_line(&line);
         }
     })
 }

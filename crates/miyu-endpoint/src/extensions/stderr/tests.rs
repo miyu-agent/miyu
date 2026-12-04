@@ -1,6 +1,7 @@
-//! 扩展的标准错误的文件（施工 9-4 上）：追加；太大的挪成 `.old`；最后 20 行、最多 4 KiB，截了半截的那一行不要。
+//! 扩展的标准错误的文件（施工 9-4 上，AUD-8）：一行行追加；读管道的那一头照行写、满了换一份；最后 20 行、最多 4 KiB，截了
+//! 半截的那一行不要。
 
-use std::io::Write;
+use std::fs;
 use std::path::PathBuf;
 
 use super::*;
@@ -37,25 +38,36 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn it_appends_and_moves_a_large_file_aside() {
-    let scratch = Scratch::new("rotate");
+fn it_appends_line_by_line() {
+    let scratch = Scratch::new("append");
     let log = scratch.log();
-    writeln!(open(&log).expect("建得了目录、开得了"), "first").expect("写得进");
-    writeln!(open(&log).expect("开得了"), "second").expect("写得进");
+    open(&log).expect("建得了目录、开得了").write_line("first");
+    open(&log).expect("开得了").write_line("second");
     assert_eq!(fs::read_to_string(&log).expect("在"), "first\nsecond\n");
-    let big = vec![b'x'; usize::try_from(LARGEST).expect("放得下") + 1];
-    fs::write(&log, &big).expect("写得进");
-    writeln!(open(&log).expect("开得了"), "fresh").expect("写得进");
-    assert_eq!(
-        fs::read_to_string(&log).expect("在"),
-        "fresh\n",
-        "太大的挪走了"
-    );
-    let old = scratch.0.join("logs").join("echo.stderr.old");
-    assert_eq!(fs::read(&old).expect("挪成了 .old"), big);
-    fs::write(&log, &big).expect("写得进");
-    drop(open(&log).expect("开得了"));
-    assert_eq!(fs::read(&old).expect("在").len(), big.len(), "盖掉上一份");
+}
+
+/// 读管道的那一头（施工 AUD-8）：照换行切成行；一直不换行的满 [`LINE`] 切一次；最后没换行的半行也写；满了换一份，只留一份。
+#[tokio::test]
+async fn the_pump_writes_lines_and_rotates() {
+    let scratch = Scratch::new("pump");
+    let log = scratch.log();
+    let dir = log.parent().expect("有上一级").to_path_buf();
+    fs::create_dir_all(&dir).expect("建得了");
+    let long = "z".repeat(LINE + 10);
+    let source = format!("one\ntwo\n{long}\nhalf");
+    let file = RotatingFile::open_file(&dir, "echo.stderr", 1 << 20, KEEP).expect("开得了");
+    copy(source.as_bytes(), file).await;
+    let expected = format!("one\ntwo\n{}\n{}\nhalf\n", &long[..LINE], &long[LINE..]);
+    assert_eq!(fs::read_to_string(&log).expect("在"), expected);
+
+    let file = RotatingFile::open_file(&dir, "echo.stderr", 100, KEEP).expect("开得了");
+    let lines: String = (0..40).map(|n| format!("line {n:02}\n")).collect();
+    copy(lines.as_bytes(), file).await;
+    let rotated = dir.join("echo.stderr.1");
+    assert!(fs::metadata(&log).expect("在").len() <= 100);
+    assert!(fs::metadata(&rotated).expect("换下了一份").len() <= 100);
+    assert!(!dir.join("echo.stderr.2").exists(), "只留一份");
+    assert!(fs::read_to_string(&log).expect("在").ends_with("line 39\n"));
 }
 
 #[test]

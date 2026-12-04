@@ -39,6 +39,8 @@
 
 一次最多交出 128 KiB。如果头（连接核心的界面程序，例如终端界面、网页界面）要一直跟着看输出，就先不带 `after` 获取一次，之后带上 `after` 和 `wait` 获取。
 
+核心只在磁盘上保留输出的开头 16 MiB 和最后 8 到 16 MiB。输出超过这个量以后，中间的部分会被丢掉，那里换成一行 `[... <字数> characters omitted ...]`，开头那一段之后的内容也会整段更换。这时带 `after` 跟着读会跳过或重复一部分输出；命令结束以后读到的内容就固定下来了。
+
 ```json
 {"id":"o1","jsonrpc":"2.0","result":{"lines":2,"output":"building\nhalf\n","running":true,"size":14,"truncated":false}}
 ```

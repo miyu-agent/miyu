@@ -1,5 +1,5 @@
 //! 交给一次调用的任务端口（`miyu_tool::JobPort`）：领编号、建输出文件、登记进表，起三个线程，一个读输出写文件，一个等它
-//! 结束、存 blob、报给 actor，一个看它跑没跑过最长时间。进程活多久不定，所以用自己的线程，不占 tokio 的阻塞线程池。
+//! 结束、挪进 blob、报给 actor，一个看它跑没跑过最长时间。进程活多久不定，所以用自己的线程，不占 tokio 的阻塞线程池。
 //!
 //! 上限（施工 7-12 下，[`JobLimits`]）：跑过最长时间的、输出写过上限的，照停掉的规矩整组杀、存输出，报 `timed_out`、
 //! `too_large`，`by`、`cause` 照起它的那次调用。看时间的线程等的是「结束了」那一声，结束了当场走，不轮询。
@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use miyu_kernel::event::{JobReason, JobReported};
 use miyu_kernel::id::{CallId, CommandId, JobId};
 use miyu_kernel::origin::{By, Tool};
-use miyu_store::jobs::{create_output, output_path};
+use miyu_store::jobs::create_output;
 use miyu_tool::{Asking, Background, Exit, JobError, JobPort, Listed, Output as Read, Process};
 
 use super::JobLimits;
@@ -74,8 +74,10 @@ impl JobPort for Port {
             }
         };
         let sink = Arc::new(Output::new(
-            output_path(&shared.dir, &job),
+            shared.dir.clone(),
+            job.clone(),
             file,
+            self.limits.kept,
             Arc::clone(&shared.changes),
         ));
         let key = (shared.owner, job.clone());
@@ -236,7 +238,7 @@ impl Watch {
             output,
             chars,
             tail,
-        } = sink.stored(&self.shared.blobs);
+        } = sink.stored(&self.shared.blobs, &self.shared.cut);
         let (exit_code, signal) = match exit {
             Ok(Exit::Code(code)) => (Some(code), None),
             Ok(Exit::Signal(signal)) => (None, Some(signal)),

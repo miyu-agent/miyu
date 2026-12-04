@@ -169,12 +169,16 @@ pub(crate) fn forget(core: &Core, service: &str) {
     {
         tracing::warn!(target: TARGET, service, dir = %dir.display(), error = %error, "mcp dir not removed");
     }
-    // 标准错误也清（设计 55 第三节第 4 条：MCP 服务的三处）。
+    // 标准错误也清（设计 55 第三节第 4 条：MCP 服务的三处），连同满了换下的那一份（施工 AUD-8）。
     let stderr = core.root.mcp_stderr(service);
-    if let Err(error) = std::fs::remove_file(&stderr)
-        && error.kind() != std::io::ErrorKind::NotFound
-    {
-        tracing::warn!(target: TARGET, service, file = %stderr.display(), error = %error, "mcp stderr not removed");
+    let mut rotated = stderr.clone().into_os_string();
+    rotated.push(".1");
+    for file in [stderr, rotated.into()] {
+        if let Err(error) = std::fs::remove_file(&file)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(target: TARGET, service, file = %file.display(), error = %error, "mcp stderr not removed");
+        }
     }
 }
 

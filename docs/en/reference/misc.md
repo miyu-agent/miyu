@@ -39,6 +39,8 @@
 
 One answer carries at most 128 KiB. If a head (an interface program that connects to the core, such as the terminal interface or the web interface) wants to follow the output, it reads once without `after`, and then with `after` and `wait`.
 
+The core keeps only the first 16 MiB and the last 8 to 16 MiB of the output on disk. Once the output grows past that, the middle is dropped and replaced by one line `[... <count> characters omitted ...]`, and everything after the first part is replaced as a whole. A head that follows with `after` then skips or repeats part of the output; once the command has ended, what you read no longer changes.
+
 ```json
 {"id":"o1","jsonrpc":"2.0","result":{"lines":2,"output":"building\nhalf\n","running":true,"size":14,"truncated":false}}
 ```

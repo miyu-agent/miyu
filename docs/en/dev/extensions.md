@@ -156,7 +156,7 @@ This section explains what the core gives an extension when it starts it: the pr
   - `MIYU_CONFIG_DIR`: configuration that people edit by hand (`etc/<id>/`; it is kept when the package is removed and read again on reinstall, and only `miyu pkg remove --purge` deletes it);
   - `MIYU_STATE_DIR`: data that must be kept, such as databases and logins (`var/lib/<id>/`; it is also the working directory when the core starts you);
   - `MIYU_CACHE_DIR`: data that can be made again after it is deleted (`var/cache/<id>/`);
-  - `MIYU_LOG_DIR`: your own logs (`var/log/<id>/`; the core keeps your standard error here as `stderr` and `stderr.old`, so don't use those two names);
+  - `MIYU_LOG_DIR`: your own logs (`var/log/<id>/`; the core keeps your standard error here as `stderr` and `stderr.1`, so don't use those two names);
   - `MIYU_TMP_DIR`: short-lived scratch files (`tmp/<id>/`, emptied before each start);
   - `MIYU_RUNTIME_DIR`: locks, sockets, addresses and other files that only mean something while running (`run/<id>/`);
   - `MIYU_PICTURES_DIR`, `MIYU_VIDEOS_DIR`, `MIYU_DOCUMENTS_DIR`, `MIYU_DOWNLOADS_DIR`: files meant for the person go here.

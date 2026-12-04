@@ -96,7 +96,7 @@ impl Shared {
             output,
             chars,
             tail,
-        } = output.stored(&self.blobs);
+        } = output.stored(&self.blobs, &self.cut);
         tracing::info!(target: TARGET, job = job.to_string().as_str(), "job stopped");
         let (reason, by_model) = who.why.command();
         Some(Ended {

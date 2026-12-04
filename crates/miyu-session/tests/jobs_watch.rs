@@ -70,8 +70,10 @@ async fn three_lines_wake_her_once_and_stderr_does_not() {
         panic!("结束报了一条")
     };
     assert_eq!(reported.reason, JobReason::Exited);
-    let file = miyu_store::jobs::output_path(&home.root.session_dir(handle.id()), &reported.job);
-    let text = std::fs::read_to_string(file).expect("输出文件在");
+    // 结束了输出挪进了 blob（施工 AUD-8）。
+    let output = reported.output.as_ref().expect("存了输出");
+    let blobs = miyu_store::blob::Blobs::new(home.root.blobs());
+    let text = String::from_utf8(blobs.get(output).expect("blob 在")).expect("是 UTF-8");
     assert!(
         text.contains("three") && text.contains("oops"),
         "两路都进文件：{text:?}"

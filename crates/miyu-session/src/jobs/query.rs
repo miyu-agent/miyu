@@ -9,7 +9,6 @@ use std::sync::Arc;
 
 use miyu_kernel::event::JobKind;
 use miyu_kernel::id::{JobId, SessionId};
-use miyu_store::jobs::output_path;
 use miyu_tool::{JobError, Output, Text};
 
 use super::stop::{Who, Why, stop_agent, stopped_report};
@@ -70,10 +69,16 @@ impl Shared {
         }
     }
 
-    /// 读 `job` 的输出：后台命令结束了、输出存成了 blob 的读 blob，别的读会话目录下的输出文件（跑着的读到这时的，载入时补
-    /// `aborted` 的读到崩的那一刻的）；子代理经会话表看它的日志。她用 `jobs` 读的、头经协议读的后台命令
-    /// （[`SessionJobs::command_output`]，施工 7-4 补）都走这里：两处读的是同一份。
+    /// 读 `job` 的输出：后台命令还在表里的照它这时的样子读（跑着的照盘上拼，刚挪进 blob 的读 blob，施工 AUD-8），不在表里、
+    /// 结束了、输出存成了 blob 的读 blob，别的照会话目录下盘上的拼（载入时补 `aborted` 的读到崩的那一刻的）；子代理经会话表
+    /// 看它的日志。她用 `jobs` 读的、头经协议读的后台命令（[`SessionJobs::command_output`]，施工 7-4 补）都走这里：两处读的是
+    /// 同一份。先看表、再看名册：结束的先记进名册（落盘时）、再从表里拿掉（这一批落完），两处总有一处找得到它挪到了哪。
     pub(super) async fn output(&self, job: JobId) -> Result<Output, JobError> {
+        let live = self
+            .table
+            .lock()
+            .get(&(self.owner, job.clone()))
+            .map(|entry| Arc::clone(&entry.output));
         let (what, session, stored, running) = {
             let roster = self.roster();
             let record = roster.get(&job).ok_or(JobError::Unknown)?;
@@ -86,14 +91,18 @@ impl Shared {
         };
         match (&what, session) {
             (JobKind::Command, _) => {
-                let path = match stored {
-                    Some(hash) => self.blobs.path(&hash),
-                    None => output_path(&self.dir, &job),
-                };
-                let text = blocking(move || File::open(path).ok()).await;
+                let (blobs, dir, cut) = (self.blobs.clone(), self.dir.clone(), self.cut.clone());
+                let text = blocking(move || match (live, stored) {
+                    (Some(live), _) => live.text(&cut),
+                    (None, Some(hash)) => File::open(blobs.path(&hash))
+                        .ok()
+                        .map(|file| Box::new(file) as Box<dyn Text>),
+                    (None, None) => super::spool::open(&dir, &job, &cut),
+                })
+                .await;
                 Ok(Output {
                     what,
-                    text: text.map(|file| Box::new(file) as Box<dyn Text>),
+                    text,
                     running,
                     doing: Vec::new(),
                 })

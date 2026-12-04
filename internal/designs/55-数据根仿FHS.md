@@ -76,7 +76,7 @@
 │   │   ├── memory.jsonl          核心的内存账
 │   │   ├── mcp/<服务>.stderr     MCP 服务的错误输出
 │   │   ├── sandbox/windows-error.json  Windows 沙盒安装失败的原因
-│   │   └── <编号>/               包的日志；stderr、stderr.old 是核心记的它的错误输出，包自己不用这两个名字
+│   │   └── <编号>/               包的日志；stderr、stderr.1 是核心记的它的错误输出（施工 AUD-8 以前叫 stderr.old），包自己不用这两个名字
 │   └── tmp/                      跨重启留着的暂存，按时限清；现在没有住户，先留着（例如以后能续传的下载）
 ├── tmp/                          短命的暂存
 │   ├── unpack/                   装 .miyu 时解包，核心起来清

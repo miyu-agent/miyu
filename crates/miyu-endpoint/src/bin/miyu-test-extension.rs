@@ -5,6 +5,7 @@
 //!
 //! - `record:<路径>`：往这个文件追加记下的（先记一行 `cwd:<工作目录>`）；
 //! - `err:<字>`：往标准错误写一行；
+//! - `errs:<字节数>`：往标准错误写这么多字节，一行 1 KiB（施工 AUD-8：一直写标准错误的扩展）；
 //! - `env:<名字>`：记下一行 `<名字>=<这个环境变量的值>`，没有的值是空的（施工 O-18）；
 //! - `exists:<路径>`：记下一行 `exists:true` 或 `exists:false`，这时这个路径在不在（施工 F-5 补：卸包先停再删）；
 //! - `ids:<前缀>`：之后发的请求编号写成 `<前缀><第几步>`，不写的是 `s`（施工 SU-4 中：同一个数据根上几次拉起的请求编号不撞，
@@ -113,6 +114,13 @@ fn main() {
             // 整行一次写（test-ext 三补）：`eprintln!` 分两次写字和换行，核心退避时杀进程正好落在中间，Windows 上就少一个换行。
             let line = format!("{text}\n");
             io::stderr().write_all(line.as_bytes()).expect("写得进");
+        } else if let Some(bytes) = step.strip_prefix("errs:") {
+            let bytes: usize = bytes.parse().expect("字节数是数");
+            let line = format!("{}\n", "e".repeat(1023));
+            let mut errors = io::stderr().lock();
+            for _ in 0..bytes / line.len() {
+                errors.write_all(line.as_bytes()).expect("写得进");
+            }
         } else if let Some(name) = step.strip_prefix("env:") {
             let value = std::env::var_os(name).unwrap_or_default();
             keep(&mut record, &format!("{name}={}", value.to_string_lossy()));

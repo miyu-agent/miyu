@@ -1,1 +1,1 @@
-(Showed the start and end of {total} characters. Output saved to a file can be read in full.)
+(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)

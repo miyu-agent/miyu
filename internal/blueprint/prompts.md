@@ -1534,12 +1534,12 @@ Firefox switches to / before it writes --screenshot, so a relative path is dropp
 #### `software/basesystem/shell/truncated.txt`
 
 - 什么时候加进来：同上，末尾那一句
-- token：TX-1 后 24（o200k 数，改前 31）；原来 约 28（估的）
-- 为什么加：照截断的规矩（`10-自带软件.md` 第十节）：显示了哪一段、一共多少、怎么看全。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法
-- 指纹：`4f22054b`
+- token：AUD-8 后 29（o200k 数，`total` 按 `108894` 填，带行尾换行，改前 24）；TX-1 后 24（改前 31）；原来 约 28（估的）
+- 为什么加：照截断的规矩（`10-自带软件.md` 第十节）：显示了哪一段、一共多少、怎么看全。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法。施工 AUD-8（2026-12-04，内存鲁棒性审计 3.3）：原来的「Output saved to a file can be read in full.」读起来像系统已经存了一份，实际只在内存里留头尾、中间从不写盘，模型会去找一份不在的文件；改成先说中间丢了，再说重定向进文件的能读全
+- 指纹：`4b2e5e6d`
 
 ```text
-(Showed the start and end of {total} characters. Output saved to a file can be read in full.)
+(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)
 ```
 
 #### `software/basesystem/shell/failed.txt`

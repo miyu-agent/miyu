@@ -291,7 +291,7 @@ async fn long_output_is_cut_to_its_start_and_end() {
     assert!(printed.contains("\n19999\n20000\n"), "尾还在");
     assert!(printed.contains(" characters omitted ...]\n"));
     assert!(
-        printed.ends_with(" characters. Output saved to a file can be read in full.)\n"),
+        printed.ends_with(" characters. The middle was dropped. Output redirected to a file can be read in full.)\n"),
         "{}",
         &printed[printed.len() - 200..]
     );

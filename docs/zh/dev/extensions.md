@@ -156,7 +156,7 @@ core.close()
   - `MIYU_CONFIG_DIR`：给人手动修改的配置（`etc/<编号>/`；卸载包时默认保留，重新安装后仍然读取，运行 `miyu pkg remove --purge` 才会删除）；
   - `MIYU_STATE_DIR`：数据库、登录状态这类需要保留的数据（`var/lib/<编号>/`，核心启动你时这也是工作目录）；
   - `MIYU_CACHE_DIR`：删除以后可以重新生成的数据（`var/cache/<编号>/`）；
-  - `MIYU_LOG_DIR`：你自己的运行日志（`var/log/<编号>/`；核心记录的标准错误也在这里，文件名是 `stderr`、`stderr.old`，不要使用这两个名字）；
+  - `MIYU_LOG_DIR`：你自己的运行日志（`var/log/<编号>/`；核心记录的标准错误也在这里，文件名是 `stderr`、`stderr.1`，不要使用这两个名字）；
   - `MIYU_TMP_DIR`：短期使用的临时文件（`tmp/<编号>/`，每次启动前清空）；
   - `MIYU_RUNTIME_DIR`：锁、套接字、地址这类只在运行期间有意义的文件（`run/<编号>/`）；
   - `MIYU_PICTURES_DIR`、`MIYU_VIDEOS_DIR`、`MIYU_DOCUMENTS_DIR`、`MIYU_DOWNLOADS_DIR`：给人的文件存放在这里。

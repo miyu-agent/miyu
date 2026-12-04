@@ -83,6 +83,7 @@ fn roomy() -> JobLimits {
     JobLimits {
         running: Duration::from_secs(3600),
         output: super::limits::OUTPUT_LIMIT,
+        kept: super::limits::KEPT,
     }
 }
 
@@ -419,19 +420,6 @@ async fn a_job_over_its_limits_is_stopped() {
     assert_eq!(held.killed(), 0);
 }
 
-/// 回报带的最后一段（施工 7-13）：不长的整份；长的取最后几个字，切在行首；后一半里没有换行的照字切；开头切在一个字中间的
-/// 不出乱码。
-#[test]
-fn the_tail_is_the_last_lines() {
-    use super::output::tail_of;
-    assert_eq!(tail_of(b"a\nb\n", 10), "a\nb\n");
-    assert_eq!(tail_of(b"line one\nline two\n", 12), "line two\n");
-    assert_eq!(tail_of(b"abcdefghij", 4), "ghij");
-    // 末尾的字节从「猫」的第二个字节起：照字取最后两个，坏掉的那一个不在里面。
-    let cut = "猫狗".as_bytes()[1..].to_vec();
-    assert_eq!(tail_of(&cut, 1), "狗");
-}
-
 /// 监视的命令（施工 MN-1 上）：标准输出的那一份攒成批交给 actor，写成内核的输入时 `by`、`cause` 照起它的那次调用；跑到最长
 /// 时间照样停掉报 `timed_out`。
 #[tokio::test]
@@ -497,4 +485,5 @@ async fn a_chatty_watch_is_stopped_as_too_chatty() {
     assert_eq!(held.killed(), 1);
 }
 
+mod capped;
 mod early;

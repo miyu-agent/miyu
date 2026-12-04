@@ -1,5 +1,5 @@
 //! 怎么起一个服务（施工 X-3 上，`mcp.md`「怎么走」第二条第 2、5 条）：程序照命令第一项找，工作目录是状态目录里它的一格，
-//! 环境是核心的加上清单写的，标准错误接到日志目录里它的一份。不进沙盒。核心没了它跟着走（施工 XH-1，同扩展）。网址的服务
+//! 环境是核心的加上清单写的，标准错误写进日志目录里它的一份（满了轮换，施工 AUD-8）。不进沙盒。核心没了它跟着走（施工 XH-1，同扩展）。网址的服务
 //! （施工 X-32 上）不起进程：计划里是网址和请求头，令牌换成 `Authorization`，连的时候认它出错写进同一份日志。
 
 use std::io;
@@ -193,7 +193,7 @@ fn find(first: &str, dir: &Path, path_dirs: &[PathBuf], suffixes: &[&str]) -> Pa
 
 /// 起：程序正被开着写的等 [`BUSY_WAIT`] 再试，最多 [`BUSY_TRIES`] 次；别的错误照旧交回。网址的服务不起进程，交回出错（调的一方先照
 /// [`How`] 分开走，不会走到这里）。交回的共用的组拿到进程退出、收掉以后再丢（施工 XH-1）。
-pub(super) async fn spawn(plan: &Plan) -> io::Result<(Child, Kept)> {
+pub(super) async fn spawn(plan: &Plan) -> io::Result<(Child, Kept, stderr::Pump)> {
     let mut tries = 1;
     loop {
         match spawn_once(plan) {
@@ -208,16 +208,17 @@ pub(super) async fn spawn(plan: &Plan) -> io::Result<(Child, Kept)> {
     }
 }
 
-/// 起一次：工作目录没有的建（只在数据根里建，施工 TMP-1），标准错误接到它的文件上，核心丢下它时杀掉。核心没了它跟着走（施工
+/// 起一次：工作目录没有的建（只在数据根里建，施工 TMP-1），标准错误接管道、一行行写进它的文件（[`stderr::pump`]，满了轮换，
+/// 施工 AUD-8），核心丢下它时杀掉。核心没了它跟着走（施工
 /// XH-1，[`miyu_sandbox::lifeline::keep`]，同扩展）：看门的起不来的记一行 `WARN`，照旧起。
-fn spawn_once(plan: &Plan) -> io::Result<(Child, Kept)> {
+fn spawn_once(plan: &Plan) -> io::Result<(Child, Kept, stderr::Pump)> {
     let How::Spawn { program, args, env } = &plan.how else {
         return Err(io::Error::other("a URL server has no process"));
     };
     miyu_store::root::create_inside(&plan.dir)?;
     // 真实位置照能交给别的程序用的写法（Windows 上去掉表示得了的 `\\?\`，施工 FH-3下补）。
     let state = miyu_fs::usable(&std::fs::canonicalize(&plan.dir)?);
-    let errors = stderr::open(&plan.log)?;
+    let log = stderr::open(&plan.log)?;
     let mut command = std::process::Command::new(program);
     // 状态目录照设计 55 第四节的名字给（施工 FH-3下）：就是工作目录，真实位置；放在清单写的环境变量后面，盖不掉。
     command
@@ -230,7 +231,7 @@ fn spawn_once(plan: &Plan) -> io::Result<(Child, Kept)> {
         .current_dir(&state)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(errors);
+        .stderr(Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -242,7 +243,9 @@ fn spawn_once(plan: &Plan) -> io::Result<(Child, Kept)> {
     });
     let mut command = Command::from(command);
     command.kill_on_drop(true);
-    Ok((command.spawn()?, kept))
+    let mut child = command.spawn()?;
+    let pump = stderr::pump(&mut child, log);
+    Ok((child, kept, pump))
 }
 
 #[cfg(test)]

@@ -79,9 +79,9 @@ async fn a_background_command_ends_on_its_own_and_wakes_her() {
     assert_eq!(reported.chars, Some(6));
     let file =
         miyu_store::jobs::output_path(&home.root.session_dir(handle.id()), &JobId::new(1).unwrap());
-    assert_eq!(
-        std::fs::read_to_string(file).expect("输出文件在"),
-        "hello\n"
+    assert!(
+        !file.exists(),
+        "输出文件挪进了 blob，不留第二份（施工 AUD-8）"
     );
     let woke = log
         .iter()

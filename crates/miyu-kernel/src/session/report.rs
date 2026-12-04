@@ -189,14 +189,23 @@ impl Reports {
     ///
     /// 实际不会：造策略时拿 `count` 试换过那一行。
     pub fn join(&self, head: &str, tail: &str, count: usize) -> String {
+        let seam = self.seam(count);
+        format!("{head}\n{seam}{tail}")
+    }
+
+    /// 省了 `count` 个字的那一行，[`Reports::join`] 接在头尾之间的就是它。后台命令的输出落盘时丢了中间的（施工 AUD-8，
+    /// `miyu-session` 的 `jobs/spool.rs`）也照它补这一行。以前造的快照没有这一行的，是空的。
+    ///
+    /// # Panics
+    ///
+    /// 实际不会：造策略时拿 `count` 试换过那一行。
+    pub fn seam(&self, count: usize) -> String {
         let count = count.to_string();
-        let seam = self
-            .omitted
+        self.omitted
             .render(&BTreeMap::from([("count", count.as_str())]))
             .unwrap_or_else(|error| {
                 panic!("the omitted line was tried with count when the policy was built: {error}")
-            });
-        format!("{head}\n{seam}{tail}")
+            })
     }
 
     /// 监视的命令出的行的截法（施工 MN-1 上，设计 56 第三节第 2 条）：同一行省略，只是最多

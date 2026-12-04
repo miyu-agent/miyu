@@ -80,7 +80,7 @@
    1. 内存里留的头尾接起来照 UTF-8 解（解不开的换成 `�`）。不多过 30000 个字的，整段给。
    2. 多过的，留开头 15000 个字、结尾 15000 个字：开头那一段的最后一个换行落在它后一半里的，截在这个换行后面；结尾那一段的开头已经在行首的（前一个字是换行），照原样；不然第一个换行落在它前一半里的，从这个换行后面起（施工 4-9 再补二）。一半按字节算。
    3. `\r\n` 换成 `\n`，单独的 `\r` 不动。
-   4. 每一段不是空的就以换行结尾：头、`[... {count} characters omitted ...]`、尾、`(Showed the start and end of {total} characters. Output saved to a file can be read in full.)`。`count` 是一共的字数减去头尾给了的字数，`total` 是一共的字数，内存里丢掉的中间那一段也数在里面。
+   4. 每一段不是空的就以换行结尾：头、`[... {count} characters omitted ...]`、尾、`(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)`。`count` 是一共的字数减去头尾给了的字数，`total` 是一共的字数，内存里丢掉的中间那一段也数在里面。
    - 「字」按 UTF-8 数：不是接续字节的每个字节算一个字。
 10. 结果：
 
@@ -109,7 +109,7 @@
 5. 从起命令到交回结果一个 `await` 都没有：交上了就一定交回，不会交上了却被掐掉、没人知道它在跑。
 6. 交出去的输出一段一段读：一次读 8192 字节，照 UTF-8 边读边解，一个字切在两段中间的留到下一段，读完了剩下的换成 `�`；`\r\n` 换成 `\n`，一段以 `\r` 结尾的留着它看下一段，单独的 `\r` 不动；不截。读不了的当读完了，记一行 `DEBUG` `command output not readable`。
 7. 交出去的进程：等它结束交回退出码，没有退出码的（Unix 上被信号杀掉）交回信号的编号。等到了先记下它结束了、再放下句柄，Unix 上组里还在跑的（`&` 放到后台的）也杀掉，和前台一样。整组杀照前台：Unix `kill(-pgid, SIGKILL)`，Windows `taskkill /T /F /PID`；已经结束了的不再按编号杀，可能杀错：杀的那一头拿着「结束了没有」那把锁杀，杀完之前句柄放不下，Windows 上编号也就不会被别的进程拿去。
-8. 之后的事是任务表的：输出写进会话目录的 `jobs/<编号>.out`，结束了记 `job.reported`（`session/tools.md`「后台命令」）。
+8. 之后的事是任务表的：输出写进会话目录的 `jobs/<编号>.out`（开头、末尾留着，中间丢掉，施工 AUD-8），结束了记 `job.reported`（`session/tools.md`「后台命令」）。
 9. 写了 `watch` 的（监视，施工 MN-1 上，设计 56，`agents.md` 第四条第 8 条）：起进程时标准输出、标准错误各接一根管道（`process::spawn` 的 `apart`，三个平台一套写法；Windows 沙盒的助手本来就分开搬两路，分开保得住），各一个线程照第 6 条读：两路照到达的先后都交进 `Background::output`（写 `.out` 的那一份），标准输出另抄一份交进 `Background::lines`，任务表攒成批记 `job.lines`；标准错误不叫醒。给她的字是 `started-watch.txt`（编号、每一行标准输出都会叫醒她所以只打印要她动手的行、标准错误只进输出文件、跑到 `minutes` 分钟停下要接着看再起；分钟照任务端口的 `JobPort::longest`，即这一轮的 `jobs.max_running`，向上取整），说法照 `shell/background`。不写 `watch` 的照旧一根管道，一个字节不变。
 
 **命令改了她看过的文件**（施工 E-D 补，项目主人 2026-10-23 定「认前台 shell 改的」，`touched.rs`）
@@ -206,7 +206,7 @@ Exit code 2
 17501
 …
 20000
-(Showed the start and end of 108894 characters. Output saved to a file can be read in full.)
+(Showed the start and end of 108894 characters. The middle was dropped. Output redirected to a file can be read in full.)
 ```
 
 - 头：前 15000 个字截在 `3222` 的中间，最后一个换行落在后一半里，截在 `3221` 那一行后面，给 14998 个字。
@@ -226,7 +226,7 @@ Exit code 2
 | 放到后台了 | `started.txt` | `Started {job} in the background. Its end is reported automatically. jobs output shows its output.` |
 | 监视的放到后台了（施工 MN-1 上） | `started-watch.txt`，字段 `job`、`minutes` | `Watching {job} in the background. Each stdout line reaches you right away, so print only lines you must act on. stderr goes only to the output file. It stops after {minutes} minutes; start it again to keep watching.` |
 | 截在中间 | `omitted.txt` | `[... {count} characters omitted ...]` |
-| 截了，末尾 | `truncated.txt` | `(Showed the start and end of {total} characters. Output saved to a file can be read in full.)` |
+| 截了，末尾 | `truncated.txt` | `(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)` |
 | 执行不了 | `failed.txt` | `Could not run {shell}: {error}.` |
 | 要放到后台，没有任务端口 | `no-background.txt` | `Running in the background is not available here. Foreground runs can take a larger timeout.` |
 | 认出毁灭性的命令，拒了（施工 5-17） | `hazard.txt` | `Not run: this command {reason}, which is never allowed.` |

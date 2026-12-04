@@ -21,6 +21,8 @@
 //! PDF 不整份取进内存，发的时候才一小块一小块地读出来编成 base64。
 //!
 //! 大图缩好的那一份记在哪（施工 IMG-1）在 `blob/scaled.rs`：[`Blobs::scaled`]、[`Blobs::keep_scaled`]。
+//!
+//! 把写好的一份文件整个挪进来（施工 AUD-8，后台命令的输出）在 `blob/adopt.rs`：[`Blobs::adopt`]。
 
 use std::collections::HashMap;
 use std::fmt;
@@ -35,6 +37,7 @@ use miyu_kernel::id::{ContentHash, Hasher};
 
 use crate::durable::{create_dir, create_temp, discard, sync_data, sync_data_at, sync_dir};
 
+mod adopt;
 pub mod grants;
 mod scaled;
 mod upload;
@@ -368,10 +371,11 @@ fn whole_at(path: &Path, size: u64) -> bool {
     fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == size)
 }
 
-/// 把 `source` 一段段抄进 `file`，边抄边算哈希，每一段也交给 `each`；交回哈希和抄了多少个字节。
+/// 把 `source` 一段段抄进 `file`，边抄边算哈希，每一段也交给 `each`；交回哈希和抄了多少个字节。只算哈希不抄的，`file` 给
+/// [`io::sink`]（[`Blobs::adopt`]）。
 fn copy(
     source: &Path,
-    file: &mut File,
+    file: &mut impl Write,
     mut each: impl FnMut(&[u8]),
 ) -> io::Result<(ContentHash, u64)> {
     let mut source = File::open(source)?;

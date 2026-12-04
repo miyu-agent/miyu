@@ -24,10 +24,10 @@
 | `crates/miyu-store/src/sweep.rs`、`sweep/bones.rs`（施工 V-39 上在判官起头，SP-2 挪到端点和问话列表共用，V-43 挪来、记忆抽取也用，V-45 `history` 也用） | 读一遍会话日志、边读边过有效历史（第 7 条 `sweep`） |
 | `crates/miyu-store/src/log/open.rs`、`log/open/walk.rs`、`log/open/parse.rs`、`log/open/parse/stream.rs`、`log/open/range.rs`、`log/open/lines.rs` | 打开时自检、截半行；只读地读；从记下的位置读起（施工 3-8 七补）；只读第一条；一段里行多的分块一起读成事件（施工 V-2 下补），解好一块照先后交一块（施工 V-15）；一段照定长的窗口一窗窗读，原文不整段进内存（施工 V-37 中）；照序号读一截（`read_range`，施工 V-37 中）；只解要的种类的那一份（`read_range_only`，施工 V-39 上补）；只数行、不解，照位置读一截、读一行（`scan_lines`、`read_between`、`read_line_near`，施工 V-41 上）；每一行照调的一方给的解（`read_marked_with`、`read_range_with`，施工 V-43） |
 | `crates/miyu-store/src/bundle.rs`、`bundle/manifest.rs` | 会话的原始包（施工 SE-1 上，设计 58）：几个会话的段原文、引用到的 blob、清单，打成一个 ZIP；写法见下面「原始包」 |
-| `crates/miyu-store/src/blob.rs`、`blob/upload.rs`、`blob/scaled.rs` | blob：存（平常不强制写盘、长短不对的重写，策略快照强制写盘，施工 IO-1）、取、核对哈希；分块暂存、改名进位置、扔掉、核心起来时清（施工 W-5，IO-1 挪进 `upload.rs`）；读一段（施工 W-6）；只核对、量大小，打开了从某处读（施工 V-38）；大图缩好的那一份是哪个，记下、读回（施工 IMG-1，`scaled.rs`） |
+| `crates/miyu-store/src/blob.rs`、`blob/upload.rs`、`blob/scaled.rs`、`blob/adopt.rs` | blob：把写好的一份文件整个挪进来（施工 AUD-8，`adopt.rs`）；存（平常不强制写盘、长短不对的重写，策略快照强制写盘，施工 IO-1）、取、核对哈希；分块暂存、改名进位置、扔掉、核心起来时清（施工 W-5，IO-1 挪进 `upload.rs`）；读一段（施工 W-6）；只核对、量大小，打开了从某处读（施工 V-38）；大图缩好的那一份是哪个，记下、读回（施工 IMG-1，`scaled.rs`） |
 | `crates/miyu-store/src/blob/grants.rs` | 包自己存过哪些 blob 落盘的那一份 `var/lib/blob-grants/<编号>`（施工 BG-1，`protocol.md` 的 `blob.get` 第 1 条）：一行一个哈希，追加、不强制写盘（施工 IO-1：跟着包每一次存 blob 走），一把锁一行一行来；读的时候坏行跳过、数出来，一份读不了的不拦别的；卸包时删。补登记用的（施工 BG-1补）：目录在不在（`opened`），补到的一下子换进去（`seed`：先写进暂存目录 `var/lib/.blob-grants.new/`、同步，再一次改名成 `var/lib/blob-grants/`、同步上一层；上次剩下的暂存目录先删掉） |
 | `crates/miyu-store/src/blob/grants/scan.rs` | 在一个包自己的状态目录 `var/lib/<编号>/` 里找它记着的 blob 哈希（施工 BG-1补，`protocol.md` 的 `blob.get` 第 1 条）：普通文件照字节找 `sha256:` 加 64 位小写十六进制（二进制的也找）；不跟链接、不出目录（上一层换成真实的位置，文件照 `miyu_fs::open_file` 开）；一份文件 64 MiB、一个包 20000 份、16 层子目录为限（`Limits`），跳过的、没进去的、读不了的数在 `Scanned` 里。只在升级后第一次起来用一次，存处有没有它不查 |
-| `crates/miyu-store/src/jobs.rs` | 会话目录下后台命令的输出：`jobs/<编号>.out`（施工 7-3） |
+| `crates/miyu-store/src/jobs.rs` | 会话目录下后台命令的输出：`jobs/<编号>.out`（施工 7-3）和末尾的段 `jobs/<编号>.out.<从第几个字起>`（施工 AUD-8） |
 | `crates/miyu-store/src/attachments.rs` | 会话的附件落成文件：清名字、照字节截、补扩展名、撞名接序号、临时文件改名（施工 3-9 六补，「怎么走」第 13 条） |
 | `crates/miyu-store/src/trash.rs` | 回收处：删掉的会话挪进来、满了时限的真删（施工 3-8 三补）；真删之前往日志留用量的底（施工 8-15） |
 | `crates/miyu-store/src/trash/personas.rs` | 删掉的人格：你那一层的人格目录挪进来、满了时限的真删（施工 P-3 下，`personas.md`「改」）；三层里都没有这个编号了的，记忆日志跟着进来（`take_memory`，施工 FH-3） |
@@ -91,7 +91,7 @@
 
 **会话日志** `SessionLog`：`create(目录, 上限)`、`open(目录, 上限)`、`open_each(目录, 上限, 每一块)`（施工 V-15）、`append(一批事件)`（不强制写盘，施工 IO-1）、`next_seq()`、`dir()`、`mark()`（写到哪了：正在写的那一段、它的长度、下一条该是几号，一起叫 `Mark`，施工 3-8 七补）；只读的 `read_events(目录)`、`read_segments(目录, 每一段)`、`read_marked(目录, 从哪里, 每一段)`（施工 3-8 七补）、`read_range(目录, 从第几条, 到第几条, 每一块)`（施工 V-37 中）、`read_range_only(目录, 从第几条, 到第几条, 要的种类, 每一块)`（施工 V-39 上补）、`scan_lines(目录, 序号小于, 每一行)`、`read_between(目录, 从哪一行, 到哪一行, 每一块)`、`read_line_near(目录, 附近的一行, 第几条)`（施工 V-41 上）、`read_one(目录, 第几条)`（施工 V-41 中）、`read_marked_with(目录, 从哪里, 怎么解一行, 每一块)`、`read_range_with(目录, 从第几条, 到第几条, 怎么解一行, 每一块)`（施工 V-43）、`first_event(目录)`。一段的上限 `SEGMENT_LIMIT` 是 64 MiB（67,108,864 字节）。
 
-**blob** `Blobs::new(目录)`：`put(内容)` 交回内容哈希（不强制写盘），`put_durable(内容)` 同它、返回时强制写到了盘上（只给策略快照，施工 IO-1），`get(哈希)` 交回内容，`path(哈希)` 交回它放在哪；`put_file(文件, 每一段)` 照文件边读边存，读到的每一段也交给调的那一头（施工 7-12 下，后台命令的输出最多 5 GB，不整份读进内存）。
+**blob** `Blobs::new(目录)`：`put(内容)` 交回内容哈希（不强制写盘），`put_durable(内容)` 同它、返回时强制写到了盘上（只给策略快照，施工 IO-1），`get(哈希)` 交回内容，`path(哈希)` 交回它放在哪；`put_file(文件, 每一段)` 照文件边读边存，读到的每一段也交给调的那一头（施工 7-12 下，不整份读进内存）；`adopt(文件, 每一段)` 把写好的一份文件整个挪进来，边读边算哈希，改名进位置、修改时间刷成现在，已经有同样内容的删掉它，改不了名的照 `put_file` 抄一份再删（施工 AUD-8：后台命令的输出结束时不另存第二份）。
 
 **回收处**（`trash`，施工 3-8 三补）：`discard(数据根, 会话, 删的时刻)` 把会话挪进回收处；`purge(数据根, 现在, 留多久)` 清一次，交回 `Purged { removed, failed }`：真删了几个，留下了、却不是因为没满时限的是哪几个、为什么。回收处里每个会话目录下的 `DELETED_AT`（`deleted_at`）写着删的时刻。
 
@@ -111,7 +111,7 @@
 ├── root/                       你的东西
 │   ├── personas/ presets/ prompts/ tools/ skills/ scripts/ commands/   你的，同名的盖出厂的、包带的
 │   ├── avatar.<png|jpg|webp>   你的头像
-│   ├── sessions/<会话编号>/     会话日志，一段一个文件；attachments/ 落成文件的附件；jobs/<编号>.out 后台命令的输出；imported.json 导进来的会话的标记（施工 SE-1 下）
+│   ├── sessions/<会话编号>/     会话日志，一段一个文件；attachments/ 落成文件的附件；jobs/<编号>.out 后台命令的输出（和末尾的段 .out.<数>）；imported.json 导进来的会话的标记（施工 SE-1 下）
 │   ├── memory/<人格>/           跟着人格的记忆日志（memory.md）
 │   ├── kb/<编号>/               你的知识库（knowledge.md）
 │   ├── blobs/<前两位>/<哈希>     blob；存的时候的临时文件、分块上传在 blobs/tmp/；大图缩好的那一份是哪个记在 blobs/scaled-<边长>/（第 9 条第 7 款）
@@ -123,7 +123,7 @@
 ├── var/
 │   ├── lib/                    journal.jsonl、log-salt（0600）、models/、packages/<编号>/（本地库）和 leftovers.json、mcp/<服务>/、blob-grants/<编号>（包自己存过的 blob，一行一个哈希）、<编号>/（包的数据；界面包的里面另有核心写的 prefs.json，头自己的设置）
 │   ├── cache/                  能删（先停核心）：index/、usage.db、rates.db、config/、models/、packages/、mcp/<服务>.json、provide/<包>.json、scripts/、personas/、mermaid/、sandbox-probe.json、perf/、<编号>/
-│   ├── log/                    core.log（和轮换的 .1…）、memory.jsonl、mcp/<服务>.stderr、<编号>/（包的日志；stderr、stderr.old 是核心记的）
+│   ├── log/                    core.log（和轮换的 .1…）、memory.jsonl、mcp/<服务>.stderr、<编号>/（包的日志；stderr、stderr.1 是核心记的）
 │   └── tmp/                    跨重启留着的暂存，核心起来时清放了满 7 天没碰的
 ├── tmp/                        短命的暂存：unpack/（核心起来清空）、<编号>/（拉起这个包的扩展之前清）
 └── run/                        core.lock、spawn.lock、token、socket（core.sock）；写数据根里配置、密钥时的临时文件；<编号>/ 包自己的锁、地址（网页的 webui/lock、address、open/）
@@ -233,7 +233,7 @@
 
 读一段（`Blobs::read_range`，`blob.get`，施工 W-6，`web-module.md`「七、分块读」）：从 `offset` 起读最多 `length` 个字节，读到结尾就停；`offset` 过了结尾的是空的；`length` 是 0 只回大小。不重新核对整份内容的哈希：核对在整份取出来用的时候，就是上面这条。安全地打开照 `miyu-fs` 的 `read_range`，和 `fs.read` 共用一份，不另写一套跟链接的判断：只把 blob 目录换成真实的位置（数据根可能经过一层链接），里面的前两位目录、哈希文件名照原样一层链接都不跟，blob 被换成了链接的打不开（施工 SEC-3，外部审计 L-3）。没有这个文件：同上。
 
-**11. 后台命令的输出**（施工 7-3，`output_path`、`create_output`）：会话目录下的 `jobs/<编号>.out`，一条后台命令一份，执行器的任务表边跑边写、不截（`session/tools.md` 第 5 条）。建的时候没有 `jobs/` 的先建（第 4 条，Unix 上 0700）；文件已经有的清空重写：编号在这个会话里不重复，已经有的只会是崩溃前起了、没来得及记下的那一条留下的。会话日志只认名字是 12 位数字的段（第 6 条），`jobs/` 不碍着它。删会话挪整个会话目录，`jobs/` 跟着一起进回收处（第 12 条，施工 3-8 三补）；造会话没成时收拾会话目录的 `abandon` 只删只剩空的第一段的目录，那时还起不了后台命令。结束了整份存成 blob，`job.reported` 里记它的哈希。
+**11. 后台命令的输出**（施工 7-3，`output_path`、`create_output`）：会话目录下的 `jobs/<编号>.out`，一条后台命令一份，执行器的任务表边跑边写（`session/tools.md` 第 5 条）。盘上有上限（施工 AUD-8，`part_path`、`parts`）：开头写满了，过了开头的写进末尾的段 `jobs/<编号>.out.<从第几个字起>`（数字是这一段的头一个字在整份输出里是第几个，从 0 数），只留最新的两段，怎么写、留多少由执行器定（`session/tools.md`「后台命令」第 1 条）。建的时候没有 `jobs/` 的先建（第 4 条，Unix 上 0700）；文件已经有的清空重写：编号在这个会话里不重复，已经有的只会是崩溃前起了、没来得及记下的那一条留下的。会话日志只认名字是 12 位数字的段（第 6 条），`jobs/` 不碍着它。删会话挪整个会话目录，`jobs/` 跟着一起进回收处（第 12 条，施工 3-8 三补）；造会话没成时收拾会话目录的 `abandon` 只删只剩空的第一段的目录，那时还起不了后台命令。结束了几段接回 `.out`、整个挪进 blob（`Blobs::adopt`），`job.reported` 里记它的哈希，会话目录下不留这一份。
 
 **原始包**（施工 SE-1 上，`bundle::write`，设计 `58-会话导出和导入.md`）：`session.export` 照它把几个会话打成一个 ZIP（`protocol.md`「`session.export`」挑哪几个）。
 
@@ -354,10 +354,11 @@
 | `crates/miyu-store/src/log/open/range/tests/only.rs`（施工 V-39 上补） | `read_range_only`：落在三段的各处，交的就是每一行照 `Event::from_line_only` 读成的，序号同 `read_range`；一段大到几个线程一起解的也一样，坏行的错一样；外壳坏了、正文不是合法 JSON、要的种类正文不合写法、回复的 `seen` 不对、序号断了、不是最后一段的末尾半行，报的错（哪一段、第几行、为什么）和 `read_range` 一字不差，从坏行后面读起的两样都不报；不要的种类（工具结果、回复）正文合 JSON、不合写法的，`read_range` 报坏了、它照读 |
 | `crates/miyu-store/src/log/open/lines/tests.rs`（施工 V-41 上） | `scan_lines`：三段（有比一窗还长的行、末尾半行）每一行的序号、原文、位置和整份读的一样，照 `before` 只交前面的；`read_between` 从各处读到各处（跨段、夹着空段）和整份读了再挑的一样，叫停了不读下去，起点不在一行开头的报读写出错；`read_line_near` 同一段里找得到、别的段里的、更早的交回空的；坏行、序号写错的读到的报的和整份读一字不差（从段中间读起的行号照段开头数），数过去、没读到的不报；段末半行、段名接不上、空着的最后一段名字不对和从头读一样报，分叉出来的从分叉点数起，一段都没有的是没有这个会话 |
 | `crates/miyu-store/src/blob/tests.rs` | 核对过、文件没变的不再算，拷出来的共用、另造的照算，修改时刻变了重新核对、坏了照报（施工 V-24）；存了取得回、`tmp/` 是空的；放在前两位下、文件名没有冒号；同一份只存一个、刷修改时间；崩在改名前只留临时文件；撞名换名；改名时目标已经有了算成；读出来不对报错、不删；分块暂存：两块写完照 `put` 一样收齐、已经有的删暂存；编号撞了拒绝；扔掉一个的暂存文件；核心起来时清 `upload-*`，不碰 `put` 自己的临时文件、`tmp/` 还没建过的不出错（施工 W-5）；读一段：读到结尾就停、过了结尾是空的、`length` 写 0 只问大小；没有这个 blob（施工 W-6）；blob 被换成链接的不交出链接指的内容、数据根路上有链接的照旧读得到（施工 SEC-3） |
+| `crates/miyu-store/src/blob/adopt/tests.rs`（施工 AUD-8） | 挪进来的原来那一份不在了、取得回、读到的都交给了调的一头；同样的内容已经有了的删掉原来的、还是那一个；没有的报错 |
 | `crates/miyu-store/src/blob/scaled/tests.rs`（施工 IMG-1） | 第 9 条第 7 款：记了读得回、放在 `scaled-<边长>/<前两位>/<64 位>`；没记过的、边长不一样的、写坏了的是空的；再记一遍盖掉；记完 `tmp/` 是空的 |
 | `crates/miyu-store/src/blob/tests/forced.rs`（施工 IO-1） | 第 9 条：存、照文件存、分块收齐，blob 目录里一次都没强制写盘；`put_durable` 强制写它和它的目录，已经有了的也写一遍；最终的名字上只剩一截、空的（断电没写全），取的时候报对不上，再存一遍、照文件存、分块收齐都重写；整个没了的取、核对、读一段报没有，再存一遍回来 |
 | `crates/miyu-store/src/trash/tests.rs`（施工 3-8 三补） | 挪进回收处的整个目录一个字节不变、多一个 `deleted_at`，原处没了，列会话只剩别的；Unix 上 `trash/`、`trash/sessions/` 是 0700；会话不在的报找不到、回收处都没建；清：满 7 天的、正好满的删，差一毫秒的、删的时刻比现在晚的留，`deleted_at` 写法不对、没有的留并报出来，名字不合写法的不看；没有回收处什么都不做。时钟用测试的 |
-| `crates/miyu-store/src/jobs.rs` 的测试（施工 7-3） | 输出放在会话目录的 `jobs/<编号>.out`，几段的编号照原样（`jobs/j2.1.3.out`，施工 7-1 补）；已经有的清空；Unix 上 `jobs/` 是 0700 |
+| `crates/miyu-store/src/jobs.rs` 的测试（施工 7-3） | 输出放在会话目录的 `jobs/<编号>.out`，几段的编号照原样（`jobs/j2.1.3.out`，施工 7-1 补）；已经有的清空；Unix 上 `jobs/` 是 0700；末尾的段照起点从小到大列，别的编号的不算（施工 AUD-8） |
 | `crates/miyu-store/src/attachments/tests.rs`（施工 3-9 六补） | 名字清成各平台都能用的、照字节截在字的边界上、扩展名留着、太长的扩展名整个截、太长的子类型不补（鲁棒性 B-8）；补扩展名；撞名接序号、同一份复用、交回真实位置、临时文件不留；崩溃留下的临时文件不挡这个名字（鲁棒性 B-7）；长中文名存得进 |
 | `crates/miyu-store/tests/snapshot.rs` | 策略快照存成 blob 的哈希就是快照的哈希，取回来重建，两份策略发的请求逐字节一样 |
 
