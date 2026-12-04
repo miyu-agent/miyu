@@ -17,6 +17,7 @@
 | 代码 | 管什么 |
 |---|---|
 | `crates/miyu-kernel/src/ledger.rs` | 账本：查规矩、记下变化 |
+| `crates/miyu-kernel/src/ledger/queue.rs` | 账本里还退得回的话：排着的、带上了还没回复听到的（施工 WD-10） |
 | `crates/miyu-kernel/src/ledger/undo.rs` | 账本里撤销、恢复的几条：撤的是哪几轮、能不能恢复 |
 | `crates/miyu-kernel/src/ledger/nested.rs` | 账本里嵌套调用的几条：还活着的父级下面了结过的序号，父级结束清掉（施工 M-1） |
 | `crates/miyu-kernel/src/ledger/jobs.rs` | 账本里任务的几条：编号不重复、回报对得上派出去的任务、子会话的 `parent`、`depth`（施工 7-1）；从账本读任务的几样（`last_job_number`、`running_jobs` 这些，施工 C-1 从 `ledger.rs` 挪来）；只记任务的那一份账 `JobTally`（施工 V-41 中：撤销的回应从撤的第一轮开头记起，同账本记任务的那几条） |
@@ -121,7 +122,7 @@
 | `session.policy_changed` 的 `replaced` 只和 `model` 一起出现（施工 8-10，`models.md`「事件」） | replaced comes only with model |
 | `session.policy_changed` 的 `from` 只和 `permission` 一起出现（施工 PL-1，`kernel/events-bodies.md`） | from comes only with permission |
 | `message.withdrawn` 的列表不是空的 | the list of withdrawn messages is empty |
-| 撤回的每一条都是这一轮里排着队的消息，不重复 | event <n> is not a queued message of the running turn: not a message, already seen by a request, not in this turn, or already withdrawn |
+| 撤回的每一条都是这一轮里还退得回的消息（排着队的，或者带上它的请求都出错、被撤掉重发了，没有回复、说完了或者被打断的请求、压缩听到过它，施工 WD-10），不重复 | event <n> is not a withdrawable message of the running turn: not a message, already heard by a reply or a finished request, not in this turn, or already withdrawn |
 | `turn.reverted` 时没有回合在进行 | turn <编号> is still running; nothing can be undone |
 | 撤销的列表不是空的 | the list of undone turns is empty |
 | 撤的每一轮都还没撤掉，压缩以前的也算 | turn <编号> is not in the current history: no such turn, or already undone |
@@ -161,15 +162,15 @@
 | 事件 | 记下 |
 |---|---|
 | 每一条 | 下一条的序号加一 |
-| `turn.started` | 它是正在进行的回合，也是还没撤掉的一轮，接在最后；还能恢复的撤销、排着队的都清掉 |
+| `turn.started` | 它是正在进行的回合，也是还没撤掉的一轮，接在最后；还能恢复的撤销、排着队的、带上了还退得回的都清掉 |
 | `message.user`，带着正在进行的回合 | 排进队 |
-| `model.called`、`message.assistant` | 序号不大于它的 `seen` 的出队。回复还记下它是上一条回复，里面的工具调用都等结果。带 `purpose` 的 `model.called`（回顾这类辅助请求，施工 3-8 四补）不出队：它不是这一轮的请求，她没在里面听到排着的话，打断时照样撤得回 |
+| `model.called`、`message.assistant` | 序号不大于它的 `seen` 的出队。结果是 `error`、`superseded` 的 `model.called` 出队的记成「带上了还退得回」：她一个字都没回应过（出错前回了半截的，半截回复先落了盘，已经听到了），施工 WD-10；回复、别的结果的 `model.called` 连「带上了还退得回」里不大于 `seen` 的一起去掉。回复还记下它是上一条回复，里面的工具调用都等结果。带 `purpose` 的 `model.called`（回顾这类辅助请求，施工 3-8 四补）不出队：它不是这一轮的请求，她没在里面听到排着的话，打断时照样撤得回 |
 | `tool.result` | 这个调用有了结果，在等的请求、题跟着了结 |
 | `tool.approval_requested`、`tool.approval_decided` | 这个调用开始、不再等确认 |
 | `question.asked`、`question.answered` | 这个调用开始、不再等回答 |
-| `message.withdrawn` | 撤回的出队 |
-| `turn.ended` | 没有回合在进行，队清空 |
-| `context.compacted` | 记下这一次压缩：在哪一轮、替代到哪，它是还算数的最近一次；还能恢复的撤销清掉。压缩以前的回合照旧能撤（施工 6-9） |
+| `message.withdrawn` | 撤回的出队，也不再算带上了还退得回 |
+| `turn.ended` | 没有回合在进行，队和带上了还退得回的清空 |
+| `context.compacted` | 记下这一次压缩：在哪一轮、替代到哪，它是还算数的最近一次；还能恢复的撤销清掉。压缩以前的回合照旧能撤（施工 6-9）。带回合编号的，替代到的「带上了还退得回」去掉：摘要里有它们（施工 WD-10）；排着的照旧不动 |
 | `turn.reverted` | 撤的几轮撤掉了；在这几轮里的压缩不再算数；记下这一次撤销，连同跟着撤掉的那几次压缩。只撤一截的（施工 UN-2）：那一轮还在，只撤它序号不小于 `from` 的压缩，另记下那一轮从第几条起撤掉了（一直记着，开了下一轮也不去掉：那一截里订的通知照它不再算） |
 | `turn.unreverted` | 最近一次撤销去掉，那几轮和跟着撤掉的压缩回来；只撤了一截的，那一截回来 |
 | `tool.result` 效果里的 `job.started` | 记下这个任务：编号，是后台命令还是子代理，子代理的会话（施工 7-1）。撤销、恢复、压缩都不动它 |

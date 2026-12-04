@@ -44,7 +44,8 @@ impl Stage {
         )
     }
 
-    /// 不打断，退回一条排着的（`session.withdraw`）：`message` 不写的退回最新的一条。返回这个命令的编号。
+    /// 不打断，退回一条排着的（`session.withdraw`）：`message` 不写的退回最新的一条；带上了、还没回字的也退得回（施工 WD-10）。
+    /// 返回这个命令的编号。
     pub fn withdraw(&mut self, message: Option<Seq>) -> CommandId {
         self.command(Command::Withdraw { message })
     }

@@ -20,6 +20,7 @@ mod forked;
 mod jobs;
 mod nested;
 mod peers;
+mod queue;
 mod seal;
 mod shape;
 mod triggers;
@@ -31,6 +32,7 @@ use nested::Settled;
 pub use peers::PeerWatching;
 use peers::Peers;
 pub(crate) use peers::digest;
+use queue::Queue;
 use seal::Sealing;
 use shape::{asked_call, check_call_ids, in_turn_only, tool_call_id};
 use triggers::Triggers;
@@ -70,9 +72,9 @@ pub struct Ledger {
     cut: Vec<(TurnId, Seq)>,
     /// 还能恢复的几次撤销，最近的一次在最后。下一轮开始、压缩了，就都不能恢复了（`02-内核.md` 第六节「撤销与恢复」）。
     undone: Vec<Undone>,
-    /// 正在进行的回合里排着队的消息：回合中途来的 `message.user`，还没被哪次请求看到过。
-    /// 只有它们能撤回（`02-内核.md` 第六节「排队的消息」）。请求看到了、回合结束了，就清掉。
-    queued: BTreeSet<Seq>,
+    /// 正在进行的回合里还退得回的话：排着的，带上了还没回复听到的（`02-内核.md` 第六节「排队的消息」，施工 WD-10，
+    /// `ledger/queue.rs`）。只有它们能撤回。
+    queue: Queue,
     /// 派出去过的任务，撤掉的回合里派的也在：编号不回收（施工 7-1）。
     jobs: Jobs,
     /// 在等别的会话的通知：每一次订在哪一轮、从哪一刻算起（施工 C-1）。
@@ -99,7 +101,7 @@ impl Default for Ledger {
             turns: Vec::new(),
             cut: Vec::new(),
             undone: Vec::new(),
-            queued: BTreeSet::new(),
+            queue: Queue::default(),
             jobs: Jobs::default(),
             peers: Peers::default(),
             triggers: Triggers::default(),
@@ -136,7 +138,13 @@ impl Ledger {
 
     /// 正在进行的回合里排着队的消息，照先后。
     pub fn queued(&self) -> Vec<Seq> {
-        self.queued.iter().copied().collect()
+        self.queue.queued.iter().copied().collect()
+    }
+
+    /// 第 `message` 条这时还退得回（施工 WD-10）：正在进行的回合里来的 `message.user`，没有回复、说完了或者被打断的请求、
+    /// 压缩听到过它，也没退回过。排着的、被出错或者撤掉重发的请求带上过的都算。
+    pub fn withdrawable(&self, message: Seq) -> bool {
+        self.queue.withdrawable(message)
     }
 
     /// 还没撤掉的回合 `turn`，和它以后还没撤掉的每一轮，照先后，压缩以前的也算：从它起撤销，撤的就是这些。
@@ -271,7 +279,7 @@ impl Ledger {
                 "upto {} should come before this event",
                 recapped.upto
             )),
-            Body::MessageWithdrawn(withdrawn) => self.check_withdrawal(&withdrawn.messages),
+            Body::MessageWithdrawn(withdrawn) => self.queue.check(&withdrawn.messages),
             Body::TurnReverted(reverted) => self.check_revert(reverted.span()),
             Body::TurnUnreverted(unreverted) => self.check_unrevert(unreverted.span()),
             Body::ToolNested(nested) => {
@@ -370,23 +378,6 @@ impl Ledger {
         }
     }
 
-    /// 撤回的都是正在进行的回合里排着队的消息，一条不重复：听到过的撤了，发出去过的请求
-    /// 前缀就断。
-    fn check_withdrawal(&self, messages: &[Seq]) -> Result<(), String> {
-        if messages.is_empty() {
-            return Err("the list of withdrawn messages is empty".to_string());
-        }
-        let mut seen = BTreeSet::new();
-        for message in messages {
-            if !self.queued.contains(message) || !seen.insert(*message) {
-                return Err(format!(
-                    "event {message} is not a queued message of the running turn: not a message, already seen by a request, not in this turn, or already withdrawn"
-                ));
-            }
-        }
-        Ok(())
-    }
-
     /// 压缩只前进：替代到的位置在这一条之前，而且不早于还算数的最近一次。撤掉的压缩不算：撤掉以后再压，可以比它早。
     /// 摘要是空的只许清空（施工 6-8 补）：别的压缩取不到摘要算失败，写不成检查点。
     fn check_compaction(&self, seq: Seq, compacted: &ContextCompacted) -> Result<(), String> {
@@ -421,29 +412,16 @@ impl Ledger {
         self.triggers.record(event);
         self.sealing.record(event);
         self.nested.record(event);
+        self.queue.record(event);
         match &event.body {
             Body::TurnStarted(_) => {
                 let turn = TurnId::new(event.seq);
                 self.open = Some(turn);
                 self.turns.push(turn);
                 self.undone.clear();
-                self.queued.clear();
-            }
-            Body::MessageUser(_) if event.turn.is_some() && event.turn == self.open => {
-                self.queued.insert(event.seq);
-            }
-            Body::MessageWithdrawn(withdrawn) => {
-                for message in &withdrawn.messages {
-                    self.queued.remove(message);
-                }
-            }
-            // 回顾这类辅助请求不算她听到了排着的话（施工 3-8 四补）：它不是主对话的请求。
-            Body::ModelCalled(called) if !called.aside() => {
-                self.queued.retain(|queued| *queued > called.seen);
             }
             Body::MessageAssistant(message) => {
                 self.last_reply = Some(event.seq);
-                self.queued.retain(|queued| *queued > message.seen);
                 self.pending
                     .extend(message.blocks.iter().filter_map(tool_call_id));
             }
@@ -464,10 +442,7 @@ impl Ledger {
             Body::ApprovalDecided(decided) => {
                 self.asking.remove(&decided.call_id);
             }
-            Body::TurnEnded(_) => {
-                self.open = None;
-                self.queued.clear();
-            }
+            Body::TurnEnded(_) => self.open = None,
             // 查过了：压缩带着正在进行的回合。
             Body::ContextCompacted(compacted) => {
                 if let Some(turn) = event.turn {

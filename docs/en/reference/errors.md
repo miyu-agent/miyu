@@ -58,7 +58,7 @@ The errors of this kind are `protocol_mismatch`, `bad_token`, `bad_code`, `bad_l
 | `empty_message` | A message has no content at all | |
 | `dir_too_wide` | An extra directory is too wide | |
 | `not_running` | There was no turn running to interrupt | |
-| `nothing_queued`, `already_heard` | Taking back a queued message (`session.withdraw`): nothing is queued; a request already took the named message | |
+| `nothing_queued`, `already_heard` | Taking back a message (`session.withdraw`): there is no message that can be taken back; the AI has already started responding to the named message | |
 | `turn_running` | A turn is running during an undo, redo, compaction, clear, session deletion, or a change of persona or preset | |
 | `id_reused` | A request id came again with different parameters (for `session.create`, only parameters other than `cwd` and `dirs` are compared); with the same parameters the earlier response comes back. After a core restart the parameters are no longer compared | |
 | `unknown_turn` | The turn to undo isn't in the current history | |

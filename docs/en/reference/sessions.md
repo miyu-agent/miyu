@@ -201,13 +201,15 @@ A path-only attachment:
 
 ## `session.withdraw`
 
-Takes back one queued message that the AI hasn't heard yet, without interrupting the turn.
+Takes back one message that the AI hasn't started responding to, without interrupting the turn: a queued message, or a message that the request now waiting for the model already carries while the model hasn't returned anything yet.
 
-**Params**: `session`; `message` (optional): which message to take back, given as the seq of its `message.user`; when it is omitted, the latest one is taken back.
+**Params**: `session`; `message` (optional): which message to take back, given as the seq of its `message.user`; when it is omitted, the latest one is taken back, looking at queued messages first and then at carried messages that can still be taken back.
 
 **Response**: `{"events": [<the seq of the message.withdrawn>]}`. The push is the same as when `session.interrupt` hands messages back: one `message.withdrawn` whose `messages` holds just this message; the view marks that message `withdrawn: true`. The turn keeps running, and when it is done, the remaining queued messages start the next turn.
 
-**Errors**: `already_heard`: the named message isn't in the queue, because a request already took it (or it started the next turn); `nothing_queued`: no message was named and nothing is queued.
+If the request that is waiting for the model already carries the message, the core cancels that request, appends a `model.called` with the result `superseded` after the `message.withdrawn` (its `cause` is this command as well), and sends the request again from the context without the message. The request sent again is byte for byte the same as the request would be if the message had never been said. Anything the model returns counts as starting the response, including text, thinking and tool calls. The core handles inputs in the order they arrive: when the take-back and the model's first piece arrive at almost the same time, either the take-back succeeds and the request is cancelled, or the core returns `already_heard` and the request goes on; never both. Several messages carried by the same request can be taken back one at a time, and the rest are still carried by the request sent again. The message that started the turn can't be taken back this way; to undo it, interrupt the turn first and then use `session.revert`.
+
+**Errors**: `already_heard`: the AI has already started responding to the named message: the request carrying it has returned content, has finished or failed, or a compaction summary is being written; it can also mean that something already happened in this turn because of the message (for example, an urgent message skipped tool calls), that the message started the turn, or that it was already taken back. `nothing_queued`: no message was named and there is no message that can be taken back.
 
 ## `session.tools`
 

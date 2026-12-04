@@ -121,6 +121,6 @@ fn a_recap_does_not_hear_what_is_queued() {
     refused(
         &mut ledger,
         &event(7, Some(3), "message.withdrawn", r#"{"messages":[4]}"#),
-        "event 4 is not a queued message of the running turn",
+        "event 4 is not a withdrawable message of the running turn",
     );
 }

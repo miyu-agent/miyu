@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod carried;
 mod hosted;
 mod jobs;
 mod manual;
@@ -335,7 +336,7 @@ fn only_queued_messages_can_be_withdrawn() {
     refused(
         &mut ledger,
         &withdraw(6, Some(3), "[2]"),
-        "event 2 is not a queued message of the running turn",
+        "event 2 is not a withdrawable message of the running turn",
     );
     refused(&mut ledger, &withdraw(6, Some(3), "[4]"), "event 4 is not");
     refused(
@@ -365,7 +366,7 @@ fn only_queued_messages_can_be_withdrawn() {
     refused(
         &mut ledger,
         &withdraw(7, Some(3), "[5]"),
-        "already seen by a request",
+        "already heard by a reply or a finished request",
     );
 }
 

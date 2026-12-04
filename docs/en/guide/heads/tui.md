@@ -203,7 +203,7 @@ While the AI is replying, these keys work differently from usual:
 
 | Key | What it does |
 |---|---|
-| `Enter` | Sends as usual. The message is queued and sent after this turn ends. Queued messages are shown above the input box, and clicking one takes it back into the input box |
+| `Enter` | Sends as usual. The message is queued, and the AI carries it in its next request to the model during this turn; if the turn makes no more requests, it is sent after this turn ends. Queued messages are shown above the input box, and until the model starts responding to one, clicking it takes it back into the input box |
 | `Esc` `Esc` | One press shows `Press Esc again to interrupt`; a second press within 1.5 seconds interrupts this turn, and the queued messages are sent next. If the AI has not started doing anything yet and nothing is queued, the interrupted turn is withdrawn and your message goes back into the input box |
 | `Ctrl+C` (input box empty) | Interrupts this turn; the queued messages are not sent and go back to the input box |
 | `Ctrl+Enter` | If the input box has text, queues it first; then interrupts the turn at once, and the queued messages are sent right away. When the AI is not replying, it does the same as `Enter` |

@@ -21,3 +21,4 @@ mod random_logs;
 mod redo;
 mod sample_session;
 mod undo_point;
+mod withdraw_carried;

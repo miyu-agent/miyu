@@ -278,11 +278,11 @@ pub(super) fn of(reason: &str) -> (&'static str, &'static str) {
         // 施工 W-6（`web-module.md`「给人看的字」）。
         "unknown_blob" => ("内容不存在。", "Content not found."),
         "not_running" => ("没有进行中的回合。", "No turn in progress."),
-        // 施工 Q-W（`session.withdraw`）。
+        // 施工 Q-W（`session.withdraw`）；带上了还没回字的也退得回以后，`already_heard` 说的是她已经开始回应（施工 WD-10）。
         "nothing_queued" => ("没有排队的消息。", "No queued messages."),
         "already_heard" => (
-            "消息已送达，无法撤回。",
-            "Message already delivered and cannot be withdrawn.",
+            "AI 已开始回应这条消息，无法撤回。",
+            "The AI has already started responding to this message, so it cannot be withdrawn.",
         ),
         "turn_running" => ("回合进行中。", "A turn is in progress."),
         "unknown_turn" => ("回合不存在。", "Turn not found."),

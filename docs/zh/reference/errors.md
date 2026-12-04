@@ -58,7 +58,7 @@
 | `empty_message` | 一句话里一块内容都没有 | |
 | `dir_too_wide` | 另外加入的目录太宽 | |
 | `not_running` | 打断时没有正在进行的回合 | |
-| `nothing_queued`、`already_heard` | 退回排队中的消息（`session.withdraw`）时：没有排队中的消息；要退回的那一条已经被请求带上了 | |
+| `nothing_queued`、`already_heard` | 退回消息（`session.withdraw`）时：没有可以退回的消息；AI 已经开始回应要退回的那一条 | |
 | `turn_running` | 撤回、重做、压缩、清空、删除会话、更换人格或预设时，有回合正在进行 | |
 | `id_reused` | 同一个请求编号换了参数再次发送（`session.create` 只比较 `cwd`、`dirs` 以外的参数）；参数相同时返回上一次的回应。核心重启以后不再比较参数 | |
 | `unknown_turn` | 要撤回的那一轮不在现在的历史里 | |

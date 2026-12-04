@@ -73,6 +73,7 @@ mod trust;
 mod turn;
 mod voice;
 mod watch;
+mod withdraw;
 mod workspace;
 
 pub use action::{Action, Outcome, Reason, StopReason};

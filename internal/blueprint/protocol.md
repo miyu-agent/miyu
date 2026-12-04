@@ -547,7 +547,7 @@
 | `session` | 字符串，必写 | 哪个会话 |
 | `message` | 整数，可以不写 | 退哪一条：那句话的 `message.user` 的序号；不写的退回最新的一条 |
 
-不打断，内核追加一条 `message.withdrawn`（`by` 是退的人，`cause` 是这个命令，`messages` 只有这一条），这一轮照跑（`kernel/session.md`「排队的消息」）。回应：`events`，那一条的序号，落了盘才回。写的那一条不在队里（请求已经带上了、由它接着开了一轮、退过了）：`already_heard`；没写、又没有排着的：`nothing_queued`。权限同 `session.interrupt`（`sessions.drive`）。
+不打断，内核追加一条 `message.withdrawn`（`by` 是退的人，`cause` 是这个命令，`messages` 只有这一条），这一轮照跑（`kernel/session.md`「排队的消息」第 6 条）。排着的退得回；被在等的主请求带上了、模型一段增量都还没回的也退得回（施工 WD-10）：内核接着追加一条结果是 `superseded`、`cause` 是这个命令的 `model.called`，撤掉那一次，落了盘照没有它的有效历史重发，和从没说过它时逐字节一样。不写的先退排着的最新一条，没有再退带上了、还退得回的最新一条。回应：`events`，只有那条 `message.withdrawn` 的序号，落了盘才回；没有新的推送种类。写的那一条退不回（她已经开始回应：带上它的请求回了字、说完了、出错了、在压缩，这一轮有因为它才有的事，由它开了这一轮，退过了）：`already_heard`；没写、又没有退得回的：`nothing_queued`。退回和头一段增量撞上照内核处理的先后，只有一样发生。权限同 `session.interrupt`（`sessions.drive`）。
 
 **`session.tools`**（施工 S-T，2026-10-22 项目主人要的 `/tool-list`）
 

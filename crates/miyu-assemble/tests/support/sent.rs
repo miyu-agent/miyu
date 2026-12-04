@@ -16,7 +16,7 @@ pub struct Sent {
     /// 组装出来的请求。
     pub request: Request,
     /// 上一次请求以后撤销、恢复或者压缩过，或者上一次请求里的图这时才转述好（施工 8-17：转述没成、下一轮补上，那条消息在看不了
-    /// 图的端点上从占位换成转述）：前缀可以改写。
+    /// 图的端点上从占位换成转述），或者退回了上一次请求带上的一句（施工 WD-10：那一次一个字都没回就撤掉了）：前缀可以改写。
     pub rewritten: bool,
     /// 这是一个回合的第一次请求，由人的一句话触发：那句话的最后一块。
     pub trigger: Option<Block>,
@@ -43,11 +43,14 @@ pub fn sent(stage: &Stage) -> Vec<Sent> {
         let since =
             |event: &&Event| before.is_none_or(|before| event.seq > before) && event.seq <= *mark;
         let previous = sent.last().map(|sent: &Sent| &sent.request);
+        let previous_seen = sent.len().checked_sub(1).map(|k| stage.requests()[k].0);
         let rewritten = log.iter().filter(since).any(|event| match &event.body {
             Body::TurnReverted(_) | Body::TurnUnreverted(_) | Body::ContextCompacted(_) => true,
             Body::ImageDescribed(described) => {
                 previous.is_some_and(|request| shows(request, &described.blob))
             }
+            Body::MessageWithdrawn(withdrawn) => previous_seen
+                .is_some_and(|seen| withdrawn.messages.iter().any(|message| *message <= seen)),
             _ => false,
         });
         let summary = is_summary(request);
