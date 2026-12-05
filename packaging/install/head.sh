@@ -5,7 +5,7 @@
 #
 #   curl -fsSL https://shorin.xyz/miyusetup | sh
 #   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --prerelease      # 也算预发布
-#   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0   # 装指定的一版
+#   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.12.0   # 装指定的一版
 #   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --core            # 只装核心
 #   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --home            # 不装系统包，装进家目录（没有 sudo 的机器用）
 #   curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --uninstall       # 卸

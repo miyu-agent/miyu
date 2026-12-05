@@ -74,7 +74,7 @@ The following conventions apply to every command.
 |---|---|
 | `miyu -h`, `miyu --help` | Prints the overall help |
 | `miyu <command> -h`, `miyu help <command>` | Prints the help for this command. If the command has subcommands, the help is one full page with all the subcommands in it |
-| `miyu -V`, `miyu --version` | Prints the version, for example `miyu 2026.11.0` |
+| `miyu -V`, `miyu --version` | Prints the version, for example `miyu 2026.12.0` |
 
 Help and version are printed to standard output, with exit code `0`.
 
@@ -699,7 +699,7 @@ When the core is running, the output of `status` looks like this:
 
 ```text
 The core is running
-version: 2026.11.0
+version: 2026.12.0
 data root: /home/alice/.miyu
 ```
 

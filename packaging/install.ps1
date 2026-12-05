@@ -3,7 +3,7 @@ Miyu 的安装脚本，Windows 用（施工 RL-3，设计 59 第三节第 2 条�
 
   & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows)))
   & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Prerelease       # 也算预发布
-  & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.11.0    # 装指定的一版
+  & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.12.0    # 装指定的一版
   & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Core             # 只装核心（施工 RL-11）
   & ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Uninstall        # 卸
 

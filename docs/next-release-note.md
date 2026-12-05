@@ -4,6 +4,7 @@
 
 ## 改动
 
+- 正式版的版本号是 2026.12.0：版本号照发版的年和月取，所以候选版用的 2026.11.0 不会发布。（VER-1）
 - 设置里去掉了「隐私与安全」这一页。这一页只剩下确认的等待时间（`permission.confirm.timeout`）一项，现在挪到「高级」页的「权限」一组里，作用和写法都没有变。（UX-2）
 - 从 rc.6 到 rc.10 这几版用 `paru`、`yay` 升级 AUR 上的 Miyu 时，不会再因为依赖冲突失败。这几版的 `miyu-tui`、`miyu-agent` 要求核心「等于」同一个版本，`paru` 先装新的核心时会被已经装着的旧包拦住；现在新版的 `miyu-core`、`miyu-tui`、`miyu-agent-desktop` 额外声明满足这几个旧版本号，一个一个升级也能升上来。（RL-21）
 - AI 不能再删除远端的 Git 仓库、分支和标签。以前 Miyu 只拦本机上破坏性的 git 操作，AI 运行 `gh repo delete`，或者用 `curl` 调用 GitHub、GitLab 的接口删除仓库，都会照常执行。现在这些命令和 `rm -rf /` 一样会被直接拒绝：`gh repo delete`、`glab repo delete` 这类删除仓库的命令；`git push --delete`、`git push origin :分支`、`git push --mirror`、`git push --prune` 这类删除远端分支、标签的推送；以及用 `DELETE` 方法调用删除仓库、分支、标签的接口（`gh api`、`glab api`、`curl`、`wget`、httpie，Windows 上还有 `Invoke-RestMethod`、`Invoke-WebRequest`）。如果确实要删除，请你自己在终端里运行。GitHub 上误删的仓库，一般在 90 天内可以在「Settings → Repositories → Deleted repositories」里恢复。（SEC-11）

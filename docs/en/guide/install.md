@@ -50,16 +50,16 @@ You can add arguments after `sh -s --`:
 
 | Argument | What it does |
 |---|---|
-| `--version <version>` | Installs the given version, for example `--version 2026.11.0` |
+| `--version <version>` | Installs the given version, for example `--version 2026.12.0` |
 | `--prerelease` | Counts pre-releases too, and installs the latest of them |
 | `--core` | Installs only the core, without the terminal UI |
 | `--home` | Installs Miyu into your home folder instead of installing system packages, with no `sudo` |
 | `--uninstall` | Uninstalls |
 
-For example, to install only the core of version 2026.11.0:
+For example, to install only the core of version 2026.12.0:
 
 ```sh
-curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
+curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.12.0 --core
 ```
 
 Without `--version` or `--prerelease`, the script installs the latest stable release. If there is no stable release yet, the script stops and says `no stable release yet`, installs nothing, and below that gives the complete command with `--prerelease` added; copy and run it to install the pre-release. Whenever the script asks you to run it again with other parameters, it gives a complete command like this that you can copy and run directly.
@@ -71,12 +71,12 @@ The script prints one line for each step it finishes, and the last line tells yo
 ```
 Miyu installer
 
-  ✓ Find latest version      2026.11.0
+  ✓ Find latest version      2026.12.0
   ✓ Download                 terminal edition (28.2 MB)
   ✓ Check signature and hash
   ✓ Install                  system packages miyu-core, miyu-tui, miyu-agent
 
-✓ Miyu 2026.11.0 installed
+✓ Miyu 2026.12.0 installed
 
   Get started              miyu
   Start at login           miyu service enable
@@ -123,7 +123,7 @@ Run this in PowerShell (both Windows PowerShell 5.1 and PowerShell 7 work):
 Arguments go at the end of the command: `-Version <version>`, `-Prerelease`, `-Core`, `-Uninstall`, with the same meanings as in the table above. You can also write `-Home`, but on Windows it changes nothing, because the script always installs into your user folder. For example:
 
 ```powershell
-& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.11.0
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.12.0
 ```
 
 After installing:
@@ -238,7 +238,7 @@ Run:
 miyu --version
 ```
 
-If it prints a line like `miyu 2026.11.0`, the installation succeeded. The version number has the form "year.month.release number within that month".
+If it prints a line like `miyu 2026.12.0`, the installation succeeded. The version number has the form "year.month.release number within that month".
 
 Run `miyu` in a terminal to open the terminal UI. The first time you open it, an onboarding guide walks you through setting up a model provider and choosing a theme and a persona; for details, see [Quick start](quickstart.md).
 

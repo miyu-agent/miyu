@@ -1874,7 +1874,7 @@ dependencies = [
 
 [[package]]
 name = "miyu"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "clap",
  "fontdb",
@@ -1897,7 +1897,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-assemble"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-drivers",
  "miyu-kernel",
@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-basesystem"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "encoding_rs_io",
@@ -1936,7 +1936,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-call"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "getrandom 0.4.3",
  "miyu-kernel",
@@ -1952,7 +1952,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-cli"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -1986,7 +1986,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-client"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-client",
  "miyu-config",
@@ -2007,7 +2007,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-config"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2017,7 +2017,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-core"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-basesystem",
  "miyu-config",
@@ -2052,7 +2052,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-drivers"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "miyu-drivers",
@@ -2063,7 +2063,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-endpoint"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -2116,7 +2116,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-extract"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "html2text",
  "pdf-extract",
@@ -2125,7 +2125,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-fs"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "ignore",
  "jiff",
@@ -2139,7 +2139,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-heap"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "libc",
  "rustix",
@@ -2148,7 +2148,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-http"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "bytes",
  "h2",
@@ -2169,7 +2169,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-ipc"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "getrandom 0.4.3",
  "miyu-kernel",
@@ -2184,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-kernel"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2193,7 +2193,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-knowledge"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-kernel",
  "miyu-tool",
@@ -2204,7 +2204,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-log"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "jiff",
  "miyu-config",
@@ -2214,7 +2214,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-mcp"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -2230,7 +2230,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-memory"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-kernel",
  "miyu-recall",
@@ -2242,7 +2242,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-mermaid"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "fontdb",
  "mermaid-rs-renderer",
@@ -2254,7 +2254,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-models"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-config",
  "miyu-drivers",
@@ -2267,7 +2267,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-net"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "brotli 8.0.4",
@@ -2291,7 +2291,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-perf"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "bytes",
  "h2",
@@ -2309,7 +2309,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-pipe"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "libc",
  "rustix",
@@ -2319,7 +2319,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-policy"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-assemble",
  "miyu-config",
@@ -2333,7 +2333,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-recall"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-kernel",
  "serde",
@@ -2343,7 +2343,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-sandbox"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "landlock",
  "libc",
@@ -2357,7 +2357,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-schedule"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-kernel",
  "miyu-tool",
@@ -2368,7 +2368,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-seeds"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "image",
  "material-colors",
@@ -2376,7 +2376,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-session"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "image",
@@ -2409,7 +2409,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-source"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "base64 0.22.1",
  "jiff",
@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-store"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "argon2",
  "getrandom 0.4.3",
@@ -2452,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-tool"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "image",
  "imagesize",
@@ -2470,7 +2470,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-view"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "miyu-kernel",
  "serde",
@@ -2480,14 +2480,14 @@ dependencies = [
 
 [[package]]
 name = "miyu-wallpaper"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "notify",
 ]
 
 [[package]]
 name = "miyu-watchdog"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "rustix",
 ]
@@ -4545,7 +4545,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "2026.11.0"
+version = "2026.12.0"
 dependencies = [
  "flate2",
  "miyu-store",

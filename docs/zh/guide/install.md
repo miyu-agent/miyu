@@ -50,16 +50,16 @@ curl -fsSL https://shorin.xyz/miyusetup | sh
 
 | 参数 | 作用 |
 |---|---|
-| `--version <版本>` | 安装指定的版本，例如 `--version 2026.11.0` |
+| `--version <版本>` | 安装指定的版本，例如 `--version 2026.12.0` |
 | `--prerelease` | 把预发布版也算进来，安装其中最新的一版 |
 | `--core` | 只安装核心，不安装终端界面 |
 | `--home` | 不安装系统包，把 Miyu 装进你的家目录，不需要 `sudo` |
 | `--uninstall` | 卸载 |
 
-例如只安装 2026.11.0 这一版的核心：
+例如只安装 2026.12.0 这一版的核心：
 
 ```sh
-curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
+curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.12.0 --core
 ```
 
 不加 `--version` 和 `--prerelease` 时，脚本安装最新的正式版。如果还没有正式版，脚本会停下并提示 `还没有正式版`，不会安装任何东西，下面给出加了 `--prerelease` 的完整命令，复制运行就能安装预发布版。脚本让你换个参数重新运行时，都会这样给出能直接复制运行的完整命令。
@@ -71,12 +71,12 @@ curl -fsSL https://shorin.xyz/miyusetup | sh -s -- --version 2026.11.0 --core
 ```
 Miyu 安装程序
 
-  ✓ 找到最新版本   2026.11.0
+  ✓ 找到最新版本   2026.12.0
   ✓ 下载           终端版（28.2 MB）
   ✓ 核对签名和哈希
   ✓ 安装           系统包 miyu-core、miyu-tui、miyu-agent
 
-✓ Miyu 2026.11.0 安装成功
+✓ Miyu 2026.12.0 安装成功
 
   开始使用       miyu
   登录时自动启动 miyu service enable
@@ -123,7 +123,7 @@ Miyu 安装程序
 参数加在命令的最后：`-Version <版本>`、`-Prerelease`、`-Core`、`-Uninstall`，作用和上面的表格相同。`-Home` 也可以写，但在 Windows 上不改变什么，因为脚本总是装进你的用户目录。例如：
 
 ```powershell
-& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.11.0
+& ([scriptblock]::Create((irm https://shorin.xyz/miyusetupforwindows))) -Version 2026.12.0
 ```
 
 安装完成后：
@@ -238,7 +238,7 @@ brew install --cask miyu-agent/tap/miyu-agent-desktop
 miyu --version
 ```
 
-如果输出 `miyu 2026.11.0` 这样的一行，说明安装成功。版本号的格式是「年.月.这个月第几版」。
+如果输出 `miyu 2026.12.0` 这样的一行，说明安装成功。版本号的格式是「年.月.这个月第几版」。
 
 在终端里运行 `miyu` 就会打开终端界面。第一次打开时会进入新手引导，带你配置模型供应商、选择主题和人格，详细的见 [快速上手](quickstart.md)。
 
