@@ -10,11 +10,11 @@
 
 [tui]
 repo = "https://github.com/miyu-agent/miyu-tui"
-rev = "049b40625726d1a20aa5e0ad14018f512b1aa2b9"
+rev = "120c51685229ef4cfbb32d6bbaca08848085aa0a"
 
 [webui]
 repo = "https://github.com/miyu-agent/miyu-web"
-rev = "a2ebd1b804f1b1959e6047628b5017cb7bc6774a"
+rev = "ad9ad353eb14009abea4e654504328b0512864ca"
 
 [applet]
 repo = "https://github.com/miyu-agent/miyu-applet"
