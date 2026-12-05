@@ -210,7 +210,7 @@ brew install --cask miyu-agent/tap/miyu-agent-desktop
 
 If you want to use the desktop edition's `miyu` in a terminal:
 
-- **macOS**: choose "Install Command Line Tool…" in the system tray's menu, and the tray links the `miyu` inside `Miyu.app` into `/usr/local/bin`. If a `miyu` installed by Homebrew is already on `PATH`, the tray only tells you so and does not link it.
+- **macOS**: first drag `Miyu.app` into the Applications folder, then choose "Install Command Line Tool…" in the system tray's menu and enter your password when asked. The tray links the `miyu` inside `Miyu.app` into `/usr/local/bin`. If a `miyu` installed by Homebrew is already on `PATH`, the tray only tells you so and does not link it. After the tool is installed, the item changes to "Remove Command Line Tool…"; choose it and enter your password to remove the link.
 - **Windows**: the `.msi` installs for the current user only, into `%LOCALAPPDATA%\Programs\Miyu Desktop\`, with no administrator rights needed. The installer has an "Add to PATH" checkbox, ticked by default; after installing, terminals you open can run `miyu` directly.
 
 > If you installed an `.msi` from before rc.6 (it went into `Program Files`), the new `.msi` does not replace it. Uninstall the old copy in "Settings → Apps" first, then install the new one.

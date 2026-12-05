@@ -210,7 +210,7 @@ brew install --cask miyu-agent/tap/miyu-agent-desktop
 
 如果想在终端里使用桌面版带的 `miyu`：
 
-- **macOS**：从系统托盘的菜单里选「安装命令行工具…」，托盘会把 `Miyu.app` 里的 `miyu` 链接到 `/usr/local/bin`。如果 `PATH` 里已经有 Homebrew 装的 `miyu`，托盘只提示你，不会再链接。
+- **macOS**：先把 `Miyu.app` 拖进「应用程序」文件夹，再从系统托盘的菜单里选「安装命令行工具…」，按提示输入电脑的密码，托盘会把 `Miyu.app` 里的 `miyu` 链接到 `/usr/local/bin`。如果 `PATH` 里已经有 Homebrew 装的 `miyu`，托盘只提示你，不会再链接。装好以后，这一项会变成「移除命令行工具…」，点击它并输入密码，就会去掉这个链接。
 - **Windows**：`.msi` 只装给当前用户，装在 `%LOCALAPPDATA%\Programs\Miyu Desktop\`，不需要管理员权限。安装时有一个「添加到 PATH」的勾选框，默认是勾上的，装完以后新开的终端可以直接运行 `miyu`。
 
 > 如果你装过 rc.6 以前的 `.msi`（它装在 `Program Files` 里），新的 `.msi` 不会替换它。先在「设置 → 应用」里卸掉旧的那一份，再安装新的。
