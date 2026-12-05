@@ -68,6 +68,41 @@ fn arguments_that_are_not_an_object_are_refused() {
 }
 
 #[test]
+fn raw_control_characters_inside_strings_are_escaped() {
+    // 施工 JF-1：模型把换行、制表符原样写进了字符串（2026-12-05 量到的一次大段 JS 的 edit）。
+    let args = "{\"path\":\"one\n\ttwo\r\",\"limit\":\"2\"}";
+    let value: Value = serde_json::from_str(&repaired(args)).unwrap();
+    assert_eq!(value["path"], "one\n\ttwo\r");
+    assert_eq!(value["limit"], 2, "语法补好了，类型照样还原");
+    let plain: Value = serde_json::from_str(&repaired("{\"loose\":\"a\u{1}b\"}")).unwrap();
+    assert_eq!(plain["loose"], "a\u{1}b", "没有类型要还原的也交回补好的");
+}
+
+#[test]
+fn a_quote_that_cannot_end_a_string_is_kept_as_a_quote() {
+    // 施工 JF-1：一大段 HTML 里有一处引号漏了转义，同一段别的都转义了（2026-12-05 量到的另一次）。
+    let args = r#"{"path":"<h2>t</h2>\n<div class="charts">\n  <div class=\"card\">"}"#;
+    let value: Value = serde_json::from_str(&repaired(args)).unwrap();
+    assert_eq!(
+        value["path"],
+        "<h2>t</h2>\n<div class=\"charts\">\n  <div class=\"card\">"
+    );
+}
+
+#[test]
+fn what_could_be_the_end_of_a_string_is_not_guessed() {
+    // 引号后面是逗号、冒号、括号的，可能真是到头了：不猜，照旧报不是对象。补完还读不成的也一样。
+    for args in [
+        r#"{"path":"say "hi", ok"}"#,
+        r#"{"path":"a", }"#,
+        "{\"path\":\"a\n",
+        "[\"a\nb\"]",
+    ] {
+        assert_eq!(repair(&schema(SCHEMA), args), Err(NotAnObject), "{args}");
+    }
+}
+
+#[test]
 fn a_schema_without_properties_passes_arguments_through() {
     let loose = schema(r#"{"type":"object"}"#);
     assert_eq!(

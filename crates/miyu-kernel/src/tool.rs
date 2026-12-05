@@ -5,6 +5,7 @@
 //! 一起跑（看访问类别），参数长什么样（修正畸形参数）。
 
 pub mod shape;
+mod syntax;
 mod texts;
 
 use serde_json::{Map, Value};
@@ -113,21 +114,26 @@ pub struct NotAnObject;
 /// 只动参数格式里声明了类型的参数：被写成字符串的数组、对象、整数、数字、布尔，
 /// 能还原成那个类型才换；声明成字符串的，一个字节都不碰。顺着 `properties`、`items` 往下走，
 /// 嵌套的也修（施工 4-9 再补二）。什么都没改的，原文照交。
-/// 什么都没写的，当成空对象：有的供应商给没有参数的调用发空字符串。
+/// 什么都没写的，当成空对象：有的供应商给没有参数的调用发空字符串。原文读不成 JSON 的，先补两样看得准的语法
+/// （`tool/syntax.rs`，施工 JF-1），补好了的不管换没换类型都重新写一遍。
 ///
 /// # Errors
 ///
-/// 参数不是一个 JSON 对象，返回 [`NotAnObject`]。
+/// 参数不是一个 JSON 对象（补过语法也读不成的），返回 [`NotAnObject`]。
 pub fn repair(parameters: &RawJson, args: &str) -> Result<String, NotAnObject> {
     if args.trim().is_empty() {
         return Ok("{}".to_string());
     }
-    let mut object: Map<String, Value> = serde_json::from_str(args).map_err(|_| NotAnObject)?;
-    let schema: Value = match serde_json::from_str(parameters.get()) {
-        Ok(schema) => schema,
-        Err(_) => return Ok(args.to_string()),
+    let (mut object, mended) = match serde_json::from_str::<Map<String, Value>>(args) {
+        Ok(object) => (object, false),
+        Err(_) => {
+            let text = syntax::mend(args).ok_or(NotAnObject)?;
+            (serde_json::from_str(&text).map_err(|_| NotAnObject)?, true)
+        }
     };
-    if fix_object(&mut object, &schema) {
+    let fixed = serde_json::from_str::<Value>(parameters.get())
+        .is_ok_and(|schema| fix_object(&mut object, &schema));
+    if fixed || mended {
         Ok(Value::Object(object).to_string())
     } else {
         Ok(args.to_string())

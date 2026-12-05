@@ -185,6 +185,20 @@ fn arguments_are_repaired_for_running_but_logged_as_given() {
 }
 
 #[test]
+fn broken_json_is_mended_for_running_but_logged_as_given() {
+    // 施工 JF-1：字符串里原样的换行补成转义再交给执行；日志、发回去的照模型给的原文。
+    let mut session = asking();
+    let given = "{\"path\":\"a\nb\"}";
+    let events = appended_events(&call_tools(&mut session, 5, &[("read", given)]));
+    let Body::MessageAssistant(reply) = &events[0].body else {
+        panic!("{events:?}");
+    };
+    assert!(matches!(&reply.blocks[..], [Block::ToolCall(call)] if call.args == given));
+    let runs = runs(&allowing(&mut session, stored(7)));
+    assert_eq!(runs[0].2, r#"{"path":"a\nb"}"#);
+}
+
+#[test]
 fn the_step_limit_ends_the_turn_after_its_last_step_runs() {
     let mut policy = policy();
     policy.step_limit = Some(2);

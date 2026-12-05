@@ -11,6 +11,7 @@
 | 代码 | 管什么 |
 |---|---|
 | `crates/miyu-kernel/src/tool.rs` | 访问类别 `Access`、内核要知道的一件工具 `ToolRule`、参数修正 `repair` |
+| `crates/miyu-kernel/src/tool/syntax.rs` | 参数原文读不成 JSON 时补两样语法 `mend`（施工 JF-1） |
 | `crates/miyu-kernel/src/tool/shape.rs` | 读、写、改文件的参数的标准写法 `shape::standard`、`standard_value`（施工 ED-3） |
 | `crates/miyu-kernel/src/tool/texts.rs` | 内核替工具写的十三句 `ToolTexts`、它们的原文 `ToolTextSources`、写成的一句 `Worded` |
 | `crates/miyu-kernel/src/event/tool.rs` | `tool.result`、状态 `ToolStatus`、给人看的说法 `Said`（`kernel/events-bodies.md`） |
@@ -77,7 +78,8 @@
 **参数修正**：
 
 6. 原文去掉前后的空白是空的：当成 `{}`。有的供应商给没有参数的调用发空字符串。
-7. 原文读不成一个 JSON 对象（不是 JSON，或者是数组、`null`、字符串、数字、半截的）：`NotAnObject`。
+7. 原文读不成一个 JSON 对象（不是 JSON，或者是数组、`null`、字符串、数字、半截的）：先补语法（第 7.1 条），补了还读不成、或者没什么可补的：`NotAnObject`。
+   1. 补语法（施工 JF-1，`crates/miyu-kernel/src/tool/syntax.rs`）：只补两样看得准的。字符串里原样的控制字符（换行、回车、制表符和别的 `U+0000`～`U+001F`）换成转义的写法；字符串里的引号，后面（跳过空白）跟着的不是 `,` `:` `}` `]`、也不是到头了的，当成字面的引号，跟着这几样的照字符串到头读、不猜。别的写坏了的（缺逗号、多逗号、半截的、错的转义）不补。补好了读成对象的，接着走第 8 条往下，最后不管换没换类型都照第 12 条重新写一遍（原文本来读不成，不能照交）。为什么：2026-12-05 量主人本机的会话，`edit` 失败的 8 次里 2 次是参数读不成 JSON，都是 DeepSeek 一次改一大段 HTML、JS，一次换行原样写进字符串，一次一处引号漏了转义；两次都是这两条补得回来的。
 8. 参数格式读不成 JSON，或者里面没有 `properties` 这个对象：原文照交。
 9. 只看 `properties` 里声明了 `type`、而且 `type` 是一个字符串的顶层参数；参数里这一格的值又是字符串的，去掉前后的空白，照声明的类型试着还原：
 
@@ -192,7 +194,7 @@
 
 ### 出错
 
-- `repair` 只有一种错：参数不是 JSON 对象（`NotAnObject`），内核把它写成 `not-an-object` 那一句，这个调用不派。
+- `repair` 只有一种错：参数不是 JSON 对象（`NotAnObject`，补过语法也读不成的），内核把它写成 `not-an-object` 那一句，这个调用不派。
 - `ToolTexts::new` 交回 `TemplateError`：模板的 `{` 没配上、单独一个 `}`、字段的名字不合写法，或者要了不该有的字段（`unknown`、`not_an_object` 只能要 `name`，`denied_with_reason` 只能要 `reason`，别的十句一个都不能要）。报错是英文：「bad template: missing field tool」这样。出厂的原文造不出来，会话就造不出来（`policy.md`）。
 - 方法本身不会出错：造的时候已经试换过。
 
@@ -200,10 +202,10 @@
 
 | 测试 | 守哪几条 |
 |---|---|
-| `crates/miyu-kernel/src/tool/tests.rs` | 第 9 条每一种还原（`each_declared_shape_is_restored_from_a_string`）；第 10、11、13 条（`what_cannot_be_restored_or_is_a_string_is_left_alone`）；第 12 条（`only_changed_arguments_are_rewritten_and_the_rest_are_kept`）；第 6 条（`empty_arguments_are_an_empty_object`）；第 7 条（`arguments_that_are_not_an_object_are_refused`）；第 8 条（`a_schema_without_properties_passes_arguments_through`）；访问类别的写法和 `writes()` |
+| `crates/miyu-kernel/src/tool/tests.rs` | 第 9 条每一种还原（`each_declared_shape_is_restored_from_a_string`）；第 10、11、13 条（`what_cannot_be_restored_or_is_a_string_is_left_alone`）；第 12 条（`only_changed_arguments_are_rewritten_and_the_rest_are_kept`）；第 6 条（`empty_arguments_are_an_empty_object`）；第 7 条（`arguments_that_are_not_an_object_are_refused`）；第 7.1 条（`raw_control_characters_inside_strings_are_escaped`、`a_quote_that_cannot_end_a_string_is_kept_as_a_quote`、`what_could_be_the_end_of_a_string_is_not_guessed`）；第 8 条（`a_schema_without_properties_passes_arguments_through`）；访问类别的写法和 `writes()` |
 | `crates/miyu-kernel/src/tool/texts/tests.rs` | 第 19 条转义工具名和理由；要了别的字段的拒收；带不带理由；每一句都带着说法，编号和字段对得上 |
 | `crates/miyu-kernel/tests/resources.rs` | 出厂的十三句读得进、换得出（`the_tool_result_sentences_are_usable`）；样本 71 号就是带理由的那一句（`the_sample_denial_is_the_sentence_with_the_reason`） |
-| `crates/miyu-kernel/src/session/tests/tools.rs` | 第 2、3 条当场记下、说法对（`unknown_tools_and_bad_arguments_are_answered_on_the_spot`）；第 14 条（`arguments_are_repaired_for_running_but_logged_as_given`）；第 16 条（`calls_that_are_not_read_only_run_alone_and_in_order`） |
+| `crates/miyu-kernel/src/session/tests/tools.rs` | 第 2、3 条当场记下、说法对（`unknown_tools_and_bad_arguments_are_answered_on_the_spot`）；第 14 条（`arguments_are_repaired_for_running_but_logged_as_given`）；第 7.1、14 条补过语法的（`broken_json_is_mended_for_running_but_logged_as_given`）；第 16 条（`calls_that_are_not_read_only_run_alone_and_in_order`） |
 | `crates/miyu-kernel/src/session/tests/interrupt.rs`、`approval.rs`、`question.rs`、`restart.rs`、`load.rs`、`permission.rs` | 十三句那张表：每一种情况写哪一句、什么状态、`by` 是谁 |
 | `crates/miyu-store/tests/human.rs` | `core/tool-results/`、`core/permissions/` 下每一份，中文、英文都有给人看的一句，要的字段不多于给模型的那一句 |
 | `xtask/src/ledger.rs`（门禁「文档」） | `resources/` 下每一份给模型看的字都在登记簿里，指纹对得上 |
