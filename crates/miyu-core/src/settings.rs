@@ -52,9 +52,6 @@ const MODULES: [&[Item]; 41] = [
     miyu_session::switches::ITEMS,
     CommandSettings::ITEMS,
     ProfileSettings::ITEMS,
-    // 「隐私与安全」那一页排在「用户」下面（施工 5-15 下，项目主人定）：页照先出现的项排，这一页只有「权限」一组。私密目录
-    // 那一组施工 PV-RM 去掉了，受保护的命令那一组（施工 HZ-1）施工 SEC-8 去掉了。
-    ConfirmSettings::ITEMS,
     PermissionSettings::ITEMS,
     EXTERNAL_BINDINGS,
     UseSettings::ITEMS,
@@ -85,6 +82,9 @@ const MODULES: [&[Item]; 41] = [
     SOURCE_FEEDS,
     crate::serve::CoreSettings::ITEMS,
     LogSettings::ITEMS,
+    // 确认的倒计时：「高级」那一页「权限」一组（施工 UX-2，2026-12-05 项目主人定去掉「隐私与安全」那一页；那一页原来排在「用户」下面，
+    // 私密目录、受保护的命令两组施工 PV-RM、SEC-8 先后去掉，只剩这一项）。页照先出现的项排，挪到这里「高级」页的位置不变。
+    ConfirmSettings::ITEMS,
     // 读别的目录里的技能（施工 PT-2 外）：「高级」那一页最后一组。
     miyu_store::skills::external::ITEMS,
 ];

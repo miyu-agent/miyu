@@ -73,7 +73,6 @@ fn the_registered_list_is_well_formed() {
             "profile.preferred_reply_language",
             "profile.name",
             "profile.about",
-            "permission.confirm.timeout",
             "permission.start_read_only",
             "external.bindings.<external>",
             "models.chat",
@@ -148,6 +147,7 @@ fn the_registered_list_is_well_formed() {
             "core.idle_exit",
             "core.workers",
             "log.level",
+            "permission.confirm.timeout",
             "skills.external.enabled",
             "skills.external.dirs"
         ],
@@ -156,7 +156,33 @@ fn the_registered_list_is_well_formed() {
 }
 
 /// 一个组只在一页上（施工 5-16 下补）：头照 `config.schema` 的 `groups` 挂项，组照先出现的那一项定页；同一个组名挂在两页上，
-/// 后一页的那几项就没地方挂（X-36 的放行表挂在「通用」的 `sandbox` 组上，「隐私与安全」的沙盒强度画不出来）。
+/// 后一页的那几项就没地方挂（X-36 的放行表挂在「通用」的 `sandbox` 组上，当时「隐私与安全」那一页的沙盒强度画不出来）。
+/// 没有「隐私与安全」这一页了（施工 UX-2，2026-12-05 项目主人定）：剩下的「确认的倒计时」挪到「高级」页，「权限」一组排在「运行
+/// 日志」后面、「读别的目录里的技能」前面；页照先出现的项排，别的页的先后不变。
+#[test]
+fn the_privacy_page_is_gone_and_confirmations_live_under_advanced() {
+    let items = items();
+    assert!(items.iter().all(|item| item.ui.page != "privacy"));
+    let mut pages: Vec<&str> = Vec::new();
+    let mut advanced: Vec<&str> = Vec::new();
+    for item in &items {
+        if !pages.contains(&item.ui.page) {
+            pages.push(item.ui.page);
+        }
+        if item.ui.page == "advanced" && !advanced.contains(&item.ui.group) {
+            advanced.push(item.ui.group);
+        }
+    }
+    // 原来是 通用、用户、隐私与安全、高级、模型、软件包：只少了那一页，别的先后不变。
+    assert_eq!(pages, ["general", "user", "advanced", "models", "packages"]);
+    let at = |group: &str| advanced.iter().position(|seen| *seen == group);
+    assert!(at("log") < at("permission"), "{advanced:?}");
+    assert!(
+        at("permission") < advanced.len().checked_sub(1),
+        "{advanced:?}"
+    );
+}
+
 #[test]
 fn a_group_belongs_to_one_page() {
     let mut pages = std::collections::BTreeMap::new();

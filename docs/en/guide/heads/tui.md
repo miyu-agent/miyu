@@ -443,12 +443,11 @@ Run `/settings` (`/config` is the same command) to open the full-screen settings
 | Appearance | Theme, Color scheme, Figure, Icons |
 | Providers & models | Split into three pages: Providers, Default models, Pools; for details, see [Models](../models.md) |
 | User | Profile: preferred name, reply language, additional details |
-| Privacy & security | Permissions and the confirmation timeout; for details, see [Permissions and sandbox](../permissions.md) |
 | Personas | Create, edit and delete personas; for details, see [Personas and presets](../personas-presets.md) |
 | Presets | Create, edit and delete presets |
 | MCP | The status of MCP servers, and logging in and out. This page is listed only when MCP servers are configured |
 | Packages | Split into three pages: Download, Installed, Backstage; press `Enter` on an installed package to open its own settings; for details, see [Packages](../packages.md) |
-| Advanced | Compaction, Core, Runtime log, and the settings that packages put on this page, such as skills and platform accounts |
+| Advanced | Compaction, Core, Runtime log, Permissions (the confirmation timeout; for details, see [Permissions and sandbox](../permissions.md)), and the settings that packages put on this page, such as skills and platform accounts |
 
 On a page, use `↑` and `↓` to choose, `Enter` to change, `d` to reset to the default, `D` to reset this whole group, and `Esc` to go back. For long settings such as the persona prompt, press `Enter` to open an editing window, or `Ctrl+G` to write in an external editor (the editor is found the same way as for `Ctrl+G` in the input box); on Windows there is no external editor option, so write in the editing window or paste into it.
 

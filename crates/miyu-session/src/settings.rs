@@ -145,7 +145,7 @@ miyu_config::settings! {
 }
 
 miyu_config::settings! {
-    /// 确认（施工 CD-1）：设置页「隐私与安全」那一页「权限」那一组。
+    /// 确认（施工 CD-1）：设置页「高级」那一页「权限」那一组（施工 UX-2：原来单独一页「隐私与安全」，只剩这一项，2026-12-05 项目主人定挪到「高级」）。
     pub struct ConfirmSettings in "permission.confirm" {
         /// 等人确认等多久，秒（施工 CD-1，2026-11-12 项目主人定）：所有「允许/拒绝」的确认（权限策略、扩展守卫问的）到时没人
         /// 确认，内核替人拒绝，她换别的办法往下走，自己跑的时候不会卡住；她的提问（`ask_user`）不算。`0` 是一直等。回合开始照它
@@ -154,7 +154,7 @@ miyu_config::settings! {
             kind: int [0, 86400],
             layers: [System],
             applies: next_turn,
-            ui: { page: "privacy", group: "permission", control: number },
+            ui: { page: "advanced", group: "permission", control: number },
         },
     }
 }

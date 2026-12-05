@@ -318,7 +318,6 @@ The settings page is a dialog in the middle of the page. You can open it with th
 |---|---|
 | General | Appearance (theme and color scheme; see "Appearance" below); Display, New sessions, Sessions, Commands, Shell integration session; `Access`. |
 | User | Avatar; `Profile`: preferred name and additional details. |
-| Privacy & security | Permissions and the confirmation timeout; for details, see [Permissions and sandbox](../permissions.md). |
 | Models | Three tabs, `Providers`, `Default models` and `Model pools`; for details, see [Models](../models.md). |
 | Usage | Usage and cost, by day, by model, by session or by use, for today, 7 days, 30 days, all time or a custom range. |
 | Presets, Personas | Create, change and delete presets and personas; for details, see [Personas and presets](../personas-presets.md). |
@@ -329,7 +328,7 @@ The settings page is a dialog in the middle of the page. You can open it with th
 | Get software | Packages in the package source, which you can search, install and upgrade; for details, see [Packages](../packages.md). |
 | Packages | Installed packages, one switch per row; the last section, `Web`, holds the web interface's own components. |
 | Dashboards | Software with its own page; click one to open that page. |
-| Advanced | Compaction, core, runtime log, model catalog, cooldown, package source and the like, one group per row; click in to change them. |
+| Advanced | Compaction, core, runtime log, permissions (the confirmation timeout; for details, see [Permissions and sandbox](../permissions.md)), model catalog, cooldown, package source and the like, one group per row; click in to change them. |
 
 The last section of `Packages` on the settings page, `Web`, lists the web interface's own components, for example `Right sidebar`, `Notifications`, `Jump bar on the right` and `mermaid diagrams`. Each has a switch, and those with settings can be clicked into. These switches are stored in the core, so another browser or another device opening the web interface sees the same ones.
 

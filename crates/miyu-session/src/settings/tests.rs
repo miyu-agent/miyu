@@ -88,7 +88,7 @@ fn confirmations_have_only_the_timeout_left() {
 }
 
 /// 等人确认等多久（施工 CD-1，2026-11-12 项目主人定）：`permission.confirm.timeout`，秒，出厂 300（5 分钟），0 到 86400 的整数，
-/// 0 是一直等；只在系统层，下一轮生效，设置页「隐私与安全」那一页「权限」一组的数字框。交给内核的是毫秒。
+/// 0 是一直等；只在系统层，下一轮生效，设置页「高级」那一页「权限」一组的数字框（施工 UX-2：原来单独一页「隐私与安全」）。交给内核的是毫秒。
 #[test]
 fn confirmations_wait_five_minutes_by_default_and_zero_waits_forever() {
     let item = ConfirmSettings::ITEMS
@@ -99,7 +99,7 @@ fn confirmations_wait_five_minutes_by_default_and_zero_waits_forever() {
     assert_eq!(item.kind, miyu_config::Kind::Int { min: 0, max: 86400 });
     assert_eq!(item.layers, &[Layer::System]);
     assert_eq!(item.applies, Applies::NextTurn);
-    assert_eq!((item.ui.page, item.ui.group), ("privacy", "permission"));
+    assert_eq!((item.ui.page, item.ui.group), ("advanced", "permission"));
     assert_eq!(item.ui.control, miyu_config::Control::Number);
     let defaults = ConfirmSettings::from(&Values::defaults(ConfirmSettings::ITEMS));
     assert_eq!(defaults.wait_ms(), Some(300_000));

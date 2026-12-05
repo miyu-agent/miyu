@@ -91,7 +91,7 @@ These keys are the information that lets the AI get to know you. They are on the
 
 ## Permissions
 
-These keys are on the settings page under `Privacy & security`. For the details of each item, see [Permissions and sandbox](permissions.md).
+These keys are in the `Permissions` group on the `Advanced` settings page. For the details of each item, see [Permissions and sandbox](permissions.md).
 
 | Key | Type | Default | Allowed values | Description | Takes effect | Project config |
 |---|---|---|---|---|---|---|
