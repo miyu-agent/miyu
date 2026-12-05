@@ -14,7 +14,7 @@ rev = "483e86f708a14a00d79de567d00ffd4e6822dc9a"
 
 [webui]
 repo = "https://github.com/miyu-agent/miyu-web"
-rev = "ad9ad353eb14009abea4e654504328b0512864ca"
+rev = "22e46da620ee52ac9475b50720670b8593c9ed2a"
 
 [applet]
 repo = "https://github.com/miyu-agent/miyu-applet"
