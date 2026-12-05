@@ -252,9 +252,9 @@ fn a_cell_of_the_wrong_type_only_spoils_its_row() {
     assert!(table.unreadable().unwrap().is_empty());
 }
 
-/// 施工 LO-3：她自己定节奏的那一行没定下一次、没停着才删；定了的、停着的、别的种类不删。
+/// 施工 LF-1（原 LO-3）：她自己定节奏的那一行没定下一次、没停着才定上兜底的下一次；定了的、停着的、别的种类不动。
 #[test]
-fn an_unpaced_dynamic_loop_ends_and_nothing_else_does() {
+fn an_unpaced_dynamic_loop_falls_back_and_nothing_else_moves() {
     let scratch = Scratch::new();
     let table = opened(&root(&scratch));
     let dynamic = |next: Option<i64>| NewSchedule {
@@ -278,17 +278,22 @@ fn an_unpaced_dynamic_loop_ends_and_nothing_else_does() {
             at(1_000),
         )
         .unwrap();
-    assert!(table.end_unpaced(&unset.id).unwrap());
+    assert!(table.fall_back(&unset.id, at(5_000)).unwrap());
     for kept in [&set.id, &paused.id, &fixed.id] {
-        assert!(!table.end_unpaced(kept).unwrap(), "{kept} 留着");
+        assert!(!table.fall_back(kept, at(5_000)).unwrap(), "{kept} 不动");
     }
-    assert!(!table.end_unpaced(&unset.id).unwrap(), "删过的没有了");
+    assert!(
+        !table.fall_back(&unset.id, at(7_000)).unwrap(),
+        "定过的不再改"
+    );
+    assert_eq!(table.get(&unset.id).unwrap().unwrap().next, Some(at(5_000)));
+    assert_eq!(table.get(&set.id).unwrap().unwrap().next, Some(at(9_000)));
+    assert_eq!(table.get(&paused.id).unwrap().unwrap().next, None);
     let left: Vec<String> = table
         .list()
         .unwrap()
         .into_iter()
         .map(|one| one.id)
         .collect();
-    assert_eq!(left.len(), 3, "{left:?}");
-    assert!(!left.contains(&unset.id));
+    assert_eq!(left.len(), 4, "一行都不删：{left:?}");
 }

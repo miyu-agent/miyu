@@ -102,9 +102,12 @@ async fn a_loop_typed_mid_turn_runs_in_its_own_turn_after_it() {
     let requests = script.requests();
     let second = serde_json::to_string(&requests[1].1.messages).expect("JSON");
     assert!(!second.contains("盯着部署"), "没有并进第一轮：{second}");
-    // 她在循环那一轮里没定下一次：那一轮结束时这一行删了（施工 LO-3）。
-    until("没定下一次的那一行删了", || {
-        rows(&core).is_empty()
+    // 她在循环那一轮里没定下一次：那一轮结束时下一次定在 25 分钟后（施工 LF-1，原来删掉）。
+    until("没定下一次的那一行定在 25 分钟后", || {
+        rows(&core)
+            .first()
+            .and_then(|row| row.next)
+            .is_some_and(|next| next.unix_millis() == START + 25 * 60 * 1000)
     })
     .await;
 }

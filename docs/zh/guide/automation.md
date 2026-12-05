@@ -203,7 +203,7 @@ miyu schedule rm t1           # 删掉
 /loop 盯着部署，到了下一步再看
 ```
 
-在每一轮里，AI 用 `schedule_next` 决定下一次在多久以后运行（至少 60 秒），也可以用它停止循环。如果某一轮 AI 没有决定下一次，循环就会停止。
+在每一轮里，AI 用 `schedule_next` 决定下一次在多久以后运行（至少 60 秒），也可以用它停止循环。如果某一轮 AI 没有决定下一次，也没有停止循环，Miyu 会在 25 分钟后接着运行下一轮；这一轮出错或者被你打断时也一样。要结束循环，让 AI 停止它，或者运行 `/loop off`、`/stop`。
 
 ### 什么都不写：自主循环
 
@@ -211,10 +211,10 @@ miyu schedule rm t1           # 删掉
 /loop
 ```
 
-不给具体要求时，由 AI 自己决定做什么、下一次什么时候运行，回执是 `已开始循环：由 AI 决定执行的内容和下一次运行的时间`。它和不写间隔的写法一样，会马上运行一次，每一轮用 `schedule_next` 决定下一次，不决定就停止；唯一的不同是，每次交给 AI 的不是你写的话，而是一句固定的英文：
+不给具体要求时，由 AI 自己决定做什么、下一次什么时候运行，回执是 `已开始循环：由 AI 决定执行的内容和下一次运行的时间`。它和不写间隔的写法一样，会马上运行一次，每一轮用 `schedule_next` 决定下一次，不决定就在 25 分钟后接着运行；唯一的不同是，每次交给 AI 的不是你写的话，而是一句固定的英文：
 
 ```text
-No new instructions. Continue on your own judgment, then schedule the next round or stop.
+No new instructions. Continue on your own judgment, then schedule the next round or pass stop to end the loop.
 ```
 
 终端界面侧边栏 `循环` 那一部分、`miyu schedule` 列出的这个循环，显示的那句话也是它。

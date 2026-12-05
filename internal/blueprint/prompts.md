@@ -4637,12 +4637,12 @@ $ {command}
 #### `software/loop/common/message-close.txt`
 
 - 什么时候加进来：收尾那一块：一句提醒加收尾的标签，同 `message-open.txt`
-- token：WK-2 后 12（2026-11-17 照 o200k 数；改前 o200k 14）；原来 17（2026-10-26 照中转站的 `cline-pass/deepseek-v4.1-flash` 量）
-- 为什么加：不说她不会续：A/B（两家各 12 次，她查了一次 CI 还在跑，之后每次查都还在跑，推到她只回话或者调了 `schedule_wakeup`，最多 5 步）只有标签时续上 1/24，加这一句 12/24；换成一句更长的说明 5/24。没续上的都是一轮里一直盯着等（施工 J-2）。施工 WK-2（2026-11-17 项目主人定）：工具名改 `schedule_next`、收尾标签改 `</loop-round>`，不说醒
-- 指纹：`8fa4b3b7`
+- token：LF-1 后 33（2026-12-05 照 o200k 数；改前 12）；WK-2 后 12（2026-11-17 照 o200k 数；改前 o200k 14）；原来 17（2026-10-26 照中转站的 `cline-pass/deepseek-v4.1-flash` 量）
+- 为什么加：不说她不会续：A/B（两家各 12 次，她查了一次 CI 还在跑，之后每次查都还在跑，推到她只回话或者调了 `schedule_wakeup`，最多 5 步）只有标签时续上 1/24，加这一句 12/24；换成一句更长的说明 5/24。没续上的都是一轮里一直盯着等（施工 J-2）。施工 WK-2（2026-11-17 项目主人定）：工具名改 `schedule_next`、收尾标签改 `</loop-round>`，不说醒施工 LF-1（2026-12-05 项目主人定：不调 25 分钟后接着跑，只有带 stop 才停；他看过这一句问「有必要吗」，定「改写后保留」）：提醒改成「定下一次，或者带 stop 结束；不调的话 25 分钟后接着跑」，LiteMiyu 同一句。
+- 指纹：`123513aa`
 
 ```text
-Call schedule_next to continue the loop.
+Call schedule_next to set the next round, or with stop to end the loop. Without it, the next round runs in 25 minutes.
 </loop-round>
 ```
 
@@ -4651,12 +4651,12 @@ Call schedule_next to continue the loop.
 #### `software/loop/autonomous.txt`
 
 - 什么时候加进来：人光打 `/loop` 开自主循环（施工 LO-1）：敲命令那一刻读、去掉行尾空白，原样存进定时表那一行的 `prompt`；每次到点照那一行交进会话、落进日志，之后每次请求照原样带；她照工具说明原样传回的也是它
-- token：WK-2 后 18（2026-11-17 照 o200k 数；改前 19）
-- 为什么加：光打 `/loop` 没有人写的话，交进去的那一句不能是空的：空的那一块只剩标签，她不知道是要她自己拿主意（项目主人 2026-11-14 定照 Claude Code 开自主循环）。只说没有新的指示、照自己判断接着做、定下一次或者停下；怎么续交给收尾那一句（`message-close.txt`）和工具说明，不重复写工具名（施工 LO-1，没拿真模型 A/B）。施工 WK-2（2026-11-17 项目主人定）：「the next wakeup」改「the next round」，不说醒
-- 指纹：`62c9fbd1`
+- token：LF-1 后 23（2026-12-05 照 o200k 数；改前 18）；WK-2 后 18（2026-11-17 照 o200k 数；改前 19）
+- 为什么加：光打 `/loop` 没有人写的话，交进去的那一句不能是空的：空的那一块只剩标签，她不知道是要她自己拿主意（项目主人 2026-11-14 定照 Claude Code 开自主循环）。只说没有新的指示、照自己判断接着做、定下一次或者停下；怎么续交给收尾那一句（`message-close.txt`）和工具说明，不重复写工具名（施工 LO-1，没拿真模型 A/B）。施工 WK-2（2026-11-17 项目主人定）：「the next wakeup」改「the next round」，不说醒施工 LF-1（2026-12-05）：后半句从「或者停下」改成「或者带 stop 结束循环」，和 LiteMiyu 对齐（不调不再停，要停得明说）。已经开着的自主循环照它建时存的那一句。
+- 指纹：`ce1e6cd8`
 
 ```text
-No new instructions. Continue on your own judgment, then schedule the next round or stop.
+No new instructions. Continue on your own judgment, then schedule the next round or pass stop to end the loop.
 ```
 
 ### 人这边：空了的通知（一块带标签的事实）
@@ -5326,13 +5326,13 @@ Start a subagent in a new session to do one task and wait for it. Its report arr
 #### `software/loop/tools/schedule_next.json`
 
 - 什么时候加进来：会话的工具面里有循环这个包（预设开着 `loop`；施工 J-2 起），每次请求都带；没开着动态循环的会话里调了挂一次定时触发（施工 FX-21）
-- token：FX-21 后约 125（估，o200k 没数：说明多两个分句、`prompt` 说明多半句）；WK-2 后 98（2026-11-17 照 o200k 数，-1：名字 `schedule_wakeup` 3 个 token、`schedule_next` 2 个，说明没改）；TX-1 后 99（o200k 数，改前 115）；原来 约 148（2026-10-26 照中转站的 `cline-pass/deepseek-v4.1-flash` 量的 152，WK-1 参数说明短了按 o200k 估）
-- 为什么加：动态循环每轮定下一次（设计 45 第三节第 4 条，施工 J-2）：照 Claude Code 的 `ScheduleWakeup` 改短成三句，什么时候调、不调循环就停、照在等什么挑间隔；下限 60 秒写在参数里（WK-1 去掉 3600 秒的上限，项目主人 10-30 定），`reason` 只给人看。施工 TX-1（2026-10-30）：照 J13、W2 改：去掉引导句，名字和类型说清的参数不写说明。施工 WK-2（2026-11-17 项目主人定）：工具改名 `schedule_next`（文件跟着改名），旧名不留兼容，说明一字不改。施工 FX-21（2026-11-21 项目主人定、11-22 做，照 LiteMiyu LM-20）：不开 `/loop` 也能用，说明改成「过一段时间接着做」打头，循环那一句留着；`prompt` 说明写明没开循环时要写；`stop` 也撤定时触发
-- 指纹：`f851f002`
+- token：LF-1 后 122（2026-12-05 照 o200k 数，说明 45、参数 77；改前 119）；FX-21 后约 125（估，o200k 没数：说明多两个分句、`prompt` 说明多半句）；WK-2 后 98（2026-11-17 照 o200k 数，-1：名字 `schedule_wakeup` 3 个 token、`schedule_next` 2 个，说明没改）；TX-1 后 99（o200k 数，改前 115）；原来 约 148（2026-10-26 照中转站的 `cline-pass/deepseek-v4.1-flash` 量的 152，WK-1 参数说明短了按 o200k 估）
+- 为什么加：动态循环每轮定下一次（设计 45 第三节第 4 条，施工 J-2）：照 Claude Code 的 `ScheduleWakeup` 改短成三句，什么时候调、不调循环就停、照在等什么挑间隔；下限 60 秒写在参数里（WK-1 去掉 3600 秒的上限，项目主人 10-30 定），`reason` 只给人看。施工 TX-1（2026-10-30）：照 J13、W2 改：去掉引导句，名字和类型说清的参数不写说明。施工 WK-2（2026-11-17 项目主人定）：工具改名 `schedule_next`（文件跟着改名），旧名不留兼容，说明一字不改。施工 FX-21（2026-11-21 项目主人定、11-22 做，照 LiteMiyu LM-20）：不开 `/loop` 也能用，说明改成「过一段时间接着做」打头，循环那一句留着；`prompt` 说明写明没开循环时要写；`stop` 也撤定时触发施工 LF-1（2026-12-05 项目主人定）：循环那一句从「不调就停」改成「不调的话 25 分钟后接着跑，带 stop 结束」；为守住包的字节预算（588）写成两个短句，LiteMiyu 同义。
+- 指纹：`59d87f95`
 
 ```json
 {
-  "description": "Schedule this session to continue after a delay with the given prompt. A self-paced /loop uses it to set its next iteration; the loop stops after an iteration that doesn't call it. Pass stop to cancel.",
+  "description": "Schedule this session to continue after a delay with the given prompt. A self-paced /loop uses it to set its next iteration. Without it, the next one runs in 25 minutes. Pass stop to end the loop.",
   "parameters": {"type":"object","properties":{"delay_seconds":{"type":"integer","description":"At least 60."},"prompt":{"type":"string","description":"Required unless a /loop is running; in a /loop, the /loop prompt, passed back unchanged."},"reason":{"type":"string","description":"Why this delay, one short sentence."},"stop":{"type":"boolean"}}}
 }
 ```

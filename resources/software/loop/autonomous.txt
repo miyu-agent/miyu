@@ -1,1 +1,1 @@
-No new instructions. Continue on your own judgment, then schedule the next round or stop.
+No new instructions. Continue on your own judgment, then schedule the next round or pass stop to end the loop.

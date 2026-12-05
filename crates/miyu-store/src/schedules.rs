@@ -333,19 +333,19 @@ impl Schedules {
         Ok(db.execute("DELETE FROM schedules WHERE id = ?1", params![id])? > 0)
     }
 
-    /// 她自己定节奏的循环（`loop` 是 `dynamic`）那一轮结束时没定下一次（施工 LO-3）：只在那一行还在、没定下一次、没停着时删，
-    /// 删了的交回真。查和删是同一条语句：她这一轮里定了下一次、人这时停了它的，都不删。
+    /// 她自己定节奏的循环（`loop` 是 `dynamic`）那一轮结束时没定下一次（施工 LF-1，原 LO-3 的删掉）：只在那一行还在、没定
+    /// 下一次、没停着时把下一次定在 `next`，定了的交回真。查和改是同一条语句：她这一轮里定了下一次、人这时停了它的，都不动。
     ///
     /// # Errors
     ///
     /// 写不了库。
-    pub fn end_unpaced(&self, id: &str) -> Result<bool, DbError> {
+    pub fn fall_back(&self, id: &str, next: Timestamp) -> Result<bool, DbError> {
         let db = self.lock();
-        let removed = db.execute(
-            "DELETE FROM schedules WHERE id = ?1 AND loop = 'dynamic' AND next_at IS NULL AND paused = 0",
-            params![id],
+        let set = db.execute(
+            "UPDATE schedules SET next_at = ?2 WHERE id = ?1 AND loop = 'dynamic' AND next_at IS NULL AND paused = 0",
+            params![id, next.unix_millis()],
         )?;
-        Ok(removed > 0)
+        Ok(set > 0)
     }
 
     /// 最早的下一次（停着的不算）；一个都没有的没有。

@@ -203,7 +203,7 @@ The interval can be written as `30s`, `5m`, `2h` or `1d`, and it can also go at 
 /loop Watch the deployment, and look again at the next step
 ```
 
-In each turn, the AI uses `schedule_next` to decide how long until the next run (at least 60 seconds), and can also use it to stop the loop. If in some turn the AI does not decide on a next run, the loop stops.
+In each turn, the AI uses `schedule_next` to decide how long until the next run (at least 60 seconds), and can also use it to stop the loop. If in some turn the AI neither decides on a next run nor stops the loop, Miyu runs the next turn 25 minutes later; the same happens when the turn fails or you interrupt it. To end the loop, have the AI stop it, or run `/loop off` or `/stop`.
 
 ### Nothing at all: autonomous loop
 
@@ -211,10 +211,10 @@ In each turn, the AI uses `schedule_next` to decide how long until the next run 
 /loop
 ```
 
-When you give no specific request, the AI decides what to do and when to run next, and the reply is `Loop started: the AI decides what to do and when to run next`. Like the form with no interval, it runs once right away, uses `schedule_next` each turn to decide the next run, and stops if it does not decide; the only difference is that what reaches the AI each time is not a message you wrote, but a fixed sentence in English:
+When you give no specific request, the AI decides what to do and when to run next, and the reply is `Loop started: the AI decides what to do and when to run next`. Like the form with no interval, it runs once right away, uses `schedule_next` each turn to decide the next run, and runs again 25 minutes later if it does not decide; the only difference is that what reaches the AI each time is not a message you wrote, but a fixed sentence in English:
 
 ```text
-No new instructions. Continue on your own judgment, then schedule the next round or stop.
+No new instructions. Continue on your own judgment, then schedule the next round or pass stop to end the loop.
 ```
 
 The message shown in the `Loop` section of the terminal UI's sidebar, and for this loop in the list `miyu schedule` prints, is this sentence too.

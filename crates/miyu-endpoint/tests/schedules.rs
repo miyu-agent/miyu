@@ -252,9 +252,9 @@ async fn her_own_ones_follow_the_session_s_preset_and_people_s_do_not() {
     assert_eq!(by.schedule, "t2");
 }
 
-/// 她自己定节奏的交进去开的一轮里她没定下一次：那一轮结束时这一行删了（施工 LO-3：以前停着等她定，图标在、循环停了）。
+/// 她自己定节奏的交进去开的一轮里她没定下一次：那一轮结束时下一次定在 25 分钟后（施工 LF-1，原来删掉）。
 #[tokio::test]
-async fn a_dynamic_loop_ends_after_a_turn_that_sets_no_next() {
+async fn a_dynamic_loop_falls_back_after_a_turn_that_sets_no_next() {
     let home = Home::new();
     let script = Script::new([Play::Says("一。")]);
     let hand = Hand::at(START);
@@ -272,13 +272,21 @@ async fn a_dynamic_loop_ends_after_a_turn_that_sets_no_next() {
         unreachable!()
     };
     assert_eq!(by.looping, Some(ScheduleLoop::Dynamic));
+    let fell_back = || {
+        core.schedules()
+            .list()
+            .unwrap()
+            .first()
+            .and_then(|row| row.next)
+            == Some(at(START + 25 * 60 * 1000))
+    };
     let waited = tokio::time::timeout(Duration::from_secs(5), async {
-        while !core.schedules().list().unwrap().is_empty() {
+        while !fell_back() {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     })
     .await;
-    assert!(waited.is_ok(), "删了：{:?}", core.schedules().list());
+    assert!(waited.is_ok(), "25 分钟后：{:?}", core.schedules().list());
 }
 
 #[tokio::test]

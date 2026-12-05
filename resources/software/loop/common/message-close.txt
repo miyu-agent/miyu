@@ -1,2 +1,2 @@
-Call schedule_next to continue the loop.
+Call schedule_next to set the next round, or with stop to end the loop. Without it, the next round runs in 25 minutes.
 </loop-round>

@@ -23,7 +23,7 @@ fn the_autonomous_loop_line_reads_as_shipped() {
     // 施工 WK-2：说「下一轮」，不说醒。
     assert_eq!(
         repo().loop_autonomous().unwrap().trim_end(),
-        "No new instructions. Continue on your own judgment, then schedule the next round or stop."
+        "No new instructions. Continue on your own judgment, then schedule the next round or pass stop to end the loop."
     );
 }
 

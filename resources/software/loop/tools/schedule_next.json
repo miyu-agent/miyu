@@ -1,4 +1,4 @@
 {
-  "description": "Schedule this session to continue after a delay with the given prompt. A self-paced /loop uses it to set its next iteration; the loop stops after an iteration that doesn't call it. Pass stop to cancel.",
+  "description": "Schedule this session to continue after a delay with the given prompt. A self-paced /loop uses it to set its next iteration. Without it, the next one runs in 25 minutes. Pass stop to end the loop.",
   "parameters": {"type":"object","properties":{"delay_seconds":{"type":"integer","description":"At least 60."},"prompt":{"type":"string","description":"Required unless a /loop is running; in a /loop, the /loop prompt, passed back unchanged."},"reason":{"type":"string","description":"Why this delay, one short sentence."},"stop":{"type":"boolean"}}}
 }
