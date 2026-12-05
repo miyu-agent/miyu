@@ -204,6 +204,21 @@ install_home() {
   esac
   other=$(command -v miyu 2>/dev/null || true)
   if [ -n "${other}" ] && [ "${other}" != "${BIN}/miyu" ]; then
-    notice "$(pick "PATH 中先找到的是 ${other}，不是刚安装的这个版本" "${other} comes first on PATH, not the one just installed")"
+    if tray_link "${other}"; then
+      notice "$(pick "PATH 中先找到的是 ${other}，它是桌面版的系统托盘装的命令行工具，不是刚安装的这个版本。要用刚安装的这个版本，在系统托盘的菜单里选「移除命令行工具…」" \
+                     "${other} comes first on PATH. The desktop edition's system tray installed it as its command line tool, so it is not the one just installed. To use the one just installed, choose \"Remove Command Line Tool…\" in the system tray's menu")"
+    else
+      notice "$(pick "PATH 中先找到的是 ${other}，不是刚安装的这个版本" "${other} comes first on PATH, not the one just installed")"
+    fi
   fi
+}
+
+# tray_link <路径>：macOS 桌面版的系统托盘「安装命令行工具…」放的链接（/usr/local/bin/miyu 直接指向某个 Miyu.app 里的
+# miyu，托盘施工 AP-28、AP-29），是的退出码 0。托盘菜单里能移除它，收尾提示照它说怎么让刚装的这一份先被找到。
+tray_link() {
+  [ -L "$1" ] || return 1
+  case "$(readlink "$1")" in
+    */Miyu.app/Contents/MacOS/miyu) return 0 ;;
+  esac
+  return 1
 }

@@ -106,7 +106,7 @@ Miyu 安装程序
 - 再运行一次脚本安装其他版本时，脚本把新版本放进 `releases/`，再让 `current` 指向它，只保留现在的和上一个版本。如果那个版本已经在 `releases/` 里，脚本不再下载，只切换 `current`。
 - 如果以前的版本是直接放在 `~/.local/lib/miyu/` 下的（2026.11.0-rc.5 及更早的安装脚本），脚本会先停掉它、删掉旧文件，再按上面的样子安装。
 - 在 Linux 上，脚本还会写入 `~/.local/share/mime/packages/miyu.xml`（如果设置了 `XDG_DATA_HOME`，就写在它下面），让系统能识别 `.miyu` 软件包文件。
-- 脚本不会修改 shell 的配置。如果 `~/.local/bin` 不在 `PATH` 里，脚本会在最后用黄色的 `!` 提示 `… 不在 PATH 中，需要在 shell 的配置文件里加一行：`，下一行就是要加的 `export PATH="…/.local/bin:$PATH"`，把它加进 shell 的配置文件即可。如果 `PATH` 里先找到的是别处的 `miyu`，脚本也会这样提示。
+- 脚本不会修改 shell 的配置。如果 `~/.local/bin` 不在 `PATH` 里，脚本会在最后用黄色的 `!` 提示 `… 不在 PATH 中，需要在 shell 的配置文件里加一行：`，下一行就是要加的 `export PATH="…/.local/bin:$PATH"`，把它加进 shell 的配置文件即可。如果 `PATH` 里先找到的是别处的 `miyu`，脚本也会这样提示；如果那是 macOS 桌面版的系统托盘装的命令行工具（`/usr/local/bin/miyu` 指向 `Miyu.app` 里的 `miyu`），提示里会告诉你在系统托盘的菜单里选「移除命令行工具…」，之后终端里用的就是刚安装的这一份。
 
 如果要安装的版本已经在使用，脚本会提示 `已安装 …；如果要升级，运行 miyu upgrade`，不做任何修改。
 
