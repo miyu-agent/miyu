@@ -304,6 +304,15 @@ fn field(text: &str, name: &str) -> String {
         .to_string()
 }
 
+/// 过渡（施工 RL-21）：rc.6 到 rc.10 的终端界面、终端版要求核心「等于」那一版，这几个版本号由新包另外声明满足。
+const TRANSITION: [&str; 5] = [
+    "2026.11.0rc6",
+    "2026.11.0rc7",
+    "2026.11.0rc8",
+    "2026.11.0rc9",
+    "2026.11.0rc10",
+];
+
 #[test]
 fn only_the_desktop_replaces_and_it_provides_what_it_conflicts_with() {
     for (name, _) in PACMAN {
@@ -316,8 +325,31 @@ fn only_the_desktop_replaces_and_it_provides_what_it_conflicts_with() {
     }
     let core = read(&root().join("packaging/aur/miyu-core/PKGBUILD.in")).unwrap();
     assert!(core.contains("\nconflicts=('miyu<2026')\n"), "{core}");
-    assert!(!core.contains("\nprovides="), "{core}");
+    // 核心、终端界面只为过渡声明自己名字的几个确切旧版本（施工 RL-21，issue #81），桌面版也带上核心的那几个。
+    let old = |name: &str| {
+        TRANSITION
+            .iter()
+            .map(|version| format!("'{name}={version}'"))
+            .collect::<Vec<_>>()
+    };
+    let tui = read(&root().join("packaging/aur/miyu-tui/PKGBUILD.in")).unwrap();
+    assert_eq!(
+        field(&core, "provides"),
+        format!("provides=({})", old("miyu-core").join(" ")),
+        "{core}"
+    );
+    assert_eq!(
+        field(&tui, "provides"),
+        format!("provides=({})", old("miyu-tui").join(" ")),
+        "{tui}"
+    );
     let desktop = read(&root().join("packaging/aur/miyu-agent-desktop/PKGBUILD.in")).unwrap();
+    for transition in old("miyu-core") {
+        assert!(
+            field(&desktop, "provides").contains(&transition),
+            "{transition}"
+        );
+    }
     for part in ["miyu-core", "miyu-webui", "miyu-applet"] {
         assert!(
             field(&desktop, "provides").contains(&format!("\"{part}=${{pkgver}}\"")),

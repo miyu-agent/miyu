@@ -4,6 +4,7 @@
 
 ## 改动
 
+- 从 rc.6 到 rc.10 这几版用 `paru`、`yay` 升级 AUR 上的 Miyu 时，不会再因为依赖冲突失败。这几版的 `miyu-tui`、`miyu-agent` 要求核心「等于」同一个版本，`paru` 先装新的核心时会被已经装着的旧包拦住；现在新版的 `miyu-core`、`miyu-tui`、`miyu-agent-desktop` 额外声明满足这几个旧版本号，一个一个升级也能升上来。（RL-21）
 - AI 不能再删除远端的 Git 仓库、分支和标签。以前 Miyu 只拦本机上破坏性的 git 操作，AI 运行 `gh repo delete`，或者用 `curl` 调用 GitHub、GitLab 的接口删除仓库，都会照常执行。现在这些命令和 `rm -rf /` 一样会被直接拒绝：`gh repo delete`、`glab repo delete` 这类删除仓库的命令；`git push --delete`、`git push origin :分支`、`git push --mirror`、`git push --prune` 这类删除远端分支、标签的推送；以及用 `DELETE` 方法调用删除仓库、分支、标签的接口（`gh api`、`glab api`、`curl`、`wget`、httpie，Windows 上还有 `Invoke-RestMethod`、`Invoke-WebRequest`）。如果确实要删除，请你自己在终端里运行。GitHub 上误删的仓库，一般在 90 天内可以在「Settings → Repositories → Deleted repositories」里恢复。（SEC-11）
 - AI 自己决定节奏的 `/loop`，如果某一轮里 AI 没有安排下一次、也没有停止循环，Miyu 会在 25 分钟后接着运行下一轮，不再直接结束循环。这一轮出错或者被你打断时也一样。只有 AI 明确停止循环，或者你运行 `/loop off`、`/stop`，循环才会结束。核心重启或者意外退出以后，这类没有安排下一次的循环同样在 25 分钟后接着运行。因为给 AI 看的说明随之改了，正在运行循环的会话在升级后的第一次请求不会命中缓存，之后照常命中。（LF-1）
 - Miyu 的核心平时不再记录自己的内存占用。以前核心一直在后台每分钟查看一次自己占了多少内存，有变化时写进 `~/.miyu/var/log/memory.jsonl`；这份记录只在排查内存问题时用得上，现在只有把 `log.level` 调成 `debug` 或 `trace`（或者设置环境变量 `MIYU_LOG`）时才记录，调回去就停。平时放着不动时，核心除了大约每 2 分钟查看一次系统还剩多少内存，不再定时做任何事。（ML-1）
