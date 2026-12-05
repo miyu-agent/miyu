@@ -2392,3 +2392,80 @@ core::slice::sort::stable::driftsort_main::<usize, <[usize]>::sort_by_key<usize,
 core::slice::sort::stable::drift::sort::<usize, <[usize]>::sort_by_key<usize, miyu_tui::ui::row_cache::build::{closure#6}>::{closure#0}>
 miyu_tui::screen::print::fingerprint
 miyu_tui::screen::record
+miyu_tui::from_json::take::<miyu_tui::config::dream::DreamTexts>
+miyu_tui::config::themed::timeline
+<signal_hook::iterator::backend::Handle>::add_signal
+miyu_tui::modes::on
+miyu_tui::quit_signals::unix::install
+<std::sync::once::Once>::call_once::<miyu_tui::quit_signals::unix::install::{closure#0}>::{closure#0}
+<std::thread::lifecycle::spawn_unchecked<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+std::sys::backtrace::__rust_begin_short_backtrace::<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#0}, ()>
+crossterm::event::poll_internal::<crossterm::event::filter::EventFilter>
+core::ptr::drop_glue::<core::option::Option<miyu_tui::probe::Book>>
+<core::iter::adapters::filter::Filter<core::iter::adapters::filter_map::FilterMap<core::iter::adapters::filter::Filter<core::slice::iter::Iter<miyu_tui::widgets::Block>, <miyu_tui::widgets::Widgets>::shown::{closure#0}>, miyu_tui::ui::widget::place::status::{closure#0}>, miyu_tui::ui::widget::place::status::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+<core::iter::adapters::flatten::FlattenCompat<_, _> as core::iter::traits::iterator::Iterator>::try_fold::flatten::<core::iter::adapters::filter_map::FilterMap<core::iter::adapters::zip::Zip<core::ops::range::RangeFrom<u16>, core::slice::iter::Iter<ratatui_core::buffer::cell::Cell>>, miyu_tui::glyph_guard::shown<<miyu_tui::screen::Screen<ratatui_crossterm::CrosstermBackend<miyu_tui::frame_output::Output<std::io::stdio::Stdout>>>>::active_frame<miyu_tui::frame::{closure#0}>::{closure#5}>::{closure#0}>, (), core::ops::control_flow::ControlFlow<(u16, u16, &ratatui_core::buffer::cell::Cell, bool)>, core::iter::adapters::filter::filter_try_fold<(u16, u16, &ratatui_core::buffer::cell::Cell, bool), (), core::ops::control_flow::ControlFlow<(u16, u16, &ratatui_core::buffer::cell::Cell, bool)>, miyu_tui::glyph_guard::spans<ratatui_crossterm::CrosstermBackend<miyu_tui::frame_output::Output<std::io::stdio::Stdout>>, <miyu_tui::screen::Screen<ratatui_crossterm::CrosstermBackend<miyu_tui::frame_output::Output<std::io::stdio::Stdout>>>>::active_frame<miyu_tui::frame::{closure#0}>::{closure#4}, <miyu_tui::screen::Screen<ratatui_crossterm::CrosstermBackend<miyu_tui::frame_output::Output<std::io::stdio::Stdout>>>>::active_frame<miyu_tui::frame::{closure#0}>::{closure#5}>::{closure#0}::{closure#1}, core::iter::traits::iterator::Iterator::find::check<(u16, u16, &ratatui_core::buffer::cell::Cell, bool), &mut miyu_tui::glyph_guard::spans<ratatui_crossterm::CrosstermBackend<miyu_tui::frame_output::Output<std::io::stdio::Stdout>>, <miyu_tui::screen::Screen<ratatui_crossterm::CrosstermBackend<miyu_tui::frame_output::Output<std::io::stdio::Stdout>>>>::active_frame<miyu_tui::frame::{closure#0}>::{closure#4}, <miyu_tui::screen::Screen<ratatui_crossterm::CrosstermBackend<miyu_tui::frame_output::Output<std::io::stdio::Stdout>>>>::active_frame<miyu_tui::frame::{closure#0}>::{closure#5}>::{closure#6}>::{closure#0}>::{closure#0}>::{closure#0}
+<miyu_tui::app::App>::queued_row
+<core::slice::iter::Iter<miyu_tui::ui::widget::place::Spot> as core::iter::traits::iterator::Iterator>::any::<<miyu_tui::app::App>::pointing::{closure#3}>
+miyu_tui::reader::ready_too::{closure#0}
+miyu_tui::reader::judge
+<core::iter::adapters::flatten::FlatMap<alloc::vec::into_iter::IntoIter<crossterm::event::Event>, alloc::vec::Vec<crossterm::event::Event>, miyu_tui::reader::judge::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+<miyu_tui::reader::stray_mouse::StrayMouse>::feed
+core::ptr::drop_glue::<core::iter::adapters::flatten::FlatMap<alloc::vec::into_iter::IntoIter<crossterm::event::Event>, alloc::vec::Vec<crossterm::event::Event>, miyu_tui::reader::judge::{closure#0}>>
+<miyu_tui::app::App>::terminal_paste
+miyu_tui::clipboard::finder::pasted_files
+miyu_tui::clipboard::image::read_files
+<miyu_tui::clipboard::mac_board::General as miyu_tui::clipboard::apple::Board>::types
+<objc2::__macro_helpers::cache::CachedClass>::fetch
+miyu_tui::input::field::paste_into
+miyu_tui::ui::row_cache::layout_key
+<miyu_tui::probe::Book>::collect
+miyu_tui::ui::body::draw::{closure#8}
+<miyu_tui::body_view::BodyView>::rehover
+<miyu_tui::ui::sidebar::parts::Session as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<miyu_tui::ui::sidebar::parts::Cwd as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<miyu_tui::ui::sidebar::parts::Loops as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+core::ptr::drop_glue::<alloc::vec::Vec<miyu_tui::ui::sidebar::blocks::Package>>
+miyu_tui::core::push::wake::wake
+core::ptr::drop_glue::<miyu_tui::core::switch::rejoin_stopped::{closure#0}>
+miyu_tui::ui::rows::cache_key
+miyu_tui::markdown::cjk::shadow
+miyu_tui::markdown::links::title_url
+<alloc::vec::Vec<(u16, u16, alloc::string::String)> as core::clone::Clone>::clone
+<miyu_tui::ui::row_cache::chunks::Rows as core::clone::Clone>::clone
+<miyu_tui::ui::sidebar::parts::Avatar as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<miyu_tui::ui::sidebar::parts::Usage as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<alloc::raw_vec::RawVec<miyu_tui::drawer::Drawer>>::grow_one
+miyu_kernel::tool::shape::standard_value
+miyu_tui::probe::refresh
+<hashbrown::map::HashMap<miyu_tui::probe::Question, miyu_tui::probe::Kept, std::hash::random::RandomState>>::rustc_entry
+<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&miyu_tui::probe::Question>
+<hashbrown::raw::RawTable<(miyu_tui::probe::Question, miyu_tui::probe::Kept)>>::reserve_rehash::<hashbrown::map::make_hasher<miyu_tui::probe::Question, miyu_tui::probe::Kept, std::hash::random::RandomState>::{closure#0}>
+<std::thread::lifecycle::spawn_unchecked<<miyu_tui::probe::Book>::ask::{closure#2}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+std::sys::backtrace::__rust_begin_short_backtrace::<<miyu_tui::probe::Book>::ask::{closure#2}, ()>
+<miyu_tui::probe::Question>::look
+core::ptr::drop_glue::<std::sync::mpsc::Sender<(miyu_tui::probe::Question, miyu_tui::probe::Answer)>>
+<std::path::Components as core::cmp::PartialEq>::eq
+<alloc::raw_vec::RawVec<core::option::Option<&miyu_tui::widgets::Block>>>::grow_one
+<miyu_tui::fuzzy::Field>::new
+<miyu_tui::app::App>::scroll_help
+<alloc::collections::btree::node::BalancingContext<alloc::string::String, alloc::string::String>>::bulk_steal_left
+miyu_tui::settings::merge::merge
+<miyu_tui::settings::Settings>::store_search
+miyu_tui::settings::pages::store::read::remotes
+miyu_tui::ui::settings::store::preview::deps
+<core::iter::adapters::map::Map<core::iter::adapters::filter::Filter<core::slice::iter::Iter<miyu_tui::settings::pages::store::read::Remote>, <miyu_tui::settings::pages::store::Store>::required_by::{closure#0}>, <miyu_tui::settings::pages::store::Store>::required_by::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+<str>::split_once::<&str>
+core::unicode::unicode_data::alphabetic::lookup_slow
+core::ptr::drop_glue::<std::sync::mpmc::counter::Counter<std::sync::mpmc::list::Channel<core::result::Result<notify_types::event::Event, notify::error::Error>>>>
+core::ptr::drop_glue::<core::option::Option<miyu_tui::app::files_page::Drawn>>
+miyu_tui::core::switch::rejoin_stopped::{closure#0}
+<alloc::vec::Vec<miyu_tui::core::push::Push>>::extend_trusted::<core::option::IntoIter<miyu_tui::core::push::Push>>
+<alloc::collections::btree::map::BTreeMap<alloc::string::String, serde_json::value::Value>>::remove::<str>
+miyu_tui::drawer::package::plan::{closure#0}
+miyu_tui::settings::pages::store::read::hosted
+<core::iter::adapters::filter_map::FilterMap<core::iter::adapters::chain::Chain<core::iter::adapters::flatten::Flatten<core::option::IntoIter<&alloc::vec::Vec<serde_json::value::Value>>>, core::iter::adapters::flatten::FlatMap<core::iter::adapters::flatten::Flatten<core::option::IntoIter<&alloc::vec::Vec<serde_json::value::Value>>>, core::iter::adapters::flatten::Flatten<core::option::IntoIter<&alloc::vec::Vec<serde_json::value::Value>>>, miyu_tui::drawer::package::source::needs::{closure#0}>>, miyu_tui::drawer::package::source::needs::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+miyu_tui::drawer::package::counted
+<miyu_tui::core::push::jobs::said::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+<alloc::collections::btree::map::entry::OccupiedEntry<alloc::string::String, alloc::collections::btree::set_val::SetValZST>>::remove_kv
+<alloc::vec::Vec<u64> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<u64, core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<serde_json::value::Value>, <serde_json::value::Value>::as_u64>>>::from_iter
+core::ptr::drop_glue::<miyu_tui::core::undo::Span>
