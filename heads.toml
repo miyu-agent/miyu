@@ -10,7 +10,7 @@
 
 [tui]
 repo = "https://github.com/miyu-agent/miyu-tui"
-rev = "120c51685229ef4cfbb32d6bbaca08848085aa0a"
+rev = "483e86f708a14a00d79de567d00ffd4e6822dc9a"
 
 [webui]
 repo = "https://github.com/miyu-agent/miyu-web"
