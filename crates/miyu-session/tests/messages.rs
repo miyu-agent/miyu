@@ -259,7 +259,13 @@ async fn a_subagent_at_the_depth_limit_messages_its_parent() {
     let table = Arc::new(Table::default());
     let script = Script::new([message("parent", "Which file?"), Play::Says("问了。")]);
     let parent = child_id(9);
-    let handle = session(&home, &script, Some(&table), child_of(parent.clone(), 2)).await;
+    let handle = session(
+        &home,
+        &script,
+        Some(&table),
+        child_of(parent.clone(), miyu_policy::JOB_DEPTH),
+    )
+    .await;
     let log = one_turn(&home, &handle, 1).await;
     assert_eq!(last_result(&log).1, "Message sent to parent.\n");
     let [(session, _, by, command)] = table.sent().try_into().expect("留言一次");

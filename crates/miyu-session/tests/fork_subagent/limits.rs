@@ -73,7 +73,7 @@ async fn a_fork_does_not_remember_like_a_subagent() {
     stop(&parent).await;
 }
 
-/// fork 子代理派普通子代理照深度上限（施工 A-F 中）：父会话是第 1 层的子代理，fork 出来的是第 2 层，工具面照父会话的还有
+/// fork 子代理派普通子代理照深度上限（施工 A-F 中）：父会话是上限下一层的子代理，fork 出来的就在上限，工具面照父会话的还有
 /// `subagent`，派的时候挡，会话表一个都没造。会话层的分叉也不许从 fork 子代理再分。
 #[tokio::test]
 async fn a_fork_at_the_depth_limit_starts_no_subagent() {
@@ -90,7 +90,7 @@ async fn a_fork_at_the_depth_limit_starts_no_subagent() {
         sessions: Some(Arc::clone(&forks) as Arc<dyn SessionPort>),
         lineage: Some(Lineage {
             parent: SessionId::parse(crate::support::table::OTHER).expect("合写法"),
-            depth: 1,
+            depth: miyu_policy::JOB_DEPTH - 1,
             workspace_from: None,
         }),
         ..Lines::default()
@@ -100,7 +100,7 @@ async fn a_fork_at_the_depth_limit_starts_no_subagent() {
         .await;
     turn(&home, &parent, 1).await;
     let (asked, child) = forks.forked().remove(0);
-    assert_eq!(asked.lineage.depth, 2);
+    assert_eq!(asked.lineage.depth, miyu_policy::JOB_DEPTH);
     let (_, id, by, command) = forks.sent().remove(0);
     let branch = home
         .load_full(
@@ -144,7 +144,7 @@ async fn a_fork_at_the_depth_limit_starts_no_subagent() {
         seal_after: None,
         within: Some(Within {
             call: subagent_call(&child_log),
-            depth: 3,
+            depth: miyu_policy::JOB_DEPTH + 1,
             placeholder: PLACEHOLDER.to_string(),
             read_only: false,
         }),

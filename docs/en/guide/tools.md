@@ -50,7 +50,7 @@ In the tables below, the `In read-only` column says what the tool does after you
 
 | Tool | Shown as | What it does | In read-only | Shipped package | Limits |
 |---|---|---|---|---|---|
-| `subagent` | `Subagent` | It opens another session and has a subagent do a task in the background, and when the task is done, the report comes back as a message. | It works as usual. | `base-subagent` | It takes up to 8 attachments at a time. A subagent can dispatch one more level of subagents, and no further. |
+| `subagent` | `Subagent` | It opens another session and has a subagent do a task in the background, and when the task is done, the report comes back as a message. | It works as usual. | `base-subagent` | It takes up to 8 attachments at a time. A subagent can dispatch subagents of its own, down to at most 5 levels below the main session. |
 | `advisor` | `Ask the flagship model` | When the AI is stuck, it asks a model in the flagship pool and waits for the full answer. | It works as usual. | `base-advisor` | If the flagship pool has no model, it answers `No model in the flagship pool`. |
 | `sessions` | `List sessions` | It lists your other sessions, most recently used first. | It works as usual. | `base-sessions` | It lists 20 at a time by default. |
 | `send_message` | `Cross-session message` | It sends a message to a subagent it dispatched, to the parent session, or to another of your sessions; it can also ask to be notified once when that session becomes idle. | It works as usual. | `base-sessions` | A message can be at most 100000 characters long with at most 8 attachments. If the recipient is busy, it sees the message at its next step; if it is idle, it starts a new turn with the message. |

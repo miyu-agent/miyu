@@ -97,7 +97,7 @@
 | `Snapshot::with_style_lock(风格锁)` | 带上风格锁（施工 P-1 补）：system 的最后一块（`26-提示词.md` 第四节第 7 块），在 `with_core_lines` 以后调。快照有 `reminder` 的才带，别的 system 一字不变 |
 | `REPORT_CHARS` | 策略数据 `jobs.report_chars` 的出厂值 30000（施工 7-6）：拼快照时写进 `jobs` |
 | `NESTED_PER_PARENT`、`NESTED_PER_SESSION` | 策略数据 `jobs.nested_per_parent`、`jobs.nested_per_session` 的出厂值 8、16（施工 M-1）：拼快照时写进 `jobs`，造策略时交进内核的 `NestedLimits` |
-| `JOB_DEPTH` | 策略数据 `jobs.depth` 的出厂值 2（`agents.md`「对外的样子」，施工 7-5）：造会话定工具面时用，不进快照 |
+| `JOB_DEPTH` | 策略数据 `jobs.depth` 的出厂值 5（施工 AG-D5 从 2 改来，`agents.md`「对外的样子」，施工 7-5）：造会话定工具面时用，不进快照 |
 | `RECAP` | 回顾用的数的出厂值：8 轮、8192 个 token（施工 3-8 四补）：拼快照时写进 `recap` |
 | `TITLE` | 起标题用的数的出厂值：1024 个 token、50 个字、试 2 次（施工 3-8 五补）：拼快照时写进 `title` |
 | `PEERS` | 防刷屏的数的出厂值：5 句、600 秒、50 句（施工 C-2），12 小时、200 个字（施工 C-6）：拼快照时写进 `peers`，以前造的快照没有的照它 |

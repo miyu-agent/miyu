@@ -33,7 +33,7 @@ When the AI sends out a subagent, it can choose these options:
 
 A subagent uses the same working directory, the same preset and the same permission level as the session that sent it; if the sending session is read-only, the subagent is read-only too.
 
-A subagent can send out one more level of subagents, but no deeper. Only sessions on this machine can send out subagents; sessions on chat platforms do not have this tool.
+A subagent can send out subagents of its own, down to at most 5 levels below the main session. Only sessions on this machine can send out subagents; sessions on chat platforms do not have this tool.
 
 ### Checking on it while it runs
 

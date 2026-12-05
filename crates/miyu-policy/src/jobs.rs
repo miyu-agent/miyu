@@ -13,9 +13,9 @@ use miyu_kernel::session::{NestedLimits, Reports};
 use crate::snapshot::{BuildError, Snapshot};
 
 /// 派生的深度上限（策略数据 `jobs.depth` 的出厂值，`agents.md`「对外的样子」，施工 7-5）：主会话是第 0 层，它派的子代理
-/// 是第 1 层，子代理派的孙代理是第 2 层（2026-09-29 项目主人定）。到了上限的会话，造会话时工具面里不给 `agent`。配置那一步
-/// 能改。
-pub const DEPTH: u32 = 2;
+/// 是第 1 层，子代理派的孙代理是第 2 层，往下最多到第 5 层（2026-09-29 项目主人定子代理能派孙代理，2026-12-06 定上限 5，施工
+/// AG-D5）。到了上限的会话，造会话时工具面里不给 `subagent`。
+pub const DEPTH: u32 = 5;
 
 /// 子会话回报的正文最多几个字（策略数据 `jobs.report_chars` 的出厂值，`agents.md`「对外的样子」，施工 7-6）：多了留头尾
 /// 各一半。

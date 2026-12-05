@@ -46,12 +46,19 @@ async fn only_local_sessions_below_the_depth_limit_can_spawn() {
     assert_eq!(table.made().len(), 2);
     assert_eq!(table.made()[1].lineage.depth, 2, "孙代理是第 2 层");
 
-    // 第 2 层到了上限、场所会话（群）：工具面里没有 `subagent`，调了只会被当成没有的工具拒掉，一个都派不出去。
+    // 上限下一层还能派；到了上限那一层（施工 AG-D5 起第 5 层）、场所会话（群）：工具面里没有 `subagent`，调了只会被当成
+    // 没有的工具拒掉，一个都派不出去。
+    let (request, _) = first_request(
+        child_at(miyu_policy::JOB_DEPTH - 1),
+        &Arc::new(Table::default()),
+    )
+    .await;
+    assert!(names(&request).contains(&"subagent"), "上限下一层还能派");
     let group = Lines {
         venue: VenueId::parse("qq:group:123456").unwrap(),
         ..Lines::default()
     };
-    for (lines, child) in [(child_at(2), true), (group, false)] {
+    for (lines, child) in [(child_at(miyu_policy::JOB_DEPTH), true), (group, false)] {
         let table = Arc::new(Table::default());
         let (request, results) = first_request(lines, &table).await;
         assert!(
