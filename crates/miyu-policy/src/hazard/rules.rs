@@ -140,6 +140,11 @@ fn one(
         "rm" | "rmdir" | "unlink" | "shred" => deleting(rest, places, here, found),
         "find" => finding(rest, places, (here.0, here.2), found),
         "git" => git(rest, found),
+        // 删远端的（施工 SEC-11，`remote.rs`）。
+        "gh" | "glab" | "tea" => found.extend(super::remote::forge(name, rest)),
+        "curl" | "wget" | "http" | "https" | "xh" | "xhs" => {
+            found.extend(super::remote::http(name, rest))
+        }
 
         "dd" if rest
             .iter()
@@ -382,6 +387,24 @@ pub(super) fn git(rest: &[Word], found: &mut Vec<Kind>) {
                 }) =>
         {
             Some(Kind::GitForcePush)
+        }
+        // 删远端的分支、标签（施工 SEC-11）：`--delete`、`-d`、冒号开头的（`origin :feature`），会删远端多出来的 `--mirror`、
+        // `--prune`。`fetch --prune`、`remote prune` 只动本机的跟踪分支，不算。
+        // git 认没有歧义的长选项缩写：`--de` 起是 `--delete`，`--mi` 起是 `--mirror`，`--pru` 起是 `--prune`（`--pr` 还可能是
+        // `--progress`，`--d` 还可能是 `--dry-run`）。
+        "push"
+            if short('d')
+                || args.iter().any(|arg| {
+                    ["--delete", "--mirror", "--prune"]
+                        .iter()
+                        .zip([4, 4, 5])
+                        .any(|(long, least)| {
+                            arg.len() >= least && arg.len() <= long.len() && long.starts_with(arg)
+                        })
+                        || (arg.starts_with(':') && arg.len() > 1)
+                }) =>
+        {
+            Some(Kind::GitRemoteDelete)
         }
         "reset" if args.contains(&"--hard") => Some(Kind::GitResetHard),
         "clean" if short('f') || args.contains(&"--force") => Some(Kind::GitClean),

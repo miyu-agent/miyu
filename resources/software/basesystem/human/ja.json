@@ -167,6 +167,8 @@
     "shell/hazard-git_clean": "実行していません：追跡されていないファイルを削除します",
     "shell/hazard-git_discard": "実行していません：作業ツリーのコミットしていない変更を破棄します",
     "shell/hazard-git_stash_drop": "実行していません：stash した変更を完全に削除します",
+    "shell/hazard-git_remote_delete": "実行していません：リモートのブランチやタグを削除します",
+    "shell/hazard-remote_repo_delete": "実行していません：リモートのリポジトリを削除します",
     "shell/hazard-disk_format": "実行していません：ディスクをフォーマットします",
     "shell/hazard-disk_write": "実行していません：ディスクデバイスに直接書き込みます",
     "shell/hazard-container_host": "実行していません：コンテナがこのマシンのデバイスを丸ごと使えるようになります",

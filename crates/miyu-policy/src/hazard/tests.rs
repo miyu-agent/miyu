@@ -8,6 +8,7 @@ mod fed;
 mod fresh;
 mod moves;
 mod released;
+mod remote;
 mod sizes;
 mod windows;
 

@@ -60,6 +60,8 @@ AI 正在工作时也可以切换。切换到只读会立即生效，这一步�
 - 删除根目录 `/`、家目录或它的上级目录、根目录下一级的目录（例如 `/usr`、`/etc`）。
 - 删除整个 Miyu 数据根或者包含它的目录，把它们移走或者扔进回收站，无论用的是哪个命令，例如 `rm -rf ~/.miyu`、`mv ~/.miyu ~/x`、`gio trash ~/.miyu`、`trash-put ~/.miyu`、带 `--remove-source-files` 的 `rsync`；AI 用 `trash` 工具删除也一样。数据根里面的文件、目录和其他位置一样，不受影响。
 - 破坏性的 git 操作：`git push --force`（`-f`、`+分支` 也算）、`git reset --hard`、`git clean -f`、`git checkout .`、`git restore .`、`git stash drop`、`git stash clear`。
+- 删除远端的仓库：`gh repo delete`、`glab repo delete`、`tea repo delete`；用 `gh api`、`glab api`、`curl`、`wget`、`http`（httpie）以 `DELETE` 方法调用删除仓库本身的接口，例如 `gh api -X DELETE repos/<用户>/<仓库>`、`curl -X DELETE https://api.github.com/repos/<用户>/<仓库>`，GitLab 的 `projects/<编号>`，以及自建 GitHub、GitLab 的同类接口。
+- 删除远端的分支或标签：`git push --delete`（`-d`）、冒号开头的推送（`git push origin :分支`）、`git push --mirror`、`git push --prune`；以 `DELETE` 方法调用删除分支、标签的接口（GitHub 的 `…/git/refs/…`，GitLab 的 `…/repository/branches/…`、`…/repository/tags/…`、`…/repository/merged_branches`，Gitea 的 `…/branches/<分支>`、`…/tags/<标签>`）。`git fetch --prune`、`git remote prune` 只清理本机记录的远端分支，不受影响；用 `DELETE` 删除议题标签、评论这类别的东西也不受影响。
 - 格式化磁盘：以 `mkfs` 开头的命令，以及 `wipefs`、`mke2fs`、`blkdiscard`、`mkswap`、`sgdisk -Z`（`--zap-all`）。
 - 直接写入磁盘设备：`dd of=/dev/…`、`> /dev/…`，以及用 `tee`、`shred`、`cp` 写入设备。这里的设备指 `/dev/` 下以 `sd`、`nvme`、`mmcblk`、`disk`、`rdisk`、`vd`、`hd`、`xvd`、`mapper/`、`dm-`、`md`、`loop`、`nbd` 开头的设备。
 - 让容器接管整台电脑：`--privileged`，`--cap-add` 加上 `ALL` 或 `SYS_ADMIN`，挂载宿主的 `/`、`/dev`、`/sys`。
@@ -73,6 +75,7 @@ Windows 上 AI 用 PowerShell 运行命令（见 [工具](tools.md#shell)）。�
 | 类别 | Windows 上识别的写法 |
 |---|---|
 | 破坏性 git 操作、让容器接管整台电脑 | 和上面的列表相同；`git.exe` 和带路径的 `git.exe` 也能识别。 |
+| 删除远端的仓库、分支或标签 | 和上面的列表相同（`gh.exe`、`curl.exe` 也能识别）；另外识别 `Invoke-RestMethod`（`irm`）、`Invoke-WebRequest`（`iwr`）带 `-Method Delete` 的写法。 |
 | 删除根目录、家目录、系统目录 | 删除的命令识别 `Remove-Item`（别名 `rm`、`del`、`erase`、`rd`、`rmdir`、`ri`，以及 cmd 的 `rd`、`del`）。盘符本身（`C:\`）算作根目录；盘符下一级的目录（`C:\Windows`、`C:\Users`、`C:\Program Files`，你自己建的 `C:\dev` 也算）和根目录下一级的目录同样处理；`~`、`$HOME`、`$env:USERPROFILE`、`%USERPROFILE%` 都算作家目录。 |
 | 删除或移走数据根 | 删除整个数据根或者包含它的目录，或者用 `Move-Item`（别名 `mi`、`mv`、`move`，以及 cmd 的 `move`）、`Rename-Item`（`rni`、`ren`）把它们移走。 |
 | 格式化磁盘 | 包括 `Format-Volume`、`Clear-Disk`、`Remove-Partition`、`format D:`。 |

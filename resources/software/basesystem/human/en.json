@@ -182,6 +182,8 @@
     "shell/hazard-git_clean": "not run: would delete untracked files",
     "shell/hazard-git_discard": "not run: would discard uncommitted changes in the working tree",
     "shell/hazard-git_stash_drop": "not run: would permanently delete stashed changes",
+    "shell/hazard-git_remote_delete": "not run: would delete branches or tags on the remote",
+    "shell/hazard-remote_repo_delete": "not run: would delete a repository on the remote",
     "shell/hazard-disk_format": "not run: would format a disk",
     "shell/hazard-disk_write": "not run: would write to a disk device",
     "shell/hazard-container_host": "not run: would give a container full access to this machine's devices",

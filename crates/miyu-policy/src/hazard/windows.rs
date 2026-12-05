@@ -108,6 +108,11 @@ fn one(
         name if delete::deletes(name) => delete::deleting(rest, fed, tidy, cwd, found),
         name if delete::moves(name) => delete::moving(rest, tidy, cwd, found),
         "git" => git(rest, found),
+        // 删远端的（施工 SEC-11）：同 bash 那一路，另认 PowerShell 发请求的几个（`curl`、`wget` 在 Windows PowerShell 5 里是
+        // `Invoke-WebRequest` 的别名，照同一套认）。
+        "gh" | "glab" | "tea" => found.extend(super::remote::forge(&name, rest)),
+        "curl" | "wget" | "http" | "xh" | "invoke-restmethod" | "irm" | "invoke-webrequest"
+        | "iwr" => found.extend(super::remote::http(&name, rest)),
         "format-volume" | "clear-disk" | "remove-partition" => found.push(Kind::DiskFormat),
         "format" if lower.iter().any(|arg| drive_letter(arg)) => found.push(Kind::DiskFormat),
         name => found.extend(container(name, rest)),

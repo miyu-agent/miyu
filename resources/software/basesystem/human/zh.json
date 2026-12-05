@@ -167,6 +167,8 @@
     "shell/hazard-git_clean": "未执行：会删除未跟踪的文件",
     "shell/hazard-git_discard": "未执行：会丢弃工作区里未提交的改动",
     "shell/hazard-git_stash_drop": "未执行：会永久删除暂存（stash）的改动",
+    "shell/hazard-git_remote_delete": "未执行：会删除远端的分支或标签",
+    "shell/hazard-remote_repo_delete": "未执行：会删除远端的仓库",
     "shell/hazard-disk_format": "未执行：会格式化磁盘",
     "shell/hazard-disk_write": "未执行：会直接写入磁盘设备",
     "shell/hazard-container_host": "未执行：会让容器访问整台机器的设备",

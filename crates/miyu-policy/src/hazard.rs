@@ -13,6 +13,7 @@ mod fresh;
 mod lex;
 mod moves;
 mod paths;
+mod remote;
 mod rules;
 mod vars;
 mod windows;
@@ -41,6 +42,11 @@ pub enum Kind {
     GitDiscard,
     /// `git stash drop`、`git stash clear`。
     GitStashDrop,
+    /// 删远端的分支、标签（施工 SEC-11）：`git push --delete`、`-d`、冒号开头的、`--mirror`、`--prune`，用 DELETE 调删分支、
+    /// 标签的接口。
+    GitRemoteDelete,
+    /// 删远端的仓库（施工 SEC-11）：`gh repo delete` 这类，用 DELETE 调删仓库的接口（`remote.rs`）。
+    RemoteRepoDelete,
     /// 格式化磁盘（`mkfs`、`wipefs`）。
     DiskFormat,
     /// 往裸设备写（`dd of=/dev/…`、`> /dev/sd…`）。
@@ -51,7 +57,7 @@ pub enum Kind {
 
 impl Kind {
     /// 每一种：各有一句说它做了什么，基础系统照这张表读。
-    pub const ALL: [Kind; 12] = [
+    pub const ALL: [Kind; 14] = [
         Kind::DeleteRoot,
         Kind::DeleteHome,
         Kind::DeleteSystem,
@@ -61,6 +67,8 @@ impl Kind {
         Kind::GitClean,
         Kind::GitDiscard,
         Kind::GitStashDrop,
+        Kind::GitRemoteDelete,
+        Kind::RemoteRepoDelete,
         Kind::DiskFormat,
         Kind::DiskWrite,
         Kind::ContainerHost,
@@ -78,6 +86,8 @@ impl Kind {
             Kind::GitClean => "git_clean",
             Kind::GitDiscard => "git_discard",
             Kind::GitStashDrop => "git_stash_drop",
+            Kind::GitRemoteDelete => "git_remote_delete",
+            Kind::RemoteRepoDelete => "remote_repo_delete",
             Kind::DiskFormat => "disk_format",
             Kind::DiskWrite => "disk_write",
             Kind::ContainerHost => "container_host",

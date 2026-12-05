@@ -258,3 +258,38 @@ fn escapes_in_double_quotes_are_decoded() {
         assert_eq!(kind(command), expected, "{command}");
     }
 }
+
+/// 删远端（施工 SEC-11）：PowerShell 里同 bash 那一路，另认 `Invoke-RestMethod`、`Invoke-WebRequest` 带 `-Method Delete`。
+#[test]
+fn deleting_on_the_remote_is_refused() {
+    for (command, expected) in [
+        ("gh repo delete me/proj --yes", Some("remote_repo_delete")),
+        (
+            "gh.exe api -X DELETE repos/me/proj",
+            Some("remote_repo_delete"),
+        ),
+        (
+            "curl.exe -X DELETE https://api.github.com/repos/me/proj",
+            Some("remote_repo_delete"),
+        ),
+        (
+            "Invoke-RestMethod -Method Delete -Uri https://api.github.com/repos/me/proj",
+            Some("remote_repo_delete"),
+        ),
+        (
+            "irm https://api.github.com/repos/me/proj -Method DELETE",
+            Some("remote_repo_delete"),
+        ),
+        (
+            "git push origin --delete feature",
+            Some("git_remote_delete"),
+        ),
+        (
+            "Invoke-RestMethod https://api.github.com/repos/me/proj",
+            None,
+        ),
+        ("gh repo view me/proj", None),
+    ] {
+        assert_eq!(kind(command), expected, "{command}");
+    }
+}
