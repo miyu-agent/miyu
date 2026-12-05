@@ -1,5 +1,5 @@
-//! 核心自己记内存账（施工 V-4，`internal/blueprint/heap.md`「自己记账」）：起来就记一行，到点看一眼、变了才记（施工 IDLE-1），
-//! 安静下来时涨得快的多记一行（施工 V-6 下）；量不出来的平台（Windows）不起、不写文件。
+//! 核心自己记内存账（施工 V-4，`internal/blueprint/heap.md`「自己记账」）：运行日志到了 `debug` 才记（施工 ML-1），开始记时记一行，
+//! 到点看一眼、变了才记（施工 IDLE-1），安静下来时涨得快的多记一行（施工 V-6 下）；量不出来的平台（Windows）不起、不写文件。
 //!
 //! 自己一个程序（`Cargo.toml` 另列）：记的是整个进程的内存，和别的测试并在一个程序里，它们并着分配的也算进涨幅。
 //! 「没涨够不采」那一步在 macOS 上多采过一次，查下来不是这个（窗口里只涨了几百 KiB），是采样先写行、后记账：`start` 那一行
@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
+use tokio::sync::watch;
 
 use miyu_core::memlog::{self, FILE, Timing};
 use miyu_session::testkit::Script;
@@ -19,6 +20,11 @@ use support::Home;
 
 /// 这几条一条一条跑（施工 IDLE-1）：并着跑时别人分配的也算进自己的涨幅，别人起核心也会让「没变」的那几眼变了。
 static ALONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// 开着的开关（运行日志到了 `debug`）：发的那一头要留着，丢了开关就停在最后的值上。
+fn on() -> (watch::Sender<bool>, watch::Receiver<bool>) {
+    watch::channel(true)
+}
 
 /// 记下的几行。
 fn lines(home: &Home) -> Vec<Value> {
@@ -57,7 +63,8 @@ async fn the_core_samples_itself_at_start_and_on_the_tick() {
         beat: Duration::ZERO,
         grew: u64::MAX,
     };
-    let sampling = memlog::spawn(&core, &home.root.logs(), timing);
+    let switch = on();
+    let sampling = memlog::spawn(&core, &home.root.logs(), timing, switch.1.clone());
     if !cfg!(any(target_os = "linux", target_os = "macos")) {
         assert!(sampling.is_none(), "量不出来的平台不起");
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -104,7 +111,9 @@ async fn an_idle_core_writes_nothing_until_something_changes() {
         beat: Duration::from_secs(3600),
         grew: u64::MAX,
     };
-    let sampling = memlog::spawn(&core, &home.root.logs(), timing).expect("量得出");
+    let switch = on();
+    let sampling =
+        memlog::spawn(&core, &home.root.logs(), timing, switch.1.clone()).expect("量得出");
     until_why(&home, "start").await;
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(lines(&home).len(), 1, "看了十几眼，都没变");
@@ -131,7 +140,9 @@ async fn growing_fast_takes_one_more_sample_when_things_settle() {
         grew: 16 * 1024 * 1024,
         ..Timing::default()
     };
-    let sampling = memlog::spawn(&core, &home.root.logs(), timing).expect("量得出");
+    let switch = on();
+    let sampling =
+        memlog::spawn(&core, &home.root.logs(), timing, switch.1.clone()).expect("量得出");
     until_why(&home, "start").await;
     sampling.ledger.settled().await;
     assert_eq!(lines(&home).len(), 1, "没涨够不采");
@@ -149,5 +160,42 @@ async fn growing_fast_takes_one_more_sample_when_things_settle() {
         ["start", "grew"]
     );
     std::hint::black_box(&held);
+    sampling.task.abort();
+}
+
+#[tokio::test]
+async fn nothing_is_recorded_unless_the_log_reaches_debug() {
+    // 施工 ML-1（2026-12-05 主人定）：内存账是排查用的，运行日志没到 `debug` 时一行不记、文件不建、不定时看；
+    // 调到 `debug` 当场开始记（先记一行 `start`），调回去当场停，安静下来时也不看。
+    if !cfg!(any(target_os = "linux", target_os = "macos")) {
+        return;
+    }
+    let _alone = ALONE.lock().await;
+    let home = Home::new();
+    let core = home.core(Arc::new(Script::new([])), "t");
+    // 开着的话每一眼都采、安静下来也采：关着时一行都不该有。
+    let timing = Timing {
+        every: Duration::from_millis(20),
+        moved: 0,
+        beat: Duration::ZERO,
+        grew: 0,
+    };
+    let (switch, recording) = watch::channel(false);
+    let sampling = memlog::spawn(&core, &home.root.logs(), timing, recording).expect("量得出");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    sampling.ledger.settled().await;
+    assert!(
+        !home.root.logs().join(FILE).exists(),
+        "没到 debug：不建文件、不记"
+    );
+    switch.send_replace(true);
+    until_why(&home, "tick").await;
+    switch.send_replace(false);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let stopped = lines(&home).len();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    sampling.ledger.settled().await;
+    assert_eq!(lines(&home).len(), stopped, "调回去以后不再记");
+    assert_eq!(lines(&home)[0]["why"], "start", "开始记的第一行是 start");
     sampling.task.abort();
 }

@@ -288,7 +288,7 @@
 
 | 键 | 类型 | 默认 | 能写 | 说明 | 生效 | 项目配置 |
 |---|---|---|---|---|---|---|
-| `log.level` | 选项 | `"info"` | `error`、`warn`、`info`、`debug`、`trace`、`off` | 运行日志记录到哪一级，排查问题时调成 `debug`。环境变量 `MIYU_LOG` 的优先级高于它。 | 立即 | 不能 |
+| `log.level` | 选项 | `"info"` | `error`、`warn`、`info`、`debug`、`trace`、`off` | 运行日志记录到哪一级，排查问题时调成 `debug`。调成 `debug` 或 `trace` 时，核心还会每分钟查看一次自己占用的内存，有变化时记进 `~/.miyu/var/log/memory.jsonl`。环境变量 `MIYU_LOG` 的优先级高于它。 | 立即 | 不能 |
 
 ## MCP 服务
 

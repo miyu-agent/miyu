@@ -28,6 +28,7 @@ mod login;
 mod login_ticket;
 mod login_tty;
 mod memory;
+mod memory_account;
 mod mermaid_fonts;
 mod no_proxy;
 #[cfg(unix)]

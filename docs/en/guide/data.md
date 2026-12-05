@@ -132,7 +132,7 @@ In the table below, `Yes` in the "Edit by hand" column means you can edit those 
 | `var/lib/<id>/` | A package's state, for example the chat platforms' chat history in `var/lib/im/` | No | That package's state is lost; it is deleted along with the package when you uninstall it | Yes |
 | `var/lib/mcp/<server name>/` | The working directory of an MCP server that runs as a local program | As that server describes | That server's state is lost | Yes |
 | `var/cache/` | Indexes of the session list, memory and knowledge bases, usage totals, model lists, the package source index and downloaded packages, script caches, and each package's caches | No | Rebuilt or downloaded again when needed | No |
-| `var/log/` | The core's `core.log`, the memory usage log `memory.jsonl`, and each package's logs | No | The logs are lost | No |
+| `var/log/` | The core's `core.log`, the memory usage log `memory.jsonl` (recorded only while `log.level` is `debug` or `trace`), and each package's logs | No | The logs are lost | No |
 | `var/tmp/` | Scratch space kept across restarts | No | No effect | No |
 | `tmp/` | Short-lived scratch space: the unpacking directory used when installing packages, and each package's own directory, cleared before every start | No | No effect | No |
 | `run/` | Locks, socket location, local token (for where the socket itself is, see [Troubleshooting](troubleshooting.md#the-core-will-not-start-or-cannot-connect)) | No | If you delete it while the core is running, interfaces cannot connect to the core, see [Troubleshooting](troubleshooting.md#the-old-core-is-still-running) | No |

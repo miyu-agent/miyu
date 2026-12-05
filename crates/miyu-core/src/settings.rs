@@ -244,7 +244,10 @@ fn set_level(config: &Config, levels: &Levels) {
         Some(Origin::File { .. }) => "config",
         _ => "default",
     };
-    levels.set(miyu_log::level(Some(&settings.level)).filter);
+    let filter = miyu_log::level(Some(&settings.level)).filter;
+    levels.set(filter);
+    // 内存账跟着级别开关（施工 ML-1）：到了 `debug` 才记。
+    crate::memlog::follow_level(filter);
     tracing::info!(target: TARGET, level = %settings.level, from, "log level");
 }
 

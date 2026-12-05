@@ -1,17 +1,20 @@
-//! 核心自己记内存账（`internal/designs/23-性能预算.md` F4，施工 V-4，`internal/blueprint/heap.md`「自己记账」）：起来时采一次
+//! 核心自己记内存账（`internal/designs/23-性能预算.md` F4，施工 V-4，`internal/blueprint/heap.md`「自己记账」）：排查用的，运行
+//! 日志到了 `debug`（`log.level`、`MIYU_LOG`）才记（施工 ML-1，2026-12-05 主人定），没到的不看、不建文件、不醒；开始记时采一次
 //! 自己的内存（RSS；Linux 上另有 PSS、私有的、匿名的、换出去的，macOS 上另有算在头上的；glibc 的堆；载入着几个会话），一行一个
 //! JSON 写进 `state/logs/memory.jsonl`；之后每 [`Timing::every`] 看一眼 RSS 和会话数，变了的、离上一行够久的才采一次（施工
 //! IDLE-1，[`worth`]）；一阵请求过去、安静下来时看一眼 RSS，比上一次采的时候涨了 [`Timing::grew`] 的多采一次（施工
 //! V-6 下，以前两次之间每五秒看一眼）。
 //! 量不出来的平台（Windows，23「后续再定」）不记。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
+use tokio::sync::watch;
 use tokio::time::Instant;
+use tracing::level_filters::LevelFilter;
 
 use miyu_endpoint::Core;
 use miyu_heap::Stats;
@@ -56,10 +59,23 @@ impl Default for Timing {
     }
 }
 
+/// 记不记的开关：运行日志到了 `debug`（含 `trace`）是真。整个进程一份，换级别的那一头（`settings.rs`）照最终的级别改它。
+static RECORDING: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::channel(false).0);
+
+/// 运行日志换成了 `filter` 这一级（起来读完配置、运行中改了 `log.level`）：到了 `debug` 的开始记，没到的停。
+pub(crate) fn follow_level(filter: LevelFilter) {
+    RECORDING.send_replace(filter >= LevelFilter::DEBUG);
+}
+
+/// 核心的开关：交给 [`spawn`]。
+pub fn recording() -> watch::Receiver<bool> {
+    RECORDING.subscribe()
+}
+
 /// 为什么采这一次。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Why {
-    /// 起来时。
+    /// 开始记时：起来时运行日志已经到了 `debug`，或者运行中调到了 `debug`（施工 ML-1）。
     Start,
     /// 到点了。
     Tick,
@@ -142,36 +158,42 @@ pub struct Sampling {
     pub task: tokio::task::JoinHandle<()>,
 }
 
-/// 起采样：量不出来的平台不起，交回没有。`logs` 是 `state/logs/`，打不开文件的记一行 `WARN`、不起。要在 tokio 的运行时里调。
-pub fn spawn(core: &Arc<Core>, logs: &Path, timing: Timing) -> Option<Sampling> {
+/// 起采样：量不出来的平台不起，交回没有。`logs` 是 `state/logs/`，第一次真要写的时候才建文件（施工 ML-1），打不开的记一行
+/// `WARN`、这一次少一行。`recording` 是开关（生产里是 [`recording`]）：关着的时候任务一直睡，开了才采。要在 tokio 的运行时里调。
+pub fn spawn(
+    core: &Arc<Core>,
+    logs: &Path,
+    timing: Timing,
+    recording: watch::Receiver<bool>,
+) -> Option<Sampling> {
     if miyu_heap::usage::resident().is_none() {
         tracing::debug!(target: TARGET, "memory samples unsupported");
         return None;
     }
-    let sink = match RotatingFile::open_file(logs, FILE, LIMIT, 1) {
-        Ok(sink) => Arc::new(sink),
-        Err(error) => {
-            tracing::warn!(target: TARGET, error = %error, "memory samples not started");
-            return None;
-        }
-    };
     let ledger = Arc::new(Ledger {
         core: Arc::downgrade(core),
-        sink,
+        logs: logs.to_path_buf(),
+        sink: OnceLock::new(),
         timing,
+        on: recording.clone(),
         last: AtomicU64::new(0),
         sessions: AtomicUsize::new(0),
         wrote: Mutex::new(Instant::now()),
     });
-    let task = tokio::spawn(Arc::clone(&ledger).tick());
+    let task = tokio::spawn(Arc::clone(&ledger).run(recording));
     Some(Sampling { ledger, task })
 }
 
 /// 记账的那一份。
 pub struct Ledger {
     core: Weak<Core>,
-    sink: Arc<RotatingFile>,
+    /// `state/logs/`：第一次写的时候在这里建 [`FILE`]。
+    logs: PathBuf,
+    /// 写的那一份：第一次写的时候开（施工 ML-1），开不了的是没有。
+    sink: OnceLock<Option<RotatingFile>>,
     timing: Timing,
+    /// 开关：安静下来时照它决定看不看（[`Ledger::settled`]）。
+    on: watch::Receiver<bool>,
     /// 上一次采的时候 RSS 多大。
     last: AtomicU64,
     /// 上一次采的时候载入着几个会话（施工 IDLE-1）。
@@ -181,16 +203,39 @@ pub struct Ledger {
 }
 
 impl Ledger {
-    /// 起来时采一次，之后每 [`Timing::every`] 看一眼，值得的采一次（[`worth`]），一直到核心没了。看的那一眼只读
-    /// `/proc/self/status`（几微秒），直接在这里读，不交给阻塞线程：隔一分钟一次，阻塞线程闲 10 秒就收，每次都要新起一条。
-    async fn tick(self: Arc<Ledger>) {
-        if !self.take(Why::Start).await {
-            return;
-        }
+    /// 开关关着时睡着等它开；开了先采一次（`start`），再 [`Ledger::tick`]，关了回来接着等。一直到核心没了、开关没人发了。
+    async fn run(self: Arc<Ledger>, mut recording: watch::Receiver<bool>) {
         loop {
-            tokio::time::sleep(self.timing.every).await;
-            let Some(sessions) = loaded(&self.core).await else {
+            while !*recording.borrow_and_update() {
+                if recording.changed().await.is_err() {
+                    return;
+                }
+            }
+            if !self.take(Why::Start).await || !self.tick(&mut recording).await {
                 return;
+            }
+        }
+    }
+
+    /// 开着的时候：每 [`Timing::every`] 看一眼，值得的采一次（[`worth`]）。开关关了交回真，核心没了、开关没人发了交回假。
+    /// 看的那一眼只读 `/proc/self/status`（几微秒），直接在这里读，不交给阻塞线程：隔一分钟一次，阻塞线程闲 10 秒就收，每次都
+    /// 要新起一条。
+    async fn tick(self: &Arc<Ledger>, recording: &mut watch::Receiver<bool>) -> bool {
+        loop {
+            tokio::select! {
+                () = tokio::time::sleep(self.timing.every) => {}
+                changed = recording.changed() => {
+                    if changed.is_err() {
+                        return false;
+                    }
+                    if !*recording.borrow_and_update() {
+                        return true;
+                    }
+                    continue;
+                }
+            }
+            let Some(sessions) = loaded(&self.core).await else {
+                return false;
             };
             let was = (
                 self.last.load(Ordering::Acquire),
@@ -203,14 +248,17 @@ impl Ledger {
                 .elapsed();
             let now = (miyu_heap::usage::resident(), sessions);
             if worth(was, now, since, &self.timing) && !self.take(Why::Tick).await {
-                return;
+                return false;
             }
         }
     }
 
     /// 一阵请求过去、安静下来了（施工 V-6 下，`settle.rs` 在还了内存以后叫它）：RSS 比上一次采的时候涨了
-    /// [`Timing::grew`] 以上的，多采一次。不定时看。
+    /// [`Timing::grew`] 以上的，多采一次。不定时看；开关关着的不看（施工 ML-1）。
     pub async fn settled(self: &Arc<Ledger>) {
+        if !*self.on.borrow() {
+            return;
+        }
         let now = tokio::task::spawn_blocking(miyu_heap::usage::resident)
             .await
             .ok()
@@ -261,8 +309,18 @@ fn take(ledger: &Ledger, why: Why, sessions: usize) {
         return;
     };
     ledger.last.store(usage.rss, Ordering::Release);
+    let opened = ledger.sink.get_or_init(|| {
+        RotatingFile::open_file(&ledger.logs, FILE, LIMIT, 1)
+            .inspect_err(|error| {
+                tracing::warn!(target: TARGET, error = %error, "memory samples not written");
+            })
+            .ok()
+    });
+    let Some(sink) = opened else {
+        return;
+    };
     let heap = miyu_heap::stats();
-    ledger.sink.write_line(&line(
+    sink.write_line(&line(
         crate::trash::now(),
         why,
         &usage,

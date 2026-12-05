@@ -385,29 +385,6 @@ async fn the_core_empties_week_old_sessions_from_the_trash_when_it_starts() {
     assert_eq!(count(&log, "trash purged removed=1"), 1, "{log}");
 }
 
-/// 起来就自己记内存账（施工 V-4，`heap.md`「自己记账」）：Linux 上 `state/logs/memory.jsonl` 有一行 `start`，带 RSS；量不
-/// 出来的平台不建这个文件。
-#[tokio::test]
-async fn the_core_starts_its_memory_account() {
-    let home = Home::new();
-    let (connection, token) = within("拉起", connect_or_start(&home.root, || home.core()))
-        .await
-        .expect("拉得起");
-    let reply = hello(connection, &token).await;
-    assert!(reply.get("error").is_none(), "{reply}");
-    home.until_stopped().await;
-    let account = home.root.logs().join("memory.jsonl");
-    if !cfg!(any(target_os = "linux", target_os = "macos")) {
-        assert!(!account.exists(), "量不出来的平台不记");
-        return;
-    }
-    let text = std::fs::read_to_string(&account).expect("记了");
-    let first: serde_json::Value =
-        serde_json::from_str(text.lines().next().expect("至少一行")).expect("一行一个 JSON");
-    assert_eq!(first["why"], "start", "{text}");
-    assert!(first["rss"].as_u64().is_some_and(|rss| rss > 0), "{text}");
-}
-
 /// `miyu core stop`（施工 CL-4，桌面端的「退出」）：叫在跑的核心停下，等它真的退了才回，什么都不印；回来时锁已经放了、
 /// 运行日志里记着照请求停的。没在跑的不拉起，什么都不说，退出码 0。
 #[tokio::test]

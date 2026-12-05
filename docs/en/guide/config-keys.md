@@ -288,7 +288,7 @@ This key controls the runtime log. It is on the settings page under `Advanced â†
 
 | Key | Type | Default | Allowed values | Description | Takes effect | Project config |
 |---|---|---|---|---|---|---|
-| `log.level` | Option | `"info"` | `error`, `warn`, `info`, `debug`, `trace`, `off` | How detailed the runtime log is; set it to `debug` when you are troubleshooting. The environment variable `MIYU_LOG` takes priority over it. | Immediately | No |
+| `log.level` | Option | `"info"` | `error`, `warn`, `info`, `debug`, `trace`, `off` | How detailed the runtime log is; set it to `debug` when you are troubleshooting. At `debug` or `trace`, the core also checks its own memory use once a minute and records changes in `~/.miyu/var/log/memory.jsonl`. The environment variable `MIYU_LOG` takes priority over it. | Immediately | No |
 
 ## MCP servers
 
