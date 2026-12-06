@@ -51,7 +51,10 @@ async fn a_person_s_command_has_no_time_limit() {
         command: script.to_string(),
         cwd: std::env::temp_dir(),
     };
-    let ran = shell.person(command, Halt::new()).await.expect("起得来");
+    let ran = shell
+        .person(command, Halt::new(), PersonLive::none())
+        .await
+        .expect("起得来");
     assert_eq!(ran.ended, PersonEnd::Exited);
     assert_eq!(ran.exit, Some(0));
     assert!(ran.text.contains("second"), "{:?}", ran.text);
