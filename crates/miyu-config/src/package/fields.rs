@@ -151,6 +151,7 @@ pub(super) const DRIVER: &[&str] = &[
     "images",
     "files",
     "hosted",
+    // 施工 TO-2 起不再起作用，清单里写了照收（`driver.rs`）。
     "quiet_secs",
 ];
 

@@ -29,7 +29,7 @@
 //! - 第一次接入（施工 8-11）：探本机的服务（`route/local.rs`）、试一家供应商（`route/probe.rs`），协议的 `provider.detect`、
 //!   `provider.test` 调它们；和拉列表一样在这一层，不属于哪个会话。
 //! - 思考强度（施工 8-18；会话那一层 8-18（补）去掉、SM-1 加回来，`route/effort.rs`）：会话记的一档造端口、回合开始时
-//!   收下；每次请求照真发的那个模型挑，它有会话那一档的照会话的，不然照配置的默认，空闲超时跟着放大；给头看的那一档、
+//!   收下；每次请求照真发的那个模型挑，它有会话那一档的照会话的，不然照配置的默认；给头看的那一档、
 //!   限额里那一块事实写的档位照限额里的模型算。
 //! - 看不看得了图（施工 8-17）：限额的 `blind` 照模型资料的 `inputs`，池里有一个成员看不了就算看不了；替它看图经一次性入口
 //!   发给会话钉的看图模型（施工 VM-1：造端口时照内核从日志算的，回合开始换成内核交的），没钉的发给 `models.vision`
@@ -112,14 +112,15 @@ use choice::Unsent;
 pub(crate) use kept::KEEP;
 use kept::Kept;
 
-/// 空闲超时的初值：多久没收到新的字节就算断了（`05-内核接口.md` 第七节）。每次请求照它的思考强度放大（施工 8-18，
-/// `miyu_models::effort::idle_factor`）。
+/// 请求模型时有限地等的那两处的基数（`miyu_http::Attempt::idle`）：说完以后只差流的结尾再等的那一截、读出错的响应体时
+/// 每一片最多等多久。施工 TO-2（2026-12-07 项目主人定）起不再拿它判卡住，也不照思考强度放大：对方多久不出新的内容都
+/// 接着等，连接断没断只认 TCP 保活。
 pub const IDLE: Duration = Duration::from_secs(180);
 
 /// 还没有模型、轮换的池的限额里写的端点和模型（施工 8-9 起会话 actor 也认它：限额里的模型是它的，不推 `model.changed`）。
 pub(crate) const NONE: &str = "none";
 
-/// 核心一份的：HTTP 客户端、模型资料（档案、目录、用出来的、供应商的列表、冷却表）、空闲超时。给每个会话造一个路由。
+/// 核心一份的：HTTP 客户端、模型资料（档案、目录、用出来的、供应商的列表、冷却表）、等的基数。给每个会话造一个路由。
 #[derive(Clone)]
 pub struct Routes {
     /// HTTP 客户端：一个核心一个，连接跨请求复用，照环境变量走代理。
@@ -128,7 +129,7 @@ pub struct Routes {
     pub direct: Client,
     /// 模型资料（施工 8-7）。
     pub data: Arc<ModelData>,
-    /// 空闲超时，平时是 [`IDLE`]。
+    /// 等的基数，平时是 [`IDLE`]。
     pub idle: Duration,
 }
 
@@ -415,7 +416,7 @@ impl Route {
             .clone();
         let ready = routes.ready(config, &picked.choice, texts, None, effort.as_deref())?;
         Ok(send::Chosen {
-            ready: self.search.declared_on(ready, routes.idle),
+            ready: self.search.declared_on(ready),
             blobs: self.blobs.clone(),
             memo: main.then(|| Arc::clone(&self.memo)),
             tried: send::Tried {

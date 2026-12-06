@@ -164,7 +164,6 @@ fn declared(key: DriverKey) -> Result<Declared, String> {
         images: false,
         files: false,
         hosted: Vec::new(),
-        quiet: None,
     })
 }
 
@@ -295,16 +294,12 @@ async fn an_absent_driver_is_no_model_and_a_pool_moves_on() {
     assert!(fake.params().is_empty(), "不在的驱动一次都没调");
 }
 
-/// 声明了多久没动静才算断的驱动（施工 DR-2）：比空闲时限晚到的第一个字照等，声明一路交到执行器（端口的 `Declared` → 挑候选
-/// 备下的 → 这一次的时限）。空闲时限 200 毫秒、第一个字晚 600 毫秒到：声明 5 秒的说成了。
+/// 第一个字来得慢的驱动（施工 TO-2）：等的基数 200 毫秒、第一个字晚 600 毫秒到，什么都不用声明也照等、说成了。原来要在清单
+/// 里写 `quiet_secs`（施工 DR-2），没写的照空闲时限按卡住断了。
 #[tokio::test]
-async fn a_declared_quiet_lets_a_slow_first_token_through() {
+async fn a_slow_first_token_gets_through_without_declaring_anything() {
     let unused = Server::start(hellos(1)).await;
-    let mut present = declared(DriverKey::Optional);
-    if let Ok(declared) = &mut present {
-        declared.quiet = Some(Duration::from_secs(5));
-    }
-    let fake = Fake::slow(present, Duration::from_millis(600));
+    let fake = Fake::slow(declared(DriverKey::Optional), Duration::from_millis(600));
     let (home, handle) = talk_within(
         &fake,
         &two(true, "ag/m", &unused.base_url),

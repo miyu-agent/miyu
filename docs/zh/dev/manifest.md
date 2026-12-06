@@ -364,7 +364,7 @@ access = ["execute"]
 | `images` | 能看图片时写 `true`（默认是 `false`）。 |
 | `files` | 能读文件（PDF、音频、视频这类附件）时写 `true`（默认是 `false`）：Miyu 会把请求里的文件内容交给你，见 [`driver.call`](../reference/extensions.md#drivercalldriverdeltadrivercancel) 的 `blobs`。 |
 | `hosted` | 这个驱动会让供应商自己运行的工具名，例如 `["search_web", "read_url_content"]`（默认为空）：安装包时，核心根据它向主人显示 `会让供应商自己运行：…`。每个名字 1 到 64 个字节，不能带控制字符，不能重复。如果驱动交上来的名字不在这个列表里，Miyu 仍然接受、仍然显示，只在运行日志里记一行警告；见 [写扩展](extensions.md#供应商自己跑的工具)。 |
-| `quiet_secs` | 多久没有动静才算连接断开，单位是秒，1 到 900（默认使用 Miyu 的空闲时限，从 180 秒起）：等待第一个字、两段输出之间都按照它等待；比 Miyu 的时限短的值不会让等待变短。如果供应商不流式输出思考过程、第一个字常常要等一两分钟，驱动就写这一格，例如 `quiet_secs = 300`。 |
+| `quiet_secs` | 已经不再起作用：Miyu 不会因为驱动一段时间没有输出就结束调用，所以不需要再写这一格。以前写了这一格的清单照样能安装和使用，写的值会被忽略。 |
 
 只有主人在供应商的配置里写了 `driver = "<包的编号>/<驱动名>"`，或者你的包用 `[providers.<编号>]` 自带一家指向它的供应商（见下一节），这个驱动才会被使用；模型档案、npm 表和默认值永远使用内置的几种驱动，所以装上你的包也不会接管主人原来配好的供应商。如果包没有安装、没有批准，或者驱动名写错了，`miyu check` 会报告出来，那一家供应商视为不可用，不会退回内置驱动。Miyu 怎样调用你的驱动（`driver.call`、`driver.delta`、`driver.cancel`），见 [协议参考](../reference/extensions.md#drivercalldriverdeltadrivercancel)。
 

@@ -9,7 +9,6 @@
 //!   文件，翻成 `subscribe`、`model.changed` 的 `effort.from`。
 //! - `session.configure` 的 `effort` 照 [`levels_of`] 查：会话这时的引用有哪几档；池一档都没有（SM-1 补，项目主人 10-30：
 //!   「池子不应该能设置思考强度」），池里每个成员照它自己的配置。
-//! - 空闲超时放大几倍（[`idle_factor`]）：`high` 2 倍、`xhigh` 3 倍、`max` 4 倍，别的照基数（`15-模型与供应商.md` 第五节）。
 //! - 配置里写的不在档位里的（[`unknown`]）：报 `unknown_effort`，只报不丢，请求照没写发。档位由用它的一方交（要档案、目录）。
 
 use miyu_config::key;
@@ -123,17 +122,6 @@ pub fn in_use(effort: &Fact<Option<String>>) -> Option<EffortInUse> {
         _ => return None,
     };
     Some(EffortInUse { level, from })
-}
-
-/// 空闲超时照这一次的一档放大几倍（「怎么走」第十一条第 6 条）：`high` 2、`xhigh` 3、`max` 4，别的（连同 `off`、`on`、
-/// 没有）1。
-pub fn idle_factor(level: Option<&str>) -> u32 {
-    match level {
-        Some("high") => 2,
-        Some("xhigh") => 3,
-        Some("max") => 4,
-        _ => 1,
-    }
 }
 
 /// 一层配置 `parsed`（当成 `layer` 读的）里，模型默认的思考强度不在档位里的（「怎么走」第十一条第 2 条）：一处一条

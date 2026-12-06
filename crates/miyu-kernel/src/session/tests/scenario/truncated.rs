@@ -1,6 +1,6 @@
 //! 场景：回复写到了输出上限（施工 3-10，`session/truncated.rs`）。截掉了工具调用的一个都不派、跟一句拆小了接着做；
-//! 只截在正文里的照被打断的回复接着写；什么正文都没写出来的同截掉调用；马上再请求，不算步数；连着 3 次以后再写到上限
-//! 照出错结束；以前造的快照没有那一句，照样不派、再请求。
+//! 只截在正文里的照被打断的回复接着写；什么正文都没写出来的同截掉调用；马上再请求，不算步数；连着几次都照接着（施工
+//! TO-2：原来连着 3 次以后再写到上限照出错结束）；以前造的快照没有那一句，照样不派、再请求。
 
 use super::*;
 use crate::event::MessageAssistant;
@@ -129,46 +129,40 @@ fn an_empty_cut_reply_is_not_an_empty_reply_error() {
     );
 }
 
+/// 连着写到上限几次都照接着（施工 TO-2，2026-12-07 项目主人定）：六次都接着，第七次说完，这一轮照常结束。原来第四次
+/// 照 `output_limit` 出错结束这一轮，很长的编辑被拦腰截断。
 #[test]
-fn three_in_a_row_are_carried_on_and_the_fourth_ends_the_turn() {
+fn any_number_in_a_row_are_carried_on() {
     let mut stage = limited();
-    stage.model([cut_write(), cut_write(), cut_write(), Line::says("好了。")]);
+    let mut lines = vec![cut_write(); 6];
+    lines.push(Line::says("好了。"));
+    stage.model(lines);
     stage.say("写");
-    assert_eq!(stage.requests().len(), 4);
+    assert_eq!(stage.requests().len(), 7, "每次都接着请求");
     assert!(
         story(&stage)
             .last()
             .unwrap()
             .ends_with("turn.ended:completed kernel t3")
     );
-
-    let mut stage = limited();
-    stage.model([cut_write(), cut_write(), cut_write(), cut_write()]);
-    stage.say("写");
-    assert_eq!(stage.requests().len(), 4, "第四次不再来");
-    let story = story(&stage);
-    assert!(story.ends_with(&[
-        "15 message.assistant model t3".to_string(),
-        "16 model.called:error kernel t3".to_string(),
-        "17 turn.ended:error kernel t3".to_string(),
-    ]));
-    let Body::ModelCalled(called) = &stage.log()[15].body else {
-        panic!("16 号是模型调用");
-    };
-    let error = called.error.as_ref().expect("出错收");
-    assert_eq!(error.class, ErrorClass::OutputLimit);
-    assert!(called.truncated);
+    let called: Vec<_> = stage
+        .log()
+        .iter()
+        .filter_map(|event| match &event.body {
+            Body::ModelCalled(called) => Some(called),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(called.len(), 7);
     assert!(
-        assistant(&stage, 14)
-            .blocks
-            .iter()
-            .all(|block| !matches!(block, Block::ToolCall(_))),
-        "最后那一次的调用也不派"
+        called.iter().all(|called| called.error.is_none()),
+        "没有一次照出错收"
     );
+    assert_eq!(called.iter().filter(|called| called.truncated).count(), 6);
 }
 
 #[test]
-fn a_finished_reply_in_between_starts_the_count_again() {
+fn a_finished_reply_in_between_is_carried_on_around() {
     let mut stage = limited();
     stage.model([
         cut_write(),

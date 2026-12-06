@@ -3,13 +3,11 @@
 //!
 //! - 每次请求挑好端点以后，照真发的那个模型：会话记的一档它有的照会话的，不然照配置的默认（`route/base.rs`，
 //!   `miyu_models::effort::held`）。
-//! - 空闲超时照那一档放大（`miyu_models::effort::idle_factor`）。
 //! - 给头看的那一档：限额里的那个模型（轮换的池没有），照端口记着的配置、会话的一档现算，连同从哪来（会话，或者配置的
 //!   哪一层，`miyu_models::effort::shown`）。
 //! - 限额里那一块事实写的档位（施工 E-M）同上：会话的一档这个模型有的，换成它（[`Routes::stamp`]）。
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use miyu_kernel::event::EffortInUse;
 use miyu_kernel::origin::Model;
@@ -62,9 +60,4 @@ impl Routes {
             identity.effort = level.to_string();
         }
     }
-}
-
-/// 这一次的空闲超时：基数照那一档放大。
-pub(super) fn idle(base: Duration, level: Option<&str>) -> Duration {
-    base.saturating_mul(effort::idle_factor(level))
 }

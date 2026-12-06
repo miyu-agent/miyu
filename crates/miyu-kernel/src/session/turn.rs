@@ -47,8 +47,6 @@ pub(super) struct Turn {
     pub(super) stalled: bool,
     /// 下一次请求是重试：不算步数。
     pub(super) retrying: bool,
-    /// 连着几次回复写到了输出上限（施工 3-10，`truncated.rs`）：照常说完、没写到上限的一次就清零。
-    pub(super) truncations: u32,
     /// 急着插话的那句话是谁说的、哪个命令：下一次请求之前，还没跑的调用都跳过。
     pub(super) interjected: Option<Interjection>,
     /// 排着队的消息：回合进行中来的，还没被请求看到过。序号和它的命令，照先后。
@@ -184,7 +182,6 @@ impl Session {
             retries: 0,
             stalled: false,
             retrying: false,
-            truncations: 0,
             interjected: None,
             queued: Vec::new(),
             heard: Vec::new(),

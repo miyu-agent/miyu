@@ -277,11 +277,13 @@ async fn a_reply_cut_off_goes_on_through_the_continuation_path() {
     assert_eq!(received[1].path, "/v1/beta/chat/completions");
 }
 
+/// 回完头停了很久才开口（施工 TO-2）：基数 200 毫秒，停 1 秒，照等，第一次就说完、不重来。原来判空闲超时（卡住）、重试一次。
 #[tokio::test]
-async fn a_stalled_reply_times_out_by_the_idle_limit() {
+async fn a_reply_that_pauses_long_is_waited_for() {
     let mut home = Home::new();
-    // 回完头就停住：200 毫秒没收到新的字节，算断了，重试一次说完。
-    let server = Server::start(vec![Reply::stream(vec![Piece::Stall]), said_hello()]).await;
+    let mut slow = Reply::stream(vec![Piece::Wait(Duration::from_secs(1))]);
+    slow.body.extend(said_hello().body);
+    let server = Server::start(vec![slow]).await;
     let mut quick = models(&mut home, &server, Inputs::default(), false);
     quick.idle = Duration::from_millis(200);
     let handle = home.create(&quick).await;
@@ -290,14 +292,8 @@ async fn a_stalled_reply_times_out_by_the_idle_limit() {
     until_turn_ends(&mut pushes).await;
     let log = home.log(handle.id());
     let calls = called(&log);
-    assert_eq!(calls.len(), 2);
-    let error = calls[0].error.as_ref().expect("第一次断了");
-    assert_eq!(
-        error.class,
-        ErrorClass::Stalled,
-        "空闲超时是卡住（施工 YC-3）"
-    );
-    assert!(error.message.contains("空闲超时"), "{}", error.message);
+    assert_eq!(calls.len(), 1, "不重来");
+    assert_eq!(calls[0].result, CallResult::Ok);
     assert_eq!(replied(&log), hello());
 }
 

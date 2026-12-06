@@ -132,11 +132,6 @@ impl Call {
 }
 
 impl Call {
-    /// 驱动说写到了输出上限（施工 3-10）。
-    pub(super) fn truncated(&self) -> bool {
-        self.accumulator.truncated()
-    }
-
     /// 到目前为止推过的增量，拼好了重推一遍（施工 9-8 八补）：每块先 `start`，有字的再一段拼好的字，供应商侧工具收到了
     /// 结果的再一条结果（施工 HT-1），收全了的再 `end`。
     /// 还没发出去的、摘要请求（推的是进度）没有。
@@ -295,8 +290,6 @@ impl Session {
         };
         let compacting = call.compaction.is_some();
         let cost = cost.map(Box::new);
-        // 连着写到输出上限到了次数（施工 3-10）：这一次照出错收，不再接着。
-        let error = error.or_else(|| self.output_limit(&call));
         let settled = self.settle(
             at,
             call,
@@ -377,7 +370,6 @@ impl Session {
         }
         if let Some(turn) = self.turn.as_mut() {
             turn.answered();
-            turn.truncations = 0;
         }
         match settled.reply {
             Some(reply) if !settled.calls.is_empty() => {

@@ -1,14 +1,16 @@
-//! 发一次请求（`05-内核接口.md` 第七节「HTTP 执行器」）：发、读、空闲超时、出错、打断。
+//! 发一次请求（`05-内核接口.md` 第七节「HTTP 执行器」）：发、读、出错、打断。
 //!
 //! 1. `POST <地址><路径>`，请求体照驱动编好的片段清单边编边送，一个字节不改（施工 V-38，`body.rs`）；307、308 跳转和
 //!    h2 上对方没处理就拒了的，照 reqwest 原来的条件、次数从同一份片段清单再发（`resend.rs`）。收到响应头（或者出错、被叫停）
 //!    报「发出去了」，带上请求体的哈希。地址、另配的头写得不对，造不出请求的，出错 `other`，不重试。
 //! 2. 不是 2xx 的，读最多 64 KiB 的响应体，连同状态、响应头交给驱动分类。
 //! 3. 2xx 的，一片一片地读，交给解码器，解出来的增量马上交出去；解码器说不用再读了就停。读完了（或者读到一半断了）
-//!    由解码器收尾：它知道说没说完。空闲超时量的是多久没解出新的内容，不是多久没来字节：一直发保活注释、不带内容的事件
-//!    的也照它超时（施工 AE-2，发布前审计）。
-//! 4. 整次请求另有总时限，空闲超时的 [`TOTAL_FACTOR`] 倍，从交给网络起算，等响应头、读出错的响应体、读流都算在里面
-//!    （施工 AE-2）：照思考强度放大的空闲超时一起放大，不另设配置。
+//!    由解码器收尾：它知道说没说完。
+//! 4. 不照安静多久判错，也没有整次请求的总时限（施工 TO-2，2026-12-07 项目主人定）：等响应头、读流时对方多久不出新的
+//!    内容都接着等。有的中转站把模型慢慢准备的一大段（例如很长的编辑）攒齐了才发，中间几分钟什么都不发、或者只发保活
+//!    注释，原来等满空闲超时就判卡住、丢掉重来。连接还在不在只认传输层：客户端开着 TCP 保活（`client.rs`），对方真断了
+//!    读的那一头出错，照「连接断了」收。只有两处有限地等，都不判错：说完以后只差流的结尾的那一截（[`FINISHED_GRACE`]），
+//!    读出错的响应体时每一片（等不到就不读了，照读到的分类）。
 //! 5. 打断：`cancel` 一完成就停，丢掉连接，交回 [`Outcome::Cancelled`]，不再报任何东西。
 //!
 //! 运行日志（`28-运行日志.md`，施工 3-7 上）在 `DEBUG` 记两行：发出去了（主机名、请求多少字节），
@@ -27,7 +29,7 @@ use miyu_kernel::accumulate::Delta;
 use miyu_kernel::event::{CallError, ErrorClass, Usage};
 use miyu_kernel::id::ContentHash;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
-use tokio::time::{timeout, timeout_at};
+use tokio::time::timeout;
 
 use crate::Endpoint;
 use crate::body::{Body, Replay};
@@ -37,14 +39,11 @@ use crate::resend::{Delivered, deliver};
 /// 出错时的响应体最多读多少：分类用不着那么多，原话本来也只留 2000 字节。
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
 
-/// 整次请求最多是空闲超时的几倍（施工 AE-2）：180 秒的是 30 分钟，`max` 那一档放大到 2 小时。
-pub const TOTAL_FACTOR: u32 = 10;
-
-/// 收到 `finish_reason`、只差 `[DONE]` 以后最多再等多久（施工 YC-8，压测 O12）：用量那一条一般紧跟着来，不再等满空闲超时
-/// （原来 180 秒，回复早显示完了，会话还「忙」3 分钟）。
+/// 收到 `finish_reason`、只差 `[DONE]` 以后最多再等多久（施工 YC-8，压测 O12）：用量那一条一般紧跟着来，等不到就当说完了
+/// 收尾（原来等满 180 秒的空闲超时，回复早显示完了，会话还「忙」3 分钟）。
 pub const FINISHED_GRACE: Duration = Duration::from_secs(10);
 
-/// 说完以后再等的那一截：[`FINISHED_GRACE`]，空闲超时短的（测试里）取它的十分之一。
+/// 说完以后再等的那一截：[`FINISHED_GRACE`]，等的基数短的（测试里）取它的十分之一。
 fn grace(idle: Duration) -> Duration {
     FINISHED_GRACE.min(idle / 10)
 }
@@ -61,7 +60,8 @@ pub struct Attempt<'a> {
     pub body: Body,
     /// 发到供应商地址后面的哪一截：编码交回的那一条（`Encoded::path`）。
     pub path: &'a str,
-    /// 多久没解出新的内容就算断了；整次请求最多它的 [`TOTAL_FACTOR`] 倍。
+    /// 有限地等的那两处的基数（施工 TO-2 起不再拿它判卡住）：说完以后再等的那一截取 [`FINISHED_GRACE`] 和它的十分之一里
+    /// 短的，读出错的响应体时每一片最多等它。
     pub idle: Duration,
 }
 
@@ -145,7 +145,7 @@ async fn exchange(
         driver,
         body,
         path,
-        idle: idle_for,
+        idle: wait,
     } = attempt;
     // 「发出去了」在增量之前报：连不上的、造不出请求的、被叫停的也报过，`model.called` 里照样有发给了谁、请求的哈希。哈希
     // 跟着送出去的字节一路算，收到响应头才报（施工 PERF-1、V-38）。
@@ -186,17 +186,14 @@ async fn exchange(
         .headers(extra)
         .build();
     let at = Instant::now();
-    let total = idle_for.saturating_mul(TOTAL_FACTOR);
-    let deadline = tokio::time::Instant::from_std(at) + total;
-    // 下一片最多等到哪：`since` 以后空闲超时到的时候，不过总时限。
-    let until = |since: tokio::time::Instant| (since + idle_for).min(deadline);
+    // 等响应头不限时（施工 TO-2）：连接断了 `deliver` 自己出错，人要停的照打断。
     let waited = match template {
         Ok(template) => tokio::select! {
             biased;
             () = &mut cancel => None,
-            waited = timeout(idle_for, deliver(client, template, &replay)) => Some(waited),
+            waited = deliver(client, template, &replay) => Some(waited),
         },
-        Err(error) => Some(Ok(Delivered::Failed(error))),
+        Err(error) => Some(Delivered::Failed(error)),
     };
     on(sent(&replay, at).await);
     // 不用再发了：请求体放掉（还在送的那一条流送完放），等模型回答时手里不留整份请求。
@@ -205,32 +202,32 @@ async fn exchange(
         return Outcome::Cancelled;
     };
     let mut response = match waited {
-        Ok(Delivered::Response(response)) => response,
+        Delivered::Response(response) => response,
         // 地址写得不对：造不出请求，重来也一样（施工 4-9 再补三下：原来交给驱动分类，落成可以重试）。
-        Ok(Delivered::Failed(error)) if error.is_builder() => {
+        Delivered::Failed(error) if error.is_builder() => {
             return misconfigured(&chain(&error.without_url()));
         }
         // 证书不被信任：重来也一样，当场报错、不重试（施工 TLS-1：原来没有状态的失败一律交给驱动分类，落成可以重试，
         // 内核照它重来五次，三十秒以后才报）。
-        Ok(Delivered::Failed(error)) if untrusted(&error) => {
+        Delivered::Failed(error) if untrusted(&error) => {
             return unrecoverable(format!("证书不被信任：{}", chain(&error.without_url())));
         }
-        Ok(Delivered::Failed(error)) => return failed(driver, &chain(&error.without_url())),
-        Ok(Delivered::TooManyRedirects) => {
+        Delivered::Failed(error) => return failed(driver, &chain(&error.without_url())),
+        Delivered::TooManyRedirects => {
             return failed(driver, "error following redirect: too many redirects");
         }
-        Err(_) => return idle(idle_for),
     };
     let code = response.status();
     *status = Some(code.as_u16());
     if !code.is_success() {
         let headers = headers(response.headers());
         let mut body = Vec::new();
+        // 每一片最多等 `wait`：等不到就不读了，照读到的分类，不另报错。
         while body.len() < ERROR_BODY_LIMIT {
             let next = tokio::select! {
                 biased;
                 () = &mut cancel => return Outcome::Cancelled,
-                next = timeout_at(until(tokio::time::Instant::now()), response.chunk()) => next,
+                next = timeout(wait, response.chunk()) => next,
             };
             match next {
                 Ok(Ok(Some(bytes))) => body.extend_from_slice(&bytes),
@@ -254,43 +251,32 @@ async fn exchange(
     }
     let mut decoder = driver.decoder();
     let mut broken = None;
-    // 最近一次解出内容的时刻：保活注释、不带内容的事件不算（施工 AE-2）；攒着还没交的内容算（施工 AU-013）。
+    // 最近一次解出内容的时刻：说完以后再等的那一截从它起算，保活注释、不带内容的事件不算（施工 AE-2）。
     let mut quiet_since = tokio::time::Instant::now();
     loop {
+        // 没说完的一直等下一片（施工 TO-2）：对方几分钟不出新的内容也不算错，连接断了 `chunk` 出错。
         let next = tokio::select! {
             biased;
             () = &mut cancel => return Outcome::Cancelled,
-            next = timeout_at(
-                match decoder.finished() {
-                    true => (quiet_since + grace(idle_for)).min(until(quiet_since)),
-                    false => until(quiet_since),
-                },
-                response.chunk(),
-            ) => next,
+            // `finish_reason` 到了、只差 `[DONE]` 时停住：模型说完了，当说完了收尾（施工 4-9 再补三下）；只再等一小截（施工 YC-8）。
+            () = tokio::time::sleep_until(quiet_since + grace(wait)), if decoder.finished() => break,
+            next = response.chunk() => next,
         };
         match next {
-            Ok(Ok(Some(bytes))) => {
+            Ok(Some(bytes)) => {
                 for delta in decoder.feed(&bytes) {
                     quiet_since = tokio::time::Instant::now();
                     on(Progress::Delta(delta));
-                }
-                // 攒着还没交成增量的也算有动静（施工 AU-013）。
-                if decoder.stirred() {
-                    quiet_since = tokio::time::Instant::now();
                 }
                 if decoder.done() {
                     break;
                 }
             }
-            Ok(Ok(None)) => break,
-            Ok(Err(error)) => {
+            Ok(None) => break,
+            Err(error) => {
                 broken = Some(chain(&error.without_url()));
                 break;
             }
-            // `finish_reason` 到了、只差 `[DONE]` 时停住：模型说完了，当说完了收尾（施工 4-9 再补三下）；只再等一小截（施工 YC-8）。
-            Err(_) if decoder.finished() => break,
-            Err(_) if tokio::time::Instant::now() >= deadline => return too_long(total),
-            Err(_) => return idle(idle_for),
         }
     }
     let ending = decoder.finish();
@@ -404,40 +390,6 @@ fn untrusted(error: &reqwest::Error) -> bool {
         };
     }
     false
-}
-
-/// 总时限到了还没说完（施工 AE-2）：算可重试的错，同空闲超时。
-fn too_long(total: Duration) -> Outcome {
-    Outcome::Ended {
-        usage: None,
-        error: Some(Classified {
-            error: CallError {
-                class: ErrorClass::Retryable,
-                message: format!("总超时：{} 秒还没有说完", total.as_secs_f64()),
-                status: None,
-                retry_after_ms: None,
-            },
-            excess: None,
-            limit: None,
-        }),
-    }
-}
-
-/// 空闲超时：多久没解出新的内容，算卡住（施工 YC-3：内核照可重试再来，连着两次卡住就不再来）。
-fn idle(idle: Duration) -> Outcome {
-    Outcome::Ended {
-        usage: None,
-        error: Some(Classified {
-            error: CallError {
-                class: ErrorClass::Stalled,
-                message: format!("空闲超时：{} 秒没有收到新的内容", idle.as_secs_f64()),
-                status: None,
-                retry_after_ms: None,
-            },
-            excess: None,
-            limit: None,
-        }),
-    }
 }
 
 /// 一个错误连同它的来由，一层一层接起来：reqwest 的最外层只说「发请求出错」，里面才有

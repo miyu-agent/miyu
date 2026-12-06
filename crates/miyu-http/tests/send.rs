@@ -1,5 +1,5 @@
 //! 发一次请求（`internal/designs/05-内核接口.md` 第七节「HTTP 执行器」）：照剧本回的假服务器，查发出去的、
-//! 读回来的、空闲超时、打断、连不上、说到一半断开。
+//! 读回来的、中途安静很久、打断、连不上、说到一半断开。
 
 use std::time::{Duration, Instant};
 
@@ -130,7 +130,7 @@ async fn the_request_is_what_the_driver_encoded() {
 
 #[tokio::test]
 async fn it_stops_reading_once_the_reply_is_done() {
-    // 见到 [DONE] 以后服务器不关连接、停住：客户端马上收场，不等空闲超时。
+    // 见到 [DONE] 以后服务器不关连接、停住：客户端马上收场，不接着等。
     let server = Server::start(vec![Reply::stream(vec![
         Piece::Bytes(sample("openai-text")),
         Piece::Stall,
@@ -173,8 +173,9 @@ async fn an_http_error_is_classified() {
     assert_eq!(error.error.status, Some(429));
 }
 
+/// 说到一半停住、比等的基数长得多，之后接着说完（施工 TO-2）：照常收完，增量一条不少。原来判空闲超时（`Stalled`）、丢掉重来。
 #[tokio::test]
-async fn a_stall_times_out() {
+async fn a_long_pause_mid_reply_is_not_a_stall() {
     let stream = sample("openai-text");
     let first_event = stream
         .windows(4)
@@ -189,30 +190,20 @@ async fn a_stall_times_out() {
         + 4;
     let server = Server::start(vec![Reply::stream(vec![
         Piece::Bytes(stream[..second_event].to_vec()),
-        Piece::Stall,
+        Piece::Wait(Duration::from_secs(1)),
+        Piece::Bytes(stream[second_event..].to_vec()),
     ])])
     .await;
     let endpoint = Endpoint::new(&server.base_url, "sk-test");
     let (progress, outcome) = run(&endpoint, Duration::from_millis(200), never()).await;
-    // 停住之前的增量照样交出来了：第二条里的「你好」。
-    assert!(
-        deltas(&progress)
-            .iter()
-            .any(|delta| matches!(delta, Delta::Text { text, .. } if text == "你好"))
-    );
-    let Outcome::Ended {
-        error: Some(error), ..
-    } = outcome
-    else {
-        panic!("应该超时：{outcome:?}");
+    let Outcome::Ended { error: None, usage } = outcome else {
+        panic!("应该照常说完：{outcome:?}");
     };
-    // 卡住单独一类（施工 YC-3）：内核连着两次卡住就不再来。
-    assert_eq!(error.error.class, ErrorClass::Stalled);
-    assert!(
-        error.error.message.contains("空闲超时"),
-        "{}",
-        error.error.message
-    );
+    assert!(usage.is_some(), "用量照交");
+    let mut decoder = Decoder::new();
+    let mut expected = decoder.feed(&stream);
+    expected.extend(decoder.finish().deltas);
+    assert_eq!(deltas(&progress), expected, "停住前后的增量都交了");
 }
 
 #[tokio::test]

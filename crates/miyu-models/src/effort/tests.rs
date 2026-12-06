@@ -1,5 +1,5 @@
 //! 思考强度（施工 8-18；8-18（补）去掉会话那一层，SM-1 加回来）：档位名规整、开关照档案、会话的一档压着配置（这个模型
-//! 有的才算）、给头看的那一档从哪来、引用有哪几档（池是成员的合起来）、空闲超时放大几倍、配置里写的不在档位里的。
+//! 有的才算）、给头看的那一档从哪来、引用有哪几档（池是成员的合起来）、配置里写的不在档位里的。
 
 use miyu_config::parse::parse;
 use serde_json::json;
@@ -153,17 +153,6 @@ fn a_pool_offers_every_level_its_members_have() {
     );
     assert!(super::levels_of(&resolved, &knowledge, "@nope").is_empty());
     assert!(super::levels_of(&resolved, &knowledge, "nope/x").is_empty());
-}
-
-#[test]
-fn the_idle_timeout_grows_with_the_level() {
-    assert_eq!(idle_factor(None), 1);
-    for level in ["off", "on", "minimal", "low", "medium", "default"] {
-        assert_eq!(idle_factor(Some(level)), 1, "{level}");
-    }
-    assert_eq!(idle_factor(Some("high")), 2);
-    assert_eq!(idle_factor(Some("xhigh")), 3);
-    assert_eq!(idle_factor(Some("max")), 4);
 }
 
 #[test]

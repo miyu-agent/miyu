@@ -31,7 +31,7 @@ use super::choice::{self, Choice, Unsent};
 use super::ended::Picked;
 use super::exchange::Learn;
 use super::extension::Reached;
-use super::{Routes, effort, model_of};
+use super::{Routes, model_of};
 use crate::clock::wall_now;
 use crate::config::TurnConfig;
 
@@ -59,7 +59,7 @@ pub(super) struct Ready {
     pub(super) speaker: Speaker,
     /// 这一次的调用：模型名、输出上限、能收什么、思考强度。
     pub(super) call: Call,
-    /// 空闲超时，照思考强度放大过。
+    /// 等的基数（[`super::IDLE`]）：只定说完以后再等的那一截、读出错的响应体时每一片等多久。
     pub(super) idle: Duration,
     /// 报了上限时记到哪。
     pub(super) learn: Learn,
@@ -182,7 +182,7 @@ impl Routes {
                         .ok_or_else(|| NoModel(super::unbuilt(&speaking)))?,
                 ),
             },
-            idle: effort::idle(self.idle, effort.as_deref()),
+            idle: self.idle,
             call: Call {
                 model,
                 max_output: max_output.or_else(|| {

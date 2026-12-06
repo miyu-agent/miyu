@@ -1,4 +1,5 @@
-//! Responses 接口的工具参数攒着、一项完了才交（施工 AU-013，审计 #013）：攒的那一阵对方一直在发，空闲超时不算。
+//! Responses 接口的工具参数攒着、一项完了才交（施工 AU-013，审计 #013）：攒的那一阵没有增量，执行器照样等着（施工 TO-2 起
+//! 不照安静多久判错，连对方一阵什么都不发也照样等）。
 
 use std::time::Duration;
 
@@ -15,10 +16,10 @@ fn event(name: &str, data: &str) -> Piece {
     Piece::Bytes(format!("event: {name}\ndata: {data}\n\n").into_bytes())
 }
 
-/// 修以前：参数一片片来，每片隔得比空闲超时短，加起来比它长；驱动攒着不交增量，执行器只认增量，当成没动静掐了（`Stalled`）。
-/// 现在攒着的也算有动静，照常收完。
+/// 中转站把一整段工具调用攒齐了才发：开了头以后先一阵什么都不发（比等的基数长得多），参数再一片片来，加起来也比它长；
+/// 驱动攒着不交增量。原来执行器只认增量，当成没动静掐了（`Stalled`），施工 TO-2 起照常收完。
 #[tokio::test]
-async fn arguments_streaming_longer_than_the_idle_limit_are_not_stalled() {
+async fn a_tool_call_held_back_longer_than_the_wait_base_is_not_stalled() {
     let mut pieces = vec![event(
         "response.output_item.added",
         r#"{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_1","type":"function_call","arguments":"","call_id":"call_1","name":"write"}}"#,
@@ -32,6 +33,7 @@ async fn arguments_streaming_longer_than_the_idle_limit_are_not_stalled() {
         "\"",
         "}",
     ];
+    pieces.push(Piece::Wait(Duration::from_secs(1)));
     for part in parts {
         let delta = format!(
             r#"{{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{}"}}"#,

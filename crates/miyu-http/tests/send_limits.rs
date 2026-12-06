@@ -1,19 +1,20 @@
-//! 读流的几道时限（施工 AE-2，发布前审计 10-30；说完以后那一截，施工 YC-8）：空闲超时量的是多久没解出新的内容，一直发保活注释的照样超时；内容一直
-//! 在来、整次请求超过空闲超时的 [`TOTAL_FACTOR`] 倍的，照总超时收尾。两条修之前都一直读下去。
+//! 读流不照安静多久判错（施工 TO-2，2026-12-07 项目主人定）：对方等响应头、读流时多久不出新的内容、只发保活注释，都
+//! 接着等，之后来了内容照常收完；内容一直在来、比原来的总时限（等的基数的十倍）还长的，也照常收完。原来这几种都判成
+//! 「空闲超时」（卡住）或者「总超时」，丢掉重来。只有说完以后只差 `[DONE]` 的那一截还是有限地等（施工 YC-8）。
 
 use std::time::Duration;
 
 use crate::support::{BODY, driver, sample};
 use miyu_http::testkit::{Piece, Reply, Server};
-use miyu_http::{Attempt, Endpoint, Outcome, Proxy, TOTAL_FACTOR, client, send};
-use miyu_kernel::event::ErrorClass;
+use miyu_http::{Attempt, Endpoint, Outcome, Progress, Proxy, client, send};
+use miyu_kernel::accumulate::Delta;
 
-/// 空闲时限。
+/// 等的基数：原来就是空闲时限，下面每一段安静都明显比它长。
 const IDLE: Duration = Duration::from_millis(300);
-/// 假服务器多久发一片：在空闲时限以内。
+/// 假服务器多久发一片。
 const BEAT: Duration = Duration::from_millis(50);
-/// 最多等多久：总时限（3 秒）再宽一些。
-const PATIENCE: Duration = Duration::from_secs(10);
+/// 最多等多久：比下面最长的剧本宽得多。
+const PATIENCE: Duration = Duration::from_secs(20);
 
 /// 第 `n` 条事件（从 0 数）在样本里的起止。
 fn event(stream: &[u8], n: usize) -> std::ops::Range<usize> {
@@ -33,12 +34,13 @@ fn event(stream: &[u8], n: usize) -> std::ops::Range<usize> {
     unreachable!()
 }
 
-/// 照剧本 `body` 回，等它收场，交回出错的分类和原话；`PATIENCE` 内没收场的、没出错的照失败。
-async fn failure(body: Vec<Piece>) -> (ErrorClass, String) {
+/// 照剧本 `body` 回，等它收场；`PATIENCE` 内没收场的、出了错的照失败。交回解出来的正文，连起来。
+async fn said(body: Vec<Piece>) -> String {
     let server = Server::start(vec![Reply::stream(body)]).await;
     let endpoint = Endpoint::new(&server.base_url, "sk-test");
     let client = client(Proxy::Off).expect("造得出客户端");
     let driver = driver();
+    let mut text = String::new();
     let sent = send(
         Attempt {
             client: &client,
@@ -49,63 +51,83 @@ async fn failure(body: Vec<Piece>) -> (ErrorClass, String) {
             idle: IDLE,
         },
         std::future::pending(),
-        |_| {},
+        |step| {
+            if let Progress::Delta(Delta::Text { text: piece, .. }) = step {
+                text.push_str(&piece);
+            }
+        },
     );
     let outcome = tokio::time::timeout(PATIENCE, sent)
         .await
         .unwrap_or_else(|_| panic!("{PATIENCE:?} 内没有收场"));
-    let Outcome::Ended {
-        error: Some(error), ..
-    } = outcome
-    else {
-        panic!("应该出错：{outcome:?}");
-    };
-    (error.error.class, error.error.message)
+    assert!(
+        matches!(outcome, Outcome::Ended { error: None, .. }),
+        "照常说完，不判卡住、不判超时：{outcome:?}"
+    );
+    text
 }
 
+/// 响应开了头以后只剩保活注释，发了比等的基数长得多的一阵（中转站攒着一整段工具调用时就是这样），之后接着来内容。
 #[tokio::test]
-async fn keep_alives_without_content_still_time_out() {
+async fn keep_alives_for_a_long_while_then_content_is_a_normal_reply() {
     let stream = sample("openai-text");
-    // 先照常来第一条事件（响应开了头），之后只剩保活，一直发到等不及。
     let mut body = vec![Piece::Bytes(stream[event(&stream, 0)].to_vec())];
-    for _ in 0..400 {
+    for _ in 0..30 {
         body.push(Piece::Wait(BEAT));
         body.push(Piece::Bytes(b": keep-alive\r\n\r\n".to_vec()));
     }
-    let (class, message) = failure(body).await;
-    assert!(message.contains("空闲超时"), "{message}");
-    assert_eq!(
-        class,
-        ErrorClass::Stalled,
-        "只有保活、没有内容的算卡住（施工 YC-3）"
-    );
+    body.push(Piece::Bytes(stream[event(&stream, 0).end..].to_vec()));
+    assert_eq!(said(body).await, "你好！");
 }
 
+/// 响应开了头以后一个字节都不发，比等的基数长得多，之后接着来内容。
 #[tokio::test]
-async fn a_reply_that_never_ends_stops_at_the_total() {
+async fn a_long_silence_mid_reply_is_a_normal_reply() {
     let stream = sample("openai-text");
-    // 带内容的那一条（第二条，「你好」）一直重复：每片都有新内容，空闲超时不到，只有总时限停得下。
-    let said = stream[event(&stream, 1)].to_vec();
+    let body = vec![
+        Piece::Bytes(stream[..event(&stream, 1).end].to_vec()),
+        Piece::Wait(IDLE * 5),
+        Piece::Bytes(stream[event(&stream, 1).end..].to_vec()),
+    ];
+    assert_eq!(said(body).await, "你好！");
+}
+
+/// 收完请求以后压着响应头不回，比等的基数长得多（模型想很久才开口的那种）。
+#[tokio::test]
+async fn a_long_wait_for_the_headers_is_a_normal_reply() {
+    let body = vec![
+        Piece::HoldHead(IDLE * 5),
+        Piece::Bytes(sample("openai-text")),
+    ];
+    assert_eq!(said(body).await, "你好！");
+}
+
+/// 内容一直在来，加起来比原来的总时限（等的基数的十倍）还长：照常收完，不再有总时限。
+#[tokio::test]
+async fn a_reply_longer_than_the_old_total_limit_is_a_normal_reply() {
+    let stream = sample("openai-text");
+    let hello = stream[event(&stream, 1)].to_vec();
     let mut body = vec![Piece::Bytes(stream[event(&stream, 0)].to_vec())];
-    for _ in 0..400 {
+    let times = 80;
+    for _ in 0..times {
         body.push(Piece::Wait(BEAT));
-        body.push(Piece::Bytes(said.clone()));
+        body.push(Piece::Bytes(hello.clone()));
     }
+    body.push(Piece::Bytes(stream[event(&stream, 2).start..].to_vec()));
     let started = std::time::Instant::now();
-    let (class, message) = failure(body).await;
-    assert!(message.contains("总超时"), "{message}");
-    assert_eq!(class, ErrorClass::Retryable, "内容一直在来的不算卡住");
+    let text = said(body).await;
     assert!(
-        started.elapsed() >= IDLE * TOTAL_FACTOR,
-        "到了总时限才停：{:?}",
+        started.elapsed() > IDLE * 10,
+        "剧本比原来的总时限长：{:?}",
         started.elapsed()
     );
+    assert_eq!(text, format!("{}！", "你好".repeat(times)));
 }
 
-/// 第三道（施工 YC-8，压测 O12）：收到 `finish_reason`、只差 `[DONE]` 就停住的，只再等一小截（空闲超时的十分之一，最多 10 秒）
-/// 就当说完了收尾。原来等满空闲超时：回复早显示完了，会话还「忙」3 分钟。
+/// 收到 `finish_reason`、只差 `[DONE]` 就停住的，只再等一小截（等的基数的十分之一，最多 10 秒）就当说完了收尾（施工 YC-8，
+/// 压测 O12）。原来等满空闲超时：回复早显示完了，会话还「忙」3 分钟。
 #[tokio::test]
-async fn a_finished_reply_does_not_wait_out_the_idle_timeout() {
+async fn a_finished_reply_does_not_wait_long_for_its_end() {
     let stream = sample("openai-text");
     let done = stream
         .windows(12)

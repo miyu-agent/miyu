@@ -401,7 +401,7 @@ List the names of provider-run tools in this driver's `hosted` in the manifest (
 
 A response with extra fields or in a wrong format counts as `unclassified` (`the driver sent a bad answer: …`); so does a JSON-RPC error (`the driver refused the call: …`).
 
-**Time limits**: the same as for built-in drivers: from sending to the first delta, between two deltas, and from the last delta to the response, none may exceed the idle limit (180 seconds, scaled up by reasoning effort; when the manifest's `[[driver]]` sets a longer `quiet_secs`, that value is used), and the whole call may not exceed ten times the idle limit. A call past the limit counts as `retryable` (`the driver went quiet`). Time spent waiting for the owner to answer a `driver.approve` doesn't count toward either limit. When the extension crashes or the connection drops, a waiting call counts as `retryable` (`the driver went away`). While you are backing off and waiting to be launched again, a call counts as `retryable`, with the wait taken from `retry_in`; an extension that is switched off, not approved or stopped isn't called, so the provider counts as unusable, and a pool moves on to its next member.
+**Time limits**: the same as for built-in drivers: Miyu doesn't end a call because no delta has arrived for a while, and the whole call has no overall time limit either; it waits until the driver responds, the connection drops, or the person interrupts. The `quiet_secs` field in the manifest's `[[driver]]` no longer has any effect and is ignored if present. When the extension crashes or the connection drops, a waiting call counts as `retryable` (`the driver went away`). While you are backing off and waiting to be launched again, a call counts as `retryable`, with the wait taken from `retry_in`; an extension that is switched off, not approved or stopped isn't called, so the provider counts as unusable, and a pool moves on to its next member.
 
 **`driver.cancel`** (core → extension, notification): `{"call"}`. The person interrupted, the turn was cancelled, the call timed out, or a delta was wrong, so the core no longer waits: don't send any more requests for this call; later deltas and the response are ignored.
 
@@ -445,7 +445,6 @@ In the middle of a `driver.call`, asks the core to show Miyu's own confirmation 
 | `bad_params` (`-32602`) | The params are malformed, or `index` isn't a provider-side tool block this call has started; `data.why` says why, in English |
 
 - Before answering, the session records a `tool.approval_requested` (`by` is your package, `driver` says which block it is shown on, and `call_id` is a number the core assigns that matches no tool call; see [events](events.md)); an answer from the owner, no one answering in time, and the call going away each record a `tool.approval_decided`.
-- While waiting for the owner, this call's time limits stop; they go on once it is answered.
 - Older cores don't have this method and answer "method not found" (`-32601`): treat that as a denial.
 
 ## `driver.encode`

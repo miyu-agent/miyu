@@ -1,11 +1,8 @@
 //! 扩展驱动在一次调用进行中要人确认（施工 ACP-8，蓝图 `session/driver-ask.md`），执行器这一头：主请求的交给会话问人
-//! （[`Asker`]，经 actor 的收件箱），辅助请求、试一家这类没有会话的当场拒；问着的时候空闲时限、总时限都停表，答了接着计。
-
-use std::time::Duration;
+//! （[`Asker`]，经 actor 的收件箱），辅助请求、试一家这类没有会话的当场拒。
 
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
-use tokio::time::Instant;
 
 use miyu_kernel::id::Seq;
 use miyu_models::provider::DriverRef;
@@ -21,11 +18,10 @@ pub(crate) struct Asker {
     pub(crate) back: mpsc::UnboundedSender<Back>,
 }
 
-/// 交给 actor 的答的那一头：答了、放掉了都告诉执行器，执行器照它接着计时。
+/// 交给 actor 的答的那一头：放掉了没答的，端口回「没了」。
 #[derive(Debug)]
 pub(crate) struct Answerer {
     reply: Option<oneshot::Sender<Result<Value, String>>>,
-    done: mpsc::UnboundedSender<()>,
 }
 
 impl Answerer {
@@ -41,77 +37,36 @@ impl Answerer {
     }
 }
 
-impl Drop for Answerer {
-    #[expect(
-        clippy::let_underscore_must_use,
-        reason = "执行器不等了：这一次已经说完了，不用接着计时"
-    )]
-    fn drop(&mut self) {
-        let _ = self.done.send(());
-    }
-}
-
-/// 这一次调用里在等人的几问。
+/// 这一次调用要人确认时问谁。
 pub(super) struct Asking {
     asker: Option<Asker>,
     driver: DriverRef,
-    waiting: usize,
-    /// 从什么时候起停表：没有在等的没有。
-    since: Option<Instant>,
-    done: (mpsc::UnboundedSender<()>, mpsc::UnboundedReceiver<()>),
 }
 
 impl Asking {
     /// 驱动 `driver` 的这一次，问人走 `asker`（没有的当场拒）。
     pub(super) fn new(asker: Option<Asker>, driver: DriverRef) -> Asking {
-        Asking {
-            asker,
-            driver,
-            waiting: 0,
-            since: None,
-            done: mpsc::unbounded_channel(),
-        }
+        Asking { asker, driver }
     }
 
-    /// 有在等人的：空闲时限不计。
-    pub(super) fn waiting(&self) -> bool {
-        self.waiting > 0
-    }
-
-    /// 驱动要人确认：主请求的交给 actor、停表；没有会话的当场拒。actor 不在了的放掉，端口回「没了」。
+    /// 驱动要人确认：主请求的交给 actor；没有会话的当场拒。actor 不在了的放掉，端口回「没了」。
     #[expect(
         clippy::let_underscore_must_use,
         reason = "端口那一头不等了：驱动这一次已经没了"
     )]
-    pub(super) fn ask(&mut self, ask: DriverAsk) {
+    pub(super) fn ask(&self, ask: DriverAsk) {
         let DriverAsk { params, reply } = ask;
         let Some(asker) = &self.asker else {
             let _ = reply.send(refused(&params));
             return;
         };
-        let answerer = Answerer {
-            reply: Some(reply),
-            done: self.done.0.clone(),
-        };
+        let answerer = Answerer { reply: Some(reply) };
         let back = Back::DriverAsk {
             seen: asker.seen,
             driver: self.driver.clone(),
             params,
             reply: answerer,
         };
-        if asker.back.send(back).is_ok() {
-            self.waiting += 1;
-            self.since.get_or_insert_with(Instant::now);
-        }
-    }
-
-    /// 等一问了结（答了、放掉了）；都了结了交回停了多久，还有在等的交回 `None`。
-    pub(super) async fn settled(&mut self) -> Option<Duration> {
-        self.done.1.recv().await?;
-        self.waiting = self.waiting.saturating_sub(1);
-        match self.waiting {
-            0 => self.since.take().map(|since| since.elapsed()),
-            _ => None,
-        }
+        let _ = asker.back.send(back);
     }
 }

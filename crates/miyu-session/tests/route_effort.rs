@@ -1,6 +1,6 @@
 //! 思考强度（`internal/blueprint/models.md`「怎么走」第十一条，施工 8-18；8-18（补）去掉会话那一层，只剩配置的默认）：一次
 //! 请求照真发的那个模型配置的默认挑一档，没有就不带；换模型以后用新模型自己的；轮换的池里每个成员用自己的；改了配置
-//! 下一轮生效；给头看的那一档带着从配置的哪一层来；空闲超时照那一档放大。
+//! 下一轮生效；给头看的那一档带着从配置的哪一层来；哪一档都不照安静多久判错（施工 TO-2）。
 //!
 //! 两台假服务器，档案是空的、没有目录：档位全照手写的 `reasoning`。
 
@@ -16,7 +16,7 @@ use miyu_config::merge::{Layers, Resolved, merge};
 use miyu_config::parse::parse;
 use miyu_http::testkit::{Piece, Reply, Server};
 use miyu_kernel::event::{
-    CallResult, ChangeWhy, EffortInUse, EffortSource, ErrorClass, ModelChanged, TransientBody,
+    CallResult, ChangeWhy, EffortInUse, EffortSource, ModelChanged, TransientBody,
 };
 use miyu_kernel::session::Command;
 use miyu_session::{ConfigSource, Handle, Models, Pushed, fixed_with};
@@ -224,16 +224,17 @@ async fn a_changed_setting_applies_on_the_next_turn() {
     );
 }
 
-/// 空闲超时照那一档放大：基数 300 毫秒，服务器 700 毫秒以后才开口。`max` 放大 4 倍，等得到；没写的照基数，超时、再来一次。
+/// 哪一档都照等（施工 TO-2）：基数 300 毫秒，服务器 700 毫秒以后才开口，`max` 和没写的都等得到，第一次就说完。原来照
+/// 那一档放大空闲超时，`max` 放大 4 倍等得到，没写的照基数超时、再来一次。
 #[tokio::test]
-async fn the_idle_timeout_grows_with_the_level() {
+async fn a_slow_first_token_is_waited_for_at_any_level() {
     let slow = || {
         let mut replies = vec![Reply::stream(vec![Piece::Wait(Duration::from_millis(700))])];
         replies[0].body.extend(hellos(1).remove(0).body);
         replies.extend(hellos(4));
         replies
     };
-    for (written, first_ok) in [("effort = \"max\"\n", true), ("", false)] {
+    for written in ["effort = \"max\"\n", ""] {
         let server = Server::start(slow()).await;
         let text = format!(
             "[providers.a]\ndriver = \"openai-chat\"\nbase_url = \"{}\"\n\n[providers.a.models.m]\nreasoning = [\"high\", \"max\"]\n{written}\n[models]\nchat = \"a/m\"\n",
@@ -248,13 +249,6 @@ async fn the_idle_timeout_grows_with_the_level() {
             .into_iter()
             .find(|call| call.purpose.is_none())
             .expect("发过");
-        match first_ok {
-            true => assert_eq!(first.result, CallResult::Ok, "放大了，等得到"),
-            false => assert_eq!(
-                first.error.map(|error| error.class),
-                Some(ErrorClass::Stalled),
-                "照基数，超时（卡住，施工 YC-3）"
-            ),
-        }
+        assert_eq!(first.result, CallResult::Ok, "{written:?}：等得到");
     }
 }

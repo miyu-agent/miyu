@@ -10,28 +10,26 @@
 //!   供应商侧工具的名字不在清单 `hosted` 里的照收，记一行 `WARN driver hosted tool undeclared`，同一个驱动同一个名字每次运行
 //!   只说一次（施工 HT-4，设计 71 第三节第 7 条：核心挡不住供应商那边跑什么，只照实显示）；每个驱动最多列 64 个名字，再有的
 //!   （和长过 64 个字节的）只再记一行 `WARN driver hosted tools undeclared, more not listed`（`extension/wires.rs`）。
-//! - 时限同内置驱动走 HTTP：发出去到第一条增量、两条增量之间、最后一条到回答都不超过空闲时限，整个不超过它的 `TOTAL_FACTOR` 倍；
-//!   超了的不要了，当 `retryable`。连接断了也当 `retryable`。驱动在清单里声明了更长的（`quiet_secs`，施工 DR-2）照它等。
+//! - 同内置驱动走 HTTP，不照安静多久判错、没有总时限（施工 TO-2，2026-12-07 项目主人定）：驱动多久不交增量都接着等，
+//!   等到它回答、连接断了（当 `retryable`）或者人打断。清单的 `quiet_secs`（施工 DR-2）原来放长这个时限，现在照收、不起作用。
 //! - 回答写坏了的当 `unclassified`，记一行 `WARN driver bad answer`；回答里的 `sent` 随说完了交上去，记进 `model.called`。
-//! - 进行中要人确认的（施工 ACP-8，`extension/approve.rs`）：主请求的交给会话问人，问着的时候两种时限都停表；别的当场拒。
+//! - 进行中要人确认的（施工 ACP-8，`extension/approve.rs`）：主请求的交给会话问人；别的当场拒。
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
 
 use base64::Engine;
 use serde_json::Value;
 use tokio::sync::mpsc;
-use tokio::time::Instant;
 
 use miyu_config::package::DriverKey;
 use miyu_config::secret::{Reference, Secret};
 use miyu_drivers::DriverTexts;
 use miyu_drivers::classify::Classified;
-use miyu_http::{Endpoint, Progress, TOTAL_FACTOR};
+use miyu_http::{Endpoint, Progress};
 use miyu_kernel::accumulate::{Accumulator, Delta, Kind};
 use miyu_kernel::event::ErrorClass;
 use miyu_kernel::id::{ContentHash, DriverFamily};
@@ -65,7 +63,7 @@ pub(super) use wires::Wires;
 use wire::{Media, Outgoing, Said};
 
 /// 挑候选时备下的（扩展驱动的那一家）：看不看得了图、读不读得了文件，这一家的 key（照驱动的声明，`none` 的没有），这一家写的地址，声明了会让
-/// 供应商自己跑的工具名，声明了多久没动静才算断的（施工 DR-2）。
+/// 供应商自己跑的工具名。
 #[derive(Debug, Clone)]
 pub(super) struct Reach {
     pub(super) images: bool,
@@ -73,7 +71,6 @@ pub(super) struct Reach {
     pub(super) hosted: Vec<String>,
     pub(super) key: Option<Secret>,
     pub(super) base_url: Option<String>,
-    pub(super) quiet: Option<Duration>,
 }
 
 /// 备好了的扩展驱动：哪一个、经哪个端口、挑候选时备下的，这个会话冻结的驱动占位（施工 HT-2：别家的供应商侧工具照它写成字），
@@ -137,7 +134,6 @@ pub(super) fn reach(
         hosted: declared.hosted,
         key,
         base_url: (!base_url.is_empty()).then_some(base_url),
-        quiet: declared.quiet,
     })
 }
 
@@ -192,7 +188,7 @@ pub(super) async fn exchange(
     drop((bytes, media));
     let (tell, mut heard) = mpsc::unbounded_channel();
     let (ask, mut asks) = mpsc::unbounded_channel();
-    let mut asking = approve::Asking::new(reached.asker.clone(), reached.driver.clone());
+    let asking = approve::Asking::new(reached.asker.clone(), reached.driver.clone());
     let pending = match reached.port.call(&reached.driver, &id, params, (tell, ask)) {
         Ok(pending) => pending,
         Err(NotYet { retry_in_ms }) => {
@@ -207,21 +203,16 @@ pub(super) async fn exchange(
         request: hash.clone(),
         at: std::time::Instant::now(),
     });
-    let idle = quiet_for(ready.idle, reached.reach.quiet);
-    let started = Instant::now();
-    let mut deadline = started + idle * TOTAL_FACTOR;
-    let mut last = started;
+    // 不计时（施工 TO-2）：等到驱动回答、连接断了或者人打断。
     let mut checker = Accumulator::default();
     let (mut closed, mut unasked) = (false, false);
     tokio::pin!(pending, cancel);
     loop {
-        let quiet = tokio::time::sleep_until((last + idle).min(deadline));
         tokio::select! {
             biased;
             () = &mut cancel => return Exchanged::Cancelled,
             batch = heard.recv(), if !closed => match batch {
                 Some(batch) => {
-                    last = Instant::now();
                     if let Err(why) = take(batch, reached, &family, &ready.learn.data, &mut checker, &mut on) {
                         return bad(&name, "delta", &why);
                     }
@@ -241,11 +232,6 @@ pub(super) async fn exchange(
                 }
                 None => unasked = true,
             },
-            // 都答了：停的那一段不算，接着计。
-            Some(paused) = asking.settled() => {
-                deadline += paused;
-                last = Instant::now();
-            }
             answered = &mut pending => {
                 // 回答之前到的增量都已经交进来了（同一条连接，端口先交增量再交回答）：收尾前读空。
                 while let Ok(batch) = heard.try_recv() {
@@ -255,21 +241,8 @@ pub(super) async fn exchange(
                 }
                 return finish(answered, &name, &hash, &ready.learn.data);
             }
-            () = quiet, if !asking.waiting() => {
-                // 多久没动静的是卡住（施工 YC-3）；增量一直在来、过了总时限的不算，照旧可重试。
-                let class = match Instant::now() >= deadline {
-                    true => ErrorClass::Retryable,
-                    false => ErrorClass::Stalled,
-                };
-                return said(wire::classified(class, "the driver went quiet", None));
-            }
         }
     }
-}
-
-/// 这一次的空闲时限（施工 DR-2）：驱动声明了更长的（清单 `quiet_secs`）照它，短的不收紧；总时限跟着照它的十倍。
-fn quiet_for(idle: Duration, declared: Option<Duration>) -> Duration {
-    declared.map_or(idle, |declared| idle.max(declared))
 }
 
 /// 收下一份增量：读、照累加器查，一条条交出去；查过了的供应商侧工具没声明的照收、说一次（见模块的说明）。

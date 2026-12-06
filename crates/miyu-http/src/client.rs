@@ -9,6 +9,13 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 /// 早点放弃。
 const FETCH_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// TCP 保活（施工 TO-2）：连接闲了多久开始探、隔多久探一次、连着几次没回音算断。请求模型不照安静多久判错，对方慢慢
+/// 准备一大段时可以几分钟什么都不发；连接还在不在只认这一层：对方的机器没了、网络断了，约 30 + 15 × 4 = 90 秒后读的那一头
+/// 出错，照「连接断了」收。
+const KEEPALIVE_IDLE: Duration = Duration::from_secs(30);
+const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(15);
+const KEEPALIVE_RETRIES: u32 = 4;
+
 /// 走不走代理。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Proxy {
@@ -36,13 +43,16 @@ pub fn fetcher(proxy: Proxy) -> reqwest::Result<reqwest::Client> {
     build(proxy, FETCH_CONNECT_TIMEOUT)
 }
 
-/// 照连接的时限造。
+/// 照连接的时限造，开着 TCP 保活。
 fn build(proxy: Proxy, connect: Duration) -> reqwest::Result<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         // 整个进程共用一份 TLS 配置，不让每个客户端都重读系统的证书（施工 V-5 上）。
         .use_preconfigured_tls(crate::tls())
         .user_agent(concat!("miyu/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(connect)
+        .tcp_keepalive(KEEPALIVE_IDLE)
+        .tcp_keepalive_interval(KEEPALIVE_INTERVAL)
+        .tcp_keepalive_retries(KEEPALIVE_RETRIES)
         // 链接卡片（miyu-net）开了 gzip/brotli/deflate/zstd 这几个 reqwest 特性；cargo 的特性是整个工作区合起来
         // 的，这几个方法不管特性开没开都存在，专门用来保证不被别的包带起来（W-7 补，http.md「客户端」）。不关的话，
         // 这个客户端会自己带上 Accept-Encoding，请求模型那条路的字节就变了。

@@ -58,7 +58,6 @@ impl DriverPort for Drivers {
                     images: declared.images,
                     files: declared.files,
                     hosted: declared.hosted.clone(),
-                    quiet: declared.quiet_secs.map(Duration::from_secs),
                 })
             }
         }

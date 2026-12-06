@@ -97,7 +97,7 @@ impl ForSession {
 }
 
 /// 辅助请求的总时限（施工 TT-3，2026-11-13 项目主人定）：起标题、回顾从交给端口起最多等 180 秒，到时没说完当失败；提前压
-/// 的摘要不管（`actor/model/overdue.rs` 的名单）。主请求不受它管，照旧只有路由的空闲超时（[`crate::route::IDLE`]）和它的十倍总时限。是常量，不进配置。
+/// 的摘要不管（`actor/model/overdue.rs` 的名单）。主请求不受它管：施工 TO-2 起不照安静多久判错，也没有总时限。是常量，不进配置。
 pub const ASIDE_LIMIT: std::time::Duration = std::time::Duration::from_secs(180);
 
 /// 请求模型的端口。

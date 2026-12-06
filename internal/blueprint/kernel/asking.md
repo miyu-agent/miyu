@@ -14,7 +14,7 @@
 | `crates/miyu-kernel/src/session/nested/asking.rs` | 脚本里调的要人确认：问不问、一父一问、人的回答（施工 M-7 上）；到时没人确认（施工 CD-1） |
 | `crates/miyu-session/src/actor/back.rs`、`actor/model.rs`、`settings.rs` 的 `ConfirmSettings`（施工 CD-1） | 执行器那一半：回合开始照配置 `permission.confirm.timeout` 交等多久；照内核交出的截止时刻起定时的任务，到时交回，带上编进程序的那一句 |
 | `crates/miyu-kernel/src/session/driver_ask.rs`（施工 ACP-8） | 驱动问的确认：问不问得了、记请求、人的回答、到时没人确认、请求有了结局时了结；回驱动的话落了盘再交 |
-| `crates/miyu-session/src/driver_ask.rs`、`actor/driver_asks.rs`、`route/extension/approve.rs`（施工 ACP-8） | 执行器那一半：`driver.approve` 的参数读成内核的输入和 `detail`，结论写回给驱动；问着时停表；辅助请求的当场拒 |
+| `crates/miyu-session/src/driver_ask.rs`、`actor/driver_asks.rs`、`route/extension/approve.rs`（施工 ACP-8） | 执行器那一半：`driver.approve` 的参数读成内核的输入和 `detail`，结论写回给驱动；辅助请求的当场拒（问着时停表的那一截随施工 TO-2 去掉了：执行器不再计时） |
 | `crates/miyu-kernel/src/session/grants.rs` | 本会话放行过的规则：每追加一条记一次，交给链（施工 D-1） |
 | `crates/miyu-kernel/src/session/question.rs` | 在跑的调用问人；人的回答；来了一句话，在等人的作废 |
 | `crates/miyu-kernel/src/session/step.rs` | 每个调用走到了哪 |

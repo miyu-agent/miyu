@@ -1,5 +1,5 @@
 //! 扩展驱动这一支（施工 MD-2，设计 66 第五、八节）：假端口按剧本交增量、回答，直接走 [`exchange`]。正常一段；交了一半断了；乱序的增量；
-//! 没动静（空闲时限、总时限）；被叫停；回答写坏了、被拒；连不上的带等多久；回答之前到的增量一条不丢；别家的私有数据不交、自己家的照交；看得了图的交图。
+//! 没动静的照等、一直在来的不限总时长（施工 TO-2）；被叫停；回答写坏了、被拒；连不上的带等多久；回答之前到的增量一条不丢；别家的私有数据不交、自己家的照交；看得了图的交图。
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -26,7 +26,6 @@ use crate::route::base::Speaker;
 
 mod hosted;
 mod private;
-mod quiet;
 
 /// 一次调用怎么答。
 #[derive(Debug)]
@@ -72,7 +71,6 @@ impl DriverPort for Fake {
             images: true,
             files: false,
             hosted: vec!["search_web".to_string()],
-            quiet: None,
         })
     }
 
@@ -166,7 +164,7 @@ fn request(private: Option<&str>) -> Request {
     }
 }
 
-/// 照 `fake` 发、空闲时限 `idle` 的一次。
+/// 照 `fake` 发、等的基数 `idle` 的一次（扩展驱动这一支不用它，施工 TO-2 起不计时）。
 fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
     let port: Arc<dyn DriverPort> = Arc::clone(fake) as Arc<dyn DriverPort>;
     Ready {
@@ -188,7 +186,6 @@ fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
                 hosted: vec!["search_web".to_string()],
                 key: Some(Secret::new("sk-ag").expect("key")),
                 base_url: None,
-                quiet: None,
             },
             texts: hosted::texts(),
             asker: None,
@@ -365,32 +362,22 @@ async fn a_bad_delta_drops_the_call() {
     );
 }
 
-/// 时钟停着、只在都等着的时候往前跳（施工 RB-1）：几种时限都照假的时钟算；用真的时钟时，机器忙得两段之间隔过了空闲时限就先按卡住结束了。
+/// 时钟停着、只在都等着的时候往前跳（施工 RB-1）：几个小时照假的时钟跳过去，不真等。
+///
+/// 驱动交了开头就一直不动、过了一个小时才接着交、回答（施工 TO-2，2026-12-07 项目主人定）：照常说完，增量全交、不发
+/// `driver.cancel`。原来过了空闲时限就按卡住（`the driver went quiet`）断了，清单写了 `quiet_secs` 的也最多等十五分钟。
 #[tokio::test(start_paused = true)]
-async fn a_quiet_driver_times_out_but_a_trickling_one_does_not() {
-    let fake = scripted(vec![Plan::Hang(vec![hello()[0].clone()])]);
-    let (ended, deltas, _) =
-        run(Arc::clone(&fake), Duration::from_millis(150), request(None)).await;
-    assert_eq!(
-        error(&ended),
-        Some((ErrorClass::Stalled, "the driver went quiet".to_string())),
-        "多久没动静的是卡住（施工 YC-3）"
-    );
-    assert_eq!(deltas.len(), 2, "超时以前交的照交");
-    assert_eq!(
-        fake.dropped.lock().expect("锁").len(),
-        1,
-        "超时的发 driver.cancel"
-    );
-    // 每段隔 60 毫秒、空闲时限 300 毫秒：十段一段一段地来，一共 600 毫秒，超过空闲时限也不超时（每来一段重新算）。
+async fn a_silent_driver_that_answers_later_still_succeeds() {
     let fake = scripted(vec![Plan::Answer(
-        trickle(8),
-        Duration::from_millis(60),
+        hello(),
+        Duration::from_secs(3600),
         usage(),
     )]);
-    let (ended, deltas, _) = run(fake, Duration::from_millis(300), request(None)).await;
-    assert_eq!(error(&ended), None);
-    assert_eq!(deltas.len(), 10);
+    let (ended, deltas, _) =
+        run(Arc::clone(&fake), Duration::from_millis(150), request(None)).await;
+    assert_eq!(error(&ended), None, "不按卡住断");
+    assert_eq!(deltas.len(), 4, "两份四段全交了");
+    assert!(fake.dropped.lock().expect("锁").is_empty(), "没有不要它");
 }
 
 /// 一块正文：开始、`n` 段字、收尾，一份一条。
@@ -401,26 +388,30 @@ fn trickle(n: usize) -> Vec<Value> {
     batches
 }
 
-/// 时钟停着（施工 RB-1，同上一条）：每一段都正好隔 10 毫秒到，永远碰不到空闲时限，结束只能是总时限。
+/// 时钟停着（施工 RB-1，同上一条）：增量一直在来、加起来比原来的总时限（等的基数的十倍）长得多，照常收完（施工 TO-2）。
 #[tokio::test(start_paused = true)]
-async fn the_total_limit_holds_even_when_deltas_keep_coming() {
-    // 空闲时限 100 毫秒、总时限 1 秒（十倍）：每 10 毫秒来一段，三百段要 3 秒，总时限先到，后面的不收。
+async fn deltas_that_keep_coming_have_no_total_limit() {
+    // 基数 100 毫秒、原来的总时限 1 秒：每 10 毫秒来一段，三百段要 3 秒。
     let fake = scripted(vec![Plan::Answer(
         trickle(300),
         Duration::from_millis(10),
         usage(),
     )]);
     let (ended, deltas, _) = run(fake, Duration::from_millis(100), request(None)).await;
-    assert_eq!(
-        error(&ended),
-        Some((ErrorClass::Retryable, "the driver went quiet".to_string()))
-    );
-    // 到 1 秒那一刻停：开头那一段加上前一百段左右（假的时钟上一段不差），远不到三百段。
-    assert!(
-        (95..=105).contains(&deltas.len()),
-        "总时限一到就停：{}",
-        deltas.len()
-    );
+    assert_eq!(error(&ended), None);
+    assert_eq!(deltas.len(), 302, "开头、三百段、收尾都交了");
+}
+
+/// 时钟停着（同上）：一直不答、连接也不断的，一直等着，只有人打断停得下（下一条）。
+#[tokio::test(start_paused = true)]
+async fn a_driver_that_never_answers_is_waited_for() {
+    let fake = scripted(vec![Plan::Hang(vec![hello()[0].clone()])]);
+    let waited = tokio::time::timeout(
+        Duration::from_secs(24 * 3600),
+        run(Arc::clone(&fake), Duration::from_millis(150), request(None)),
+    )
+    .await;
+    assert!(waited.is_err(), "一天了还在等");
 }
 
 #[tokio::test]

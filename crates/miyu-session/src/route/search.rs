@@ -47,8 +47,8 @@ impl Held {
     }
 
     /// 这一次发给 `ready` 的端点：它给得了的带上要声明的，给不了的照原样。声明了、这一次又没有定思考强度的，照档案写的
-    /// 那一档明着写（不明着写，DeepSeek 不会真去搜索），空闲超时 `idle` 跟着那一档放大。
-    pub(super) fn declared_on(&self, mut ready: Ready, idle: std::time::Duration) -> Ready {
+    /// 那一档明着写（不明着写，DeepSeek 不会真去搜索）。
+    pub(super) fn declared_on(&self, mut ready: Ready) -> Ready {
         ready.call.hosted = self.hosted(ready.search.is_some());
         let level = explicit(
             &ready.call.hosted,
@@ -56,7 +56,6 @@ impl Held {
             ready.search.as_deref(),
         );
         if let Some(level) = level {
-            ready.idle = super::effort::idle(idle, Some(&level));
             ready.call.effort = Some(level);
         }
         ready
