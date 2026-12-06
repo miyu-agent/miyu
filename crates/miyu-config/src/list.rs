@@ -108,8 +108,9 @@ fn kind_problems(item: &Item) -> Vec<String> {
         Kind::Int { min, max } | Kind::Float { min, max } if min > max => {
             vec![format!("{}：最小比最大大", item.key)]
         }
-        Kind::Duration { min, max } if min > max || min == 0 => {
-            vec![format!("{}：时长的最短要大于 0、不比最长长", item.key)]
+        // 最短可以是 0（施工 TO-1：`jobs.max_running` 的 `0` 是不限）。
+        Kind::Duration { min, max } if min > max => {
+            vec![format!("{}：时长的最短不比最长长", item.key)]
         }
         Kind::Text { max: 0 } | Kind::Lines { max: 0 } | Kind::English { max: 0 } => {
             vec![format!("{}：文字至少能写一个字", item.key)]

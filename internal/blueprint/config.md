@@ -245,13 +245,13 @@ miyu_config::settings! {
 | `usage.currency` | 文字，最多 3 个字符 | `USD` | 系统 | 不能写 | `now`：下一次 `usage.query` 照新的排；`session_usage` 照这一轮冻结的 | 8-15（`models.md`「对外的样子」） |
 | `log.level` | 选项 `error`、`warn`、`info`、`debug`、`trace`、`off` | `info` | 系统 | 不能写 | `now`，`MIYU_LOG` 压过 | 8-1 声明，8-2 读，8-4 当场换 |
 | `permission.start_read_only` | 开关 | `false` | 系统、项目 | `true_only` | `new_session` | 8-2。设置页在「通用」那一页的「新会话」一组（2026-10-23 从「会话」组挪来） |
-| `permission.confirm.timeout` | 整数，0 到 86400 | `300` | 系统 | 不能写 | `next_turn` | CD-1：等人确认等多少秒，到时没人确认内核替人拒绝，`0` 是一直等（`kernel/asking.md`「到时没人确认」）。设置页「隐私与安全」那一页「权限」一组的数字框 |
+| `permission.confirm.timeout` | 整数，0 到 86400 | `0`（施工 TO-1 起；原来 `300`） | 系统 | 不能写 | `next_turn` | CD-1：等人确认等多少秒，到时没人确认内核替人拒绝，`0` 是一直等（`kernel/asking.md`「到时没人确认」）。设置页「隐私与安全」那一页「权限」一组的数字框 |
 | `external.bindings.<external>` | 名字（写什么都算主人，im 写 `owner`） | 没有 | 系统 | 不能写 | `now` | O-3：主人的平台账号（`venues.md`），一个号一行；值是空的当没写。头在平台接入那个软件的信息页上画成「我的平台账号」，只填号码（2026-10-10 项目主人定，`package-pages.md`「平台接入的软件」） |
 | `ui.startup` | 选项 `new`、`recent` | `new`，开一个新会话 | 系统 | 不能写 | `head_start` | 8-3（8-28 从 `tui.startup` 改名） |
 | `ui.head` | 名字（软件包的编号） | `tui` | 系统 | 不能写 | `head_start` | 9-3（`cli/main.md`「怎么走」第 3 条）：直接敲 `miyu`、`miyu config` 时打开哪个界面；主程序每次敲的时候经 `config.get` 读，照清单找这个包的程序。界面提示：通用页的「显示」组，文字 |
 | `ui.welcomed` | 布尔 | `false` | 系统 | 不能写 | `now` | 8-11 四补（2026-10-08 终端、网页两个头要的，`cli/setup.md` 以外的第一次引导）：走完了第一次引导。头走完写 `true`（`config.set`），以后不再进引导，缺什么去配置页补；进不进只看它，不看有没有模型。核心不读它。设置页不画（`hidden`） |
 | `compaction.prepare` | 开关 | `true` | 系统 | 不能写 | `next_turn` | 6-11 上（`compaction.md` 第十五条）：提前压好，会话 actor 回合开始时读、交给内核。设置页在「高级」那一页的「压缩」一组，排在「运行日志」前面 |
-| `jobs.max_running` | 时长，60 秒到 2 小时 | `30m` | 系统 | 不能写 | `next_turn` | 7-12 下（`agents.md`「后台命令」第 7 条，照 Claude Code）：后台命令最多跑多久，派活时照这一轮的配置读。设置页在「通用」那一页的「会话」一组 |
+| `jobs.max_running` | 时长，`0` 或者 60 秒到一周 | `0`（不限，施工 TO-1 起；原来 `30m`、最多 2 小时） | 系统 | 不能写 | `next_turn` | 7-12 下（`agents.md`「后台命令」第 7 条，照 Claude Code）：后台命令最多跑多久，派活时照这一轮的配置读。设置页在「通用」那一页的「会话」一组 |
 | `memory.extract_idle` | 时长，60 秒到 1 小时 | `30m` | 系统 | 不能写 | `next_turn` | R-6 上（`memory.md` 第六条第 1 款）：会话闲了多久才抽新的一段；`memory.*` 几项由核心替人格记忆这个内置包声明，施工 F-4 起归它那一组（`miyu_core::settings` 的 `OWNED`），包没装的照样认、设置页不画。整理用哪个模型原来是 `memory.organizer`，施工 Q-2 去掉了：照登记的档位走 `normal` 池（`models.md`「旁路请求」），写了的照不认识的键警告；设置页在「软件包」那一页、人格记忆那一组（施工 F-4 从「高级」那一页挪过来），记忆包没装的不画 |
 | `memory.extract_turns` | 整数 1 到 100 | `2` | 系统 | 不能写 | `next_turn` | R-6 上：上次抽到以后至少有几轮她答了话才抽 |
 | `memory.extract_max_turns` | 整数 2 到 500 | `20` | 系统 | 不能写 | `next_turn` | E-5（`memory.md` 第六条第 1 款）：一直不闲的会话上次开始抽以后结束了这么多轮就不等闲、在后台抽（2026-10-27 主人本机 QQ 主群一下午 299 轮、最长只停 10.7 分钟，闲 30 分钟才抽的一次都没抽） |
@@ -1034,9 +1034,9 @@ workers = 0
 # "<name>" =
 
 [jobs]
-# 后台命令最长运行时间：AI 放到后台运行的命令最多运行这么久，到时间就会被停止，并通知 AI。最长 2 小时。
-# 取值：1m 到 2h 之间的时长，格式如 30s、10m、1h。只能在系统配置中设置。下一轮生效。
-max_running = "30m"
+# 后台命令最长运行时间：AI 放到后台运行的命令最多运行这么久，到时间就会被停止，并通知 AI。0 表示不限时。
+# 取值：0h 到 168h 之间的时长，格式如 30s、10m、1h。只能在系统配置中设置。下一轮生效。
+max_running = "0"
 
 [log]
 # 运行日志的级别：运行日志记录到哪一级。排查问题时可以选择「详细（用于排查）」。如果设置了环境变量 MIYU_LOG，那一次启动以环境变量为准。
@@ -1204,7 +1204,7 @@ start_read_only = false
 [permission.confirm]
 # 确认超时：等待你确认超过这么多秒就自动拒绝。0 表示一直等待。
 # 取值：0 到 86400 之间的整数。只能在系统配置中设置。下一轮生效。
-timeout = 300
+timeout = 0
 
 [persona]
 # 默认人格：新会话默认使用哪个人格。不设置时，新会话不使用人格，记忆单独保存一份。

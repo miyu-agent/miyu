@@ -48,7 +48,7 @@
 | `context.compacted` | 压缩的检查点；清空上下文记录的也是这条事件（`trigger` 是 `clear`）。如果摘要请求太长，截掉了最老的几组才写成摘要，事件就带 `truncated`（值是截掉的组数，最早的那一段没有进入摘要）；没有截过的不写。 |
 | `context.compaction_paused` | 自动压缩暂停了。 |
 | `job.reported` | 一条后台命令结束了；`reason` 是 `too_chatty` 时，表示被监视的命令在一小时里输出了 120 批，被停了下来。 |
-| `shell.ran` | 人用 `!` 输入的命令运行完了：带 `message`（那句话的序号）、`exit` 或 `signal`、`duration_ms`、`text`（输出，标准输出和标准错误合在一起，太长的保留开头和结尾，中间用一行写明省略了多少）、`omitted`；异常结束的另外带 `reason`：`timed_out`（运行满了 120 秒）、`interrupted`（人打断了）、`aborted`（核心重启或者崩溃了，不会重新运行）。 |
+| `shell.ran` | 人用 `!` 输入的命令运行完了：带 `message`（那句话的序号）、`exit` 或 `signal`、`duration_ms`、`text`（输出，标准输出和标准错误合在一起，太长的保留开头和结尾，中间用一行写明省略了多少）、`omitted`；异常结束的另外带 `reason`：`timed_out`（只在旧的记录里有：以前运行满 120 秒会被停掉，现在不限时）、`interrupted`（人打断了）、`aborted`（核心重启或者崩溃了，不会重新运行）。 |
 | `job.lines` | 被监视的后台命令（`shell` 写了 `watch`）输出了一批行：带 `job`、`text`（最多 4000 个字，截过的中间有一行写明省略了多少）、`lines`、`omitted`。这条事件不带 `turn`。 |
 | `child.reported` | 子代理发回的回报。 |
 | `peer.idle` | 正在等待的那个会话空闲下来了，或者已经等不到了。 |

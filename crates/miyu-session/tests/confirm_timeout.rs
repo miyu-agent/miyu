@@ -1,6 +1,6 @@
 //! 等人确认到时自动拒（施工 CD-1，`internal/blueprint/kernel/asking.md`「到时没人确认」，配置 `permission.confirm.timeout`）：会话
 //! actor 照这一轮的配置把等多久交给内核，内核记请求时写上截止的时刻、交出到时叫醒，actor 起定时的任务，到时送回去。没人确认
-//! 的，内核替人拒绝，她拿到那一句接着干；人先答了的照常跑；配 `0` 的一直等；没配的等 5 分钟。
+//! 的，内核替人拒绝，她拿到那一句接着干；人先答了的照常跑；配 `0` 的、没配的都一直等（施工 TO-1 起出厂是 0）。
 //!
 //! 一律用一件改装了什么的假工具（访问类别 `install`）：完全放开下每次都问人（`guard_install.rs`）。
 
@@ -155,7 +155,7 @@ async fn an_answer_in_time_runs_it_and_the_deadline_passes_quietly() {
 }
 
 #[tokio::test]
-async fn zero_waits_forever_and_unset_waits_five_minutes() {
+async fn zero_and_unset_both_wait_forever() {
     let mut home = Home::outside_temp();
     let (tool, handle, _script) =
         asked(&mut home, Some("[permission.confirm]\ntimeout = 0\n")).await;
@@ -166,11 +166,8 @@ async fn zero_waits_forever_and_unset_waits_five_minutes() {
     assert!(!kinds(&log).contains(&"tool.result"));
     assert!(tool.calls().is_empty());
 
+    // 施工 TO-1：出厂也是 0，一直等（原来出厂 5 分钟）；写了时长的照它到时拒，上面几条测着。
     let mut home = Home::outside_temp();
     let (_, handle, _) = asked(&mut home, None).await;
-    assert_eq!(
-        deadline_ms(&home.log(handle.id())),
-        Some(300_000),
-        "出厂 5 分钟"
-    );
+    assert_eq!(deadline_ms(&home.log(handle.id())), None, "出厂一直等");
 }

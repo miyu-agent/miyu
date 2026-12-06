@@ -379,11 +379,13 @@ pub fn readable(checked: &[Said], tools: &[&str]) {
     }
 }
 
-/// 测试用的任务端口（施工 7-3）：收下交来的后台命令，编号从 `j7` 数起；`refuse` 的不收，照任务表的规矩整组杀掉。
+/// 测试用的任务端口（施工 7-3）：收下交来的后台命令，编号从 `j7` 数起；`refuse` 的不收，照任务表的规矩整组杀掉；`endless` 的
+/// 最长时间是零（不限，施工 TO-1）。
 #[derive(Default)]
 pub struct Taken {
     pub commands: std::sync::Mutex<Vec<Background>>,
     pub refuse: bool,
+    pub endless: bool,
 }
 
 impl Taken {
@@ -404,9 +406,12 @@ impl JobPort for Taken {
         Ok(JobId::new(6 + commands.len() as u64).expect("从 1 数起"))
     }
 
-    /// 出厂的最长时间（30 分钟）：监视的命令交回编号时照它说几分钟（施工 MN-1 上）。
+    /// 设了 30 分钟的最长时间：监视的命令交回编号时照它说几分钟（施工 MN-1 上）；`endless` 的是零（不限，施工 TO-1）。
     fn longest(&self) -> std::time::Duration {
-        std::time::Duration::from_secs(30 * 60)
+        match self.endless {
+            true => std::time::Duration::ZERO,
+            false => std::time::Duration::from_secs(30 * 60),
+        }
     }
 
     /// `shell` 用不到查和停（施工 7-4）：一个都没有。

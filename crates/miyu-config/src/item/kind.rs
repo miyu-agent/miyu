@@ -298,8 +298,8 @@ fn url(text: &str) -> bool {
     !host.is_empty() && !text.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
-/// 时长的写法（施工 8-7，照 `miyu ask --timeout`，`cli/ask.md`）：正整数，后面可以跟单位 `s`、`m`、`h`，不写是秒。0、负数、
-/// 小数、别的单位、乘出来溢出的读不成。
+/// 时长的写法（施工 8-7，照 `miyu ask --timeout`，`cli/ask.md`）：非负整数，后面可以跟单位 `s`、`m`、`h`，不写是秒。`0` 读成零
+/// （施工 TO-1：`jobs.max_running` 的 `0` 是不限；别的项照范围报超出范围）。负数、小数、别的单位、乘出来溢出的读不成。
 pub fn duration(text: &str) -> Option<std::time::Duration> {
     let (number, scale) = match text.as_bytes().last()? {
         b's' => (&text[..text.len() - 1], 1),
@@ -311,7 +311,7 @@ pub fn duration(text: &str) -> Option<std::time::Duration> {
         return None;
     }
     let seconds = number.parse::<u64>().ok()?.checked_mul(scale)?;
-    (seconds > 0).then(|| std::time::Duration::from_secs(seconds))
+    Some(std::time::Duration::from_secs(seconds))
 }
 
 /// 引用的写法（`models.md`「两种写法」）：`@` 加池的名字；或者在第一个 `/` 处切开，前面是供应商的编号，后面是模型名，两边

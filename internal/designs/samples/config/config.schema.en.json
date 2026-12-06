@@ -104,8 +104,8 @@
     "jobs": {
       "properties": {
         "max_running": {
-          "default": "30m",
-          "description": "A command the AI runs in the background is stopped after this long, and the AI is told. At most 2 hours. Allowed values: a length of time from 1m to 2h, written like 30s, 10m or 1h. Can be set only in the system config. Takes effect next turn.",
+          "default": "0",
+          "description": "A command the AI runs in the background is stopped after this long, and the AI is told. 0 means no limit. Allowed values: a length of time from 0h to 168h, written like 30s, 10m or 1h. Can be set only in the system config. Takes effect next turn.",
           "pattern": "^[0-9]+[smh]?$",
           "title": "Maximum background command runtime",
           "type": "string"
@@ -686,7 +686,7 @@
         "confirm": {
           "properties": {
             "timeout": {
-              "default": 300,
+              "default": 0,
               "description": "Anything waiting for your confirmation is denied after this many seconds. 0 waits forever. Allowed values: a whole number from 0 to 86400. Can be set only in the system config. Takes effect next turn.",
               "maximum": 86400,
               "minimum": 0,

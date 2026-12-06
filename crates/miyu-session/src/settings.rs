@@ -56,9 +56,10 @@ miyu_config::settings! {
 miyu_config::settings! {
     /// 后台命令的配置（施工 7-12 下）：派活时照这一轮的配置读，下一轮生效。
     pub struct JobSettings in "jobs" {
-        /// 后台命令最多跑多久，到了整组停掉（照 Claude Code：默认 30 分钟，最多 2 小时）。
-        max_running: Duration = "30m" {
-            kind: duration [60, 7200],
+        /// 后台命令最多跑多久，到了整组停掉。`0` 是不限，出厂就是 `0`（施工 TO-1，2026-12-07 项目主人定：装系统、编译这种长活
+        /// 不该被杀；原来照 Claude Code 默认 30 分钟、最多 2 小时）。设了的最长一周。
+        max_running: Duration = "0" {
+            kind: duration [0, 604800],
             layers: [System],
             applies: next_turn,
             ui: { page: "general", group: "sessions", control: text },
@@ -148,9 +149,9 @@ miyu_config::settings! {
     /// 确认（施工 CD-1）：设置页「高级」那一页「权限」那一组（施工 UX-2：原来单独一页「隐私与安全」，只剩这一项，2026-12-05 项目主人定挪到「高级」）。
     pub struct ConfirmSettings in "permission.confirm" {
         /// 等人确认等多久，秒（施工 CD-1，2026-11-12 项目主人定）：所有「允许/拒绝」的确认（权限策略、扩展守卫问的）到时没人
-        /// 确认，内核替人拒绝，她换别的办法往下走，自己跑的时候不会卡住；她的提问（`ask_user`）不算。`0` 是一直等。回合开始照它
-        /// 交给内核（`TurnStartHooksDone` 的 `confirm_ms`）。
-        timeout: i64 = 300 {
+        /// 确认，内核替人拒绝，她换别的办法往下走，自己跑的时候不会卡住；她的提问（`ask_user`）不算。`0` 是一直等，出厂就是 `0`（施工 TO-1，
+        /// 2026-12-07 项目主人定：不要妨碍人正常使用的超时；原来 300）。回合开始照它交给内核（`TurnStartHooksDone` 的 `confirm_ms`）。
+        timeout: i64 = 0 {
             kind: int [0, 86400],
             layers: [System],
             applies: next_turn,

@@ -90,7 +90,7 @@ Anything that needs your confirmation (see the table above: commands under read-
 1. `Allow once`.
 2. `Don't allow`: you can write a reason, and the AI will see it.
 
-The confirmation box waits at most `permission.confirm.timeout` seconds. The default is `300`, you can set it from `0` to `86400`, and `0` means it waits forever. The box shows `Auto-deny in …`; if nobody answers in time, the timeline records `No one confirmed in time, denied automatically`, and the AI tries another way to continue. Questions the AI asks you are not subject to this time limit.
+By default the confirmation box waits for your answer as long as it takes. To have it deny automatically after a while, set `permission.confirm.timeout` to `1` through `86400` seconds; `0` means it waits forever, which is the default. The box shows `Auto-deny in …`; if nobody answers in time, the timeline records `No one confirmed in time, denied automatically`, and the AI tries another way to continue. Questions the AI asks you are not subject to this time limit.
 
 Wherever there is no confirmation box, anything that needs confirmation is not done: `miyu ask` ends with exit code `4` after this turn, and sessions on chat platforms behave the same way.
 

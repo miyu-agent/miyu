@@ -3,7 +3,8 @@
 //!
 //! 和她的前台调用同一个程序、同一套挑过的环境变量、同一个起法和截法；不同的几样是给她设的挡，人打的不管（2026-11-03 项目主人
 //! 当面定）：不套沙盒、不开 `miyu call` 的通道、不查高危（那是权限链看 `Tool::hazard`，这条路不过权限链）、不拦干等的
-//! `sleep`、到时（120 秒，同她不写 `timeout` 时的默认）整组杀不挪到后台、不看她看过的文件改没改。人打断时（[`Halt`]）整组杀，
+//! `sleep`、不限时（施工 TO-1，2026-12-07 项目主人定：时限是给她设的，人在的话卡住了人自己会打断；原来 120 秒整组杀）、不看她看过的
+//! 文件改没改。人打断时（[`Halt`]）整组杀，
 //! 交回到这时的输出。
 
 use std::time::{Duration, Instant};
@@ -12,13 +13,16 @@ use miyu_tool::{Exit, Halt, PersonCommand, PersonEnd, PersonRun, PersonRunning, 
 
 use super::output::Shown;
 use super::process::{self, Ending, Finished, Guard};
-use super::{DEFAULT, Shell, env};
+use super::{Shell, env};
 use crate::blocking::blocking;
 
+/// 人打的命令等多久（施工 TO-1）：一直等，到人打断（[`Halt`]）或它自己结束。`recv_timeout` 加不上去的时长照一直等。
+pub(super) const PERSON_WAIT: Duration = Duration::MAX;
+
 impl Shell {
-    /// 跑人打的 `command`，`halt` 举起来时整组杀，到时照默认的 120 秒。
+    /// 跑人打的 `command`，`halt` 举起来时整组杀，不限时（[`PERSON_WAIT`]）。
     pub(super) fn person(&self, command: PersonCommand, halt: Halt) -> PersonRunning<'_> {
-        self.person_within(command, halt, Duration::from_millis(DEFAULT))
+        self.person_within(command, halt, PERSON_WAIT)
     }
 
     /// 同 [`Self::person`]，到时是 `wait`：测试里换短的。

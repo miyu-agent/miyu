@@ -3,7 +3,7 @@
     "items": {
       "jobs.max_running": {
         "name": "Maximum background command runtime",
-        "description": "A command the AI runs in the background is stopped after this long, and the AI is told. At most 2 hours."
+        "description": "A command the AI runs in the background is stopped after this long, and the AI is told. 0 means no limit."
       },
       "show.system_hint": {"name": "Show hint", "description": "Has the AI hand over images, web pages, documents, video and audio it makes or fetches with Show, so you see them right away instead of just a path."},
       "compaction.line": {

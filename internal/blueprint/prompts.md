@@ -1652,6 +1652,17 @@ Started {job} in the background. Its end is reported automatically. jobs output 
 Watching {job} in the background. Each stdout line reaches you right away, so print only lines you must act on. stderr goes only to the output file. It stops after {minutes} minutes; start it again to keep watching.
 ```
 
+#### `software/basesystem/shell/started-watch-endless.txt`
+
+- 什么时候加进来：`shell` 写了 `watch`、这一轮的 `jobs.max_running` 是 `0`（不限）时，放到后台了，调用当场返回
+- token：32（`{job}` 按 `j1` 算，2026-12-07 照 o200k 数）
+- 为什么加：同上一行，只是不限时就不说几分钟停下（施工 TO-1，2026-12-07 项目主人定后台命令出厂不限时）：照旧写「跑到 30 分钟停下」会让她以为要重起
+- 指纹：`7f7c9c1a`
+
+```text
+Watching {job} in the background. Each stdout line reaches you right away, so print only lines you must act on. stderr goes only to the output file.
+```
+
 #### `software/basesystem/history/none.txt`
 
 - 什么时候加进来：筛完、找完一条都没有

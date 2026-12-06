@@ -36,18 +36,21 @@ fn the_compaction_line_is_85_percent_between_20_and_95() {
     assert_eq!(defaults.line_for(Some(50)), 50, "钉的压过配置");
 }
 
-/// `jobs.max_running`（施工 7-12 下，照 Claude Code）：默认 30 分钟，最多 2 小时，下一轮生效。
+/// `jobs.max_running`（施工 7-12 下；施工 TO-1 起出厂 `0` 是不限，设了的最长一周），下一轮生效。
 #[test]
-fn background_commands_run_half_an_hour_by_default() {
+fn background_commands_run_without_a_limit_by_default() {
     let defaults = JobSettings::from(&Values::defaults(JobSettings::ITEMS));
-    assert_eq!(defaults.max_running, Duration::from_secs(30 * 60));
+    assert_eq!(defaults.max_running, Duration::ZERO, "出厂不限");
     let item = &JobSettings::ITEMS[0];
     assert_eq!(item.key, "jobs.max_running");
     assert_eq!(item.layers, &[Layer::System]);
     assert_eq!(item.applies, Applies::NextTurn);
     assert_eq!(
         item.kind,
-        miyu_config::Kind::Duration { min: 60, max: 7200 }
+        miyu_config::Kind::Duration {
+            min: 0,
+            max: 604_800
+        }
     );
 }
 
@@ -87,24 +90,24 @@ fn confirmations_have_only_the_timeout_left() {
     assert_eq!(keys, ["permission.confirm.timeout"]);
 }
 
-/// 等人确认等多久（施工 CD-1，2026-11-12 项目主人定）：`permission.confirm.timeout`，秒，出厂 300（5 分钟），0 到 86400 的整数，
-/// 0 是一直等；只在系统层，下一轮生效，设置页「高级」那一页「权限」一组的数字框（施工 UX-2：原来单独一页「隐私与安全」）。交给内核的是毫秒。
+/// 等人确认等多久（施工 CD-1，2026-11-12 项目主人定）：`permission.confirm.timeout`，秒，出厂 0（一直等，施工 TO-1；原来 300），
+/// 0 到 86400 的整数；只在系统层，下一轮生效，设置页「高级」那一页「权限」一组的数字框（施工 UX-2：原来单独一页「隐私与安全」）。交给内核的是毫秒。
 #[test]
-fn confirmations_wait_five_minutes_by_default_and_zero_waits_forever() {
+fn confirmations_wait_forever_by_default() {
     let item = ConfirmSettings::ITEMS
         .iter()
         .find(|item| item.key == "permission.confirm.timeout")
         .expect("声明了这一项");
-    assert_eq!(item.default, Some(miyu_config::Value::Int(300)));
+    assert_eq!(item.default, Some(miyu_config::Value::Int(0)));
     assert_eq!(item.kind, miyu_config::Kind::Int { min: 0, max: 86400 });
     assert_eq!(item.layers, &[Layer::System]);
     assert_eq!(item.applies, Applies::NextTurn);
     assert_eq!((item.ui.page, item.ui.group), ("advanced", "permission"));
     assert_eq!(item.ui.control, miyu_config::Control::Number);
     let defaults = ConfirmSettings::from(&Values::defaults(ConfirmSettings::ITEMS));
-    assert_eq!(defaults.wait_ms(), Some(300_000));
-    let forever = ConfirmSettings { timeout: 0 };
-    assert_eq!(forever.wait_ms(), None, "0 是一直等");
+    assert_eq!(defaults.wait_ms(), None, "出厂一直等");
+    let five = ConfirmSettings { timeout: 300 };
+    assert_eq!(five.wait_ms(), Some(300_000));
     let longest = ConfirmSettings { timeout: 86400 };
     assert_eq!(longest.wait_ms(), Some(86_400_000));
 }

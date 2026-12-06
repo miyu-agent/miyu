@@ -240,7 +240,7 @@ AI 要做需要确认的操作时（例如开放权限下安装软件包、只�
 
 处理确认：
 
-- 那一步的条目里有 `approval`，包含 `access`、`rule`、`detail`。带有 `expires_at` 的确认，到了那个时刻还没有人回答就会自动拒绝，头可以画一个倒计时。等待的时长由配置 `permission.confirm.timeout` 决定，出厂值是 300 秒，设为 0 表示一直等待。
+- 那一步的条目里有 `approval`，包含 `access`、`rule`、`detail`。带有 `expires_at` 的确认，到了那个时刻还没有人回答就会自动拒绝，头可以画一个倒计时。等待的时长由配置 `permission.confirm.timeout` 决定，出厂值是 0，表示一直等待，这时确认不带 `expires_at`。
 - 回答用 `session.answer {"session", "call", "decision"}`，`decision` 可以是 `once`（允许这一次）、`session`（这个会话里都允许，条目里有 `rule` 时才能选）或 `deny`（拒绝，可以带上 `reason` 给 AI 看）。
 
 处理提问：

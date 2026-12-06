@@ -240,7 +240,7 @@ When the AI is about to do something that needs confirmation (for example instal
 
 Handling confirmations:
 
-- That step's entry has `approval`, containing `access`, `rule` and `detail`. A confirmation that carries `expires_at` is denied automatically if nobody has answered by that moment, and the head can draw a countdown. The waiting time is set by the config `permission.confirm.timeout`; the shipped value is 300 seconds, and 0 means wait forever.
+- That step's entry has `approval`, containing `access`, `rule` and `detail`. A confirmation that carries `expires_at` is denied automatically if nobody has answered by that moment, and the head can draw a countdown. The waiting time is set by the config `permission.confirm.timeout`; the shipped value is 0, which means wait forever, and then the confirmation has no `expires_at`.
 - To answer, use `session.answer {"session", "call", "decision"}`, where `decision` is `once` (allow this once), `session` (allow for this whole session; you can only pick it if the entry has a `rule`) or `deny` (refuse; it may carry a `reason` for the AI to see).
 
 Handling questions:

@@ -99,7 +99,7 @@ When the core stops or restarts, all running background commands are stopped and
 
 | Limit | Value |
 |---|---|
-| How long one background command can run at most | Set by `jobs.max_running`, `30m` by default, and it can be set from `1m` to `2h`. When the time is up, the command is stopped and recorded as `stopped: time limit` |
+| How long one background command can run at most | Set by `jobs.max_running`, `0` by default, which means no limit; it can be set from `1m` to `168h`. When the time is up, the command is stopped and recorded as `stopped: time limit` |
 | How much one background command can output at most | 5 GB; when it is reached, the command is stopped and recorded as `stopped: output too large`. Only the first 16 MB and the last 8 to 16 MB are kept on disk; the middle is dropped, and the output shows one line saying how many characters were dropped |
 | How many times a watched command can reach the AI within an hour | 120 |
 
@@ -175,7 +175,7 @@ When a schedule comes due, it is handled as follows:
 ### Permissions and confirmation
 
 - A session opened anew each time: it follows the rules for a new session and uses full access; if `permission.start_read_only` is set, it is read-only. Nobody is watching such a session: anything that needs confirmation is not done, `Needs confirmation, no one to confirm` is recorded on the timeline, and the AI tries another way; the AI also cannot ask you questions. For the rules of confirmation, see [Permissions and sandbox](permissions.md).
-- A task that runs in an existing session: it follows that session's own permissions. Sessions opened in the terminal UI or the web UI pop up a confirmation box, and if nobody answers by `permission.confirm.timeout` (300 seconds by default), the request is denied automatically.
+- A task that runs in an existing session: it follows that session's own permissions. Sessions opened in the terminal UI or the web UI pop up a confirmation box, which waits until someone answers; if `permission.confirm.timeout` is set and nobody answers in time, the request is denied automatically.
 
 ### Seeing the results
 
@@ -272,7 +272,7 @@ The turns above that start automatically (turns started by schedules and loops, 
 |---|---|---|---|---|---|
 | Which ones | Turns you start by saying something in the terminal UI or the web UI | Turns started by schedules, loops and reports | Sessions a schedule opens each time, sessions on chat platforms, `miyu ask` | Subagents sent out by `subagent` | Subagents sent out by `subagent` with `fork` |
 | Most model requests in one turn | No limit | Set by the preset's `[limits] unattended_steps`, `500` by default | Same as the column to the left, counted for every turn | `800`, not affected by the preset | `500`, not affected by the preset |
-| Things that need your confirmation | A confirmation box pops up and waits for `permission.confirm.timeout` (300 seconds by default); if nobody answers, the request is denied automatically | Same as the column to the left | Not done; `Needs confirmation, no one to confirm` is recorded | It follows the session that sent it out: if that session has someone watching, the confirmation box pops up on your side, marked with which subagent it is | Same as subagents |
+| Things that need your confirmation | A confirmation box pops up and waits for your answer by default; if `permission.confirm.timeout` is set and nobody answers in time, the request is denied automatically | Same as the column to the left | Not done; `Needs confirmation, no one to confirm` is recorded | It follows the session that sent it out: if that session has someone watching, the confirmation box pops up on your side, marked with which subagent it is | Same as subagents |
 | The AI asking you (`ask_user`) | Yes, and it waits for your answer as long as it takes | Yes, and it waits for your answer as long as it takes | This tool does not exist | No | No |
 
 When a turn reaches its limit on model requests, that turn stops there, and the web UI shows `Request limit reached`. To change the limit, write it in the preset file:

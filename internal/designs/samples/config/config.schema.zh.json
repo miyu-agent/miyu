@@ -104,8 +104,8 @@
     "jobs": {
       "properties": {
         "max_running": {
-          "default": "30m",
-          "description": "AI 放到后台运行的命令最多运行这么久，到时间就会被停止，并通知 AI。最长 2 小时。取值：1m 到 2h 之间的时长，格式如 30s、10m、1h。只能在系统配置中设置。下一轮生效。",
+          "default": "0",
+          "description": "AI 放到后台运行的命令最多运行这么久，到时间就会被停止，并通知 AI。0 表示不限时。取值：0h 到 168h 之间的时长，格式如 30s、10m、1h。只能在系统配置中设置。下一轮生效。",
           "pattern": "^[0-9]+[smh]?$",
           "title": "后台命令最长运行时间",
           "type": "string"
@@ -686,7 +686,7 @@
         "confirm": {
           "properties": {
             "timeout": {
-              "default": 300,
+              "default": 0,
               "description": "等待你确认超过这么多秒就自动拒绝。0 表示一直等待。取值：0 到 86400 之间的整数。只能在系统配置中设置。下一轮生效。",
               "maximum": 86400,
               "minimum": 0,

@@ -62,6 +62,23 @@ fn both() -> &'static str {
     }
 }
 
+/// 施工 TO-1：后台命令不限时（`jobs.max_running` 是 `0`，出厂就是）的，不说几分钟停下。
+#[tokio::test]
+async fn watching_without_a_limit_does_not_say_when_it_stops() {
+    let site = Site::new();
+    let jobs = Arc::new(Taken {
+        endless: true,
+        ..Taken::default()
+    });
+    let done = run(&site, &jobs, both(), true).await;
+    assert!(!done.error, "{}", text(&done));
+    assert_eq!(
+        text(&done),
+        "Watching j7 in the background. Each stdout line reaches you right away, so print only lines you must act on. stderr goes only to the output file.\n"
+    );
+    drain(jobs.take(0)).await;
+}
+
 #[tokio::test]
 async fn watching_runs_in_the_background_and_says_how_it_wakes_her() {
     let site = Site::new();

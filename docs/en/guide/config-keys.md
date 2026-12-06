@@ -19,7 +19,7 @@ The "Type" column is written as follows:
 | Text | One line of quoted text, which cannot be empty; the "Allowed values" column gives the maximum number of characters |
 | Multiline text | Text that can span several lines |
 | English text | One line of text, in which Chinese, Japanese and Korean characters cannot make up more than half |
-| Duration | A quoted positive integer followed by `s`, `m` or `h`; without a unit it means seconds, for example `"30m"` |
+| Duration | A quoted non-negative integer followed by `s`, `m` or `h`; without a unit it means seconds, for example `"30m"` |
 | Name | Starts with a lowercase letter and contains only lowercase letters, digits, `-` and `_`, at most 64 characters |
 | URL | Starts with `http://` or `https://`; it can also be written as `{ env = "VARIABLE" }` |
 | Model reference | `"provider/model"` or `"@pool"` |
@@ -77,7 +77,7 @@ This key controls the commands the AI runs in the background. It is on the setti
 
 | Key | Type | Default | Allowed values | Description | Takes effect | Project config |
 |---|---|---|---|---|---|---|
-| `jobs.max_running` | Duration | `"30m"` | `1m` to `2h` | The longest a command the AI runs in the background can run. When the time is up, the command is stopped and the AI is told. | Next turn | No |
+| `jobs.max_running` | Duration | `"0"` | `0`, or `1m` to `168h` | The longest a command the AI runs in the background can run. When the time is up, the command is stopped and the AI is told. `0` means no limit. | Next turn | No |
 
 ## Profile
 
@@ -95,7 +95,7 @@ These keys are in the `Permissions` group on the `Advanced` settings page. For t
 
 | Key | Type | Default | Allowed values | Description | Takes effect | Project config |
 |---|---|---|---|---|---|---|
-| `permission.confirm.timeout` | Integer | `300` | `0` to `86400`, seconds | If you take longer than this to confirm, the request is denied automatically. `0` means it waits forever. | Next turn | No |
+| `permission.confirm.timeout` | Integer | `0` | `0` to `86400`, seconds | If you take longer than this to confirm, the request is denied automatically. `0` means it waits forever. | Next turn | No |
 
 ## Commands, tools and feature switches
 

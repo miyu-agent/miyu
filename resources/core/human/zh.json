@@ -3,7 +3,7 @@
     "items": {
       "jobs.max_running": {
         "name": "后台命令最长运行时间",
-        "description": "AI 放到后台运行的命令最多运行这么久，到时间就会被停止，并通知 AI。最长 2 小时。"
+        "description": "AI 放到后台运行的命令最多运行这么久，到时间就会被停止，并通知 AI。0 表示不限时。"
       },
       "show.system_hint": {"name": "展示提示", "description": "让 AI 把生成或获取的图片、网页、文档、音视频用「展示」直接显示给你，而不是只给出路径。"},
       "compaction.line": {

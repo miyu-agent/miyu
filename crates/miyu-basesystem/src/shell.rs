@@ -83,6 +83,8 @@ struct Texts {
     started: Template,
     /// 监视的命令交回编号时写给她的一句（`started-watch.txt`，施工 MN-1 上），字段 `job`、`minutes`。
     started_watch: Template,
+    /// 不限时的监视（`jobs.max_running` 是 `0`，施工 TO-1）：同上，不说几分钟停下（`started-watch-endless.txt`），字段 `job`。
+    started_watch_endless: Template,
     /// 认出灭顶的高危、直接拒时写给她的一句（施工 5-17），字段 `reason`。
     hazard: Template,
     /// 拒的每一种各自说它做了什么（`shell/hazard/<种类>.txt`），填进 `hazard`。
@@ -127,6 +129,7 @@ impl Shell {
                 no_cwd: text("no-cwd", &["cwd"])?,
                 started: text("started", &["job"])?,
                 started_watch: text("started-watch", &["job", "minutes"])?,
+                started_watch_endless: text("started-watch-endless", &["job"])?,
                 hazard: text("hazard", &["reason"])?,
                 reasons: Kind::ALL
                     .into_iter()
@@ -194,13 +197,18 @@ impl Shell {
                 let id = job.to_string();
                 // 监视的说清每一行都会叫醒她、只认标准输出、跑到几分钟停下（设计 56 第二节第 2 条）。
                 let text = match args.watch {
-                    true => {
-                        let minutes = jobs.longest().as_secs().div_ceil(60).to_string();
-                        say(
-                            &self.texts.started_watch,
-                            &[("job", &id), ("minutes", &minutes)],
-                        )
-                    }
+                    true => match jobs.longest() {
+                        longest if longest.is_zero() => {
+                            say(&self.texts.started_watch_endless, &[("job", &id)])
+                        }
+                        longest => {
+                            let minutes = longest.as_secs().div_ceil(60).to_string();
+                            say(
+                                &self.texts.started_watch,
+                                &[("job", &id), ("minutes", &minutes)],
+                            )
+                        }
+                    },
                     false => say(&self.texts.started, &[("job", &id)]),
                 };
                 Done::ok(text)

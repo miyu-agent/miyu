@@ -97,17 +97,10 @@ fn a_duration_reads_like_the_timeout_flag() {
     assert_eq!(duration("30s"), Some(Duration::from_secs(30)));
     assert_eq!(duration("10m"), Some(Duration::from_secs(600)));
     assert_eq!(duration("24h"), Some(Duration::from_secs(86_400)));
-    for bad in [
-        "",
-        "0",
-        "0h",
-        "-1h",
-        "1.5h",
-        "1d",
-        "h",
-        "1 h",
-        "18446744073709551615h",
-    ] {
+    // 施工 TO-1：0 读成零（`jobs.max_running` 的不限），下限不是 0 的项照范围拒。
+    assert_eq!(duration("0"), Some(Duration::ZERO));
+    assert_eq!(duration("0h"), Some(Duration::ZERO));
+    for bad in ["", "-1h", "1.5h", "1d", "h", "1 h", "18446744073709551615h"] {
         assert_eq!(duration(bad), None, "{bad:?}");
     }
     let kind = Kind::Duration { min: 60, max: 3600 };
@@ -116,6 +109,7 @@ fn a_duration_reads_like_the_timeout_flag() {
     assert_eq!(kind.check(&text("59s")), Err(Code::OutOfRange));
     assert_eq!(kind.check(&text("61m")), Err(Code::OutOfRange));
     assert_eq!(kind.check(&text("soon")), Err(Code::BadFormat));
+    assert_eq!(kind.check(&text("0")), Err(Code::OutOfRange));
 }
 
 #[test]
@@ -249,12 +243,14 @@ fn a_kind_that_cannot_hold_anything_is_reported() {
     };
     for kind in [
         Kind::Float { min: 2, max: 1 },
-        Kind::Duration { min: 0, max: 60 },
         Kind::Duration { min: 61, max: 60 },
         Kind::Text { max: 0 },
     ] {
         assert_eq!(crate::list::check(&[broken(kind)]).len(), 1, "{kind:?}");
     }
+    // 时长的最短可以是 0（施工 TO-1：`jobs.max_running` 的 `0` 是不限）。
+    let zero = Kind::Duration { min: 0, max: 60 };
+    assert!(crate::list::check(&[broken(zero)]).is_empty());
 }
 
 #[test]

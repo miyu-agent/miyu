@@ -157,12 +157,15 @@ impl JobPort for Port {
                 });
             });
         }
-        thread::spawn(move || {
-            let _entered = timing.enter();
-            if let Err(RecvTimeoutError::Timeout) = done.recv_timeout(running) {
-                halt.halt(Why::TimedOut);
-            }
-        });
+        // `0` 是不限（施工 TO-1）：不起计时的线程。
+        if !running.is_zero() {
+            thread::spawn(move || {
+                let _entered = timing.enter();
+                if let Err(RecvTimeoutError::Timeout) = done.recv_timeout(running) {
+                    halt.halt(Why::TimedOut);
+                }
+            });
+        }
         Ok(job)
     }
 
