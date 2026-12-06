@@ -331,8 +331,13 @@ impl Actor {
         Ok(match action {
             Action::Append(events) => self.append(events).await?,
             Action::Nested(action) => self.nested(action).await, // 脚本里调的（施工 M-2，`actor/nested.rs`）
+            // 人打的命令（施工 SH-1 上）：跑之前开一份跑着时的输出给头看（施工 BG-1）。
             shell @ (Action::RunShell { .. } | Action::HaltShell { .. }) => {
-                self.tools.person(shell)
+                let live = match &shell {
+                    Action::RunShell { message, .. } => Some(self.jobs.shell_started(*message)),
+                    _ => None,
+                };
+                self.tools.person(shell, live)
             }
             Action::Reply { id, outcome } => {
                 self.reply(id, outcome);

@@ -86,7 +86,7 @@
 | `act_for_external` | 代表平台上的人发言（带 `as` 的 `session.send`、`command.run`）、`session.note`、不写 `to` 的 `session.respond`、`venue.*`、记录 `venue.*` 事件：只给通讯平台的桥 |
 | `login.page` | 替本机打开的页面换取登录票（`login.ticket {"via": "page"}`，见下面「替本机页面换登录票」）：出厂的包也要人批准 |
 | `sessions.drive` | 驱动会话：`session.create`、`send`、`interrupt`、`revert`、`unrevert`、`redo`、`compact`、`clear`、`configure`、`fork`、`set_meta`、`retitle`、`respond`，以及 `command.run`、`job.stop` |
-| `events.read` | 读取会话：订阅 `events`、`view`、`sessions` 流，调用 `session.list`、`session.recap`、`view.page`、`view.detail`、`job.output`；接收工具调用以后的通知（清单的 `[after]`，`tool.after`） |
+| `events.read` | 读取会话：订阅 `events`、`view`、`sessions` 流，调用 `session.list`、`session.recap`、`view.page`、`view.detail`、`job.output`、`shell.output`；接收工具调用以后的通知（清单的 `[after]`，`tool.after`） |
 | `events.write` | 往会话里记录自己的事件（`events.append`） |
 | `memory.write` | 写入记忆和知识库：`memory.remember`、`import`、`update`、`forget`、`restore`、`dream`、`dream_stop`，以及 `kb.add`、`create`、`update`、`mount`、`remove`、`delete`、`reindex` |
 | `fs.read` | 通过核心读取文件（`fs.*`） |

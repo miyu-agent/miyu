@@ -58,7 +58,7 @@
 | `preview(Call)` | 问人之前先看一眼（施工 F-10 下，`tools/package.md`）：权限策略要问人时，执行器带着端口调它；成了的整份放进确认请求的说明 `preview`，不成的不问、照拒绝交给她；默认不看 |
 | `clicall_section(tools, shapes)` | 说明末尾讲脚本调工具的那一段（施工 M-4，`tools/shell.md`「脚本调工具」第 10 条）：组工具面时，有脚本里能调的工具才照它接上，`tools` 是能调的名单、`shapes` 是结果的样子；跑命令的工具有，默认没有 |
 | `runs_commands()` | 跑命令的工具（施工 BS-1 上，设计 44 第三节第 3 条）：它跑的命令里开 `miyu call` 的通道、说明后面接 `clicall_section`、放行它在沙盒外跑时 `miyu check` 提醒 `sandbox_shell`。核心照这一条认，不看名字；出厂的 `shell` 是，扩展的工具照 `provide` 规格的 `runs_commands`（施工 XG-1 下，`providers.md`「会跑命令的」），默认不是 |
-| `run_for_person(PersonCommand, Halt)` | 给人跑一条（施工 SH-1 上，「七、给人跑一条」）：**只给人用**，跑命令的工具实现，默认没有（`None`） |
+| `run_for_person(PersonCommand, Halt, PersonLive)` | 给人跑一条（施工 SH-1 上，「七、给人跑一条」）：**只给人用**，跑命令的工具实现，默认没有（`None`） |
 | `serves_person()` | 人在会话里跑命令交给它（施工 XG-1 下，设计 63 第六节第 2 条）：`session.send {shell: true}` 照这一条挑那一件、调 `run_for_person`。只照 `runs_commands` 挑会挑到扩展的跑命令工具，它给不了人跑。出厂的 `shell` 是，默认不是 |
 | `background_parameters()` | 只在会话有后台时才给的那几个参数（施工 BS-1 上；施工 XG-1 上起交 `Vec<&str>`、借自己的）：后台运行关着的会话，组工具面时去掉它们。出厂的 `shell` 是 `run_in_background`、`watch`；扩展的工具照 `provide` 规格的 `background_parameters`（`providers.md`）；默认没有 |
 | `command_only()` | 不上工具面（施工 BS-1 中，设计 44 第三节第 4 条）：不写进 tools 数组，她直接调、`miyu call` 调都当不认识，只给核心自带的命令（会话里的 `miyu pkg`）经通道调（`op: "pkg"`），照常过链、问人。出厂的 `packages`、`package` 是，默认不是 |
@@ -222,10 +222,11 @@
 
 施工 SH-1 上，设计 57 第二节第 1 条：人在头的输入框里用 `!` 打的命令（`protocol.md` 的 `session.send` 第 10 条）由声明跑命令的工具跑，核心不认名字。
 
-1. 钩子 `run_for_person(command, halt)`：`command` 是原样的命令行和在哪个目录跑（会话那一刻的工作目录，`~` 已经照家目录接好）。交回一个等结果的 future；工具不跑命令（默认）的交回 `None`。
+1. 钩子 `run_for_person(command, halt, live)`：`command` 是原样的命令行和在哪个目录跑（会话那一刻的工作目录，`~` 已经照家目录接好）。交回一个等结果的 future；工具不跑命令（默认）的交回 `None`。
 2. 结果 `PersonRun`：怎么结束的（`Exited` 自己退出、被信号杀掉的也算，`TimedOut` 到了时限，`Interrupted` 被叫停）、退出码或信号、合法化过的输出（标准输出、标准错误合在一起，`\r\n` 换成 `\n`，太长的照工具自己的截法）、截掉几个字、用时毫秒。起不来的（程序找不到、目录不在）交回出错。
 3. 叫停 `Halt`：执行器打断时举起来（`halt`），工具事先登记的那一下（`on_halt`）当场被调；举起来时还没登记的，登记的那一刻就调。只调一次，不轮询。
 4. 只给人用：执行器只在内核为人发的 `shell` 消息交出 `RunShell` 时调它（`session/tools.md`「人跑的命令」）；她的调用走 `run`，碰不到。这条路不判权限、不进沙盒、不过工具给她设的挡。
+5. 边跑边交 `PersonLive`（施工 BG-1，协议的 `shell.output`）：工具读到一段输出就交一段（`push`），已经解成字、`\r\n` 换成 `\n`，标准输出、标准错误合在一起，和结果里的输出同一个来处，不截。执行器写进会话目录给头边跑边看（`session/tools.md`「人跑的命令」第 4 条）。不看的是 `PersonLive::none()`，交来的丢掉。出厂的 `shell` 在读输出的线程里交（`shell/person.rs`）。
 
 ### 出错
 

@@ -36,8 +36,8 @@ use miyu_kernel::template::Template;
 use miyu_kernel::tool::{Access, Worded};
 use miyu_policy::hazard::Kind;
 use miyu_tool::{
-    Background, Call, Done, Effect, Halt, PersonCommand, PersonRunning, Process as _, Progress,
-    Running, Spec, Tool,
+    Background, Call, Done, Effect, Halt, PersonCommand, PersonLive, PersonRunning, Process as _,
+    Progress, Running, Spec, Tool,
 };
 
 use crate::blocking::blocking;
@@ -309,8 +309,13 @@ impl Tool for Shell {
     }
 
     /// 只给人用（`person.rs`）：她的调用走 `run`。
-    fn run_for_person(&self, command: PersonCommand, halt: Halt) -> Option<PersonRunning<'_>> {
-        Some(self.person(command, halt))
+    fn run_for_person(
+        &self,
+        command: PersonCommand,
+        halt: Halt,
+        live: PersonLive,
+    ) -> Option<PersonRunning<'_>> {
+        Some(self.person(command, halt, live))
     }
 
     fn background_parameters(&self) -> Vec<&str> {

@@ -2,6 +2,8 @@
 //! 末尾留着、中间丢掉，盘上有上限（施工 AUD-8）；报了结束就关上，之后读到的不再写（还拿着管道的孙进程）。结束时把盘上那
 //! 一份接成整份、整个挪进 blob（不另抄一份），数出有多少个字。每写进一段、关上时叫一声（施工 V-6 上，会话的任务那一层的
 //! 信号）：头带 `wait` 读 `job.output` 的等着它。
+//!
+//! 人用 `!` 打的命令跑着时的输出（施工 BG-1，`shell.rs`）也是它：照样写、照样关、照样读，只是不存成 blob，跑完了删掉。
 
 use std::collections::VecDeque;
 use std::fs::File;
@@ -11,10 +13,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::watch;
 
-use miyu_kernel::id::{ContentHash, JobId};
+use miyu_kernel::id::ContentHash;
 use miyu_kernel::session::Reports;
 use miyu_store::blob::Blobs;
-use miyu_store::jobs::output_path;
 use miyu_tool::Text;
 
 use super::spool::{self, Kept, Spool};
@@ -22,9 +23,8 @@ use crate::TARGET;
 
 /// 一条后台命令的输出。
 pub(super) struct Output {
-    /// 会话目录。
-    dir: PathBuf,
-    job: JobId,
+    /// 开头那一份在哪（`jobs/<编号>.out`、`shell/<序号>.out`）。
+    path: PathBuf,
     state: Mutex<State>,
     /// 写进一段、关上时叫一声（施工 V-6 上）。
     changes: Arc<watch::Sender<u64>>,
@@ -43,20 +43,17 @@ struct State {
 }
 
 impl Output {
-    /// 会话目录 `dir` 下命令 `job` 的输出，开头那一份已经建好、开着写的是 `head`，照 `kept` 留；写进一段、关上时叫
-    /// `changes` 一声。
+    /// 开头那一份在 `path`、已经建好、开着写的是 `head` 的输出，照 `kept` 留；写进一段、关上时叫 `changes` 一声。
     pub(super) fn new(
-        dir: PathBuf,
-        job: JobId,
+        path: PathBuf,
         head: File,
         kept: Kept,
         changes: Arc<watch::Sender<u64>>,
     ) -> Output {
         Output {
-            dir: dir.clone(),
-            job: job.clone(),
+            path: path.clone(),
             state: Mutex::new(State {
-                spool: Some(Spool::new(dir, job, head, kept)),
+                spool: Some(Spool::new(path, head, kept)),
                 open: true,
                 stored: None,
             }),
@@ -94,6 +91,16 @@ impl Output {
         bump(&self.changes);
     }
 
+    /// 不要了（人打的命令跑着时的那一份，`shell.rs`）：关上，放掉写的一头，开着的文件跟着关掉，之后删得掉（Windows 上开着
+    /// 写的文件删了也还占着名字）。
+    pub(super) fn discard(&self) {
+        let mut state = self.lock();
+        state.open = false;
+        state.spool = None;
+        drop(state);
+        bump(&self.changes);
+    }
+
     /// 这时的输出：存好了的读 blob，没存的照盘上拼（`spool.rs`）。拿着锁开好：正写着的那一头这时不会删段、不会挪走。
     /// 开不了的没有。
     pub(super) fn text(&self, cut: &Reports) -> Option<Box<dyn Text>> {
@@ -102,7 +109,7 @@ impl Output {
             Some((_, path)) => File::open(path)
                 .ok()
                 .map(|file| Box::new(file) as Box<dyn Text>),
-            None => spool::open(&self.dir, &self.job, cut),
+            None => spool::open(&self.path, cut),
         }
     }
 
@@ -124,7 +131,7 @@ impl Output {
         // 边读边数（盘上最多几十 MiB，施工 AUD-8），不整份读进内存；最后一段只留末尾够用的字节。
         let mut chars = 0;
         let mut end: VecDeque<u8> = VecDeque::new();
-        let adopted = blobs.adopt(&output_path(&self.dir, &self.job), |bytes| {
+        let adopted = blobs.adopt(&self.path, |bytes| {
             chars += spool::count(bytes);
             end.extend(bytes);
             let over = end.len().saturating_sub(TAIL_BYTES);

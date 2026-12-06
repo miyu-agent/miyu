@@ -19,7 +19,7 @@ pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
         "model.call" | "memory.dream" | "package.call" | "bus.call" | "job.stop" => true,
         "command.run" => commands::answered_later(core, request),
         // 要等的在后台答（施工 V-6 上）：清单建完、输出长了才回，不挡这个连接别的请求。
-        "fs.find" | "job.output" => {
+        "fs.find" | "job.output" | "shell.output" => {
             request.params.get("wait").and_then(Value::as_bool) == Some(true)
         }
         // 装、卸、升级软件包（施工 PK-9）：从软件源下载、解包要几秒到几分钟，原来同一个连接后面的请求（网页点开别的包看详情、
@@ -73,6 +73,7 @@ pub(crate) async fn call_later(
         }
         "fs.find" => files::find(core, params(request)?).await,
         "job.output" => job_output::read(core, params(request)?).await,
+        "shell.output" => crate::shell_output::read(core, params(request)?).await,
         "job.stop" => super::session::stop_job(core, request).await,
         "package.install" | "package.remove" | "package.upgrade" => {
             crate::packages::methods::call(core, peer, caller, request).await

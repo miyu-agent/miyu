@@ -99,6 +99,13 @@ impl Actor {
                 tokio::spawn(async move { answer(reply, reading.await) });
                 Mail::Done
             }
+            // 头读人打的命令跑着时的输出（施工 BG-1）：还没记下 `shell.ran` 的照内核认，开文件另起一个任务。
+            Message::ShellOutput { message, reply } => {
+                let queued = self.session.shell_pending(message);
+                let reading = self.jobs.shell_output(message, queued);
+                tokio::spawn(async move { answer(reply, reading.await) });
+                Mail::Done
+            }
             // 头等输出长了（施工 V-6 上）：交回任务那一层的信号，不进内核。
             Message::Changes(reply) => {
                 drop(reply.send(self.jobs.changes()));

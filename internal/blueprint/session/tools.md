@@ -22,6 +22,7 @@
 | `crates/miyu-session/src/spawn.rs` | 造子会话、给别的会话发命令的端口 `SessionPort`，会话表交进来（施工 7-5） |
 | `crates/miyu-session/src/effects.rs` | 效果存成 blob；她看过的：记下、从日志重建 |
 | `crates/miyu-session/src/tools/person.rs` | 人跑的命令（施工 SH-1 上）：找跑命令的工具、调给人跑的钩子、叫停、送回 |
+| `crates/miyu-session/src/jobs/shell.rs` | 人跑的命令跑着时的输出（施工 BG-1）：开一份、交给工具写、跑完记成跑完了、给头读（协议的 `shell.output`）、`shell.ran` 交进日志时删掉 |
 | `crates/miyu-session/src/jobs.rs` | 执行器的任务表 `Jobs`（核心里一张）、一个会话 actor 的那一份 `SessionJobs`：报 `restarted`、停下时整组杀（施工 7-3） |
 | `crates/miyu-session/src/jobs/run.rs` | 交给一次调用的任务端口：领编号、建输出文件、登记，读输出的线程、等它结束的线程 |
 | `crates/miyu-session/src/jobs/output.rs` | 一条后台命令的输出：边跑边写，读的照这时的样子开，结束了接成整份、挪进 blob、数字 |
@@ -210,6 +211,12 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 1. 动作 `RunShell`（哪一句、命令行、这一刻会话的工作目录）：工作目录照 `fs.md` 第二节第 1 条接家目录、换成真实的位置（换不了的照原样）。照现在的工具目录找给人跑命令的一件（`Tool::serves_person`，照名字的先后第一件；施工 XG-1 下以前照 `Tool::runs_commands` 找，扩展声明了跑命令的工具会被挑到、给不了人跑），预设不管；调它的 `run_for_person`，交一个叫停的口子，记着「在跑的是哪一句」。不判权限、不进沙盒、不写沙盒的规格、不开 `miyu call` 的通道。
 2. 跑在自己的任务里，当场不回；跑完的样子送进 actor 的收件箱（`Back::Shell`），写成内核的 `ShellRan`（时刻是到的那一刻），不再是在跑的那一条。结束是到时、叫停的，`reason` 写 `timed_out`、`interrupted`。没有这件工具、它没有钩子、起不来的也送回：输出是为什么，没有退出码，不写 `reason`。
 3. 动作 `HaltShell`：在跑的是这一句，就举起口子，工具整组杀，照第 2 条送回到这时的输出；别的什么都不做。一个会话同一时刻最多一条在跑（内核一条一条交）。
+4. **跑着时的输出**（施工 BG-1，设计 57 第三节第 6 条，`jobs/shell.rs`）：头边跑边看，不用等 `shell.ran`。不登记成任务（不进她的 `jobs`，不回报）。
+   - 交出 `RunShell` 时，任务那一层先开一份（`SessionJobs::shell_started`）：会话目录的 `shell/<那句话的序号>.out`（`store.md` 第 11 条），写法、留法和后台命令的输出同一份代码（`jobs/output.rs`、`jobs/spool.rs`：开头 16 MiB、末尾的段，中间丢掉）。建不起来的记一行 `WARN` `shell output not created`，命令照跑，头读到的是空的。
+   - 交给工具的第三样 `PersonLive`（`tools/interface.md`「七、给人跑一条」）：工具读到一段交一段，这里写进那一份，每写一段叫一声任务那一层的信号（和后台命令共用，`Handle::job_changes`）。
+   - 工具交回了跑完的样子，先关上那一份、记成跑完了（`running` 是假）、叫一声，再照第 2 条送回。
+   - 头读（`Handle::shell_output`，协议的 `shell.output`）：actor 收到它，先问内核这一句是不是还没记下 `shell.ran` 的命令（`Session::shell_pending`），再看表：表里有的另起一个任务照盘上拼着读（同后台命令），交回字和还在不在跑；表里没有、内核说还排着的交回没有字、在跑；都不是的交回没有。不进内核、不写盘，不占 actor。
+   - `shell.ran` 交进日志时（`SessionJobs::note`，和推给头的同一批）从表里拿掉、关上、放掉写的一头（迟到的写不再落盘、不再开新的段，Windows 上开着的文件也删得掉）、删掉开头和几段（删不掉的记一行 `WARN` `shell output not removed`），叫一声；排着时被退回的也叫一声。载入会话时整个 `shell/` 删掉（`open/load.rs`，删不掉的记一行 `WARN` `shell outputs not cleared`）：载入的会话不再跑之前的命令（内核补 `aborted`）。
 
 **6. 查和停**（施工 7-4，`agents.md` 第五条，`tools/jobs.md`）
 

@@ -195,6 +195,7 @@ session.usage_parts
 session.viewing
 session.withdraw
 sessions.changed
+shell.output
 skill.list
 skill.remove
 system.append

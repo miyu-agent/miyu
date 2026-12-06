@@ -101,5 +101,49 @@ impl std::fmt::Debug for Halt {
     }
 }
 
+/// 边跑边交的输出（施工 BG-1，协议的 `shell.output`）：跑命令的工具读到一段就交一段，核心写下来给头边跑边看。交来的已经
+/// 合法化过（解成字、`\r\n` 换成 `\n`），标准输出、标准错误合在一起，和 `shell.ran` 的输出同一个来处；不截。交得快、
+/// 不等：核心那一头只写文件。不看的（测试里、没人要的）是 [`PersonLive::none`]，交来的丢掉。
+#[derive(Clone)]
+pub struct PersonLive(Option<Sink>);
+
+/// 交来的一段交给谁。
+type Sink = Arc<dyn Fn(&str) + Send + Sync>;
+
+impl PersonLive {
+    /// 交来的一段段交给 `sink`。
+    pub fn new(sink: impl Fn(&str) + Send + Sync + 'static) -> PersonLive {
+        PersonLive(Some(Arc::new(sink)))
+    }
+
+    /// 没人看：交来的丢掉。
+    pub fn none() -> PersonLive {
+        PersonLive(None)
+    }
+
+    /// 交一段：空的不交。
+    pub fn push(&self, text: &str) {
+        if let Some(sink) = &self.0
+            && !text.is_empty()
+        {
+            sink(text);
+        }
+    }
+}
+
+impl Default for PersonLive {
+    fn default() -> PersonLive {
+        PersonLive::none()
+    }
+}
+
+impl std::fmt::Debug for PersonLive {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("PersonLive")
+            .field(&self.0.is_some())
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests;

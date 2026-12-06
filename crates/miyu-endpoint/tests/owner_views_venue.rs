@@ -21,7 +21,7 @@ use crate::support::venues::BINDINGS;
 use crate::support::*;
 
 /// 人的头对关着的场所会话能调的，同 `sessions/peek.rs` 的 `READS`：两边要一起改。
-const READS: [&str; 12] = [
+const READS: [&str; 13] = [
     "subscribe",
     "unsubscribe",
     "view.page",
@@ -32,6 +32,7 @@ const READS: [&str; 12] = [
     "session.usage_parts",
     "session.quota",
     "job.output",
+    "shell.output",
     "blob.get",
     "session.shown",
 ];

@@ -180,6 +180,13 @@ impl Refusal {
         reason: "not_a_command",
         data: None,
     };
+    /// 没有这一句、它不是人用 `!` 打的命令，或者它已经跑完、`shell.ran` 记下了（施工 BG-1，`shell.output`）：头照 `shell.ran`
+    /// 显示。
+    pub(crate) const UNKNOWN_SHELL: Refusal = Refusal {
+        code: REFUSED,
+        reason: "unknown_shell",
+        data: None,
+    };
     /// 加进来的目录太宽（施工 5-10 上）：家目录、根目录、包含数据根的、落在数据根里的。
     pub(crate) const DIR_TOO_WIDE: Refusal = Refusal {
         code: REFUSED,

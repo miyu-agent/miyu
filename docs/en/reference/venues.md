@@ -20,7 +20,7 @@ A venue is where a session happens: either this machine (`local`), or a private 
 
 **The owner viewing venue sessions**: only the bridge for that platform can speak into, change or delete a confined venue session (a group, a stranger's private chat). The owner's connections (people's heads; a head is an interface program that connects to the core, such as the terminal interface or the web interface) can only view it read-only: reading methods work as usual, and writing methods return `session_not_found`, as if there were no such session:
 
-- Reading methods: `subscribe`, `unsubscribe` (the `events` and `view` streams, and catching up with `after` works as usual), `view.page`, `view.detail`, `session.prompts`, `session.tools`, `session.context`, `session.usage_parts`, `session.quota`, `job.output`, `blob.get` with `session`, and `session.shown`.
+- Reading methods: `subscribe`, `unsubscribe` (the `events` and `view` streams, and catching up with `after` works as usual), `view.page`, `view.detail`, `session.prompts`, `session.tools`, `session.context`, `session.usage_parts`, `session.quota`, `job.output`, `shell.output`, `blob.get` with `session`, and `session.shown`.
 - Every other method with a `session` returns `session_not_found`: sending, `command.run`, redo, revert, interrupt, compact, clear, configure, `set_*`, fork, retitle, delete and so on.
 - Extensions and platform bridges aren't affected by this rule: a bridge still reaches only the venue sessions of its own platforms, and that applies to reading too.
 

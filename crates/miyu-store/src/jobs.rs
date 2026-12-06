@@ -24,16 +24,35 @@ pub fn output_path(session_dir: &Path, job: &JobId) -> PathBuf {
 /// 后台命令 `job` 末尾的一段放在哪（施工 AUD-8）：`jobs/<编号>.out.<从第几个字起>`，例如 `jobs/j1.out.4194304`。`from` 是
 /// 这一段的头一个字在整份输出里是第几个（从 0 数），丢掉了多少照它算。
 pub fn part_path(session_dir: &Path, job: &JobId, from: u64) -> PathBuf {
-    dir(session_dir).join(format!("{job}.out.{from}"))
+    part_of(&output_path(session_dir, job), from)
+}
+
+/// 开头那一份在 `head` 的输出，末尾的一段放在哪（施工 BG-1 从 [`part_path`] 抽出来，人跑的命令的输出照同一个规矩，
+/// [`crate::shell`]）：同一个目录下的 `<开头那一份的名字>.<从第几个字起>`。
+pub fn part_of(head: &Path, from: u64) -> PathBuf {
+    let mut name = head.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{from}"));
+    head.with_file_name(name)
 }
 
 /// 后台命令 `job` 留着的末尾几段，照 `from` 从小到大排：（`from`，在哪）。没有 `jobs/`、读不了的当没有。名字照
 /// [`part_path`] 认：`<编号>.out.` 后面是数字的才算，别的编号的（`j1.1.out.5` 不是 `j1` 的）不算。
 pub fn parts(session_dir: &Path, job: &JobId) -> Vec<(u64, PathBuf)> {
-    let Ok(entries) = fs::read_dir(dir(session_dir)) else {
+    parts_of(&output_path(session_dir, job))
+}
+
+/// 开头那一份在 `head` 的输出留着的末尾几段，照 `from` 从小到大排（施工 BG-1 从 [`parts`] 抽出来）：名字照 [`part_of`] 认。
+pub fn parts_of(head: &Path) -> Vec<(u64, PathBuf)> {
+    let (Some(dir), Some(name)) = (
+        head.parent(),
+        head.file_name().and_then(|name| name.to_str()),
+    ) else {
         return Vec::new();
     };
-    let prefix = format!("{job}.out.");
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let prefix = format!("{name}.");
     let mut parts: Vec<(u64, PathBuf)> = entries
         .flatten()
         .filter_map(|entry| {
@@ -57,11 +76,20 @@ pub fn parts(session_dir: &Path, job: &JobId) -> Vec<(u64, PathBuf)> {
 ///
 /// 建不了目录、建不了文件。
 pub fn create_output(session_dir: &Path, job: &JobId) -> io::Result<File> {
-    let path = output_path(session_dir, job);
-    if let Some(dir) = path.parent() {
+    create_at(&output_path(session_dir, job))
+}
+
+/// 在 `head` 建一份空的输出文件，交回写的一头（施工 BG-1 从 [`create_output`] 抽出来）：没有上一层目录的先建（Unix 上
+/// 0700，同步上一层），已经有的清空重写。
+///
+/// # Errors
+///
+/// 建不了目录、建不了文件。
+pub fn create_at(head: &Path) -> io::Result<File> {
+    if let Some(dir) = head.parent() {
         durable::create_dir(dir)?;
     }
-    File::create(path)
+    File::create(head)
 }
 
 #[cfg(test)]

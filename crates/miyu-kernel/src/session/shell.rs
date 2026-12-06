@@ -51,6 +51,12 @@ impl Shells {
 }
 
 impl Session {
+    /// 第 `message` 句是人打的命令、还没记下 `shell.ran`（排着没跑的、在跑的）：头读它跑着时的输出（施工 BG-1，协议的
+    /// `shell.output`）时执行器照它认。纯查询。
+    pub fn shell_pending(&self, message: Seq) -> bool {
+        self.shells.0.iter().any(|unrun| unrun.message == message)
+    }
+
     /// 「准备好」的这一刻有还没跑的：最早的那一条交给执行器跑，这一轮等它。没有的交回 `None`。
     pub(super) fn run_shell(&mut self) -> Option<Vec<Action>> {
         let unrun = self.shells.0.front()?.clone();

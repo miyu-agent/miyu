@@ -15,6 +15,7 @@ use crate::hello::Caller;
 /// - `session.tools`、`session.context`、`session.usage_parts`：照这一刻的配置、日志、用量账本算，不影响会话。
 /// - `session.quota`：问会话接下来请求的那一家的额度（施工 QU-1），不影响会话。
 /// - `job.output`：读后台命令的输出。
+/// - `shell.output`：读人打的命令跑着时的输出（施工 BG-1）。
 /// - `blob.get`、`session.shown`：读会话里的附件、展示过的文件（各有自己的判法，拒的说法照旧）。
 pub(crate) const READS: &[&str] = &[
     "subscribe",
@@ -27,6 +28,7 @@ pub(crate) const READS: &[&str] = &[
     "session.usage_parts",
     "session.quota",
     "job.output",
+    "shell.output",
     "blob.get",
     "session.shown",
 ];

@@ -24,7 +24,11 @@ async fn a_command_past_its_time_is_killed_with_what_it_printed() {
         cwd: std::env::temp_dir(),
     };
     let ran = shell
-        .person_within(command, Halt::new(), Duration::from_millis(1500))
+        .person_within(
+            command,
+            (Halt::new(), PersonLive::none()),
+            Duration::from_millis(1500),
+        )
         .await
         .expect("起得来");
     assert_eq!(ran.ended, PersonEnd::TimedOut);

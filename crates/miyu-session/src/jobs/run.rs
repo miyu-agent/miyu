@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use miyu_kernel::event::{JobReason, JobReported};
 use miyu_kernel::id::{CallId, CommandId, JobId};
 use miyu_kernel::origin::{By, Tool};
-use miyu_store::jobs::create_output;
+use miyu_store::jobs::{create_output, output_path};
 use miyu_tool::{Asking, Background, Exit, JobError, JobPort, Listed, Output as Read, Process};
 
 use super::JobLimits;
@@ -74,8 +74,7 @@ impl JobPort for Port {
             }
         };
         let sink = Arc::new(Output::new(
-            shared.dir.clone(),
-            job.clone(),
+            output_path(&shared.dir, &job),
             file,
             self.limits.kept,
             Arc::clone(&shared.changes),

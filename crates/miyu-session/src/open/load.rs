@@ -133,6 +133,10 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
             snapshotted,
         } = stream::read(&dir, &id_of, &store, &parents, forked)?;
         let read = began.elapsed().saturating_sub(snapshotted);
+        // 之前人打的命令跑着时留下的输出（施工 BG-1，`jobs/shell.rs`）：载入的会话不再跑它们，整个清掉。
+        if let Err(error) = miyu_store::shell::clear(&dir) {
+            tracing::warn!(target: TARGET, error = %error, "shell outputs not cleared");
+        }
         let snapshotting = Instant::now();
         let texts = snapshot.driver_texts().map_err(LoadError::Policy)?;
         let run = snapshot.run_texts().map_err(LoadError::Policy)?;

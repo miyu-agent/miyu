@@ -275,6 +275,9 @@ pub(crate) fn call<'a>(
         "job.output" => {
             answer(move || async move { job_output::read(core, params(request)?).await })
         }
+        "shell.output" => {
+            answer(move || async move { crate::shell_output::read(core, params(request)?).await })
+        }
         "human.get" => {
             answer(move || async move { human::get(core, peer, params(request)?).await })
         }

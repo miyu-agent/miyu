@@ -1,11 +1,12 @@
 //! 给人跑一条命令（施工 SH-1 上，设计 57，`internal/blueprint/tools/shell.md`「给人跑」）：真的起进程，三个平台都跑。交回结构化的
 //! 结果；人打的 `sleep` 照跑，她的同一句照旧被拒；叫停的整组杀、交回到这时的输出；不跑命令的工具没有这个钩子。
 
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use miyu_tool::{Halt, PersonCommand, PersonEnd, PersonRun};
+use miyu_tool::{Halt, PersonCommand, PersonEnd, PersonLive, PersonRun};
 
 use crate::support::{Site, tool};
 
@@ -24,6 +25,7 @@ async fn run(command: &str, halt: Halt) -> PersonRun {
                 cwd: std::env::temp_dir(),
             },
             halt,
+            PersonLive::none(),
         )
         .expect("shell 有这个钩子");
     tokio::time::timeout(Duration::from_secs(60), running)
@@ -50,6 +52,58 @@ async fn a_command_comes_back_as_its_exit_and_output() {
         ran.text
     );
     assert_eq!(ran.omitted, 0);
+}
+
+/// 边跑边交（施工 BG-1）：第一行在命令还睡着时就交来了，比第二行早出至少一秒；交来的换好了行尾，接起来就是整份输出。
+#[tokio::test]
+async fn what_it_prints_comes_while_it_runs() {
+    let got: Arc<Mutex<Vec<(Instant, String)>>> = Arc::default();
+    let seen = Arc::clone(&got);
+    let live = PersonLive::new(move |text| {
+        seen.lock()
+            .unwrap()
+            .push((Instant::now(), text.to_string()))
+    });
+    let shell = tool("shell");
+    let running = shell
+        .run_for_person(
+            PersonCommand {
+                command: script(
+                    "echo first; sleep 2; echo second",
+                    "Write-Output first; Start-Sleep -Seconds 2; Write-Output second",
+                )
+                .to_string(),
+                cwd: std::env::temp_dir(),
+            },
+            Halt::new(),
+            live,
+        )
+        .expect("shell 有这个钩子");
+    let ran = tokio::time::timeout(Duration::from_secs(60), running)
+        .await
+        .expect("一分钟内跑完")
+        .expect("起得来");
+    assert_eq!(ran.exit, Some(0));
+    let got = got.lock().unwrap().clone();
+    let whole: String = got.iter().map(|(_, text)| text.as_str()).collect();
+    // Windows 上 PowerShell 可能另往标准错误写 CLIXML（`shell/clixml.rs`），只看两行都在、行尾换好了。
+    match cfg!(windows) {
+        true => assert!(
+            whole.contains("first\n") && whole.contains("second\n") && !whole.contains("\r\n"),
+            "{got:?}"
+        ),
+        false => assert_eq!(whole, "first\nsecond\n", "{got:?}"),
+    }
+    let at = |word: &str| {
+        got.iter()
+            .find(|(_, text)| text.contains(word))
+            .map(|(at, _)| *at)
+            .expect("交来了")
+    };
+    assert!(
+        at("second").duration_since(at("first")) >= Duration::from_secs(1),
+        "第一行没等命令跑完就交来了：{got:?}"
+    );
 }
 
 #[tokio::test]
@@ -103,6 +157,7 @@ async fn a_tool_that_runs_no_commands_has_no_hook() {
             cwd: std::env::temp_dir(),
         },
         Halt::new(),
+        PersonLive::none(),
     );
     assert!(none.is_none());
 }

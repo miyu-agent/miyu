@@ -139,6 +139,7 @@ const METHODS: &[&str] = &[
     "session.set_workspace",
     "session.terminal",
     "session.unrevert",
+    "shell.output",
     "skill.list",
     "skill.remove",
     "subscribe",

@@ -315,6 +315,8 @@ pub(super) fn of(reason: &str) -> (&'static str, &'static str) {
         "trash_failed" => ("无法移入回收站。", "Could not move it to the trash."),
         "unknown_job" => ("任务不存在或已结束。", "Job not found or finished."),
         "not_a_command" => ("不是后台命令。", "Not a background command."),
+        // 施工 BG-1：`shell.output`。
+        "unknown_shell" => ("命令不存在或已运行完。", "Command not found or finished."),
         "nothing_to_compact" => ("没有可压缩的内容。", "Nothing to compact."),
         // 2026-09-30 项目主人定（施工 6-8 补）：头把它当一条提示通知显示。
         "nothing_to_clear" => ("上下文为空。", "Context is empty."),

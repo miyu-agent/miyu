@@ -6,11 +6,12 @@
 |---|---|
 | [`job.stop`](#jobstop) | 停止一个后台命令或者子代理 |
 | [`job.output`](#joboutput) | 读取一条后台命令的输出 |
+| [`shell.output`](#shelloutput) | 读取人用 `!` 输入、还在运行的命令到目前为止的输出 |
 | [`human.get`](#humanget) | 获取给人看的文字：工具的样子、说法的模板 |
 | [`link.preview`](#linkpreview) | 获取一个链接的卡片 |
 | [`mermaid.render`](#mermaidrender) | 把 Mermaid 源码画成 SVG |
 
-**谁能调用**：人和扩展都能调用；扩展调用 `job.output` 需要能力 `events.read`，调用 `link.preview` 需要能力 `network`。
+**谁能调用**：人和扩展都能调用；扩展调用 `job.output`、`shell.output` 需要能力 `events.read`，调用 `link.preview` 需要能力 `network`。
 
 ## `job.stop`
 
@@ -46,6 +47,32 @@
 ```
 
 **出错**：`unknown_job`；`not_a_command`（这个任务是子代理：需要订阅它的子会话来查看）；`bad_params`。
+
+## `shell.output`
+
+人用 `!` 输入的命令（`session.send` 的 `shell: true`）在运行完以前只有这个方法能看到输出：头可以照它一边运行一边刷新显示，不用等 `shell.ran`。
+
+**参数**
+
+| 名字 | 类型 | 说明 |
+|---|---|---|
+| `session` | 字符串，必写 | 命令在哪个会话里 |
+| `message` | 正整数，必写 | 写了 `shell: true` 的那条 `message.user` 事件的序号 |
+| `tail` | 1 到 2000，默认 200 | 要读取最后几行 |
+| `after` | 非负整数 | 已经拿到了前面多少个字节，只要后面的部分；和 `tail` 只能写一个 |
+| `wait` | 布尔，默认 `false` | 带 `after` 时：如果没有新的输出、命令还没运行完，就等到有新的输出或者命令运行完再应答（在后台应答） |
+
+**回应**：和 [`job.output`](#joboutput) 的样子完全相同。不带 `after` 时是 `{"lines", "output", "running", "size", "truncated"}`，带 `after` 时是 `{"more", "output", "running", "size"}`。输出是标准输出和标准错误合在一起的，和 `shell.ran` 的 `text` 来源相同，但是不截断（磁盘上的保留方式和 `job.output` 相同）。一次最多交出 128 KiB。
+
+还在排队、没有开始运行的命令也可以读取：`running` 是 `true`，输出是空的；带 `wait` 时会等到它开始输出或者运行完再应答。命令运行完以后，最后一次读到的是整份输出，`running` 是 `false`。
+
+核心记下这条命令的 `shell.ran` 以后，就删掉这份边运行边写的输出，之后再读取会返回 `unknown_shell`：头这时改为显示 `shell.ran` 的内容。
+
+```json
+{"id":"s1","jsonrpc":"2.0","result":{"lines":1,"output":"building\n","running":true,"size":9,"truncated":false}}
+```
+
+**出错**：`unknown_shell`（没有这条消息、它不是人用 `!` 输入的命令，或者它已经运行完、记下了 `shell.ran`）；`bad_params`。
 
 ## `human.get`
 

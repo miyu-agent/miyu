@@ -2,15 +2,20 @@
 //! 给人跑命令的那件工具（`Tool::serves_person`，施工 XG-1 下起只认内置 `shell`；预设不管，包关了、没装的没有），调它给人跑的
 //! 钩子（`Tool::run_for_person`），不判权限、不进沙盒；跑完的样子从 `backs` 送回，写成内核的 `ShellRan`。`HaltShell` 举起这一条
 //! 的叫停口子，工具整组杀、照常交回到这时的输出。一个会话同一时刻最多跑一条（内核一条一条交）。
+//!
+//! 跑着时读到的输出边跑边写进任务那一层开好的那一份（施工 BG-1，`jobs/shell.rs`），头读 `shell.output` 看；工具交回了跑完的
+//! 样子，先记成跑完了，再送回。
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use miyu_kernel::event::{ShellRan, ShellReason};
 use miyu_kernel::id::Seq;
 use miyu_kernel::session::{Action, Input};
-use miyu_tool::{Halt, PersonCommand, PersonEnd, PersonRun};
+use miyu_tool::{Halt, PersonCommand, PersonEnd, PersonLive, PersonRun};
 
 use super::Tools;
+use crate::jobs::LiveShell;
 use crate::port::Back;
 
 /// 在跑的那一条：哪一句、叫停它的口子。
@@ -18,14 +23,14 @@ use crate::port::Back;
 pub(crate) struct Person(Option<(Seq, Halt)>);
 
 impl Tools {
-    /// 回内核的 `RunShell`、`HaltShell`：结果另走一路送回，当场不回。
-    pub(crate) fn person(&mut self, action: Action) -> Option<Input> {
+    /// 回内核的 `RunShell`、`HaltShell`：结果另走一路送回，当场不回。`RunShell` 跑着时的输出写进 `live`（施工 BG-1）。
+    pub(crate) fn person(&mut self, action: Action, live: Option<Arc<LiveShell>>) -> Option<Input> {
         match action {
             Action::RunShell {
                 message,
                 command,
                 cwd,
-            } => self.run_person(message, command, &cwd),
+            } => self.run_person(message, command, &cwd, live),
             Action::HaltShell { message } => self.halt_person(message),
             _ => {}
         }
@@ -33,8 +38,14 @@ impl Tools {
     }
 
     /// 跑第 `message` 句里的 `command`，在会话的工作目录 `cwd` 里（`~` 照家目录接上）。没有跑命令的工具、它没有这个钩子、
-    /// 起不来的，也送回：输出写为什么，没有退出码。
-    fn run_person(&mut self, message: Seq, command: String, cwd: &str) {
+    /// 起不来的，也送回：输出写为什么，没有退出码。跑着时读到的写进 `live`，跑完了先记成跑完了再送回。
+    fn run_person(
+        &mut self,
+        message: Seq,
+        command: String,
+        cwd: &str,
+        live: Option<Arc<LiveShell>>,
+    ) {
         let cwd = miyu_fs::resolve(Path::new("/"), self.home.as_deref(), cwd)
             .unwrap_or_else(|_| PathBuf::from(cwd));
         let catalog = self.catalog.current();
@@ -48,13 +59,19 @@ impl Tools {
         let backs = self.backs.clone();
         tokio::spawn(async move {
             let command = PersonCommand { command, cwd };
+            let sink = live
+                .as_ref()
+                .map_or_else(PersonLive::none, |live| live.sink());
             let running = tool
                 .as_ref()
-                .and_then(|tool| tool.run_for_person(command, halt));
+                .and_then(|tool| tool.run_for_person(command, halt, sink));
             let ran = match running {
                 Some(running) => running.await.map_err(|error| error.to_string()),
                 None => Err("no tool here runs commands".to_string()),
             };
+            if let Some(live) = &live {
+                live.ended();
+            }
             #[expect(
                 clippy::let_underscore_must_use,
                 reason = "actor 停了：这一条跟着会话没了，载入时内核补 aborted"

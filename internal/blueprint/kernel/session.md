@@ -17,7 +17,7 @@
 | `crates/miyu-kernel/src/forged.rs`、`session/call/forged.rs` | 模型在回答后面编出下一轮的（施工 FT-1，「截掉模型编的下一轮」）：这一次请求里人这一边出现过哪些外壳（会话里照上一次主请求接着算）、一块字里从哪儿起是编的（`forged.rs`，纯函数）；写成回复之前截掉、交回截在哪（`call/forged.rs`） |
 | `crates/miyu-kernel/src/session/compaction.rs` | 压缩这一步：到没到线、替代到哪、发摘要请求、收回来写 `context.compacted`（`compaction.md`，施工 6-2 上） |
 | `crates/miyu-kernel/src/session/manual.rs` | 手动压缩单开的那一轮：收命令、替代到哪、那一轮发摘要请求（`compaction.md` 第七条，施工 6-8） |
-| `crates/miyu-kernel/src/session/shell.rs` | 人跑的命令：还没跑的几条、「准备好」时先跑、记 `shell.ran`、打断和重启时的收尾、载入时补（施工 SH-1 上） |
+| `crates/miyu-kernel/src/session/shell.rs` | 人跑的命令：还没跑的几条、「准备好」时先跑、记 `shell.ran`、打断和重启时的收尾、载入时补（施工 SH-1 上）；`shell_pending` 查一句是不是还没记下 `shell.ran` 的命令（施工 BG-1，执行器答 `shell.output` 时问） |
 | `crates/miyu-kernel/src/session/redo.rs` | 重做：撤最后一轮、重发开它的话、开新的一轮（`history.md`「重做」，施工 4-7 再补） |
 | `crates/miyu-kernel/src/session/clear.rs` | 清空上下文单开的那一轮：收命令、上下文是不是本来就空、一批写开头、空的检查点、结束（`compaction.md` 第十四条，施工 6-8 补） |
 | `crates/miyu-kernel/src/session/recap.rs` | 回顾：收命令、照落了盘的有效历史组装、交回上一句、并进在路上的、收回报、记 `model.called` 和 `session.recapped`（「回顾」，施工 3-8 四补） |

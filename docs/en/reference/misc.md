@@ -6,11 +6,12 @@
 |---|---|
 | [`job.stop`](#jobstop) | Stops a background command or subagent |
 | [`job.output`](#joboutput) | Reads a background command's output |
+| [`shell.output`](#shelloutput) | Reads the output so far of a command the person typed with `!` that is still running |
 | [`human.get`](#humanget) | Gets the text for people: how tools look, and message templates |
 | [`link.preview`](#linkpreview) | Gets a card for a link |
 | [`mermaid.render`](#mermaidrender) | Renders Mermaid source to SVG |
 
-**Who can call**: people and extensions can both call these methods; an extension needs the `events.read` capability for `job.output` and the `network` capability for `link.preview`.
+**Who can call**: people and extensions can both call these methods; an extension needs the `events.read` capability for `job.output` and `shell.output`, and the `network` capability for `link.preview`.
 
 ## `job.stop`
 
@@ -46,6 +47,32 @@ The core keeps only the first 16 MiB and the last 8 to 16 MiB of the output on d
 ```
 
 **Errors**: `unknown_job`; `not_a_command` (the job is a subagent: subscribe to its child session instead); `bad_params`.
+
+## `shell.output`
+
+Until a command the person typed with `!` (`shell: true` in `session.send`) has finished, this method is the only way to see its output: a head can use it to show the output and keep refreshing it while the command runs, instead of waiting for `shell.ran`.
+
+**Params**
+
+| Name | Type | Notes |
+|---|---|---|
+| `session` | string, required | The session the command is in |
+| `message` | positive integer, required | The number of the `message.user` event that has `shell: true` |
+| `tail` | 1 to 2000, default 200 | How many of the last lines to return |
+| `after` | non-negative integer | You already have this many bytes, and want only what comes after them. Give only one of `after` and `tail` |
+| `wait` | boolean, default `false` | With `after`: if there is nothing new and the command hasn't finished, the answer waits until there is something new or the command finishes (answered in the background) |
+
+**Response**: exactly the same shape as [`job.output`](#joboutput). Without `after` it is `{"lines", "output", "running", "size", "truncated"}`; with `after` it is `{"more", "output", "running", "size"}`. The output is stdout and stderr together, from the same source as the `text` of `shell.ran`, but not cut (it is kept on disk the same way as for `job.output`). One answer carries at most 128 KiB.
+
+A command that is still queued and hasn't started can be read too: `running` is `true` and the output is empty; with `wait`, the answer waits until it prints something or finishes. Once the command has finished, the last read returns the whole output with `running` set to `false`.
+
+Once the core has recorded the command's `shell.ran`, it deletes this live output, and reading it again returns `unknown_shell`: the head then shows what `shell.ran` carries instead.
+
+```json
+{"id":"s1","jsonrpc":"2.0","result":{"lines":1,"output":"building\n","running":true,"size":9,"truncated":false}}
+```
+
+**Errors**: `unknown_shell` (there is no such message, it isn't a command the person typed with `!`, or it has finished and its `shell.ran` is recorded); `bad_params`.
 
 ## `human.get`
 

@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use miyu_kernel::event::JobKind;
 use miyu_kernel::id::{JobId, SessionId};
+use miyu_store::jobs::output_path;
 use miyu_tool::{JobError, Output, Text};
 
 use super::stop::{Who, Why, stop_agent, stopped_report};
@@ -97,7 +98,7 @@ impl Shared {
                     (None, Some(hash)) => File::open(blobs.path(&hash))
                         .ok()
                         .map(|file| Box::new(file) as Box<dyn Text>),
-                    (None, None) => super::spool::open(&dir, &job, &cut),
+                    (None, None) => super::spool::open(&output_path(&dir, &job), &cut),
                 })
                 .await;
                 Ok(Output {

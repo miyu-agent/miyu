@@ -20,7 +20,8 @@
 | `crates/miyu-endpoint/src/wire.rs` | 读一行、认成请求、回应写成一行 |
 | `crates/miyu-endpoint/src/hello.rs` | 握手 |
 | `crates/miyu-endpoint/src/methods.rs` | 握手以后的方法 |
-| `crates/miyu-endpoint/src/job_output.rs` | `job.output`：取最后几行、量上限（施工 7-4 补） |
+| `crates/miyu-endpoint/src/job_output.rs` | `job.output`：取最后几行、量上限（施工 7-4 补）；`serve` 是参数、读法、回应的那一套，`shell.output` 共用（施工 BG-1） |
+| `crates/miyu-endpoint/src/shell_output.rs` | `shell.output`：读人用 `!` 打的命令跑着时的输出（施工 BG-1） |
 | `crates/miyu-endpoint/src/meta.rs` | `session.set_meta` 的参数：标题去掉前后空白、量长短，`null` 是去掉标题（施工 3-8 三补）；`session.retitle`（施工 TT-1） |
 | `crates/miyu-endpoint/src/sessions.rs` | 会话表：找会话；工作目录照人走、太宽的标上（施工 5-14）；造子会话（施工 7-5）；停下全部会话 |
 | `crates/miyu-endpoint/src/sessions/creating.rs`（施工 CS-9 从 `sessions.rs` 挪出来） | 造会话：照命令编号去重、找预设人格、交给 `miyu_session` 造、放进表里（「会话表」第 11 条） |
@@ -238,6 +239,7 @@
 | `session.answer` | 回答一次确认（允许这一次、本会话都允许、拒绝），或者一组题（施工 D-1） |
 | `job.stop` | 停掉一个后台命令或者子代理（施工 7-4） |
 | `job.output` | 读一条后台命令到这时为止的输出（施工 7-4 补）；带 `after` 只要新长出来的、带 `wait` 等它长了再答（施工 V-6 上） |
+| `shell.output` | 读人用 `!` 打的一条命令跑着时到这时为止的输出，参数、回应照 `job.output`（施工 BG-1） |
 | `blob.put` | 传一个附件，存成 blob（施工 3-9 三补） |
 | `account.setup_code` | 要一个一次性码：网页第一次设访问密码；只给出示本机令牌的连接（施工 W-8） |
 | `core.stop` | 叫核心停下：回应 `{}` 写出去以后照收到停的信号那样停（`core.md`「停下」第 10 条）；回应以前留下人停的记号 `run/stopped`，头自己重连不再拉起（施工 CS-5，`ipc.md`）；参数 `{"handover": true}` 是新版的头来接管（施工 HO-1）：照样停，运行日志的原因是 `handover`，不留记号；别的参数不看；只给出示本机令牌的连接，别的回 `local_only`，远程的回 `local_machine_only`（施工 DT-4 下：桌面端托盘里的「退出」连核心一起关） |
@@ -385,7 +387,7 @@
 10. `shell: true`（施工 SH-1 上，设计 57）：人在头里亲手打的一条命令，不判权限、不进沙盒、不弹确认，所有登录了的头都能用。
    - 只收人：带 `from` 的、核心拉起的扩展说的、带 `as` 的拒 `shell_not_allowed`；场所会话也拒 `shell_not_allowed`（不是 `venue_session`）。和 `attachments`、`venue` 一起写的 `bad_params`。这几样先查、再找会话，拒了的什么都不记。
    - 核心的工具目录里没有给人跑命令的工具（`Tool::serves_person`，只有内置 `shell` 是，扩展声明了 `runs_commands` 的不算，施工 XG-1 下；`tools/interface.md`「给人跑一条」；包没装、关了）的拒 `shell_unavailable`。预设只管她的工具面，不管人的命令：工具面上没有 `shell` 也照跑。
-   - `text` 去掉首尾空白是空的：`empty_message`。别的照第 1、2 条和 `urgent`、`prefix`、`cwd`：记成写了 `shell` 的 `message.user`、落了盘就回，不等跑完；在她听到它的那一刻照会话那时的工作目录跑（`kernel/session.md`「人跑的命令」），结果记 `shell.ran`，她接着回。排着的照普通消息退回（`session.withdraw`、打断的 `queued: "return"`），退回的不跑。
+   - `text` 去掉首尾空白是空的：`empty_message`。别的照第 1、2 条和 `urgent`、`prefix`、`cwd`：记成写了 `shell` 的 `message.user`、落了盘就回，不等跑完；在她听到它的那一刻照会话那时的工作目录跑（`kernel/session.md`「人跑的命令」），结果记 `shell.ran`，她接着回。跑着时头用 `shell.output` 边跑边读它的输出（施工 BG-1）。排着的照普通消息退回（`session.withdraw`、打断的 `queued: "return"`），退回的不跑。
 
 **`blob.put`**（施工 3-9 三补，`04-核心协议.md` 第九节）
 
@@ -1071,6 +1073,24 @@
    - `after` 和 `tail` 都写了的，`after` 不是非负整数的（写 `null` 的也算），`wait` 没带 `after` 的：`bad_params`，不找会话。
 10. **带 `wait` 的**（施工 V-6 上）：有新的字、或者命令已经不在跑了，当场答；不然在后台等（这个连接别的请求照答），等会话的任务那一层叫一声（这个会话哪一条后台命令的输出写进了一段、关上了，哪一条的回报落了盘，都叫一声，`Handle::job_changes`）再读一遍，照这时的答。先拿着信号再读：读完到开始等之间长出来的也叫得醒。不设上限、没有定时器；会话停了的照那时的答；连接断了的，等着的那一条跟着丢掉。头收起浮层以后，晾着的那一条回来了丢掉就是。
 
+**`shell.output`**（施工 BG-1，设计 57 第三节第 6 条，`session/tools.md`「人跑的命令」第 4 条）
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `session` | 字符串，必写 | 命令在哪个会话里 |
+| `message` | 整数，必写 | 写了 `shell: true` 的那条 `message.user` 的序号 |
+| `tail` | 整数，不写是 200 | 同 `job.output` |
+| `after` | 整数，可以不写 | 同 `job.output` |
+| `wait` | 布尔，不写是 `false` | 同 `job.output`；还排着的等到它开始跑、写出字或者跑完 |
+
+回应的样子、读法、上限照 `job.output`（第 2 到 5 条、第 9、10 条，同一个函数 `job_output::serve`）：不带 `after` 的 `{"lines", "output", "running", "size", "truncated"}`，带 `after` 的 `{"more", "output", "running", "size"}`。查询，不改会话：什么都不写，不推送。
+
+1. 读的是会话边跑边写的那一份（`Handle::shell_output`，`session/tools.md`「人跑的命令」第 4 条）：标准输出、标准错误合在一起，和 `shell.ran` 的 `text` 同一个来处，不截；盘上照后台命令的留法（开头、末尾留着，中间丢了补一行省略）。`running` 是工具还没交回跑完的样子：跑完了、`shell.ran` 还没记下的那一下读到的是整份、`running` 是假。
+2. 还排着、没开始跑的（内核还没交出它的 `RunShell`）：`running` 是真，没有字。带 `wait` 的等它开始跑、写出字或者跑完。
+3. `shell.ran` 交进日志时会话删掉那一份（推给头的 `shell.ran` 和它在同一批），之后读它 `unknown_shell`：头照 `shell.ran` 显示。没有这一句、它不是写了 `shell` 的 `message.user`、已经记下了 `shell.ran`（跑完的、退回的、打断时没跑的、载入时补 `aborted` 的）都是 `unknown_shell`。
+4. 参数先查：`tail`、`after`、`wait` 照 `job.output` 第 6、9 条；`message` 不是正整数的 `bad_params`，不找会话。先找会话，找不到的回的是找不到；没在跑的照「会话表」载入（载入的会话没有在跑的命令，都是 `unknown_shell`）。
+5. 不登记成任务：不进她的 `jobs`、不在 `job.output` 里，跑完也不回报（设计 57 第六节第 5 条）。
+
 **`human.get`**（施工 W-1，`web-module.md`「二、给人看的字」）
 
 | 参数 | 类型 | 说明 |
@@ -1503,7 +1523,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 1. 凭据决定的闸（施工 W-8、Y-1 上）：一次性码连上的只能设密码（`setup_first`）。
 2. 本机才能用的（施工 Y-1 下）：远程连上的当场拒。
 3. 扩展照它声明的能力挡（施工 X-30，`extensions.md`「谁能调」）。
-4. **关着的场所会话只给桥**（施工 Y-2 上，SU-4 中改）：参数里写了 `session` 的，那个会话关在沙盒里（群、陌生人的私聊）、这个连接又不是接这个平台的桥的，一律 `session_not_found`，参数都不看（看不到的不露，不回「没有权限」）；没写、写法不对、没有这个会话的照方法自己的说法。参数里别处写着会话的照同一套判（`sessions::reachable`）：`schedule.add` 的 `target.session` 碰不到的回 `bad_params`、`data.problem` 是 `session`，和没有这个会话一个说法（施工 AS-3）。人的头（没有包的连接）对它们只读（施工 VW-1；2026-10-23 项目主人定场所会话只读、不从头上交互，2026-11-12 定「查看会话只看不发」）：只读的方法放行，表在 `sessions/peek.rs` 的 `READS`，默认拒——`subscribe`、`unsubscribe`、`view.page`、`view.detail`、`session.prompts`、`session.tools`、`session.context`、`session.usage_parts`、`job.output`，再加不走这一道的 `blob.get`、`session.shown`；表外的（发话、重做、换配置、`set_*`、打断、撤销、压缩、删这些）照旧 `session_not_found`。三处共用一个判法（`sessions::peeks`），`sessions::reaches`（`schedule.add` 的 `target.session`、HK-2 挑 `tool.after` 收件人）不变。平台桥、扩展照旧。主人本人的私聊不关（`venues.md`「不在本机的头上」）。`blob.get` 不走这一道，它照会话找 blob 另有规矩、拒的一律 `unknown_blob`；`session.shown` 同样不走（施工 SW-1），拒的一律 `unknown_shown`。
+4. **关着的场所会话只给桥**（施工 Y-2 上，SU-4 中改）：参数里写了 `session` 的，那个会话关在沙盒里（群、陌生人的私聊）、这个连接又不是接这个平台的桥的，一律 `session_not_found`，参数都不看（看不到的不露，不回「没有权限」）；没写、写法不对、没有这个会话的照方法自己的说法。参数里别处写着会话的照同一套判（`sessions::reachable`）：`schedule.add` 的 `target.session` 碰不到的回 `bad_params`、`data.problem` 是 `session`，和没有这个会话一个说法（施工 AS-3）。人的头（没有包的连接）对它们只读（施工 VW-1；2026-10-23 项目主人定场所会话只读、不从头上交互，2026-11-12 定「查看会话只看不发」）：只读的方法放行，表在 `sessions/peek.rs` 的 `READS`，默认拒——`subscribe`、`unsubscribe`、`view.page`、`view.detail`、`session.prompts`、`session.tools`、`session.context`、`session.usage_parts`、`job.output`、`shell.output`（施工 BG-1），再加不走这一道的 `blob.get`、`session.shown`；表外的（发话、重做、换配置、`set_*`、打断、撤销、压缩、删这些）照旧 `session_not_found`。三处共用一个判法（`sessions::peeks`），`sessions::reaches`（`schedule.add` 的 `target.session`、HK-2 挑 `tool.after` 收件人）不变。平台桥、扩展照旧。主人本人的私聊不关（`venues.md`「不在本机的头上」）。`blob.get` 不走这一道，它照会话找 blob 另有规矩、拒的一律 `unknown_blob`；`session.shown` 同样不走（施工 SW-1），拒的一律 `unknown_shown`。
 5. 连接从接上起就算连着，握没握手都算，断开才不算；没握手的最多连 10 秒（握手第 7 条）。
 
 **先见结果，后见回应**
@@ -1586,7 +1606,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `line_too_long` | -32010 | 一行超过 1 MiB：只拒这一行，连接照旧（施工 FX-1）；`data.limit` 是上限，`id` 照开头认得出的（施工 YC-5） |
 | `invalid_request` | -32600 | 是 JSON，不是请求（「请求」的表） |
 | `unknown_method` | -32601 | 握手以后，没有这个方法 |
-| `bad_params` | -32602 | 参数读不成、类型不对；会话编号、人格编号不合写法；`turn` 写了 0；`stream` 不是 `events`、`config`，`config` 带了 `session`、`after`（施工 8-4）；切权限级别两格都不写、`level` 不是 `full`；`blob.put` 第 1 条那几种；`session.send`、`session.redo` 的附件缺了格、格不合写法；`session.send` 的 `from` 不是字符串、去掉控制字符以后是空的（施工 7-10）；改标题两格都不写，标题去掉空白以后是空的、超过 200 个字；`job.stop`、`job.output` 的任务编号不合写法（施工 7-4），`job.output` 的 `tail` 不是 1 到 2000 的整数（施工 7-4 补），`after` 不是非负整数、和 `tail` 都写了、`wait` 没带 `after`（施工 V-6 上）；`model.list` 的 `models` 不是字符串数组、哪一个没有 `/` 或者 `/` 一边是空的（施工 V-6 上）；`human.get` 的 `language` 不合写法（施工 W-1）；`fs.realpath` 的 `path` 是相对的、没给 `cwd`（施工 W-3）；`mermaid.render` 的源码是空的（去掉前后空白以后，施工 W-4）；`blob.write` 的 `data` 不是 base64、解出来超过 512 KiB、加上它超过 `size`（施工 W-5）；`model.call` 的 `purpose` 不合写法、`messages` 不是那个样子、`max_tokens` 是 0 或者太大、`model` 是空字、图的 blob 不是图（施工 8-20）；`fs.read` 的 `path` 是相对的；`blob.get`、`fs.read` 的 `length` 超过 512 KiB（施工 W-6）；`link.preview` 的 `url` 没写、不是字符串（施工 W-7）；`usage.query` 的分组不认识、时刻和时区写法不对、会话编号不合写法、类型不对（施工 8-15）；`session.answer` 的 `decision`、`answers` 两样都写或都不写、`decision` 不是那三种、回答提问带了 `reason`、`call` 不合写法（施工 D-1）；`command.run` 的 `text` 不以 `/` 开头、本机的会话带了 `as`（施工 O-6），`/loop` 写错了（`data.why` 是用法，施工 LO-1）；`view.page` 第 7 条那几种（施工 9-6 下）；`session.prompts` 第 7 条那几种（施工 SP-2） |
+| `bad_params` | -32602 | 参数读不成、类型不对；会话编号、人格编号不合写法；`turn` 写了 0；`stream` 不是 `events`、`config`，`config` 带了 `session`、`after`（施工 8-4）；切权限级别两格都不写、`level` 不是 `full`；`blob.put` 第 1 条那几种；`session.send`、`session.redo` 的附件缺了格、格不合写法；`session.send` 的 `from` 不是字符串、去掉控制字符以后是空的（施工 7-10）；改标题两格都不写，标题去掉空白以后是空的、超过 200 个字；`job.stop`、`job.output` 的任务编号不合写法（施工 7-4），`job.output` 的 `tail` 不是 1 到 2000 的整数（施工 7-4 补），`after` 不是非负整数、和 `tail` 都写了、`wait` 没带 `after`（施工 V-6 上），`shell.output` 的这几样同 `job.output`、`message` 不是正整数（施工 BG-1）；`model.list` 的 `models` 不是字符串数组、哪一个没有 `/` 或者 `/` 一边是空的（施工 V-6 上）；`human.get` 的 `language` 不合写法（施工 W-1）；`fs.realpath` 的 `path` 是相对的、没给 `cwd`（施工 W-3）；`mermaid.render` 的源码是空的（去掉前后空白以后，施工 W-4）；`blob.write` 的 `data` 不是 base64、解出来超过 512 KiB、加上它超过 `size`（施工 W-5）；`model.call` 的 `purpose` 不合写法、`messages` 不是那个样子、`max_tokens` 是 0 或者太大、`model` 是空字、图的 blob 不是图（施工 8-20）；`fs.read` 的 `path` 是相对的；`blob.get`、`fs.read` 的 `length` 超过 512 KiB（施工 W-6）；`link.preview` 的 `url` 没写、不是字符串（施工 W-7）；`usage.query` 的分组不认识、时刻和时区写法不对、会话编号不合写法、类型不对（施工 8-15）；`session.answer` 的 `decision`、`answers` 两样都写或都不写、`decision` 不是那三种、回答提问带了 `reason`、`call` 不合写法（施工 D-1）；`command.run` 的 `text` 不以 `/` 开头、本机的会话带了 `as`（施工 O-6），`/loop` 写错了（`data.why` 是用法，施工 LO-1）；`view.page` 第 7 条那几种（施工 9-6 下）；`session.prompts` 第 7 条那几种（施工 SP-2） |
 | `internal_error` | -32603 | 造会话时装坏了、磁盘上建不成、`session.created` 没落盘；列会话时读不了放会话的目录、崩了；附件存不下来、读不出来；删会话时读不了放会话的目录、挪不进回收处、崩了；读后台命令的输出时崩了（施工 7-4 补）；给人看的字读不懂（施工 W-1）；画图的库初始化不了：`style.json` 读不懂，或者这台机器上一种字体都读不到（施工 W-4）；分块上传的暂存文件建不了、写不进（施工 W-5）；`link_preview.json` 读不懂（施工 W-7） |
 | `hello_first` | -32010 | 握手以前发了别的方法 |
 | `protocol_mismatch` | -32010 | 头支持的主版本里没有 1（之后断开） |
@@ -1658,6 +1678,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `nothing_to_clear` | -32010 | 清空时上下文本来就是空的：没有摘要，最近的检查点后面也没有人的消息、回复、工具结果、回报（施工 6-8 补） |
 | `unknown_job` | -32010 | `job.stop` 时没有这个任务，或者它已经结束了（施工 7-4）；`job.output` 时没有这个任务（施工 7-4 补） |
 | `not_a_command` | -32010 | `job.output` 读的是子代理，不是后台命令（施工 7-4 补） |
+| `unknown_shell` | -32010 | `shell.output` 读的不是还没记下 `shell.ran` 的人打的命令：没有这一句、不是命令、跑完记下了（施工 BG-1） |
 | `not_redoable` | -32010 | 重做时最后一轮不是人说的话开的，或者一轮都没有（施工 4-7 再补） |
 | `nothing_to_recap` | -32010 | 回顾时她一个带正文的回复都还没有；以前造的快照里没有回顾的字（施工 3-8 四补） |
 | `not_asking` | -32010 | `session.answer` 回答的调用没在等回答：答过了、了结了、等的不是这一种（施工 D-1） |
@@ -1751,7 +1772,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `WARN` | `attachment not stored error=…` | `blob.put` 存不下来（施工 3-9 三补） |
 | `WARN` | `attachment not read blob=… error=…` | `session.send` 的附件读不出来：坏了、读不了 |
 | `ERROR` | `attachment panicked panic=…` | 读、存附件时崩了 |
-| `ERROR` | `job output panicked panic=…` | 读后台命令的输出时崩了（施工 7-4 补） |
+| `ERROR` | `job output panicked panic=…` | 读后台命令的输出时崩了（施工 7-4 补）；读人打的命令跑着时的输出（`shell.output`）也记这一行（施工 BG-1） |
 | `WARN` | `human not read error=…` | `human.get` 给人看的字读不懂（施工 W-1） |
 | `ERROR` | `human panicked panic=…` | 读给人看的字时崩了（施工 W-1，照别的 `spawn_blocking` 同一个写法） |
 | `WARN` | `files index failed` | `fs.find` 建清单时读不了一层目录，跳过它接着建（施工 W-2）；哪一层、原话都带路径，不写（施工 LG-1 上） |
@@ -1939,6 +1960,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `crates/miyu-endpoint/tests/answer.rs`（施工 D-1） | `session.answer` 真核心走一遍：允许这一次照常跑、回应列出事件；本会话都允许以后同一个目录不再问；拒绝的理由她看得到、这一轮接着走；参数不对的七种 `bad_params`、什么都没记；`unexpected_reason`、答过了 `not_asking`，话照握手的语言 |
 | `crates/miyu-endpoint/tests/job_stop.rs` | 协议上停子代理（施工 7-4）：回应 `{}`、回应之前父会话记下了回报、子会话那一轮被父会话打断；停过的、没有的 `unknown_job`，中文、英文；编号不合写法、不是字符串的参数不对；没有这个会话 |
 | `crates/miyu-endpoint/tests/job_output.rs` | 协议上读后台命令的输出（施工 7-4 补），后台命令用假的：跑着的读到这时为止的、`running` 是真，和她用 `jobs` 读到的一样；结束了的读 blob（拿掉输出文件照样读得到）、`running` 是假，和 `jobs` 读到的一字不差；`tail` 截尾、`truncated`、`lines`，最后一段没有换行的照样，不写 `tail` 交最后 200 行；超了上限从前面按整行去掉；开不了的输出文件当是空的；空的；没有这个任务、编号不合写法、`tail` 不对的七种（先查、不找会话）、没有这个会话、子代理的拒绝，中文、英文；拒绝的什么都不写。施工 V-6 上：`after` 只读新长出来的、`size`，带 `wait` 的等到长了、结束了才答，等着的那一条不挡这个连接别的请求，`after`、`tail`、`wait` 写错的几种 `bad_params`；`after/tests.rs` 停在完整的字后面、一次最多 128 KiB、过了结尾照结尾算 |
+| `crates/miyu-endpoint/tests/shell_output.rs`（施工 BG-1） | 真核心、真的基础系统，命令停在等文件上不靠睡多久：跑着的读到这时为止的、`running` 是真；排着没跑的是空的、在跑；`after`、`wait` 等到长了才答、只交新的；排着的带 `wait` 等前一条跑完、它印了字才答；`shell.ran` 记下以后 `unknown_shell`、`shell/` 下删干净；不是命令的、没有的那一句 `unknown_shell`（中文）；`after` 和 `tail`、`wait` 没带 `after`、`tail` 为 0、`after` 负数、`message` 为 0 或不是整数的 `bad_params`；不是任务：跑着时 `job.output` 答 `unknown_job`、跑完没有 `job.reported`、她用 `jobs` 列出来的没有它 |
 | `crates/miyu-endpoint/src/job_output/tests.rs` | 取尾巴（施工 7-4 补）：照 `jobs` 数行、只照换行切；最后几行；上限正好 131,072 字节的一行整行给、多一个字节只留末尾；超了从前面按整行去掉；最后一行太长只交末尾、前面的不接上（前面那一行正好放得下也不接），读的时候就去掉过前面的也一样；中间太长的一行、截过的一行后面又来了行，整行去掉；截处从一个字的开头起，剩半个字的跳过；解不开的字节换成 `�`；读不下去的读到多少算多少；最坏的回应（每个字节都转义成六个、编号全是引号）放得进一行；回应的格 |
 | `crates/miyu-endpoint/tests/human.rs`（施工 W-1） | 协议上 `human.get`：和 `Human::load` 读到的一样，工具的样子一样、说法的编号带位置（`core/…`、`software/<包>/…`）、模板是原文一个字不换；软件包盖掉内核的同名工具；没有这种语言照英文；不写 `language` 照握手的语言；`language` 不合写法参数不对；回应里没有 `config` 那一格；读不懂 `internal_error`；改了资源，核心不重启下一次调就是新的；真核心照源码树的资源，`zh`、`en`、`ja` 三种都交得出 `tools`、`said` |
 | `crates/miyu-endpoint/src/queries.rs` 里的测试、`crates/miyu-core/tests/packages.rs`（施工 W-4） | 查询表：没登记的方法交回 `None`、照协议是 `unknown_method`；登记过的名字正好对上才找得到。`mermaid.render`：真核心走一遍，一张流程图、一张时序图都出 SVG，回应的 `marks` 和 SVG 里用的三种记号色对得上，同一份源码两次拿到一样的回应；空的 `bad_params`、超过 64 KiB `mermaid_too_long`、画不出 `mermaid_failed`（`data.detail` 不是空的）。细节见 `mermaid.md`「守着它的」 |

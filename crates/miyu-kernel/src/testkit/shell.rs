@@ -65,6 +65,11 @@ impl Stage {
         &self.shells.halts
     }
 
+    /// 第 `message` 句是不是还没记下 `shell.ran` 的命令（施工 BG-1，[`crate::session::Session::shell_pending`]）。
+    pub fn shell_pending(&self, message: Seq) -> bool {
+        self.session.shell_pending(message)
+    }
+
     /// 扣着的那一条交回：退出码或者异常结束的原因、输出。跑到没事可做。
     ///
     /// # Panics

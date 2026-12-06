@@ -114,6 +114,11 @@ pub(crate) enum Message {
     },
     /// 头等输出长了（施工 V-6 上）：交回这个会话的任务那一层的信号。
     Changes(oneshot::Sender<watch::Receiver<u64>>),
+    /// 头读人打的一条命令跑着时的输出（施工 BG-1）：不进内核、不写盘。
+    ShellOutput {
+        message: miyu_kernel::id::Seq,
+        reply: oneshot::Sender<Option<Output>>,
+    },
     /// 现在就整理记忆（施工 R-7 补）、叫停这个会话叫的（施工 R-22）：`dream.rs`。
     Dream(Dream),
     /// 会话 `watcher` 等这个会话空下来（施工 C-6）：记进名单，不进内核、不写盘；`watching` 是那一边这次订（施工 FX-3）。

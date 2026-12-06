@@ -78,7 +78,7 @@ pub use memory::{
 pub use messages::{Delivered, MessagePort, NotSent, Recipient, SEND_MESSAGE, Sending};
 pub use nested::{Calling, Hold, Nested, NestedPort, Schema, Settled};
 pub use packages::{Looking, PACKAGE, PACKAGES, PackageConflict, PackageRefusal, PackagesPort};
-pub use person::{Halt, PersonCommand, PersonEnd, PersonRun, PersonRunning};
+pub use person::{Halt, PersonCommand, PersonEnd, PersonLive, PersonRun, PersonRunning};
 pub use questions::{ASK_USER, Answering, QuestionPort};
 pub use run::{
     Call, CallIds, Done, Effect, Picture, Previewing, Progress, Running, Seen, ShownFile, Target,
@@ -248,11 +248,13 @@ pub trait Tool: Send + Sync {
     /// 给人跑一条命令（施工 SH-1 上，设计 `57-人在会话里跑命令.md` 第二节第 1 条，[`crate::PersonCommand`]）：**只给人用**，
     /// 核心只在收到人发的 `session.send {shell: true}` 时调，她的调用走 [`Tool::run`] 碰不到。照这件工具跑命令的程序、环境变量
     /// 跑，不判权限、不进沙盒、不查高危、不拦干等、到时整组杀、不开 `miyu call` 的通道；`halt` 举起来时整组杀、交回到这时的
-    /// 输出。声明跑命令的工具实现它（`shell` 是）；默认没有，交回 `None`。
+    /// 输出。读到的输出边跑边交给 `live`（施工 BG-1，头读 `shell.output` 看）。声明跑命令的工具实现它（`shell` 是）；默认
+    /// 没有，交回 `None`。
     fn run_for_person(
         &self,
         _command: crate::PersonCommand,
         _halt: crate::Halt,
+        _live: crate::PersonLive,
     ) -> Option<crate::PersonRunning<'_>> {
         None
     }

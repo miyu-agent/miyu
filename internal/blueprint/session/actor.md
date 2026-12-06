@@ -84,6 +84,7 @@
 | `stop()` | 有计划地停下，停好了才回 |
 | `stop_job(编号, 谁, 命令编号)` | 人停掉派出去的一个任务（协议的 `job.stop`，施工 7-4）：回报落了盘才回；没有、已经结束了的交回 `JobError` |
 | `job_output(编号)` | 头读一条后台命令到这时为止的输出（协议的 `job.output`，施工 7-4 补）：交回读得到的字（`miyu_tool::Output`）、还在不在跑，和她用 `jobs` 读的是同一份（`session/tools.md` 第 6 条第 3 款）；没有这个任务、是子代理的交回 `Unreadable`。不进内核、不写盘 |
+| `shell_output(序号)` | 头读人用 `!` 打的一条命令跑着时到这时为止的输出（协议的 `shell.output`，施工 BG-1，`session/tools.md`「人跑的命令」第 4 条）：交回读得到的字（`miyu_tool::Output`）、还在不在跑；还排着的没有字、在跑；没有这一句、不是命令、`shell.ran` 已经记下了的交回 `None`。不进内核、不写盘 |
 | `stop_jobs(谁, 命令编号)` | 停掉这个会话派出去、还没结束的全部，连它们派的（父会话停下它时，会话表经端口来调，施工 7-4）：都带 `by_model`、不叫醒它，停好了才回 |
 | `delete()` | 删会话之前停下（施工 3-8 三补）：内核说删不了的交回原因（`TurnRunning`、`Restoring`），会话照常；删得了的停下，日志关了才回（第 9 条） |
 | `discard()` | 同 `delete()`，只是不问删不删得了：父会话被删，子会话一起停（`agents.md` 第七条第 5 条） |
@@ -385,6 +386,9 @@ actor 退出以后：等着回应的命令、要订阅的、要停下的，都�
 | WARN | `job output not stored` | `error` | 后台命令的输出读不出来、存不成 blob |
 | WARN | `job not waited` | `error` | 等不了后台命令结束 |
 | DEBUG | `job output still open after the command ended` | | 后台命令退出了，还有东西拿着它的管道 |
+| WARN | `shell output not created` | `error` | 人打的命令跑着时的输出文件建不起来，头读到的是空的（施工 BG-1） |
+| WARN | `shell output not removed` | `error` | `shell.ran` 记下了，跑着时的输出删不掉：载入时整个清掉（施工 BG-1） |
+| WARN | `shell outputs not cleared` | `error` | 载入会话时 `shell/` 删不掉（施工 BG-1） |
 | ERROR | `panicked, stopped` | | actor、写盘的线程 panic 了 |
 | ERROR | `answer without a question` | `action`：`answer_tool` | 内核要把回答交给工具 |
 | INFO | `stopped` | | 有计划地停好了 |

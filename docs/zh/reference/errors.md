@@ -71,6 +71,7 @@
 | `not_ambient`、`already_answered` | `session.respond` 的 `to` 不对 | `messages` |
 | `unknown_call` | `view.detail` 找不到那次调用或者那次压缩 | |
 | `unknown_job`、`not_a_command` | 没有这个任务；要读取输出的是子代理 | |
+| `unknown_shell` | `shell.output` 要读取的不是还没运行完的人用 `!` 输入的命令：没有这条消息、它不是命令，或者已经记下了 `shell.ran` | |
 | `prefix_changing` | 文件改了、前缀将要改变，开始新一轮之前要先询问人（只对声明了 `caps.prefix_ask` 的头返回） | `files`、`more` |
 
 ## 附件与文件

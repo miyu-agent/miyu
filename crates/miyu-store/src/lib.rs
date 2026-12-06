@@ -58,6 +58,7 @@ pub mod root;
 pub mod schedules;
 pub mod scripts;
 pub mod secrets;
+pub mod shell;
 pub mod skills;
 pub mod slash;
 pub mod sqlite;

@@ -7,6 +7,9 @@
 //! [`Reports::seam`]）、留着的几段。跑着的、载入时补 `aborted` 的都照它读；结束时（[`Spool::finish`]）照同样的拼法把省略
 //! 那一行和几段接到开头那一份后面、删掉几段，这一份整个挪进 blob（`output.rs`），读到的和跑着时读到的拼法一样。
 //!
+//! 人用 `!` 打的命令跑着时也照这个写法写（施工 BG-1，`shell/<序号>.out`）：写的一头、读的拼法只认开头那一份在哪
+//! （[`Spool::new`]、[`open`]），末尾的段放在它旁边（`miyu_store::jobs::part_of`）。
+//!
 //! 数值（2026-12-04 AUD-8）：Codex 的 unified exec 在内存里留头尾各一半、共 1 MiB；Claude Code 后台命令整份写盘，5 GB 停掉；
 //! LiteMiyu 一条 100 MiB。这里留在盘上、头尾都给她读，几十 MiB 够看清开头怎么起的、最后怎么了，又不至于一条忘了停的
 //! `yes` 写满磁盘。
@@ -15,9 +18,8 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use miyu_kernel::id::JobId;
 use miyu_kernel::session::Reports;
-use miyu_store::jobs::{output_path, part_path, parts};
+use miyu_store::jobs::{part_of, parts_of};
 use miyu_tool::Text;
 
 use crate::TARGET;
@@ -39,8 +41,8 @@ pub(crate) const KEPT: Kept = Kept {
 
 /// 写的一头：读输出的线程一段段交来，照 [`Kept`] 写进开头或者末尾的一段。
 pub(super) struct Spool {
-    dir: PathBuf,
-    job: JobId,
+    /// 开头那一份在哪：末尾的段放在它旁边。
+    path: PathBuf,
     kept: Kept,
     /// 开头那一份，写的一头。
     head: File,
@@ -64,11 +66,10 @@ struct Part {
 }
 
 impl Spool {
-    /// 会话目录 `dir` 下命令 `job` 的，开头那一份已经建好、开着写的是 `head`。
-    pub(super) fn new(dir: PathBuf, job: JobId, head: File, kept: Kept) -> Spool {
+    /// 开头那一份在 `path`，已经建好、开着写的是 `head`。
+    pub(super) fn new(path: PathBuf, head: File, kept: Kept) -> Spool {
         Spool {
-            dir,
-            job,
+            path,
             kept,
             head,
             head_len: 0,
@@ -116,9 +117,9 @@ impl Spool {
 
     /// 开下一段，从这时一共的字数起名；`done` 是写满了的那一段，成了上一段，原来的上一段删掉。
     fn next(&mut self, done: Option<Part>) -> io::Result<Part> {
-        let file = File::create(part_path(&self.dir, &self.job, self.chars))?;
+        let file = File::create(part_of(&self.path, self.chars))?;
         if let Some(older) = self.older.take() {
-            let path = part_path(&self.dir, &self.job, older);
+            let path = part_of(&self.path, older);
             if let Err(error) = std::fs::remove_file(&path) {
                 tracing::warn!(target: TARGET, error = %error, "job output part not removed");
             }
@@ -131,14 +132,15 @@ impl Spool {
         })
     }
 
-    /// 结束了：照 [`open`] 的拼法把省略那一行和末尾几段接到开头那一份后面，删掉几段。之后 `jobs/<编号>.out` 就是整份。
+    /// 结束了：照 [`open`] 的拼法把省略那一行和末尾几段接到开头那一份后面，删掉几段。之后开头那一份（`jobs/<编号>.out`）
+    /// 就是整份。
     ///
     /// # Errors
     ///
     /// 读不了开头那一份、末尾的段；写不进去。
     pub(super) fn finish(mut self, cut: &Reports) -> io::Result<()> {
         self.part = None;
-        let pieces = pieces(&self.dir, &self.job, cut)?;
+        let pieces = pieces(&self.path, cut)?;
         for piece in pieces.into_iter().skip(1) {
             io::copy(&mut piece.text.take(piece.len), &mut self.head)?;
             if let Some(path) = piece.path {
@@ -149,10 +151,10 @@ impl Spool {
     }
 }
 
-/// 照盘上的样子拼出来读：开头、省略的一行、留着的几段。开头那一份开不了的（没有、被删了）没有。末尾的段开到一半被删
-/// 掉的（正写着的那一头刚开了下一段）跳过它。
-pub(crate) fn open(dir: &Path, job: &JobId, cut: &Reports) -> Option<Box<dyn Text>> {
-    let pieces = pieces(dir, job, cut).ok()?;
+/// 照盘上的样子拼出来读：开头那一份在 `head`，接着省略的一行、留着的几段。开头那一份开不了的（没有、被删了）没有。
+/// 末尾的段开到一半被删掉的（正写着的那一头刚开了下一段）跳过它。
+pub(crate) fn open(head: &Path, cut: &Reports) -> Option<Box<dyn Text>> {
+    let pieces = pieces(head, cut).ok()?;
     Some(Box::new(Joined { pieces, at: 0 }))
 }
 
@@ -164,11 +166,11 @@ struct Piece {
 }
 
 /// 拼成的几块，头一块是开头那一份。先都开好、量好长短：之后正写着的那一头再写、再删，读的照开的那一刻。
-fn pieces(dir: &Path, job: &JobId, cut: &Reports) -> io::Result<Vec<Piece>> {
-    let mut head = File::open(output_path(dir, job))?;
+fn pieces(path: &Path, cut: &Reports) -> io::Result<Vec<Piece>> {
+    let mut head = File::open(path)?;
     let head_len = head.metadata()?.len();
     let mut tail: Vec<(u64, Piece)> = Vec::new();
-    for (from, path) in parts(dir, job) {
+    for (from, path) in parts_of(path) {
         let Ok(file) = File::open(&path) else {
             continue;
         };

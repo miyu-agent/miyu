@@ -4,8 +4,12 @@
 //!
 //! 输出可能很长（一直开着的服务）：整份边读边数，不整份读进内存；一行再长，留在内存里的也只有它的末尾。头一直往下接的
 //! 带 `after` 只要新长出来的那一段，带 `wait` 的没有新的就等（施工 V-6 上，[`after`]）。
+//!
+//! 人用 `!` 打的命令跑着时的输出（施工 BG-1，`shell.output`，`shell_output.rs`）照同一套参数、同一套读法、同一个回应的样子：
+//! 读哪一份不一样，交给 [`serve`] 的是怎么读那一份。
 
 use std::collections::VecDeque;
+use std::future::Future;
 use std::io::{BufRead, BufReader, ErrorKind, Read};
 use std::sync::Arc;
 
@@ -49,55 +53,62 @@ pub(crate) struct Params {
 }
 
 /// 写了的数：写 `null` 的读不成（不当没写）。
-fn written<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
+pub(crate) fn written<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
     u64::deserialize(deserializer).map(Some)
 }
 
 /// 照哪种读。
-enum Mode {
+pub(crate) enum Mode {
     /// 最后几行。
     Tail(usize),
     /// 第几个字节以后的，等不等。
     After { after: u64, wait: bool },
 }
 
-impl Params {
-    /// 照哪种读：`tail`、`after` 都写了的，`wait` 没带 `after` 的，`tail` 不在 1 到 [`MOST_LINES`] 的，参数不对。
-    fn mode(&self) -> Result<Mode, Refusal> {
-        match (self.tail, self.after) {
-            (Some(_), Some(_)) => Err(Refusal::BAD_PARAMS),
-            (_, None) if self.wait => Err(Refusal::BAD_PARAMS),
-            (_, Some(after)) => Ok(Mode::After {
-                after,
-                wait: self.wait,
-            }),
-            (tail, None) => {
-                let tail = tail.unwrap_or(TAIL);
-                if !(1..=MOST_LINES).contains(&tail) {
-                    return Err(Refusal::BAD_PARAMS);
-                }
-                usize::try_from(tail)
-                    .map(Mode::Tail)
-                    .map_err(|_| Refusal::BAD_PARAMS)
+/// 照哪种读：`tail`、`after` 都写了的，`wait` 没带 `after` 的，`tail` 不在 1 到 [`MOST_LINES`] 的，参数不对。
+pub(crate) fn mode(tail: Option<u64>, after: Option<u64>, wait: bool) -> Result<Mode, Refusal> {
+    match (tail, after) {
+        (Some(_), Some(_)) => Err(Refusal::BAD_PARAMS),
+        (_, None) if wait => Err(Refusal::BAD_PARAMS),
+        (_, Some(after)) => Ok(Mode::After { after, wait }),
+        (tail, None) => {
+            let tail = tail.unwrap_or(TAIL);
+            if !(1..=MOST_LINES).contains(&tail) {
+                return Err(Refusal::BAD_PARAMS);
             }
+            usize::try_from(tail)
+                .map(Mode::Tail)
+                .map_err(|_| Refusal::BAD_PARAMS)
         }
     }
 }
 
 /// 读 `params` 说的那一条后台命令的输出，交回回应的 `result`。参数先查，不对的不找会话；再照 `job.stop` 查编号、找会话。
 pub(crate) async fn read(core: &Arc<Core>, params: Params) -> Result<Value, Refusal> {
-    let mode = params.mode()?;
+    let mode = mode(params.tail, params.after, params.wait)?;
     let session = SessionId::parse(&params.session).map_err(|_| Refusal::BAD_PARAMS)?;
     let job = JobId::parse(&params.job).map_err(|_| Refusal::BAD_PARAMS)?;
     let found = core.sessions.get(core, &session).await?;
     let handle = &found.handle;
+    serve(handle, mode, || output_of(core, (&session, handle), &job)).await
+}
+
+/// 照 `mode` 读、交回回应的 `result`：每读一次调一次 `output_of` 拿那一份这时的样子（读不了的照它交的拒绝答）。会话 `handle`
+/// 的任务那一层的信号是带 `wait` 时等的那一个。
+pub(crate) async fn serve<F, Fut>(
+    handle: &Handle,
+    mode: Mode,
+    mut output_of: F,
+) -> Result<Value, Refusal>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<Output, Refusal>>,
+{
     let want = match mode {
         Mode::Tail(want) => want,
-        Mode::After { after, wait } => {
-            return read_after(core, (&session, handle), &job, after, wait).await;
-        }
+        Mode::After { after, wait } => return read_after(handle, output_of, after, wait).await,
     };
-    let output = output_of(core, (&session, handle), &job).await?;
+    let output = output_of().await?;
     let running = output.running;
     let tail = match output.text {
         // 开不了的（没存下来）和空的一样，和 `jobs` 一样。
@@ -114,13 +125,16 @@ pub(crate) async fn read(core: &Arc<Core>, params: Params) -> Result<Value, Refu
 
 /// 带 `after` 的（施工 V-6 上）：读 `after` 以后的；带 `wait` 的，没有新的、命令还在跑就等任务那一层叫一声再读。先拿着
 /// 信号再读，读完到等之间长出来的也叫得醒。会话停了、信号断了的，照这时的答。
-async fn read_after(
-    core: &Core,
-    (session, handle): (&SessionId, &Handle),
-    job: &JobId,
+async fn read_after<F, Fut>(
+    handle: &Handle,
+    mut output_of: F,
     after: u64,
     wait: bool,
-) -> Result<Value, Refusal> {
+) -> Result<Value, Refusal>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<Output, Refusal>>,
+{
     let mut changes = match wait {
         true => Some(handle.job_changes().await.map_err(|_| Refusal::STOPPED)?),
         false => None,
@@ -129,7 +143,7 @@ async fn read_after(
         if let Some(changes) = changes.as_mut() {
             changes.borrow_and_update();
         }
-        let output = output_of(core, (session, handle), job).await?;
+        let output = output_of().await?;
         let running = output.running;
         let piece = match output.text {
             None => after::Piece {

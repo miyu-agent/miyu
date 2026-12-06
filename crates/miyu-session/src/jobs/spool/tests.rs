@@ -4,7 +4,9 @@
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use miyu_kernel::id::JobId;
 use miyu_kernel::template::Template;
+use miyu_store::jobs::output_path;
 
 use super::*;
 
@@ -24,12 +26,12 @@ impl Scratch {
     fn spool(&self, kept: Kept) -> Spool {
         let job = JobId::new(1).unwrap();
         let head = File::create(output_path(&self.0, &job)).unwrap();
-        Spool::new(self.0.clone(), job, head, kept)
+        Spool::new(output_path(&self.0, &job), head, kept)
     }
 
     fn read(&self) -> String {
         let mut text = String::new();
-        open(&self.0, &JobId::new(1).unwrap(), &cut())
+        open(&output_path(&self.0, &JobId::new(1).unwrap()), &cut())
             .expect("开得了")
             .read_to_string(&mut text)
             .unwrap();
@@ -120,7 +122,7 @@ fn the_joined_output_can_be_read_from_anywhere() {
     for text in ["abc\n", "defgh\n", "ijk\n", "lmn\n"] {
         spool.write(text).unwrap();
     }
-    let mut text = open(&scratch.0, &JobId::new(1).unwrap(), &cut()).unwrap();
+    let mut text = open(&output_path(&scratch.0, &JobId::new(1).unwrap()), &cut()).unwrap();
     let end = text.seek(SeekFrom::End(0)).unwrap();
     assert_eq!(end, 46);
     text.seek(SeekFrom::End(-4)).unwrap();
@@ -140,5 +142,5 @@ fn the_joined_output_can_be_read_from_anywhere() {
 #[test]
 fn a_missing_head_reads_as_nothing() {
     let scratch = Scratch::new();
-    assert!(open(&scratch.0, &JobId::new(1).unwrap(), &cut()).is_none());
+    assert!(open(&output_path(&scratch.0, &JobId::new(1).unwrap()), &cut()).is_none());
 }

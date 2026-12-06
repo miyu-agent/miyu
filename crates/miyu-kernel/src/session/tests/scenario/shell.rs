@@ -17,6 +17,15 @@ fn rans(s: &Stage) -> Vec<(Seq, ShellRan)> {
         .collect()
 }
 
+/// 头一句不是命令的 `message.user` 的序号。
+fn running_seq(s: &Stage) -> Seq {
+    s.log()
+        .iter()
+        .find(|event| matches!(&event.body, Body::MessageUser(message) if !message.shell))
+        .map(|event| event.seq)
+        .expect("有一句人话")
+}
+
 /// 写了 `shell` 的 `message.user` 的序号，照先后。
 fn shells(s: &Stage) -> Vec<Seq> {
     s.log()
@@ -64,8 +73,18 @@ fn commands_while_busy_queue_and_run_in_order_before_the_next_request() {
     s.shell("ls");
     s.shell("pwd");
     assert!(s.shell_runs().is_empty(), "排着，还没听到");
+    let queued = shells(&s);
+    assert!(
+        queued.iter().all(|&message| s.shell_pending(message)),
+        "排着的也认（施工 BG-1）"
+    );
+    assert!(!s.shell_pending(running_seq(&s)), "不是命令的那一句不认");
     s.release_tool(running);
     let messages = shells(&s);
+    assert!(
+        messages.iter().all(|&message| !s.shell_pending(message)),
+        "记下 `shell.ran` 以后不认"
+    );
     let runs: Vec<_> = s
         .shell_runs()
         .iter()

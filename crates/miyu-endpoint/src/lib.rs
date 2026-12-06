@@ -76,6 +76,7 @@ mod session_context;
 mod session_tools;
 mod sessions;
 pub mod settings;
+mod shell_output;
 mod shown;
 mod skills;
 mod spawn;

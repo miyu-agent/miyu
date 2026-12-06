@@ -86,7 +86,7 @@ The manifest's `[process] capabilities` declares which capabilities the extensio
 | `act_for_external` | Speaking for people on a platform (`session.send` and `command.run` with `as`), `session.note`, `session.respond` without `to`, `venue.*`, and recording `venue.*` events: for chat platform bridges only |
 | `login.page` | Getting sign-in tickets for pages opened on this machine (`login.ticket {"via": "page"}`, see "Signing in pages on this machine" below): shipped packages need a person's approval for it too |
 | `sessions.drive` | Driving sessions: `session.create`, `send`, `interrupt`, `revert`, `unrevert`, `redo`, `compact`, `clear`, `configure`, `fork`, `set_meta`, `retitle`, `respond`, and also `command.run`, `job.stop` |
-| `events.read` | Reading sessions: subscribing to the `events`, `view` and `sessions` streams, and calling `session.list`, `session.recap`, `view.page`, `view.detail`, `job.output`; receiving notices after tool calls (the manifest's `[after]`, `tool.after`) |
+| `events.read` | Reading sessions: subscribing to the `events`, `view` and `sessions` streams, and calling `session.list`, `session.recap`, `view.page`, `view.detail`, `job.output`, `shell.output`; receiving notices after tool calls (the manifest's `[after]`, `tool.after`) |
 | `events.write` | Recording your own events in a session (`events.append`) |
 | `memory.write` | Writing memories and knowledge bases: `memory.remember`, `import`, `update`, `forget`, `restore`, `dream`, `dream_stop`, and also `kb.add`, `create`, `update`, `mount`, `remove`, `delete`, `reindex` |
 | `fs.read` | Reading files through the core (`fs.*`) |

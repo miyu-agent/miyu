@@ -9,7 +9,8 @@
 //! - 有计划地停下：在跑的各报一条 `restarted`，落了盘再整组杀；actor 因为别的停了（写不进去、panic、没人拿着了），整组
 //!   杀掉、不记，再载入时内核补 `aborted`；
 //! - 查和停（施工 7-4）：这个会话派出去的任务照日志记在 [`Roster`] 里，任务端口经它列出、读输出、停掉，后台命令和子代理
-//!   都管（`query.rs`、`stop.rs`）；头经协议读后台命令的输出（施工 7-4 补），读的和 `jobs` 是同一份。
+//!   都管（`query.rs`、`stop.rs`）；头经协议读后台命令的输出（施工 7-4 补），读的和 `jobs` 是同一份；
+//! - 人用 `!` 打的命令跑着时的输出也在这一层写、给头读（施工 BG-1，`shell.rs`），照同一个写法，但不是任务。
 
 mod batch;
 mod gate;
@@ -19,6 +20,7 @@ mod peek;
 mod query;
 mod roster;
 mod run;
+mod shell;
 mod spool;
 mod stop;
 #[cfg(test)]
@@ -53,6 +55,7 @@ pub(crate) use query::Target;
 pub use query::Unreadable;
 pub(crate) use roster::Roster;
 use run::Port;
+pub(crate) use shell::LiveShell;
 pub(crate) use stop::{Who, Why};
 
 /// 表里一项的钥匙：哪个会话 actor（一个 actor 一个号）的哪个任务。同一个会话停了又载入，前一个 actor 起的命令还没
@@ -108,6 +111,8 @@ pub(crate) struct SessionJobs {
     shared: Arc<Shared>,
     /// 交进了内核、等这一批落了盘就从表里拿掉的。
     landing: Vec<Key>,
+    /// 人打的命令跑着时的输出（施工 BG-1，`shell.rs`）。
+    live: Mutex<shell::Live>,
 }
 
 /// 会话 actor 和它造的每个任务端口共用的。
@@ -187,6 +192,7 @@ impl SessionJobs {
                 gate: Mutex::new(Gate::default()),
             }),
             landing: Vec::new(),
+            live: Mutex::default(),
         }
     }
 
@@ -217,9 +223,11 @@ impl SessionJobs {
         {
             output::bump(&self.shared.changes);
         }
+        self.note_shells(events);
     }
 
-    /// 后台命令的输出长了、结束了的信号（施工 V-6 上，[`Shared::changes`]）。
+    /// 后台命令的输出长了、结束了的信号（施工 V-6 上，[`Shared::changes`]）；人打的命令跑着时的输出长了、跑完了、记下了也是
+    /// （施工 BG-1）。
     pub(crate) fn changes(&self) -> watch::Receiver<u64> {
         self.shared.changes.subscribe()
     }

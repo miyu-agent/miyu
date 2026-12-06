@@ -96,7 +96,8 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
         | "session.prompts"
         | "view.page"
         | "view.detail"
-        | "job.output" => Needs(EventsRead),
+        | "job.output"
+        | "shell.output" => Needs(EventsRead),
         "events.append" => Needs(EventsWrite),
         // 扩展提供的模型驱动交的增量（施工 MD-2）：是通知，读循环照 `call` 交给核心发出去的那一次，不过这张表；没批 `model.driver`
         // 的收不到 `driver.call`，交来的对不上，丢掉。
