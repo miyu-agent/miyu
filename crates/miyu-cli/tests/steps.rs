@@ -110,19 +110,19 @@ async fn a_command_and_an_edit_print_what_happened_under_them() {
     );
 }
 
-/// 毁灭性的命令（施工 SEC-8）：`git reset --hard` 直接拒，不问人；那一步照拒绝印，不算「要确认没做」，退出码照常是 0、没有告警。
-/// 真的核心、真的 `shell`：拒在跑之前。规则坏了真跑起来也碰不到真东西：工作目录在 `target/tmp` 底下，那里的 `.git` 文件让
-/// git 找不到真的仓库（施工 FX-25），这次 shell 的 `HOME` 也先指到这个临时目录。
+/// 毁灭性的命令（施工 SEC-8；施工 HZ-2 起 `git reset --hard` 不再拦，改用删远端仓库）：直接拒，不问人；那一步照拒绝印，不算
+/// 「要确认没做」，退出码照常是 0、没有告警。真的核心、真的 `shell`：拒在跑之前。规则坏了真跑起来也碰不到真东西：账号、仓库都
+/// 不存在（`.invalid` 那种写不出来，用带随机数的名字），没装 `gh` 的只是找不到命令。
 #[tokio::test]
 async fn a_refused_command_is_one_step_and_the_exit_code_stays_zero() {
     let work = Outside::new();
-    let command = match cfg!(windows) {
-        true => format!("$env:HOME = '{}'; git reset --hard", work.text()),
-        false => format!("export HOME='{}'; git reset --hard", work.text()),
-    };
-    let reset = json!({ "command": command, "description": "Reset" });
+    let command = format!(
+        "gh repo delete miyu-test-nobody-{0}/none-{0} --yes",
+        std::process::id()
+    );
+    let delete = json!({ "command": command, "description": "Delete" });
     let home = home([
-        Play::calls(&[("shell", &reset.to_string())]),
+        Play::calls(&[("shell", &delete.to_string())]),
         Play::Says("没跑。"),
     ]);
     let Asked {
@@ -133,13 +133,13 @@ async fn a_refused_command_is_one_step_and_the_exit_code_stays_zero() {
     } = home
         .ask(&Plan {
             cwd: work.text(),
-            ..plan("重置一下")
+            ..plan("删掉那个仓库")
         })
         .await;
     assert_eq!(code, 0, "{err}");
     assert_eq!(out, "没跑。\n");
     assert!(
-        screen.starts_with(&format!("$ {command} · 未执行：会丢弃未提交的改动\n")),
+        screen.starts_with(&format!("$ {command} · 未执行：会删除远端的仓库\n")),
         "说法自己写着「未执行」，不再重复：{screen}"
     );
     assert!(!screen.contains("需要确认"), "不是要确认没做：{screen}");
