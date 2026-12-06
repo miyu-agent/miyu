@@ -24,9 +24,14 @@ fn base(home: &Home, script: &Script) -> Client {
     Client::connect(configured_core(home, script, tools))
 }
 
-/// 这台机器上的写法：印 `say`，等到 `gate` 这个文件有了再往下走。
+/// 这台机器上的写法：印 `say`，等到 `gate` 这个文件有了再往下走。命令在会话的工作目录（`home.work`）里跑，只写文件名：Windows
+/// 上 `home.work` 是 `canonicalize` 过的 `\\?\C:\…`，PowerShell 的 `Test-Path` 认不出这种写法，一直等不到。
 fn print_then_wait(say: &str, gate: &Path) -> String {
-    let gate = gate.to_string_lossy();
+    let gate = gate
+        .file_name()
+        .expect("是文件")
+        .to_string_lossy()
+        .into_owned();
     match cfg!(windows) {
         true => format!(
             "Write-Output {say}; while (-not (Test-Path '{gate}')) {{ Start-Sleep -Milliseconds 50 }}"

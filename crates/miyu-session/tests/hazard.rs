@@ -113,12 +113,12 @@ async fn wiping_out_home_is_refused_even_with_full_access() {
 /// 真跑起来，`rm` 不删 `..` 结尾的。
 #[tokio::test]
 async fn system_directories_and_remote_repositories_are_refused_without_asking() {
-    refused(
-        FULL,
-        "rm -rf /usr/lib/..",
-        "would delete a top-level system directory",
-    )
-    .await;
+    // Windows 上 `/usr` 只是 `C:\usr`，不是系统目录：照那边的系统目录写。
+    let system = match cfg!(windows) {
+        true => r"rm -rf C:\Windows\System32\..",
+        false => "rm -rf /usr/lib/..",
+    };
+    refused(FULL, system, "would delete a top-level system directory").await;
     refused(
         FULL,
         "gh repo delete no-such-owner/no-such-repo --yes",
