@@ -71,7 +71,7 @@ fn inside(dir: &str, of: &str) -> bool {
 }
 
 /// 照 [`Places`] 判一个规整过的绝对路径 `path`（`/` 分隔，不以 `/` 结尾）：通配的先照它删得到的最大的那一个算。`drives` 是
-/// Windows 的写法（施工 WN-1，`windows/paths.rs`）：第一段是盘符（`/c:/users/me`），盘符本身算根目录，盘符下一级算系统目录。
+/// Windows 的写法（施工 WN-1，`windows/paths.rs`）：第一段是盘符（`/c:/users/me`），盘符本身算根目录，盘符下的 `windows` 这几个算系统目录（[`SYSTEM_DIRS`]）。
 pub(super) fn judge(path: &str, places: &Places<'_>, drives: bool) -> Option<Kind> {
     let path = widest(path, places);
     let depth = path.split('/').filter(|part| !part.is_empty()).count();
@@ -89,12 +89,89 @@ pub(super) fn judge(path: &str, places: &Places<'_>, drives: bool) -> Option<Kin
     if inside(&path, places.data_root) {
         return Some(Kind::DeleteDataRoot);
     }
-    (depth == root + 1).then_some(Kind::DeleteSystem)
+    system(&path, root).then_some(Kind::DeleteSystem)
+}
+
+/// 系统目录（施工 HZ-2，2026-12-07 项目主人定：原来根下面的任何一层都算，`/mnt`、`/media` 也被拦，在 live 环境里装系统挨拦）：
+/// 只认下面这张表，删它自己就算，里面的不算（`rm -rf /usr/lib/foo` 同别处）。Linux、macOS 一张表（`System` 起是 macOS 的，`private` 里装着 `/etc`、`/var` 实际指向的地方）；`/mnt`、`/media`、`/tmp`、
+/// `/Volumes` 和别的顶层目录不在里面。
+const SYSTEM_DIRS: [&str; 25] = [
+    "bin",
+    "boot",
+    "dev",
+    "etc",
+    "home",
+    "lib",
+    "lib32",
+    "lib64",
+    "libx32",
+    "opt",
+    "proc",
+    "root",
+    "run",
+    "sbin",
+    "srv",
+    "sys",
+    "usr",
+    "var",
+    "nix",
+    "snap",
+    "System",
+    "Library",
+    "Applications",
+    "Users",
+    "private",
+];
+
+/// Windows 盘符下的系统目录，已经换成小写（`windows/paths.rs` 的路径都是小写）。
+const SYSTEM_DIRS_WINDOWS: [&str; 5] = [
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "users",
+];
+
+/// 规整过的绝对路径 `path` 正好是系统目录表里的一个，或者是通配到得了表里某一个的顶层目录（`/us*`、`/e?c`）。`root` 是
+/// Windows 写法时跳过的盘符那一段（1），否则是 0。
+fn system(path: &str, root: usize) -> bool {
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    if parts.len() != root + 1 {
+        return false;
+    }
+    let (name, table): (String, &[&str]) = match root {
+        1 => (parts[root].to_lowercase(), &SYSTEM_DIRS_WINDOWS),
+        _ => (parts[root].to_string(), &SYSTEM_DIRS),
+    };
+    table.iter().any(|dir| matches(&name, dir))
+}
+
+/// 顶层的一段 `pattern` 能不能指到 `dir`：没有通配的照字面比；`*`、`?` 照 shell 的意思比；带 `[`、`{` 的说不清，照通配前面
+/// 那一截是不是 `dir` 的开头算（宁可多拦）。
+fn matches(pattern: &str, dir: &str) -> bool {
+    if !pattern.contains(GLOB) {
+        return pattern == dir;
+    }
+    if pattern.contains(['[', '{']) {
+        let at = pattern.find(GLOB).unwrap_or(pattern.len());
+        return dir.starts_with(&pattern[..at]);
+    }
+    wildcard(pattern.as_bytes(), dir.as_bytes())
+}
+
+/// 只有 `*`、`?` 的通配比一个名字。
+fn wildcard(pattern: &[u8], name: &[u8]) -> bool {
+    match pattern.split_first() {
+        None => name.is_empty(),
+        Some((b'*', rest)) => (0..=name.len()).any(|skip| wildcard(rest, &name[skip..])),
+        Some((b'?', rest)) => !name.is_empty() && wildcard(rest, &name[1..]),
+        Some((byte, rest)) => name.first() == Some(byte) && wildcard(rest, &name[1..]),
+    }
 }
 
 /// 通配的路径删得到的最大的那一个（施工 AS-9）：通配只在最后一段才看。整段都是通配（`*`、`.*`、`?*`、`{*,.*}`）的照删它
 /// 所在的目录；`前缀*`（后面只有 `*`）的照删同一层里要保护的那几个（家目录、数据根，或者通往它们的那一级）里名字合前缀的
-/// （工作目录施工 SEC-8 起不算：删它不再拦）。别的（`*.o`、通配在中间那一段）照原样：根下面的照原样也是根下一级（系统目录），
+/// （工作目录施工 SEC-8 起不算：删它不再拦）。别的（`*.o`、通配在中间那一段）照原样：根下面的照原样，交给系统目录表照通配比（`/us*` 照删 `/usr` 算，[`system`]），
 /// 别处的认不出什么。
 fn widest(path: &str, places: &Places<'_>) -> String {
     let Some(glob) = path.find(GLOB) else {
@@ -128,7 +205,6 @@ fn widest(path: &str, places: &Places<'_>) -> String {
             .then(|| format!("{}/{name}", dir.trim_end_matches('/')))
     };
     let guarded = [places.home, Some(places.data_root)];
-    // 根下面的不用另算：照原样就是根下一级，照系统目录判。
     guarded
         .into_iter()
         .flatten()

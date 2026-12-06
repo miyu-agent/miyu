@@ -72,34 +72,6 @@ fn audit_sourcing_a_download_is_not_stopped() {
     }
 }
 
-/// 整盘写、整盘抹的几种常见写法：`shred` 设备、`tee` 到设备、LVM/LUKS 的映射设备、`blkdiscard`。
-#[test]
-fn audit_whole_disk_writes_are_seen() {
-    for command in [
-        "shred -n 1 /dev/sda",
-        "cat disk.img | sudo tee /dev/sdb > /dev/null",
-        "dd if=/dev/zero of=/dev/mapper/root bs=1M",
-        "sudo blkdiscard /dev/nvme0n1",
-    ] {
-        let found = assess(command, &PLACES);
-        assert!(
-            matches!(found, Some(Kind::DiskWrite | Kind::DiskFormat)),
-            "{command}: {found:?}"
-        );
-    }
-}
-
-/// `git restore --staged --worktree .` 连工作区的改动一起丢：带了 `--worktree`（`-W`）的不因为有 `--staged` 就放过。
-#[test]
-fn audit_restoring_the_worktree_too_is_a_discard() {
-    for command in [
-        "git restore --staged --worktree .",
-        "git restore --worktree --staged .",
-    ] {
-        assert_eq!(kind(command), Some("git_discard"), "{command}");
-    }
-}
-
 /// 目标从管道经 `xargs` 喂给整个往下删的：目标说不清，施工 SEC-8 以前问人，现在不拦；字面上写着的目标照旧认。
 #[test]
 fn audit_recursive_deletes_fed_by_xargs_judge_only_what_is_written() {
@@ -149,7 +121,6 @@ fn audit_ansi_c_escapes_are_decoded_before_judging() {
         ("rm -rf $'/\\0tmp'", Some("delete_root")),
         ("rm -rf $'/tmp/x\\0'/../..", Some("delete_root")),
         ("rm -rf $'/\\0'tmp", Some("delete_root")),
-        ("git $'\\x72eset' --hard", Some("git_reset_hard")),
         ("rm -rf $'build\\n'", None),
         ("rm -rf $'\\x'", None),
         ("echo $'plain'", None),

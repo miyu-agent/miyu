@@ -1,6 +1,6 @@
 //! 毁灭性的命令（施工 5-17、SEC-8，`internal/blueprint/session/guard.md`）：真的 `shell`，认出来的直接拒（她拿到那一句，人看
 //! 不到确认），完全放开、只读都拒，有没有人能确认都一样。施工 SEC-8（2026-12-01 项目主人定）以前问人的那几种里，git 的五种
-//! 改成拒，别的不再拦、照普通命令跑。
+//! 改成拒，别的不再拦、照普通命令跑；施工 HZ-2（2026-12-07）起只留五种，git 的也不拦了。
 //!
 //! 这里的命令是真的 `shell` 跑的，规则坏了就会真跑（施工 SEC-8 补）：两道都上，碰不到真东西。一是删的命令都以 `..` 收尾，`rm`
 //! 不删 `..` 结尾的；PowerShell 里 `rm -rf` 的 `-rf` 不是参数，整条报错不跑。二是每次先把这次 shell 的 `HOME` 指到场地的假
@@ -109,27 +109,22 @@ async fn wiping_out_home_is_refused_even_with_full_access() {
     refused(FULL, "rm -rf ~/..", "would delete the home directory").await;
 }
 
-/// git 的五种（施工 SEC-8）：原来完全放开下问人，现在直接拒，不出确认。
+/// 删系统目录和远端仓库（施工 HZ-2 起只留五种，git 的五种不再拦）：直接拒，不出确认。系统目录的命令以 `..` 收尾，万一规则坏了
+/// 真跑起来，`rm` 不删 `..` 结尾的。
 #[tokio::test]
-async fn destructive_git_is_refused_without_asking() {
-    for (command, reason) in [
-        (
-            "git push --force",
-            "would overwrite commit history on the remote",
-        ),
-        (
-            "git reset --hard",
-            "would reset the index and the working tree, discarding uncommitted changes",
-        ),
-        ("git clean -fdx", "would delete untracked files"),
-        (
-            "git checkout -- .",
-            "would discard uncommitted changes to files in the working tree",
-        ),
-        ("git stash drop", "would permanently delete stashed changes"),
-    ] {
-        refused(FULL, command, reason).await;
-    }
+async fn system_directories_and_remote_repositories_are_refused_without_asking() {
+    refused(
+        FULL,
+        "rm -rf /usr/lib/..",
+        "would delete a top-level system directory",
+    )
+    .await;
+    refused(
+        FULL,
+        "gh repo delete no-such-owner/no-such-repo --yes",
+        "would delete a repository on the remote",
+    )
+    .await;
 }
 
 /// 拒在每一档都生效（施工 SEC-8）：只读、沙盒用不了的时候原来照「执行命令问人」，人点了允许 `rm -rf ~` 就在沙盒外跑了；没人能
@@ -160,8 +155,8 @@ async fn read_only_and_unattended_sessions_refuse_it_too() {
             sandboxed: false,
             ..FULL
         },
-        "git push --force",
-        "would overwrite commit history on the remote",
+        "gh repo delete no-such-owner/no-such-repo --yes",
+        "would delete a repository on the remote",
     )
     .await;
 }

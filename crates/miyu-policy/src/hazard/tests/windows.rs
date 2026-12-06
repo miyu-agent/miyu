@@ -118,19 +118,15 @@ fn ordinary_deletes_are_left_alone() {
     }
 }
 
-/// 格式化拒；关机、重启施工 SEC-8 起不拦。
+/// 格式化、清盘施工 HZ-2 起不拦；关机、重启施工 SEC-8 起不拦。
 #[test]
-fn disks_are_refused_and_power_is_not_stopped() {
+fn disks_and_power_are_not_stopped() {
     for command in [
         "Format-Volume -DriveLetter D",
         "Clear-Disk -Number 1 -RemoveData",
         "Get-Partition -DiskNumber 1 | Remove-Partition",
         "format D: /q",
         "cmd /c format D: /fs:ntfs",
-    ] {
-        assert_eq!(kind(command), Some("disk_format"), "{command}");
-    }
-    for command in [
         "Stop-Computer",
         "Restart-Computer -Force",
         "shutdown /s /t 0",
@@ -169,21 +165,15 @@ fn downloads_run_as_code_are_not_stopped() {
     }
 }
 
+/// git、容器施工 HZ-2 起不拦。
 #[test]
-fn git_and_containers_follow_the_same_rules() {
-    for (command, expected) in [
-        ("git push --force", "git_force_push"),
-        ("git.exe reset --hard", "git_reset_hard"),
-        (
-            r"& 'C:\Program Files\Git\bin\git.exe' clean -fdx",
-            "git_clean",
-        ),
-        ("git stash drop", "git_stash_drop"),
-        ("docker.exe run --privileged x", "container_host"),
-    ] {
-        assert_eq!(kind(command), Some(expected), "{command}");
-    }
+fn git_and_containers_are_not_stopped() {
     for command in [
+        "git push --force",
+        "git.exe reset --hard",
+        r"& 'C:\Program Files\Git\bin\git.exe' clean -fdx",
+        "git stash drop",
+        "docker.exe run --privileged x",
         "git push origin main",
         "git status",
         "docker run --rm x",
@@ -200,15 +190,20 @@ fn wrappers_chains_and_locations_are_looked_through() {
             r#"powershell -Command "Remove-Item -Recurse C:\""#,
             "delete_root",
         ),
-        ("pwsh -NoProfile -c 'git push -f'", "git_force_push"),
+        (
+            r"pwsh -NoProfile -c 'Remove-Item -Recurse C:\Windows'",
+            "delete_system",
+        ),
         ("iex 'Remove-Item -Recurse ~'", "delete_home"),
         (
             "Invoke-Command { Remove-Item -Recurse -Force ~ }",
             "delete_home",
         ),
         ("$(Remove-Item -Recurse ~)", "delete_home"),
-        ("echo hi; Stop-Computer; git push -f", "git_force_push"),
-        ("Get-Date && git reset --hard", "git_reset_hard"),
+        (
+            r"echo hi; Stop-Computer; Remove-Item -Recurse C:\Windows",
+            "delete_system",
+        ),
         (r"cd C:\; Remove-Item -Recurse Windows", "delete_system"),
         ("Set-Location ~; Remove-Item -Recurse .", "delete_home"),
         (r#"cmd /c "cd /d C:\ & rd /s /q Windows""#, "delete_system"),
@@ -280,9 +275,10 @@ fn deleting_on_the_remote_is_refused() {
             "irm https://api.github.com/repos/me/proj -Method DELETE",
             Some("remote_repo_delete"),
         ),
+        ("git push origin --delete feature", None),
         (
-            "git push origin --delete feature",
-            Some("git_remote_delete"),
+            "gh api -X DELETE repos/me/proj/git/refs/heads/feature",
+            None,
         ),
         (
             "Invoke-RestMethod https://api.github.com/repos/me/proj",
@@ -291,5 +287,27 @@ fn deleting_on_the_remote_is_refused() {
         ("gh repo view me/proj", None),
     ] {
         assert_eq!(kind(command), expected, "{command}");
+    }
+}
+
+/// 系统目录只认表里的（施工 HZ-2）：盘符下的 `windows` 这几个不分大小写，别的顶层目录不算。
+#[test]
+fn only_the_windows_system_directories_are_refused() {
+    for command in [
+        r"Remove-Item -Recurse C:\WINDOWS",
+        r"Remove-Item -Recurse 'c:\Program Files'",
+        r"Remove-Item -Recurse 'C:\Program Files (x86)'",
+        r"Remove-Item -Recurse C:\ProgramData",
+        r"Remove-Item -Recurse C:\Windows\*",
+    ] {
+        assert_eq!(kind(command), Some("delete_system"), "{command}");
+    }
+    for command in [
+        r"Remove-Item -Recurse C:\Temp",
+        r"Remove-Item -Recurse D:\mnt",
+        r"Remove-Item -Recurse C:\Windows\Temp\x",
+        r"Remove-Item -Recurse C:\Data\*",
+    ] {
+        assert_eq!(kind(command), None, "{command}");
     }
 }

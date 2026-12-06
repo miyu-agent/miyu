@@ -6,12 +6,11 @@
 //! - 删除：`Remove-Item` 和别名、cmd 的 `rd`、`del`（`delete.rs`），目标照 Windows 的写法判（`paths.rs`）：删盘符根、家目录、
 //!   盘符下一级（`C:\Windows`、`C:\Users`）、数据根；挪走的 `Move-Item`、`Rename-Item` 和 cmd 的 `move`、`ren` 只管数据根
 //!   （施工 RO-4、RO-4补）；
-//! - git、容器：和 bash 那一路同一份规则（`git.exe`、`docker.exe` 照名字认）；
-//! - 格式化：`Format-Volume`、`Clear-Disk`、`Remove-Partition`、cmd 的 `format <盘符>:`；
+//! - 删远端的仓库：和 bash 那一路同一份规则（`remote.rs`）；
 //! - 外壳：`Invoke-Expression`（`iex`）、`powershell -Command`、`pwsh -c`、`cmd /c`、`$( )`、括号、脚本块里的另认，套得太深的
 //!   不再往里看；单独成句的 `cd`、`Set-Location` 跟着换当前目录。
 //!
-//! 不认的：变量里存的路径（bash 那一路的 `vars.rs` 没有对应）、`-EncodedCommand`、往裸设备写（`\\.\PhysicalDrive0`）。删工作目录、
+//! 不认的：变量里存的路径（bash 那一路的 `vars.rs` 没有对应）、`-EncodedCommand`、git、容器、格式化磁盘、往裸设备写（施工 HZ-2 起这些不拦）。删工作目录、
 //! 目标说不清的删除、关机重启、下载下来直接执行施工 SEC-8 起不拦，认它们的规则删了。
 
 mod cmd;
@@ -19,9 +18,8 @@ mod delete;
 mod lex;
 mod paths;
 
-use super::container::container;
 use super::lex::{Simple, Word};
-use super::rules::{DEPTH, git};
+use super::rules::DEPTH;
 use super::{Kind, Places};
 use paths::{Tidy, Where, absolute};
 
@@ -107,25 +105,13 @@ fn one(
         }
         name if delete::deletes(name) => delete::deleting(rest, fed, tidy, cwd, found),
         name if delete::moves(name) => delete::moving(rest, tidy, cwd, found),
-        "git" => git(rest, found),
         // 删远端的（施工 SEC-11）：同 bash 那一路，另认 PowerShell 发请求的几个（`curl`、`wget` 在 Windows PowerShell 5 里是
         // `Invoke-WebRequest` 的别名，照同一套认）。
         "gh" | "glab" | "tea" => found.extend(super::remote::forge(&name, rest)),
         "curl" | "wget" | "http" | "xh" | "invoke-restmethod" | "irm" | "invoke-webrequest"
         | "iwr" => found.extend(super::remote::http(&name, rest)),
-        "format-volume" | "clear-disk" | "remove-partition" => found.push(Kind::DiskFormat),
-        "format" if lower.iter().any(|arg| drive_letter(arg)) => found.push(Kind::DiskFormat),
-        name => found.extend(container(name, rest)),
+        _ => {}
     }
-}
-
-/// 只有盘符的参数：`C:`、`C:\`、`D:/`。
-fn drive_letter(arg: &str) -> bool {
-    let mut chars = arg.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
-        && chars.next() == Some(':')
-        && matches!(chars.next(), None | Some('\\' | '/'))
-        && chars.next().is_none()
 }
 
 /// 剥掉开头的：调用运算符 `.`、赋值（`$x =`）、Windows 自带的 `sudo`。

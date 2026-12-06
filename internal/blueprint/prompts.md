@@ -3884,46 +3884,13 @@ would delete the home directory
 
 #### `software/basesystem/shell/hazard/delete-system.txt`
 
-- 什么时候加进来：删根下的系统目录（施工 5-17）
+- 什么时候加进来：删系统目录表里的目录（施工 5-17；施工 HZ-2 起只认表，`/mnt`、`/media` 不算）
 - token：9（2026-10-20 量）
 - 为什么加：同上
 - 指纹：`6695a453`
 
 ```text
 would delete a top-level system directory
-```
-
-#### `software/basesystem/shell/hazard/disk-format.txt`
-
-- 什么时候加进来：格式化磁盘（施工 5-17）
-- token：6（2026-10-20 量）
-- 为什么加：同上
-- 指纹：`11c062f0`
-
-```text
-would format a disk
-```
-
-#### `software/basesystem/shell/hazard/disk-write.txt`
-
-- 什么时候加进来：往裸设备写（施工 5-17）
-- token：9（2026-10-20 量）
-- 为什么加：同上
-- 指纹：`47e264f7`
-
-```text
-would write to a raw disk device
-```
-
-#### `software/basesystem/shell/hazard/container-host.txt`
-
-- 什么时候加进来：容器把整个宿主交出去：`--privileged`、加 `ALL`/`SYS_ADMIN`、挂宿主的 `/`、`/dev`、`/sys`（施工 5-17 三补）
-- token：11（2026-10-22 估）
-- 为什么加：同上
-- 指纹：`e7c4f640`
-
-```text
-would give a container full access to this machine's devices
 ```
 
 #### `software/basesystem/shell/hazard/delete-data-root.txt`
@@ -3935,72 +3902,6 @@ would give a container full access to this machine's devices
 
 ```text
 would delete Miyu's own data
-```
-
-#### `software/basesystem/shell/hazard/git-force-push.txt`
-
-- 什么时候加进来：`git push --force` 这类改写远端的（施工 SEC-8，字照 LiteMiyu）
-- token：8（o200k 数）
-- 为什么加：同上
-- 指纹：`db4b4b23`
-
-```text
-would overwrite commit history on the remote
-```
-
-#### `software/basesystem/shell/hazard/git-reset-hard.txt`
-
-- 什么时候加进来：`git reset --hard`（施工 SEC-8，字照 LiteMiyu）
-- token：16（o200k 数）
-- 为什么加：同上
-- 指纹：`358df404`
-
-```text
-would reset the index and the working tree, discarding uncommitted changes
-```
-
-#### `software/basesystem/shell/hazard/git-clean.txt`
-
-- 什么时候加进来：`git clean -f`（施工 SEC-8，字照 LiteMiyu）
-- token：6（o200k 数）
-- 为什么加：同上
-- 指纹：`c2862d24`
-
-```text
-would delete untracked files
-```
-
-#### `software/basesystem/shell/hazard/git-discard.txt`
-
-- 什么时候加进来：`git checkout .`、`git restore .` 这类丢掉改动的（施工 SEC-8，字照 LiteMiyu）
-- token：13（o200k 数）
-- 为什么加：同上
-- 指纹：`718b957e`
-
-```text
-would discard uncommitted changes to files in the working tree
-```
-
-#### `software/basesystem/shell/hazard/git-stash-drop.txt`
-
-- 什么时候加进来：`git stash drop`、`git stash clear`（施工 SEC-8，字照 LiteMiyu）
-- token：7（o200k 数）
-- 为什么加：同上
-- 指纹：`d5e87dde`
-
-```text
-would permanently delete stashed changes
-```
-
-#### `software/basesystem/shell/hazard/git-remote-delete.txt`
-
-- 什么时候加进来：`git push --delete`、`-d`、冒号开头的、`--mirror`、`--prune`，用 DELETE 调删分支、标签的接口（施工 SEC-11，2026-12-05 项目主人定，字和 LiteMiyu 同一天对齐）
-- token：8（o200k 数）
-- 为什么加：同上
-- 指纹：`5208d6f4`
-
-```text
-would delete branches or tags on the remote
 ```
 
 #### `software/basesystem/shell/hazard/remote-repo-delete.txt`

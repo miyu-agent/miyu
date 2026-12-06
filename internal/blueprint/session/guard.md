@@ -136,7 +136,7 @@ A16 起只剩这两级（`11-权限与沙盒.md` A16，施工 LV-1），代码�
 - 越过沙盒问人（`shell` 的 `outside_sandbox`、「此目录不再询问」和它带的命令前缀，施工 D-4、5-15、SB-3）、你在配置里事先放行的工具（`sandbox.tools`，施工 X-36、X-37）随「工作区」一级去掉了（`11-权限与沙盒.md` A16，施工 LV-1、LV-2）：命令只在只读时进沙盒，完全放开不进，没有「这一次到沙盒外跑」这回事。
 - 毁灭性的命令（工具报 `Tool::hazard`，`shell` 照命令的字面认，施工 5-17，`11-权限与沙盒.md` 第四节）：两级都拒，不问人，有没有人能确认都一样（施工 SEC-8，2026-12-01 项目主人定：确认框打断整个工作流，改成和 LiteMiyu 一样只拒毁灭性的命令；只读也拒，因为只读、沙盒用不了时执行命令要问人，人点了允许，命令就在沙盒外跑）。判在报的路径之后，先于别的放行；报的路径已经判了拒绝的照拒，写给她的那一句不换。
   - 拒绝时 `by` 是 `permissions`，写给她工具交的那一句（`shell` 的 `hazard.txt` 填上 `hazard/<种类>.txt`，不另加「你可以自己跑」这类提示：她知道自己跑不了，会自己告诉人），说法是工具交的（`shell/hazard-<种类>`）。
-  - 种类（十四种）：`delete_root`、`delete_home`、`delete_system`、`delete_data_root`（删、挪走、扔进回收站整个数据根或装着它的，施工 RO-4）、`git_force_push`、`git_reset_hard`、`git_clean`、`git_discard`、`git_stash_drop`、`git_remote_delete`、`remote_repo_delete`（删远端的分支标签、仓库，施工 SEC-11）、`disk_format`、`disk_write`、`container_host`。一条命令里认出几种的，报最先认出的那一种。
+  - 种类（五种，施工 HZ-2，2026-12-07 项目主人定只留这五种）：`delete_root`、`delete_home`、`delete_system`（只认系统目录表，见 `tools/shell.md`「高危」第 5 条）、`delete_data_root`（删、挪走、扔进回收站整个数据根或装着它的，施工 RO-4）、`remote_repo_delete`（删远端的仓库，施工 SEC-11）。git 的六种、`disk_format`、`disk_write`、`container_host` 施工 HZ-2 起不再认。一条命令里认出几种的，报最先认出的那一种。
   - 不拦的（施工 SEC-8，认它们的规则一起删了）：删工作目录或它的上级、删的目标要到运行时才知道的（连同套得太深、看不透的）、关机重启、下载下来直接执行、容器拿到宿主的一部分。命令替换、`eval` 套了 8 层以上的不再往里看；换变量换出来的一个词超过 64 KiB 的不换（施工 AUD-7，防判的这一步吃爆内存），照说不清算。施工 HZ-1 到 SEC-8 之间这几种问人，设置页「受保护的命令」一类一个开关（`permission.confirm.git` 这五项），问人时说明里多 `hazard`；随 SEC-8 都去掉了，配置里还写着的报不认识的键。
 - 访问类别是 `write` 或者不认识的，内核当成写入：只读时在交给链之前就拦下了，走不到这里（`kernel/session.md`）。
 

@@ -1,5 +1,4 @@
-//! 删远端的（施工 SEC-11，2026-12-05 项目主人定：群里有人说 Miyu 把他 GitHub 上的仓库删了）：删远端仓库、删远端分支和标签，
-//! 认出来的都拒；相近的常用命令、只是把这些字当文字的不拦。边界和 LiteMiyu 同一天对齐。
+//! 删远端的（施工 SEC-11，2026-12-05 项目主人定：群里有人说 Miyu 把他 GitHub 上的仓库删了）：删远端仓库认出来的拒（施工 HZ-2：删远端分支和标签不再拦，`tests/narrowed.rs`）；相近的常用命令、只是把这些字当文字的不拦。边界和 LiteMiyu 同一天对齐。
 
 use super::*;
 
@@ -33,32 +32,6 @@ fn deleting_a_remote_repository_is_refused() {
 }
 
 #[test]
-fn deleting_remote_branches_and_tags_is_refused() {
-    for command in [
-        "git push origin --delete feature",
-        "git push -d origin feature",
-        "git push origin :feature",
-        "git push origin :refs/tags/v1",
-        "git push --mirror origin",
-        "git push --prune origin",
-        "git -C repo push origin --delete feature",
-        "gh api -X DELETE repos/me/proj/git/refs/heads/feature",
-        "glab api -X DELETE projects/42/repository/branches/feature",
-        "glab api -X DELETE projects/42/repository/tags/v1",
-        "curl -X DELETE https://api.github.com/repos/me/proj/git/refs/heads/feature",
-        "wget --method=DELETE https://gitlab.com/api/v4/projects/42/repository/branches/feature",
-        "glab api -X DELETE projects/42/repository/merged_branches",
-        "curl -X DELETE https://gitea.example.com/api/v1/repos/me/proj/branches/feature",
-        "curl -X DELETE https://gitea.example.com/api/v1/repos/me/proj/tags/v1",
-        "git push --del origin feature",
-        "git push --mir origin",
-        "git push --pru origin",
-    ] {
-        assert_eq!(kind(command), Some("git_remote_delete"), "{command}");
-    }
-}
-
-#[test]
 fn everyday_remote_commands_are_not_refused() {
     for command in [
         "gh repo delete --help",
@@ -72,6 +45,8 @@ fn everyday_remote_commands_are_not_refused() {
         "curl https://api.github.com/repos/me/proj",
         "curl -X DELETE https://example.com/api/items/1",
         "curl -X POST https://api.github.com/repos/me/proj/issues",
+        "gh api -X DELETE repos/me/proj/git/refs/heads/feature",
+        "curl -X DELETE https://api.github.com/repos/me/proj/git/refs/tags/v1",
         "git push origin main",
         "git push origin main:release",
         "git push -u origin feature",

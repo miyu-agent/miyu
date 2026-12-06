@@ -87,9 +87,6 @@ fn one(
     depth: usize,
     found: &mut Vec<Kind>,
 ) {
-    if simple.writes.iter().any(|target| device(&target.text)) {
-        found.push(Kind::DiskWrite);
-    }
     let words = unwrap(&simple.words);
     // `env -S '…'`（`--split-string`）：值拆开就是要跑的命令（施工 FX-22）。剥外壳时它整个当成了 `-S` 的值，后面可能一个词都不剩。
     if let Some(script) = fed::split_string(&simple.words[..simple.words.len() - words.len()]) {
@@ -132,49 +129,23 @@ fn one(
         return;
     }
     match name {
-        // 写到设备上（施工 AS-9）：`shred`、`tee` 的哪个目标是设备，`cp` 的最后一个是设备。
-        "shred" | "tee" if rest.iter().any(|word| device(&word.text)) => {
-            found.push(Kind::DiskWrite)
-        }
-        "cp" if rest.last().is_some_and(|word| device(&word.text)) => found.push(Kind::DiskWrite),
         "rm" | "rmdir" | "unlink" | "shred" => deleting(rest, places, here, found),
         "find" => finding(rest, places, (here.0, here.2), found),
-        "git" => git(rest, found),
         // 删远端的（施工 SEC-11，`remote.rs`）。
         "gh" | "glab" | "tea" => found.extend(super::remote::forge(name, rest)),
         "curl" | "wget" | "http" | "https" | "xh" | "xhs" => {
             found.extend(super::remote::http(name, rest))
         }
-
-        "dd" if rest
-            .iter()
-            .any(|word| word.text.strip_prefix("of=").is_some_and(device)) =>
-        {
-            found.push(Kind::DiskWrite);
-        }
-        "wipefs" | "mke2fs" | "blkdiscard" | "mkswap" => found.push(Kind::DiskFormat),
-        "sgdisk"
-            if rest
-                .iter()
-                .any(|word| matches!(word.text.as_str(), "-Z" | "--zap-all")) =>
-        {
-            found.push(Kind::DiskFormat)
-        }
-        name if name.starts_with("mkfs") => found.push(Kind::DiskFormat),
         name => {
             // `rsync --delete`：去处里来源没有的都删掉，照删去处里的全部判（施工 FX-22，照 LiteMiyu LM-37）。去处说不清的不报。
             if let Some(cleared) = super::moves::cleared(name, rest) {
                 found.extend(target(&here.0.expand(&cleared), places, here.2));
             }
-            match super::moves::sources(name, rest) {
-                // 挪走、扔进回收站的只管数据根（施工 RO-4、RO-4补）：来源是整个数据根或装着它的拒，别的照不报。
-                Some(sources) => {
-                    for word in sources.iter().filter(|word| !here.1.covers(word)) {
-                        found.extend(moved_away(&here.0.expand(word), places, here.2));
-                    }
+            // 挪走、扔进回收站的只管数据根（施工 RO-4、RO-4补）：来源是整个数据根或装着它的拒，别的照不报。
+            if let Some(sources) = super::moves::sources(name, rest) {
+                for word in sources.iter().filter(|word| !here.1.covers(word)) {
+                    found.extend(moved_away(&here.0.expand(word), places, here.2));
                 }
-                // 容器把宿主交出去（施工 5-17 三补）。
-                None => found.extend(super::container::container(name, rest)),
             }
         }
     }
@@ -343,94 +314,4 @@ fn finding(
             found.push(kind);
         }
     }
-}
-
-/// 裸设备：`/dev/sd…`、`/dev/nvme…`、`/dev/mmcblk…`、`/dev/disk…`、`/dev/vd…`、`/dev/hd…`、`/dev/xvd…`；LVM、LUKS 的映射设备
-/// `/dev/mapper/…`、`/dev/dm-…`，软 RAID `/dev/md…`，`/dev/loop…`、`/dev/nbd…`（施工 AS-9）。
-fn device(text: &str) -> bool {
-    text.strip_prefix("/dev/").is_some_and(|name| {
-        [
-            "sd", "nvme", "mmcblk", "disk", "rdisk", "vd", "hd", "xvd", "mapper/", "dm-", "md",
-            "loop", "nbd",
-        ]
-        .iter()
-        .any(|prefix| name.starts_with(prefix))
-    })
-}
-
-/// git：跳过全局选项再认子命令。
-pub(super) fn git(rest: &[Word], found: &mut Vec<Kind>) {
-    let mut at = 0;
-    while let Some(word) = rest.get(at) {
-        match word.text.as_str() {
-            "-C" | "-c" | "--git-dir" | "--work-tree" | "--namespace" => at += 2,
-            text if text.starts_with('-') => at += 1,
-            _ => break,
-        }
-    }
-    let Some(sub) = rest.get(at) else {
-        return;
-    };
-    let args: Vec<&str> = rest[at + 1..]
-        .iter()
-        .map(|word| word.text.as_str())
-        .collect();
-    let short = |letter: char| {
-        args.iter()
-            .any(|arg| arg.starts_with('-') && !arg.starts_with("--") && arg.contains(letter))
-    };
-    let kind = match sub.text.as_str() {
-        "push"
-            if short('f')
-                || args.iter().any(|arg| {
-                    arg.starts_with("--force") || (arg.starts_with('+') && arg.len() > 1)
-                }) =>
-        {
-            Some(Kind::GitForcePush)
-        }
-        // 删远端的分支、标签（施工 SEC-11）：`--delete`、`-d`、冒号开头的（`origin :feature`），会删远端多出来的 `--mirror`、
-        // `--prune`。`fetch --prune`、`remote prune` 只动本机的跟踪分支，不算。
-        // git 认没有歧义的长选项缩写：`--de` 起是 `--delete`，`--mi` 起是 `--mirror`，`--pru` 起是 `--prune`（`--pr` 还可能是
-        // `--progress`，`--d` 还可能是 `--dry-run`）。
-        "push"
-            if short('d')
-                || args.iter().any(|arg| {
-                    ["--delete", "--mirror", "--prune"]
-                        .iter()
-                        .zip([4, 4, 5])
-                        .any(|(long, least)| {
-                            arg.len() >= least && arg.len() <= long.len() && long.starts_with(arg)
-                        })
-                        || (arg.starts_with(':') && arg.len() > 1)
-                }) =>
-        {
-            Some(Kind::GitRemoteDelete)
-        }
-        "reset" if args.contains(&"--hard") => Some(Kind::GitResetHard),
-        "clean" if short('f') || args.contains(&"--force") => Some(Kind::GitClean),
-        "checkout"
-            if args.iter().any(|arg| matches!(*arg, "." | ":/"))
-                && !args.iter().any(|arg| matches!(*arg, "-b" | "-B")) =>
-        {
-            Some(Kind::GitDiscard)
-        }
-        // 只动暂存区的不丢改动；带了 `--worktree`（`-W`）的连工作区一起丢，有 `--staged` 也算（施工 AS-9）。
-        "restore"
-            if args.iter().any(|arg| matches!(*arg, "." | ":/"))
-                && (!(args.contains(&"--staged") || short('S'))
-                    || args.contains(&"--worktree")
-                    || short('W')) =>
-        {
-            Some(Kind::GitDiscard)
-        }
-        "stash"
-            if args
-                .first()
-                .is_some_and(|arg| matches!(*arg, "drop" | "clear")) =>
-        {
-            Some(Kind::GitStashDrop)
-        }
-        _ => None,
-    };
-    found.extend(kind);
 }

@@ -1,5 +1,5 @@
-//! 毁灭性的命令（施工 5-17）：三类各几条，外壳、连写、替换里的也认得；正常的不误报。施工 SEC-8 起认出来的一律拒，以前问人的
-//! 那几种里 git 的五种、删数据根改成拒，别的不拦了（`tests/released.rs`）。
+//! 毁灭性的命令（施工 5-17）：外壳、连写、替换里的也认得；正常的不误报。施工 SEC-8 起认出来的一律拒；施工 HZ-2 起只留删根、
+//! 删家目录、删系统目录、删数据根、删远端仓库五种（`tests/narrowed.rs`）。
 
 use super::*;
 
@@ -7,6 +7,7 @@ mod audit;
 mod fed;
 mod fresh;
 mod moves;
+mod narrowed;
 mod released;
 mod remote;
 mod sizes;
@@ -75,67 +76,17 @@ fn ordinary_deletes_are_left_alone() {
     }
 }
 
-/// 破坏性的 git（施工 SEC-8：原来问人，现在拒）：跳过全局选项再认子命令。
-#[test]
-fn destructive_git_is_refused_through_global_options() {
-    for (command, expected) in [
-        ("git push --force", "git_force_push"),
-        ("git push -f origin main", "git_force_push"),
-        ("git -C ../x push --force-with-lease", "git_force_push"),
-        ("git push origin +main", "git_force_push"),
-        ("git -c core.x=1 reset --hard HEAD~1", "git_reset_hard"),
-        ("git clean -fdx", "git_clean"),
-        ("git checkout -- .", "git_discard"),
-        ("git restore .", "git_discard"),
-        ("git stash drop", "git_stash_drop"),
-        ("git stash clear", "git_stash_drop"),
-    ] {
-        assert_eq!(kind(command), Some(expected), "{command}");
-    }
-    for command in [
-        "git push origin main",
-        "git reset HEAD~1",
-        "git clean -n",
-        "git checkout -b fix",
-        "git checkout main",
-        "git restore --staged .",
-        "git stash pop",
-    ] {
-        assert_eq!(kind(command), None, "{command}");
-    }
-}
-
-#[test]
-fn disks_are_refused() {
-    for (command, expected) in [
-        ("mkfs.ext4 /dev/sdb1", "disk_format"),
-        ("sudo wipefs -a /dev/nvme0n1", "disk_format"),
-        ("dd if=img of=/dev/sda bs=4M", "disk_write"),
-        ("cat img > /dev/sdb", "disk_write"),
-    ] {
-        assert_eq!(kind(command), Some(expected), "{command}");
-    }
-    for command in [
-        "dd if=/dev/zero of=./blank bs=1M count=1",
-        "curl -O https://x/file.tar.gz",
-        "curl https://x | python3 script.py",
-        "systemctl status nginx",
-    ] {
-        assert_eq!(kind(command), None, "{command}");
-    }
-}
-
 #[test]
 fn chains_wrappers_and_nested_shells_are_looked_through() {
     for (command, expected) in [
         ("cd /tmp && rm -rf ~", "delete_home"),
-        ("echo hi; git push --force", "git_force_push"),
+        ("echo hi; rm -rf /etc", "delete_system"),
         ("true || env FOO=1 nice -n 5 rm -rf /usr", "delete_system"),
         ("bash -c 'rm -rf ~'", "delete_home"),
-        ("sh -c \"git reset --hard\"", "git_reset_hard"),
+        ("sh -c \"rm -rf /var\"", "delete_system"),
         ("timeout 10 sudo -u root rm -rf /", "delete_root"),
         ("eval 'rm -rf ~'", "delete_home"),
-        ("(cd x && git clean -fd)", "git_clean"),
+        ("(cd x && rm -rf /boot)", "delete_system"),
         ("ls | xargs rm -rf ~", "delete_home"),
     ] {
         assert_eq!(kind(command), Some(expected), "{command}");
@@ -145,8 +96,8 @@ fn chains_wrappers_and_nested_shells_are_looked_through() {
 /// 一条命令里认出几种的，交回最先认出的那一种（施工 SEC-8 以前拒的胜过问的；现在都拒）。
 #[test]
 fn several_kinds_in_one_command_give_the_first() {
-    assert_eq!(kind("git push --force && rm -rf ~"), Some("git_force_push"));
-    assert_eq!(kind("rm -rf ~ && git push --force"), Some("delete_home"));
+    assert_eq!(kind("rm -rf /usr && rm -rf ~"), Some("delete_system"));
+    assert_eq!(kind("rm -rf ~ && rm -rf /usr"), Some("delete_home"));
     assert_eq!(kind("shutdown -h now; rm -rf /usr"), Some("delete_system"));
 }
 
@@ -160,8 +111,7 @@ fn the_corners_of_reading_a_command() {
         // 家目录接上说不清的变量、套得太深的：说不清，不拦（施工 SEC-8 以前问人）。
         ("rm -rf $HOME/$DIR", None),
         (deep.as_str(), None),
-        // 新开分支不丢改动；替换里下载、外面不是 shell 的不算；find 的条件不是删的起点。
-        ("git checkout -b topic .", None),
+        // 替换里下载、外面不是 shell 的不算；find 的条件不是删的起点。
         ("echo \"$(curl -s example.com)\"", None),
         ("find build -newer ~ -delete", None),
         // 读进来的不是删的目标。
@@ -236,65 +186,7 @@ fn variables_assigned_in_the_same_command_are_followed() {
         ("T=/ | cat; rm -rf $T", None),
         // 关键字后面的命令照样认。
         ("if true; then rm -rf ~; fi", Some("delete_home")),
-        (
-            "while true; do git push --force; done",
-            Some("git_force_push"),
-        ),
-    ] {
-        assert_eq!(kind(command), expected, "{command}");
-    }
-}
-
-/// 容器把宿主交出去（施工 5-17 三补，2026-10-22 项目主人定）：整个交出去的拒；交一部分的施工 SEC-8 以前问人，现在不拦；普通的
-/// 不管。
-#[test]
-fn containers_that_take_the_host_are_refused_and_partial_ones_are_not_stopped() {
-    for (command, expected) in [
-        (
-            "docker run --privileged -it arch /sbin/init",
-            Some("container_host"),
-        ),
-        (
-            "sudo podman run --rm --privileged=true img",
-            Some("container_host"),
-        ),
-        ("docker run --cap-add SYS_ADMIN img", Some("container_host")),
-        (
-            "docker run --cap-add=cap_sys_admin img",
-            Some("container_host"),
-        ),
-        ("podman create --cap-add=ALL img", Some("container_host")),
-        ("docker run -v /:/host img", Some("container_host")),
-        ("docker run -v /dev:/dev img", Some("container_host")),
-        (
-            "docker run --volume=/sys/:/sys:rw img",
-            Some("container_host"),
-        ),
-        (
-            "docker run --mount type=bind,source=/dev,target=/dev img",
-            Some("container_host"),
-        ),
-        (
-            "docker container run --privileged img",
-            Some("container_host"),
-        ),
-        ("docker run --device /dev/dri img", None),
-        ("docker run --device-cgroup-rule='c 226:* rmw' img", None),
-        ("docker run --net=host img", None),
-        ("podman run --pid host img", None),
-        ("docker run -v /dev/snd:/dev/snd img", None),
-        (
-            "docker run --device /dev/kvm --privileged img",
-            Some("container_host"),
-        ),
-        // 普通的、不是 run/create 的、别的程序的不管。
-        ("docker run -v ./data:/data -p 8080:80 img", None),
-        ("podman --systemd=always run img", None),
-        ("docker ps --filter privileged", None),
-        ("echo --privileged", None),
-        // 带值的选项照旧吃掉它的值：值不当成别的选项读。
-        ("docker run --device --privileged img", None),
-        ("docker run --pid --privileged img", None),
+        ("while true; do rm -rf /etc; done", Some("delete_system")),
     ] {
         assert_eq!(kind(command), expected, "{command}");
     }
@@ -312,9 +204,6 @@ fn the_edges_of_what_as9_added() {
         ("cat <<'EOF'\nrm -rf ~\nEOF", None),
         ("cat <<-EOF\n\trm -rf ~\n\tEOF\necho ok", None),
         ("rm -rf ~/.miyu*.bak", None),
-        ("git restore --staged src", None),
-        ("git restore -S .", None),
-        ("cp /dev/sda disk.img", None),
         (". ./env.sh", None),
         ("eval \"$(ssh-agent -s)\"", None),
         ("bash -l script.sh", None),
@@ -326,10 +215,12 @@ fn the_edges_of_what_as9_added() {
         ("cat <<EOF\n$(rm -rf ~)\nEOF", Some("delete_home")),
         ("cat <<-EOF\n\tnotes\n\tEOF\nrm -rf ~", Some("delete_home")),
         ("rm -rf \"${HOME:+x}\"", None),
-        ("git restore -SW .", Some("git_discard")),
-        ("cp disk.img /dev/sdb", Some("disk_write")),
-        ("sgdisk -Z /dev/sda", Some("disk_format")),
+        // 根下面的通配照系统目录表比（施工 HZ-2）：通配得到表里的算，通配不到的（`/mn*`、`/med?a`）不算。
         ("rm -rf /us*", Some("delete_system")),
+        ("rm -rf /e?c", Some("delete_system")),
+        ("rm -rf /[eu]*", Some("delete_system")),
+        ("rm -rf /mn*", None),
+        ("rm -rf /med?a", None),
     ] {
         assert_eq!(kind(command), expected, "{command}");
     }
