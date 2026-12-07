@@ -92,6 +92,18 @@ fn another_shape_only_names_the_platform() {
     );
 }
 
+/// im 的场所编号写简称（施工 IM-8）：`tg:`、`dc:` 也写成平台的全名。
+#[test]
+fn short_prefixes_name_the_platform_in_full() {
+    for (prefix, name) in [("tg", "Telegram"), ("dc", "Discord")] {
+        let group = venue(&format!("{prefix}:group:42"));
+        assert_eq!(
+            said(Some(&group), Some("周末摄影"), false),
+            format!("m12 episode 2026-10-21 in {name} group 「周末摄影」: 一起去海边拍了日落\n")
+        );
+    }
+}
+
 #[test]
 fn here_adds_nothing() {
     assert_eq!(

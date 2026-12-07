@@ -64,8 +64,9 @@ fn platform(prefix: &str) -> &str {
     match prefix {
         "qq" => "QQ",
         "wechat" => "WeChat",
-        "telegram" => "Telegram",
-        "discord" => "Discord",
+        // im 的场所编号写简称（施工 IM-8）：`tg:`、`dc:`。
+        "telegram" | "tg" => "Telegram",
+        "discord" | "dc" => "Discord",
         other => other,
     }
 }

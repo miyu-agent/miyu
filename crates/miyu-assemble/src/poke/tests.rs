@@ -124,4 +124,15 @@ fn a_poke_in_a_private_chat_is_its_own_block_first() {
         ["user: Ann poked you (a Telegram nudge: they double-clicked your avatar)"],
         "平台名照戳的人的平台身份"
     );
+    // im 的平台身份写简称（施工 IM-8）：`tg:` 也是 Telegram。
+    let mut short = Log::new();
+    short.push(
+        r#"{"kind":"person","via":"tg:7"}"#,
+        "message.user",
+        &poke(r#""msg":"1","name":"Ann""#),
+    );
+    assert_eq!(
+        shape(&render(short.history(), &private())),
+        ["user: Ann poked you (a Telegram nudge: they double-clicked your avatar)"]
+    );
 }
