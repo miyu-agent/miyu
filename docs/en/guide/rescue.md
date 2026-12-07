@@ -74,7 +74,7 @@ In the following cases where the variables cannot be filled in, `miyu rescue` fi
 - It writes nothing to disk: no session is recorded, no config is changed and no input history is kept. So it works even when the disk is full or the directory is read-only. Once you close it, nothing is left behind.
 - The AI has only five tools: `read`, `write`, `edit`, `shell` and `jobs`. There is no web access, no subagents, no memory, no skills and no MCP.
 - The AI has no special instructions about Miyu, so you need to say clearly in your first message what to fix and where the files are.
-- There is no permission level to switch; files and commands are acted on directly, and Miyu's data root can be changed too. LiteMiyu recognizes a few kinds of dangerous commands by its own rules and refuses them outright without asking you; this is different from Miyu, which does not stop such commands.
+- There is no permission level to switch; files and commands are acted on directly, and Miyu's data root can be changed too. Like Miyu, LiteMiyu does not stop dangerous commands such as deleting directories.
 - The right side of the input box's top border shows `rescue mode`. The command list has no `/sessions`, `/config`, `/loop`, `/model` or `/effort`, and the external editor on `Ctrl+G` cannot be used.
 
 ## A repair example
