@@ -2469,3 +2469,35 @@ miyu_tui::drawer::package::counted
 <alloc::collections::btree::map::entry::OccupiedEntry<alloc::string::String, alloc::collections::btree::set_val::SetValZST>>::remove_kv
 <alloc::vec::Vec<u64> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<u64, core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<serde_json::value::Value>, <serde_json::value::Value>::as_u64>>>::from_iter
 core::ptr::drop_glue::<miyu_tui::core::undo::Span>
+miyu_tui::from_json::take::<miyu_tui::config::words::CompactLineTexts>
+signal_hook_registry::register_sigaction_impl
+core::ptr::drop_glue::<alloc::vec::Vec<(signal_hook_registry::ActionId, alloc::sync::Arc<dyn for<'a> core::ops::function::Fn<(&'a libc::unix::bsd::apple::siginfo_t,), Output = ()> + core::marker::Send + core::marker::Sync>)>>
+miyu_tui::theme::terminal_colors::answer::ask
+<miyu_tui::app::seen::Seen>::focus
+<miyu_tui::app::App>::poll_shell
+<miyu_tui::reader::stray_mouse::StrayMouse>::give_up
+<core::iter::adapters::flatten::FlatMap<alloc::vec::into_iter::IntoIter<crossterm::event::Event>, alloc::vec::Vec<miyu_tui::reader::replies::Read>, miyu_tui::reader::judge::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+core::ptr::drop_glue::<core::iter::adapters::flatten::FlatMap<alloc::vec::into_iter::IntoIter<crossterm::event::Event>, alloc::vec::Vec<miyu_tui::reader::replies::Read>, miyu_tui::reader::judge::{closure#1}>>
+<objc2::__macro_helpers::cache::CachedSel>::fetch
+<miyu_tui::app::App>::paste
+miyu_tui::input::pasted::line_count
+miyu_tui::ui::row_cache::books
+<miyu_tui::ui::sidebar::parts::Context as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<miyu_tui::ui::sidebar::parts::Jumps as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<miyu_tui::ui::sidebar::files::Files as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<miyu_tui::ui::sidebar::parts::Recent as miyu_tui::ui::layout::slot::Part<miyu_tui::ui::sidebar::parts::Side>>::name
+<core::iter::adapters::filter::Filter<core::iter::adapters::chain::Chain<core::iter::sources::once::Once<&&str>, core::slice::iter::Iter<&str>>, miyu_kernel::tool::shape::understood::{closure#0}::{closure#0}> as core::iter::traits::iterator::Iterator>::count
+miyu_tui::probe::ask
+<std::path::Path as core::hash::Hash>::hash::<std::hash::random::DefaultHasher>
+<miyu_tui::reader::replies::Replies>::expire
+miyu_tui::settings::pages::store::sort::shown
+core::unicode::unicode_data::n::lookup_slow
+miyu_tui::ui::answered_rows::plain
+<core::iter::adapters::map::Map<core::iter::adapters::flatten::Flatten<core::option::IntoIter<&alloc::vec::Vec<serde_json::value::Value>>>, miyu_tui::drawer::package::plan::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+<alloc::vec::Vec<&str> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<&str, core::iter::adapters::filter_map::FilterMap<core::iter::adapters::flatten::Flatten<core::option::IntoIter<&alloc::vec::Vec<serde_json::value::Value>>>, <serde_json::value::Value>::as_str>>>::from_iter
+<miyu_tui::jobs::Board>::agent_nth
+miyu_tui::jobs::name::agent_name
+<miyu_tui::jobs::name::AgentName>::text
+miyu_tui::jobs::headline
+<i64 as alloc::string::SpecToString>::spec_to_string
+<miyu_tui::core::undo::Span>::read
