@@ -20,7 +20,6 @@ mod forward;
 mod group;
 mod guard;
 mod harness;
-pub mod hazard;
 mod hosted_tool;
 mod image_name;
 mod jobs;

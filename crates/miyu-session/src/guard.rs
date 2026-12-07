@@ -5,7 +5,8 @@
 //! 施工 5-4 上起：读哪儿都放行（沙盒整盘能读，文件工具跟它一样），施工 RO-2 起数据根也是；施工 RO-3 起完全放开下数据根也写得进
 //! （同别的目录），只读哪儿都不写。A16 起（施工 LV-1）只剩完全放开、只读两级：
 //! 完全放开执行命令不进沙盒；只读时这台机器的沙盒能用就放行、在沙盒里跑（执行器写规格，`crate::sandbox`），用不了的问人。
-//! 装包卸包在完全放开下也问人。毁灭性的命令哪一级都直接拒，不问人（施工 SEC-8，设计 11 的 A19）。
+//! 装包卸包在完全放开下也问人。认毁灭性命令、直接拒的那一步施工 HZ-3 整个去掉了（2026-12-07 项目主人定，设计 11 的 A21）：
+//! 这些命令和别的命令一样照级别判。
 //!
 //! 报路径的调用只判拒不拒，不问人（施工 PV-RM，2026-11-16 项目主人定去掉私密目录：只读就是完全放开减去写）：问人的只剩不报
 //! 路径的命令（沙盒用不了）、装包卸包，这几种都不提放行规则，所以本会话放行过的规则（内核交来的 `grants`）这里不看。
@@ -34,7 +35,6 @@ use crate::lettering::Lettering;
 
 mod bounds;
 mod confined;
-mod hazardous;
 mod levels;
 mod untargeted;
 
@@ -43,7 +43,6 @@ pub(crate) use levels::{Effective, effective};
 use levels::{Mark, mark};
 
 pub(crate) use confined::Confined;
-use hazardous::hazardous;
 use untargeted::{described, in_venue, untargeted};
 
 /// 权限策略：一个会话一份。
@@ -271,11 +270,6 @@ impl Guard {
             && access == Access::Install
         {
             return deny(confined.no_commands());
-        }
-        // 毁灭性的命令（施工 5-17、SEC-8）：哪一级都拒，先于别的放行，不问人。只读也拒（2026-12-01 项目主人定）：只读、沙盒
-        // 用不了时执行命令要问人，人点了允许就在沙盒外跑。
-        if let Some(refusal) = tool.hazard(&call) {
-            return hazardous(verdict, refusal);
         }
         // 装包、卸包照报的路径判（施工 F-10 下）：只读拒；完全放开也每次问人，不提规则（施工 LV-1，2026-11-09 定：装扩展等于在
         // 这台机器上跑别人的程序）。没人能确认的地方，内核照问人拒。

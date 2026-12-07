@@ -32,7 +32,7 @@ pub(crate) fn effective(permission: &Permission) -> Effective {
 }
 
 /// 一条路径照级别判（11 第二节的判法表，A16 起只剩完全放开、只读两列）：读哪儿都放行；完全放开哪儿都能写，数据根也是
-/// （施工 RO-3，2026-11-17 项目主人定：文件工具拦得住、命令拦不住，等于没保护；删整个数据根照旧由高危命令、`trash` 自己拦）；
+/// （施工 RO-3，2026-11-17 项目主人定：文件工具拦得住、命令拦不住，等于没保护；删整个数据根只有 `trash` 自己拦，命令施工 HZ-3 起不拦）；
 /// 只读写一律拒（施工 PV-RM 起只读就是完全放开减去写）。在哪一片只给只碰得到自己工作区的会话判（`Confined`）。
 pub(super) fn mark(level: Effective, write: bool) -> Mark {
     match (level, write) {

@@ -301,7 +301,7 @@ pub struct Permission {
 /// 地方决定：按最严的算。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Level {
-    /// 完全放开：不进沙盒，只挡数据根和高危命令（`11-权限与沙盒.md` 第二节、A16）。
+    /// 完全放开：不进沙盒，写哪儿都行（`11-权限与沙盒.md` 第二节、A16；施工 HZ-3 起也不拦毁灭性的命令，A21）。
     Full,
     /// 不认识的取值，原样留着。
     Other(String),

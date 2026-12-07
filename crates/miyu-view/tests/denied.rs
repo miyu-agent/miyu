@@ -125,3 +125,24 @@ fn a_denial_without_words_for_people_stays_without() {
     let en = title(&same(&stage));
     assert!(en.get("said").is_none(), "没带给人看的说法的不写：{en}");
 }
+
+/// 旧日志里认毁灭性命令拒掉的那一步（施工 HZ-3 随拦截一起删了说法 `shell/hazard-<种类>`）：换不成字，照旧是被拒的那一步，
+/// 标题不写那一句，不出错。
+#[test]
+fn an_old_hazard_refusal_replays_as_a_plain_denial() {
+    let stage = denied(
+        "shell",
+        r#"{"command":"rm -rf ~","description":"Wipe"}"#,
+        Verdict::Deny {
+            module: ModuleId::parse("permissions").expect("合模块编号的写法"),
+            text: "Not run: this command would delete the home directory, which is never allowed."
+                .to_string(),
+            human: Some(Said::new("software/basesystem/shell/hazard-delete_home")),
+        },
+    );
+    let zh = title(&paged_in(&stage, "zh"));
+    assert!(zh.get("said").is_none(), "{zh}");
+    assert_eq!(zh["object"], "Wipe", "{zh}");
+    let en = title(&same(&stage));
+    assert!(en.get("said").is_none(), "{en}");
+}

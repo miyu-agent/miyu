@@ -13,8 +13,6 @@
 | `crates/miyu-basesystem/src/shell/env.rs` | 命令拿得到哪些环境变量 |
 | `crates/miyu-basesystem/src/shell/process.rs` | 起命令、读输出、等它结束、整组杀 |
 | `crates/miyu-basesystem/src/shell/process/waits.rs` | 等命令结束（施工 M-7 上挪出来）：进程结束和「在等人」「等完了」进同一根通道，等人的那几段不算时限 |
-| `crates/miyu-basesystem/src/shell/hazard.rs` | 照命令的字面认毁灭性的命令，把拒的那一句报给权限策略（施工 5-17；施工 HZ-1 从 `shell.rs` 挪出来）：下面「高危」 |
-| `crates/miyu-basesystem/src/shell/hazard/users.rs`（施工 SEC-8） | 这台机器上的用户和家目录：`~名字` 照它接，当前用户照这次调用带的家目录，别的照 `/etc/passwd`：下面「高危」第 4 条 |
 | `crates/miyu-basesystem/src/shell/person.rs` | 给人跑一条（施工 SH-1 上，`interface.md`「七、给人跑一条」）：只给人用，下面「给人跑」 |
 | `crates/miyu-basesystem/src/shell/background.rs` | 后台命令：起好交出去的输出和进程（`miyu_tool::Background`），等它、整组杀（施工 7-3） |
 | `crates/miyu-basesystem/src/shell/channel.rs` | 脚本调工具的通道这一头（施工 M-3）：开端点（认这条命令，`miyu_call::Kin::command`）、造命令（`prepare`），环境变量、沙盒的规格照端点加上 |
@@ -52,7 +50,7 @@
 | `watch` | 否 | 布尔，没写是假。真的：监视，照放到后台走（和 `run_in_background` 一起写、只写它都一样），标准输出每出一批行记一条 `job.lines`、叫醒她（施工 MN-1 上，设计 56，下面「后台」第 9 条）。说明一句 `Implies run_in_background. Each stdout line reaches you right away.`。和 `run_in_background` 一样只在有后台时给，预设关了「后台运行」的会话工具面上没有 |
 
 - 别的参数不认，也不报错。施工 D-4 加过一格 `outside_sandbox`（这一次在沙盒外跑、先问人），随「工作区」一级去掉了（`11-权限与沙盒.md` A16，施工 LV-2）：旧会话里带着它的调用照常跑。
-- 不报要碰的路径。权限策略照访问类别判：完全放开放行、不进沙盒；只读时沙盒能用就放行、在只读沙盒里跑，用不了的问人（施工 5-4 上，`session/guard.md`；A16 起只剩这两级，施工 LV-1）。毁灭性的命令哪一级都直接拒，不问人（施工 SEC-8，下面「高危」）。
+- 不报要碰的路径。权限策略照访问类别判：完全放开放行、不进沙盒；只读时沙盒能用就放行、在只读沙盒里跑，用不了的问人（施工 5-4 上，`session/guard.md`；A16 起只剩这两级，施工 LV-1）。毁灭性的命令（删根目录、家目录这些）不另判，同别的命令（施工 HZ-3，下面「高危」）。
 - 问人时交给说明的几格（`Tool::asking`，施工 D-4）：`title` 是 `description`，`command` 原样。
 
 ### 怎么走
@@ -181,7 +179,7 @@
 **给人跑**（施工 SH-1 上，设计 57 第二节第 1 条，`Tool::run_for_person`）：人在头里用 `!` 打的一条，执行器调这个钩子，她的调用碰不到。
 
 1. 同一个程序（「用哪个 shell」）、同一套挑过的环境变量（上面的表，不套沙盒，所以桌面的那几个照传）、同一个起法（自成一组、看门的、标准输入接空的、两路合一根管道）、同一个截法（第 7 条的头尾两段，中间一行写省了多少）。在交来的目录里跑（会话那一刻的工作目录，执行器已经接好 `~`）。
-2. 给她设的几道挡不过：不查高危（那是权限链的事，这条路不过权限链）、不拦干等的 `sleep`（第 4 条）、不开 `miyu call` 的通道、不看她看过的文件改没改、不挪到后台。
+2. 给她设的几道挡不过：不拦干等的 `sleep`（第 4 条）、不开 `miyu call` 的通道、不看她看过的文件改没改、不挪到后台。
 3. 不限时（施工 TO-1，2026-12-07 项目主人定：时限是给她设的，人在的话卡住了人自己会打断；原来照不写 `timeout` 时的默认 120 秒整组杀）：一直等到它结束或人打断。`TimedOut` 只在老日志里有。
 4. 叫停（`Halt`）：等的那根通道多一种「停」（`process/waits.rs`），举起来就整组杀，交回到这时的输出，结束是 `Interrupted`。它的前台、后台调用不收这一种。
 5. 交回退出码（被信号杀掉的是信号，Unix）、合法化过的输出、截掉几个字、用时；起不来的交回出错，原话照系统的。
@@ -229,40 +227,12 @@ Exit code 2
 | 截了，末尾 | `truncated.txt` | `(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)` |
 | 执行不了 | `failed.txt` | `Could not run {shell}: {error}.` |
 | 要放到后台，没有任务端口 | `no-background.txt` | `Running in the background is not available here. Foreground runs can take a larger timeout.` |
-| 认出毁灭性的命令，拒了（施工 5-17） | `hazard.txt` | `Not run: this command {reason}, which is never allowed.` |
-| 同上，`{reason}` | `hazard/delete-root.txt`、`delete-home.txt`、`delete-system.txt`、`delete-data-root.txt`、`remote-repo-delete.txt`（施工 HZ-2 起只留这五种：git 的六句、`disk-format.txt`、`disk-write.txt`、`container-host.txt` 删了） | `would delete the root directory`、`would delete the home directory`、`would delete a top-level system directory`、`would delete Miyu's own data`、`would delete a repository on the remote` |
 
 输出本身不转义；换进这几句的字段照模板的规矩转义（`tools/read.md` 第 8 条）。
 
-### 高危（施工 5-17）
+### 高危（施工 5-17，施工 HZ-3 去掉）
 
-报给权限策略（`Tool::hazard`，`session/guard.md` 第四条末），不进 `run`。bash、zsh 的照下面 1～6 认；PowerShell 的（Windows）照它自己的写法认，口径相同（施工 WN-1，见本节末「PowerShell」）：
-
-1. 读参数，读不懂的不报。
-2. 照命令的字面认（`miyu_policy::hazard::assess`）：工作目录照家目录换成绝对路径，家目录、数据根照这次调用带的。
-3. 拆命令：`&&`、`||`、`;`、`|`、`|&`、`&`、换行、括号是边界；去掉单双引号、反斜杠；`$'…'` 里的转义照 bash 解成字再判（施工 SEC-8，照 LiteMiyu，`hazard/lex/ansi.rs`：原来带转义的词记成说不清，说不清的不拦以后 `rm -rf $'\x2f'` 就成了真删根）：`\a` 到 `\v` 这些、`\\` `\'` `\"` `\?`，`\nnn`、`\xHH`、`\uHHHH`、`\UHHHHHHHH`、`\cx`；解不开的照 bash 的结果照字面判、不当说不清放过：`\x`、`\u` 后面没有数字的、不认的 `\q`、末尾的 `\c` 原样留着反斜杠，拼不成字的字节、码点换成 `�`，NUL 记一个 NUL、丢掉这一段后面的（判路径时照截在 NUL、去掉 NUL 接着读两种读法各判一次，哪一种危险都拒：bash 只丢这一段里 NUL 后面的，exec、zsh 截在 NUL）；`$( )`、反引号里认引号、反斜杠，`"a\"b"` 的 `\"` 不收尾（施工 AU-007：原来在这两处失步，后面整段吞进字里）；`$( )`、反引号、`<( )`、`>( )` 里面的另认一遍，套到第 8 层以下的不再往里看（施工 SEC-8 以前照「看不透」问人）；`>` 后面的是写到的地方，`<` 后面的、紧贴着重定向的纯数字不是参数。heredoc（`<<结束符`、`<<-结束符`，`$( )` 里面的也一样）的正文从下一行起到结束符那一行为止，不拆、里面的撇号不当引号；结束符没加引号的，正文里的 `$( )`、反引号另认（施工 AS-9：原来 `git commit -m "$(cat <<'EOF' … don't … EOF)" && …` 从撇号起一直吞到结尾）。
-4. 剥外壳：开头的 `名字=值`，`sudo`、`doas`、`env`、`nice`、`nohup`、`timeout`、`time`、`stdbuf`、`command`、`exec`、`xargs` 连同它们的选项；`sh -c`、`bash -c` 这类和 `eval` 的里面另认：`-c` 和别的选项连写的（`bash -lc`、`sh -ec`）也算，脚本是它后面第一个不是选项的词（施工 AS-9）。要带值的选项落在命令末尾的（`sudo -u`、`xargs -I`），照剥完了算，剩下的是空的、不报（鲁棒性 B-1：原来越界 panic，整个会话崩掉）。开头的 `if`、`then`、`elif`、`else`、`do`、`while`、`until`、`!` 也剥（施工 5-17 再补）。
-   - 同一条命令里单独成句的赋值（`T=…`，`export`、`local`、`declare`、`typeset`、`readonly` 后面的）照先后记下，删的目标里的 `$名字`、`${名字}` 照记下的换（施工 5-17 再补）：值开头的 `~` 照家目录接，值里又引了别的变量的照记下的换，换不掉的忘掉这个名字；`for`、`select` 的循环变量和 `read`、`mapfile`、`unset` 碰过的名字也忘掉；只给一个命令的（`T=x rm …`）、管道里的不算。没赋过值的 `$HOME` 照家目录换。`${名字:?}`、`${名字:-…}`、`${名字=…}` 照这个名字换（shellcheck 推荐 `"${HOME:?}"`），`${名字:+…}` 换不掉（施工 AS-9）。替换里、`sh -c` 里的另起一份。一个词换出来最多 64 KiB（施工 AUD-7，`vars::EXPANDED`）：超了的不换、照说不清，赋值的那个名字忘掉。原来 `x=$x$x` 这类赋值每一句都翻倍，两百来字的命令判高危时就要十几 GB。
-   - 同一条命令里 `mktemp` 刚建的临时路径删了不拦（施工 HZ-2，2026-11-12 项目主人定；施工 SEC-8 起说不清的目标本来就不拦，这一条还起作用的只剩名字是 `HOME` 的：`HOME=$(mktemp -d); …; rm -rf "$HOME"` 不拦，认不准的 `$HOME` 照系统的家目录换，照删家目录拒）：单独成句的 `x=$(mktemp …)`、`` x=`mktemp …` ``（`export`、`local` 这类不带选项的也算）以后，`rm` 的目标去掉引号以后正好是 `$x`、`${x}` 的不判，同一个 `rm` 里别的目标照旧各判各的。`mktemp` 每次新建一个唯一的空路径，删的就是它自己刚建的；拿临时目录跑测试最常见的就是这么写，每次都问只会让人习惯性点允许。边界（core1 加，拿不准的一律照旧判，代码在 `hazard/fresh.rs`）：
-     - 只认不带后缀的引用：`$x/*`、`"$x"/`、`$x/..`、`${x}foo`、`${x:-…}` 照旧判。`mktemp` 失败时 `x` 是空的，`rm -rf $x/*` 就是 `rm -rf /*`；空的 `$x` 什么也删不到。
-     - 赋值正好是一个命令替换（前后拼了字的不算），里面正好一条 `mktemp`：没有第二条命令、管道、重定向、`&`、套着的替换；参数写死，没有变量、命令替换、通配、空白；认的是不带参数、`-d`、`-u`、`-q`、`-t`（可以连写）、`-p 目录`、`--directory`、`--dry-run`、`--quiet`、`--tmpdir[=目录]`，加至多一个模板。`-u` 只给名字不建，删一个不存在的路径无害。
-     - 赋值一定在这个 shell 里跑到：不在括号、花括号、`if`、`case`、循环里，前面不是 `&&`、`||`，后面不是 `&`，不在管道里，不是只给一个命令的；不然 `x` 可能还是外面带进来的值。
-     - 赋值以后、删以前改过 `x` 的不算：有词以 `x=`、`x+=`、`x[` 开头（`export x=…`、`let x=1`、只给一个命令的 `x=/ true`），`read`、`mapfile`、`unset`、`getopts`、`printf`、`let`、`declare`、`local`、`export`、`wait`、`for`、`select` 这类后面的词里出现 `x` 这个名字（`declare -n r=x` 也算）。删以后才改的不影响前面那次删。不照先后跑的改法整层不认：块里（循环、函数、`if`）任何一处改 `x`，原文任何一处有 `${x:=…}` 这类带修饰的、`((…))`、`$((…))` 里出现 `x`；这一层出现 `eval`、`source`、`.`、`trap`、`alias`、`case`、`IFS` 的，整层什么名字都不认。
-     - 只认同一条命令里的：替换里、`sh -c` 里的另起一份，上一次调用里赋的不算；`find $x -delete` 照旧（`x` 空了 `find` 就删当前目录）；别的命令替换照旧问。
-     - 拆命令时替换只留一个 `$`，`$(echo /)x` 看着和 `$x` 一样：带命令替换的词不当 `$x`，也不照记下的变量换（原来 `T=/tmp/zt; rm -rf $(echo /)T` 照删 `/tmp/zt` 放过去了）。
-     - 没管的：没加引号的 `$x` 会被 shell 再按空白拆开，`TMPDIR` 里有空白时 `rm -rf $x` 删的是拆开的几段；Linux、macOS 上 `TMPDIR` 照惯例没有空白，写死的赋值（上一款）也一样不管拆开。
-   - `~名字`（施工 SEC-8）照那个用户的家目录接：当前用户（`USER`，没有的照 `LOGNAME`）照这次调用带的家目录，别的照 `/etc/passwd`（`shell/hazard/users.rs` 读好交给规则，只在命令里有 `~` 时读；macOS 上普通用户不在里面，认不出的照字面判）；`~+` 是这时的当前目录，`~-` 说不清；没有这个用户的 shell 不展开，照字面是当前目录下一个叫 `~名字` 的文件。写成 `~名字` 的删的是那个用户的家目录或者它上面的，照删家目录拒（macOS 上 root 的家目录 `/var/root` 不在根下一层）。
-   - 同一条命令里单独成句的 `cd`、`pushd` 照先后记下当前目录（施工 AS-9）：不写的是家目录，写了的照上面的办法换；`cd -`、`popd`、换不掉的之后算说不清，相对的目标照说不清、不报。删的目标里相对的照这时的当前目录接。
-5. 认：`rm`、`rmdir`、`unlink`、`shred`、`find … -delete`（`-exec rm`）的目标照字面换成绝对路径；通配的照它删得到的最大的那一个（施工 AS-9，通配只看最后一段）：整段都是通配的（`*`、`.*`、`?*`、`{*,.*}`）照删它所在的目录，`前缀*` 照删同一层里名字合前缀的家目录、数据根（或通往它们的那一级），根下面的照原样（不报），有尾巴的（`*.log`）照原样；是根、家目录或它上面的、系统目录表里的、数据根或装着它的（只认整个数据根，里面的文件、目录同别处，施工 RO-4）。`rsync --delete` 照删去处。挪走、扔进回收站的只管数据根（施工 RO-4，2026-11-18 项目主人定：换个命令删整个数据根也照删认，模型删数据根爱挑「进回收站找得回」的；施工 RO-4补 同日定只管数据根）：`mv`（`-t`/`--target-directory` 写了的全是来源，不然最后一个是去处）、`gio trash`、`gio remove`、`gio move`（最后一个是去处）、`gio rename`（第一个）、`gvfs-trash`、`trash-put`、`trash`、`kioclient`（`5`、`6` 也算）的 `move`/`mv`（最后一个是去处）、`remove`/`rm`，带 `--remove-source-files` 的 `rsync`（最后一个是去处）；`file://` 开头的照路径，来源是数据根自己或装着它的（通配的照它挪得到的最大的那一个）报 `delete_data_root`，别的不报：挪走家目录、根、系统目录、工作目录照 RO-4 以前，不另拒（数据根在家目录里时，挪走家目录、根就是挪走装着数据根的，照删数据根拒），来源说不清的不报。删的目标说不清（变量、命令替换、经 `xargs` 喂的）的不报（施工 SEC-8 以前整个往下删的照「说不清」问人）。系统目录只认一张表（施工 HZ-2，2026-12-07 项目主人定：原来根下面的任何一层都算，`rm -rf /mnt/*` 拒了，在 live 环境里装系统被挡；表在 `hazard/paths.rs` 的 `SYSTEM_DIRS`）：`/bin`、`/boot`、`/dev`、`/etc`、`/home`、`/lib`、`/lib32`、`/lib64`、`/libx32`、`/opt`、`/proc`、`/root`、`/run`、`/sbin`、`/srv`、`/sys`、`/usr`、`/var`、`/nix`、`/snap`，加 macOS 的 `/System`、`/Library`、`/Applications`、`/Users`、`/private`；Windows 写法（盘符那一段不算）盘符下的 `windows`、`program files`、`program files (x86)`、`programdata`、`users`，不分大小写（路径已经换成小写）。删它自己算，通配照 `widest` 删得到它也算（`/usr/*`），里面的不算；`/mnt`、`/media`、`/tmp`、`/Volumes` 和别的顶层目录不算（`/us*` 这类认不出是哪一个的通配也不算）。git、格式化、写磁盘设备、容器施工 HZ-2 起不认，规则一起删了（原来：git 的 `push -f`、`reset --hard`、`clean -f`、`checkout .`、`restore .`、`stash drop`，`mkfs*`、`wipefs` 这些，`dd of=`、`>` 写 `/dev/…`，`docker run --privileged` 这些）。不再认的（施工 SEC-8，2026-12-01 项目主人定，规则一起删了）：删工作目录或它的上级，关机重启（`shutdown`、`reboot`、`systemctl poweroff` 这类），下载下来直接执行（`curl … | sh`、`bash <(curl …)`、`source <(curl …)` 这类），容器拿到宿主的一部分（`--device`、`--pid=host` 这类）。
-5a. 删远端的（施工 SEC-11，2026-12-05 项目主人定：群里有人说 Miyu 把他 GitHub 上的仓库删了，原来只拦本机的 git；边界和 LiteMiyu 同一天对齐，`hazard/remote.rs`）：`gh`、`glab` 的 `repo delete`（`del`、`rm`）、`tea` 的 `repo`/`repos delete`，带 `--help`、`-h` 的不算，拒成 `remote_repo_delete`；用 DELETE（`-X DELETE`、`-XDELETE`、`--request`、`--method`，httpie、`xh` 头一个不是选项的词，PowerShell 的 `-Method`）调接口的，`gh api`、`glab api`、`curl`、`wget`、`http`、`https`、`xh`（PowerShell 另认 `Invoke-RestMethod`、`irm`、`Invoke-WebRequest`、`iwr`），只看接口路径：去掉协议、主机、`?`、`#`，自建的前面的 `api/v1/`（Gitea）、`api/v3/`、`api/v4/` 去掉，`repos/<主>/<名>`、`projects/<编号>` 拒成 `remote_repo_delete`，别的 DELETE 不拦。施工 HZ-2 起删远端分支、标签不再拦：`git push` 带 `--delete`、`-d`、冒号开头的 refspec、`--mirror`、`--prune`，和 DELETE 调 `git/refs`、`repository/branches|tags`、`merged_branches`、Gitea 的 `branches|tags/<名字>` 这些接口，都不认了。
-6. 几处都认出来的：交回最先认出的那一种，带写给她的一句和说法（上面的表），权限策略照它拒（`session/guard.md` 第四条末）。这一段在 `crates/miyu-basesystem/src/shell/hazard.rs`（施工 HZ-1 从 `shell.rs` 挪出来）。
-
-**PowerShell**（施工 WN-1，2026-11-14 项目主人定发版前补；`miyu_policy::hazard::assess_powershell`，代码在 `hazard/windows*`）：同样的几种，认出来的照样拒。
-- 拆命令：`;`、`&&`、`||`、`|`、换行是边界，句首的 `&` 是调用运算符；单引号原样（`''` 是一个 `'`），双引号里反引号转义（施工 SEC-8：`` `0 `` 是 NUL、`` `a `` 到 `` `v `` 是控制字、`` `u{XXXX} `` 是那个码点，照解再判，`hazard/windows/lex/escape.rs`；写坏的照原样；双引号外面反引号只让下一个字照原样）；反引号续行；`#`、`<# #>` 注释；`,` 隔开数组；`$( )`、`@( )`、词头的括号、脚本块 `{ }` 里的另认，套到第 8 层以下的不再往里看。程序名不分大小写、去掉路径和 `.exe`。
-- 外壳：`Invoke-Expression`（`iex`）的参数、`powershell`/`pwsh` 的 `-Command`（只写开头的 `-c` 也算）、`cmd /c`（`/k`、`/r`）的里面另认，cmd 的照 cmd 的写法拆（`&`、`&&`、`||`、`|`、双引号、`^` 转义、开头的 `@`）；开头的 `.`、`sudo`、赋值 `$x =` 剥掉；单独成句的 `cd`、`Set-Location`、`Push-Location`（cmd 的 `cd /d`）记当前目录。
-- 路径：不分大小写，`\`、`/` 都是分隔，`\\?\` 前缀去掉；`~`、`$HOME`、`$env:USERPROFILE`、`%USERPROFILE%` 接家目录，`$env:SystemDrive`、`$env:SystemRoot`、`$env:windir`（和 cmd 的写法）照家目录的盘；`\x` 接当前目录的盘；盘符本身算根目录、盘符下一级（`C:\Windows`、`C:\Users`、`C:\Program Files`）算系统目录；网络路径、注册表这类别的提供程序（`HKLM:\…`）不判；别的变量说不清。
-- 认：`Remove-Item` 和别名（`rm`、`del`、`erase`、`rd`、`rmdir`、`ri`），挪走的 `Move-Item`（`mi`、`mv`、`move`，cmd 的 `move`）、`Rename-Item`（`rni`、`ren`）只管数据根，同上（施工 RO-4、RO-4补：`-Path`、`-LiteralPath`，没写的是第一个不带名字的参数），目标是 `-Path`、`-LiteralPath`（`-Path:值`）和不带名字的参数，cmd 的单字母开关不是目标，带 `-WhatIf` 的不判；`Get-ChildItem …`（`gci`、`ls`、`dir`、`Get-Item`）喂给它的照删那几个起点，别的喂进来的说不清、不报；删远端的仓库同 bash 那一路；git、容器、`Format-Volume`、`Clear-Disk`、`Remove-Partition`、`format <盘符>:` 施工 HZ-2 起不认。关机重启（`Stop-Computer`、`shutdown`）、下载下来直接执行（`irm … | iex` 这类）施工 SEC-8 起不认。
-- 不认：变量里存的路径、`-EncodedCommand`、往裸设备写、`Set-ExecutionPolicy`、注册表（等拍板，`internal/construction/WN-1-Windows对齐.md`）。
+不认毁灭性的命令（施工 HZ-3，2026-12-07 项目主人定）：删根目录、家目录、系统目录、数据根，删远端的仓库这些命令同别的命令，权限策略照访问类别判（`session/guard.md` 第四条）。施工 5-17 到 HZ-2 之间这里照命令的字面认这几种（bash、zsh 的拆法，PowerShell、cmd 的拆法，`miyu_policy::hazard`），经 `Tool::hazard` 报给权限策略直接拒，写给她 `hazard.txt` 填上那一种；HZ-3 连规则、接口、给她的字、给人看的说法 `shell/hazard-<种类>` 一起删了。
 
 ### 出错
 
@@ -271,7 +241,6 @@ Exit code 2
 | 参数不对 | `Bad arguments: {error}.` | `common/bad-args`，字段 `error` |
 | 要放到后台，没有任务端口 | `no-background.txt` | `shell/no-background` |
 | 这一轮的工作目录没了（删了、挪走了），前台、后台都不跑（施工 CW-1，2026-11-02 项目主人定：照实说、不换到别处跑） | `no-cwd.txt`，字段 `cwd` | `shell/no-cwd`，字段 `cwd` |
-| 认出毁灭性的命令（权限策略拒的，不进 `run`，施工 5-17） | `hazard.txt` 填上那一种 | `shell/hazard-<种类>` |
 | 起不来、等不了；后台的任务端口收不下 | `Could not run {shell}: {error}.` | `shell/failed`，字段 `error` |
 | 退出码不是 0、被信号杀掉、到时了 | 见「怎么走」第 10 条 | 同上 |
 
@@ -290,11 +259,6 @@ Exit code 2
 | `shell/timed-out`（`seconds`） | `超过 {seconds} 秒，已停止` | `stopped after {seconds} s` |
 | `shell/failed`（`error`） | `无法执行：{error}` | `can't run: {error}` |
 | `shell/no-background` | 这里不能放到后台运行 | can't run in the background here |
-| `shell/hazard-delete_root` | 未执行：会删除根目录 | not run: would delete the root directory |
-| `shell/hazard-delete_home` | 未执行：会删除家目录 | not run: would delete the home directory |
-| `shell/hazard-delete_system` | 未执行：会删除系统目录 | not run: would delete a system directory |
-| `shell/hazard-delete_data_root` | 未执行：会删除 Miyu 自己的数据 | not run: would delete Miyu's own data |
-| `shell/hazard-remote_repo_delete` | 未执行：会删除远端的仓库 | not run: would delete a repository on the remote |
 | `shell/background`（`job`） | `已放到后台运行：{job}` | `running in the background as {job}` |
 | `shell/moved`（`job`） | `超时，已转到后台运行：{job}` | `timed out, moved to the background as {job}` |
 | `common/bad-args`（`error`） | `参数错误：{error}` | `bad arguments: {error}` |

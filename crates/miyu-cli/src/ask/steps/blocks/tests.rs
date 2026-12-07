@@ -161,24 +161,17 @@ fn a_command_not_run_says_why_on_its_title() {
     );
 }
 
-/// 说法自己写着没执行的（高危命令那几句「未执行：会…」、「只读模式，未执行」，施工 SEC-8）：只写说法，不再加「未执行」。原来印成
-/// 「未执行：未执行：会删除家目录」。
+/// 被拒的那一步：说法自己写着没执行的（「只读模式，未执行」，施工 SEC-8）只写说法，不再加「未执行」，原来印成「未执行：只读模式，
+/// 未执行」。旧日志里认毁灭性命令拒掉的那一步（说法 `shell/hazard-<种类>`，施工 HZ-3 随拦截一起删了）换不成字，照被拒的通用
+/// 说法写「未执行」，不出错。
 #[test]
 fn a_refusal_that_says_not_run_is_not_said_twice() {
     let refused = |key: &str| json!({"status": "denied", "blocks": [{"type": "text", "text": "Not run."}], "human": {"key": key}});
     let hazard = "software/basesystem/shell/hazard-delete_home";
     let read_only = "core/tool-results/read-only";
     for (language, key, expected) in [
-        (
-            Language::Chinese,
-            hazard,
-            "$ rm -rf ~ · 未执行：会删除家目录\n",
-        ),
-        (
-            Language::English,
-            hazard,
-            "$ rm -rf ~ · not run: would delete the home directory\n",
-        ),
+        (Language::Chinese, hazard, "$ rm -rf ~ · 未执行\n"),
+        (Language::English, hazard, "$ rm -rf ~ · not done\n"),
         (
             Language::Chinese,
             read_only,

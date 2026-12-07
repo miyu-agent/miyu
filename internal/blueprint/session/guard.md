@@ -15,10 +15,8 @@
 | `resources/core/permissions/unresolvable.txt`，`resources/core/tool-results/read-only.txt` | 两句的原文（写数据根的那两句 `forbidden.txt`、`forbidden-kb.txt` 施工 RO-3 删了） |
 | `resources/core/permissions/not-in-venue.txt`（施工 O-31 前） | 本机的会话里拒绝在场所里做的事的那一句：不进策略快照，本机的会话造、载入时读（`crates/miyu-session/src/open.rs` 的 `place`） |
 | `crates/miyu-session/src/guard/untargeted.rs` | 不报路径的调用（第四条）：照访问类别、在场所里做的事（施工 5-18 从 `guard.rs` 挪出来：那边到了 500 行） |
-| `crates/miyu-session/src/guard/hazardous.rs` | 认出了毁灭性命令的怎么判：拒，报的路径已经拒了的照拒（施工 X-10 上从 `guard.rs` 挪出来时叫 `asking.rs`，还管报路径的问人、放行规则，施工 PV-RM 随私密目录去掉，改名；问人的那一路施工 SEC-8 去掉） |
 | `crates/miyu-session/src/guard/confined.rs`、`resources/core/permissions/outside-workspace.txt`、`no-commands.txt`（施工 5-12） | 只碰得到自己工作区的会话（第四条末）：判在不在工作区、拒绝时的两句；两句同样不进策略快照，这种会话造、载入时读 |
-| `crates/miyu-policy/src/hazard.rs`、`hazard/lex.rs`、`hazard/rules.rs`（施工 5-17）、`hazard/vars.rs`（施工 5-17 再补：同一条命令里赋过值的变量）、`hazard/fresh.rs`（施工 HZ-2：同一条命令里 `mktemp` 刚建的临时路径） | 毁灭性的命令照规则认（第四条末）：纯的判法，拆命令、剥外壳、照字面判目标，交回最先认出的那一种；工具经 `Tool::hazard` 报给这里 |
-| `crates/miyu-session/src/settings.rs` 的 `ConfirmSettings`（施工 CD-1） | 等人确认等多久 `permission.confirm.timeout`：交给内核，不进权限策略（受保护的命令那五项开关施工 SEC-8 去掉） |
+| `crates/miyu-session/src/settings.rs` 的 `ConfirmSettings`（施工 CD-1） | 等人确认等多久 `permission.confirm.timeout`：交给内核，不进权限策略（受保护的命令那五项开关施工 SEC-8 去掉，拦毁灭性命令的那一步施工 HZ-3 去掉） |
 | `crates/miyu-session/src/default_workspace.rs`（施工 5-14） | 工作目录对应的工作区：太宽的退回这个会话的默认工作区（`miyu_fs::workspace_of`），权限策略、沙盒共用 |
 | `crates/miyu-session/src/actor.rs` | 动作「过执行前的链」交给它，当场判（`session/actor.md`） |
 
@@ -113,7 +111,7 @@ A16 起只剩这两级（`11-权限与沙盒.md` A16，施工 LV-1），代码�
 | 读（数据根、技能文件夹也是） | 放行 | 放行 |
 | 写（数据根、技能文件夹也是） | 放行 | 拒绝：只读 |
 
-所以报路径的调用不问人（施工 LV-1 去掉了工作区那一列；施工 PV-RM 去掉了最后一种：只读时读私密目录）。数据根的读施工 RO-2 起放行，写施工 RO-3 起完全放开下放行（2026-11-17 项目主人定：文件工具拦得住、命令拦不住，等于没保护；只读照旧哪儿都不写）。删整个数据根直接拒：`shell` 的毁灭性命令 `delete_data_root`（删、挪走、扔进回收站整个数据根或装着它的都算，施工 RO-4）照第四条末拒；`trash` 删数据根和装着它的，工具自己照「不许删」拒（`tools/trash.md`）。两样都不问人（施工 SEC-8，2026-12-01 项目主人定：毁灭性的直接拒，不弹确认，推翻 RO-3补 的问人）。数据根里面的文件、目录同别处（施工 RO-4，2026-11-18 项目主人定开放下数据根不特殊）。
+所以报路径的调用不问人（施工 LV-1 去掉了工作区那一列；施工 PV-RM 去掉了最后一种：只读时读私密目录）。数据根的读施工 RO-2 起放行，写施工 RO-3 起完全放开下放行（2026-11-17 项目主人定：文件工具拦得住、命令拦不住，等于没保护；只读照旧哪儿都不写）。删整个数据根：`trash` 删数据根和装着它的，工具自己照「不许删」拒，不问人（`tools/trash.md`，施工 SEC-8）；命令删、挪走整个数据根施工 HZ-3 起不拦，同别的命令照级别判（第四条末）。数据根里面的文件、目录同别处（施工 RO-4，2026-11-18 项目主人定开放下数据根不特殊）。
 
 只读时访问类别要写入的调用，内核在交给链之前就拦下了（`kernel/session.md`）；走到这里的写，也拒绝。
 
@@ -123,7 +121,6 @@ A16 起只剩这两级（`11-权限与沙盒.md` A16，施工 LV-1），代码�
 |---|---|---|
 | `read`、`write` | 放行 | 放行 |
 | `execute` | 放行，不进沙盒 | 沙盒能用：放行（在只读沙盒里跑）；用不了：问人 |
-| 工具报毁灭性的命令（施工 5-17，`shell`） | 拒绝，不问人（施工 SEC-8） | 拒绝，不问人（施工 SEC-8：沙盒用不了时照上面问人，人点了允许就在沙盒外跑了） |
 | `network`（施工 PV-RM：联网不算写，只读也放行；沙盒本来就不管网络） | 放行 | 放行 |
 | `outbound`、不认识的 | 放行 | 问人 |
 | `venue`（施工 O-31 前） | 场所会话：放行；本机的会话：拒绝（`venues` 有 `local` 的照 `outbound`，施工 O-31 补） | 同左 |
@@ -134,10 +131,7 @@ A16 起只剩这两级（`11-权限与沙盒.md` A16，施工 LV-1），代码�
 - 只碰得到自己工作区的会话（施工 5-12，`11-权限与沙盒.md` 第三节「外部身份」，2026-10-11 项目主人定）：关在沙盒里的场所会话（群会话、陌生人的私聊；记在 `session.created` 的 `confined`，载入照它），这一轮不可信的那几次调用（施工 SEC-9，2026-12-03 项目主人定：主人在群里叫她跑命令也被挡不合理；内核交的 `GuardTool` 的 `trusted` 是假的，`kernel/session.md`「这一轮谁叫的」；全是主人本人、桥报了可信的人直接叫她的那一轮照上面几条按级别判，同本人的会话，装包卸包照级别问人、没人能确认照拒）。不看级别：文件类工具报的每一条路径换成真实的位置以后，要在这一轮的工作区或者加进来的目录里，外面的（连读）一律拒（放开只读的技能文件夹里的读除外，施工 X-10 上；数据根里的读除外，凭据那几处和包住它们的目录照拒，施工 RD-1：包住的目录往下搜会走进去，同沙盒的口径），`by` 是 `permissions`，写给她出厂的那一句（`core/permissions/outside-workspace.txt`，字段 `path`），说法 `core/permissions/outside-workspace`；访问类别是执行命令的：沙盒能用、又关得住读、系统服务的 Unix 套接字也管得住（`miyu_sandbox::confines_others`：读要 Linux、macOS，套接字在 Linux 上要 Landlock 第 9 版或 seccomp，施工 MB-1）的放行，在只准读名单里的沙盒里跑（施工 5-12 下，`session/tools.md` 第 1a 条）；别的一律拒（`no-commands.txt`，说法 `core/permissions/no-commands`）；装包卸包的（访问类别 `install`）一律拒。主人本人的场所会话、本机的会话照旧。
 - 问人时不提规则，只能选允许这一次或者拒绝；说明照第五条第 4 款。
 - 越过沙盒问人（`shell` 的 `outside_sandbox`、「此目录不再询问」和它带的命令前缀，施工 D-4、5-15、SB-3）、你在配置里事先放行的工具（`sandbox.tools`，施工 X-36、X-37）随「工作区」一级去掉了（`11-权限与沙盒.md` A16，施工 LV-1、LV-2）：命令只在只读时进沙盒，完全放开不进，没有「这一次到沙盒外跑」这回事。
-- 毁灭性的命令（工具报 `Tool::hazard`，`shell` 照命令的字面认，施工 5-17，`11-权限与沙盒.md` 第四节）：两级都拒，不问人，有没有人能确认都一样（施工 SEC-8，2026-12-01 项目主人定：确认框打断整个工作流，改成和 LiteMiyu 一样只拒毁灭性的命令；只读也拒，因为只读、沙盒用不了时执行命令要问人，人点了允许，命令就在沙盒外跑）。判在报的路径之后，先于别的放行；报的路径已经判了拒绝的照拒，写给她的那一句不换。
-  - 拒绝时 `by` 是 `permissions`，写给她工具交的那一句（`shell` 的 `hazard.txt` 填上 `hazard/<种类>.txt`，不另加「你可以自己跑」这类提示：她知道自己跑不了，会自己告诉人），说法是工具交的（`shell/hazard-<种类>`）。
-  - 种类（五种，施工 HZ-2，2026-12-07 项目主人定只留这五种）：`delete_root`、`delete_home`、`delete_system`（只认系统目录表，见 `tools/shell.md`「高危」第 5 条）、`delete_data_root`（删、挪走、扔进回收站整个数据根或装着它的，施工 RO-4）、`remote_repo_delete`（删远端的仓库，施工 SEC-11）。git 的六种、`disk_format`、`disk_write`、`container_host` 施工 HZ-2 起不再认。一条命令里认出几种的，报最先认出的那一种。
-  - 不拦的（施工 SEC-8，认它们的规则一起删了）：删工作目录或它的上级、删的目标要到运行时才知道的（连同套得太深、看不透的）、关机重启、下载下来直接执行、容器拿到宿主的一部分。命令替换、`eval` 套了 8 层以上的不再往里看；换变量换出来的一个词超过 64 KiB 的不换（施工 AUD-7，防判的这一步吃爆内存），照说不清算。施工 HZ-1 到 SEC-8 之间这几种问人，设置页「受保护的命令」一类一个开关（`permission.confirm.git` 这五项），问人时说明里多 `hazard`；随 SEC-8 都去掉了，配置里还写着的报不认识的键。
+- 毁灭性的命令不另判（施工 HZ-3，2026-12-07 项目主人定）：删根目录、家目录、系统目录、数据根，删远端的仓库这些命令和别的命令一样照上面的表走，完全放开照跑，只读照沙盒、沙盒用不了的问人。施工 5-17 到 HZ-2 之间 `shell` 照命令的字面认这几种（`Tool::hazard`），权限策略哪一级都直接拒；HZ-3 连规则、接口、拒绝的那一句、给人看的说法一起删了，不留开关。旧日志里这样拒掉的那一步照旧是被拒的一步，说法换不成字的照被拒的通用说法显示（`view.md`、`cli/ask.md`）。
 - 访问类别是 `write` 或者不认识的，内核当成写入：只读时在交给链之前就拦下了，走不到这里（`kernel/session.md`）。
 
 **5. 问人时的说明**
@@ -192,14 +186,8 @@ A16 起只剩这两级（`11-权限与沙盒.md` A16，施工 LV-1），代码�
 | 测试 | 守哪几条 |
 |---|---|
 | `crates/miyu-session/src/guard/tests.rs` | 判法表的每一格（边界以外的读哪一级都放行）；实际生效的那一级，不认识的按只读（以前的 `workspace` 也是不认识的，施工 AUD-4）；不报路径的：执行命令沙盒能用时两级都放行，用不了时完全放开照样放行、只读问人、不提规则、说明是 `{"sandbox":false,"tool":"shell"}`（施工 D-4 起），读写放行，联网两级都放行（施工 PV-RM，原来只读问人）、对外发消息只读问人、完全放开放行（施工 5-4 上）；说明并进工具交的几格、工具名盖不过、执行类才写 `sandbox`，沙盒用不了时也带标题和命令（施工 D-4） |
-| `crates/miyu-session/tests/hazard.rs`（施工 5-17、SEC-8） | 真的 `shell`：完全放开删家目录拒、不问，结果是拒绝、带那一句；git 的五种不问、直接拒，各带它那一句（施工 SEC-8，改之前问人，这条是红的）；只读（沙盒用不了、能用）、没人能确认的照样拒、不问（改之前只读沙盒用不了时问人）；原来照「说不清」问人的删除不问、照常跑；`$'\x2f'`、当前用户的 `~名字` 解开以后照删根目录、删家目录拒（施工 SEC-8，只在 Unix 上）；平常的命令完全放开照旧不问。规则坏了会真跑的几条两道都上：删的命令以 `..` 收尾（`rm` 不删），每次先把这次 shell 的 `HOME` 指到场地的假家目录 |
-| `crates/miyu-session/src/guard/tests.rs` 的 `a_hazard_never_softens_a_refusal`（施工 5-17） | 报的路径已经拒了的照拒、那一句不换；放行的、要问人的（只读、沙盒用不了）都改成拒，拿工具交的那一句 |
+| `crates/miyu-session/tests/destructive.rs`（施工 HZ-3） | 真的 `shell`：原来直接拒的 `rm -rf ~/..` 完全放开下不问、不拒，交给 `shell` 跑了，没人能确认的也一样（改之前是拒绝，这条是红的）；只读、沙盒用不了的照执行命令问人；场地里的东西都还在。会真跑，两道都上：删的命令以 `..` 收尾（`rm` 不删，PowerShell 里 `-rf` 不是参数、整条报错），先把这次 shell 的 `HOME` 指到场地的假家目录；`target/tmp` 底下跑 git 找不到真的仓库（施工 FX-25） |
 | `crates/miyu-session/src/settings/tests.rs` 的 `confirmations_have_only_the_timeout_left`（施工 SEC-8） | 「确认」那一组配置只剩 `permission.confirm.timeout` 一项 |
-| `crates/miyu-policy/src/hazard/tests.rs`、`hazard/lex/tests.rs`（施工 5-17） | 三类各几条认得出（删根、家目录、系统目录、数据根，破坏性 git，格式化、写裸磁盘，容器拿走整个宿主）；连写、外壳、`sh -c`、`eval`、替换里的认得出；一条命令里几种的交回最先认出的；`$'…'` 的转义照 bash 解（解不开的照 bash 的结果照字面，NUL 两种读法都判），`~名字` 照那个用户的家目录接、删它照删家目录拒，`~+`、没有的用户、`~-` 各自的读法，macOS 的 `/var/root`（施工 SEC-8，改之前都是红的）；平常的删、git 不误报；拆命令的边界、引号、反斜杠、注释、替换、重定向（读进来的、文件描述符不是参数） |
-| `crates/miyu-policy/src/hazard/tests/fresh.rs`（施工 HZ-2） | `x=$(mktemp …)` 以后删 `$x`、`"$x"`、`${x}`、`"${x}"` 不拦，几种 `mktemp` 写法、反引号、`-u` 都认；施工 SEC-8 起还分得出的只剩名字是 `HOME` 的：刚建的 `$HOME` 删、挪走都不拦，带后缀的、赋值不止一条 `mktemp` 的、不一定跑到的、中间改过的、跨命令的、别的命令替换照系统的家目录换、照删家目录拒；别的名字认不准的不拦，写死成危险位置的照旧拒 |
-| `crates/miyu-policy/src/hazard/tests/fed.rs`（施工 FX-22） | 喂给 shell 跑的脚本（heredoc、here-string、管道前面 `echo`、`printf`、`cat` 印的字，`env -S`、`su -c` 的值）里面的照样另认；不是 shell 读的、shell 跑的是脚本文件的不报。下载即执行的那两条（施工 SH-3）随施工 SEC-8 去掉 |
-| `crates/miyu-policy/src/hazard/tests/released.rs`（施工 SEC-8） | 原来问人的五种不拦了：删工作目录或它的上级、删的目标说不清（变量、命令替换、`xargs` 喂的、套得太深的）、关机重启、下载下来直接执行、容器拿到宿主的一部分，一种几条；照字面解得出的根目录、家目录、系统目录、数据根、git、容器照旧拒，和不拦的连在一起时也认得出 |
-| `crates/miyu-policy/src/hazard/tests/sizes.rs`（施工 AUD-7） | `x=$x$x…` 九句十倍（照字面换要 16 GB）、`${x}` 的写法、一个词里引一百次 1 KiB 的变量都判得完、照说不清不拦，限 2G 内存的 cgroup 里马上交回（改前被系统杀掉）；后面写死的危险目标照旧拒；平常的拼路径照换 |
 | `crates/miyu-session/tests/guard.rs` | 相对路径照工作目录接、工作区里还不存在的也能写；越界的读哪一级都放行（施工 5-4 上）；数据根哪一级都读得到、完全放开写得进、只读写拒（施工 RO-2、RO-3）；完全放开越界的写不问；执行命令（施工 LV-1）：完全放开沙盒能不能用都照跑，只读沙盒能用不问、用不了问人（没人能确认就拒）；几条路径照最严的，有一条拒就拒、不问；指向不存在处的链接拒绝、写对了那一句和说法；`~` 照家目录换，完全放开照写、工具拿到的判过的位置是家目录下那一个；`trash` 判的是链接本身：工作区里指向不存在处的、指进数据根的、指到外面的链接都放行 |
 | `crates/miyu-session/src/guard/tests.rs` 的 `a_venue_action_runs_only_in_a_venue`、`crates/miyu-session/tests/guard_venue.rs`（施工 O-31 前） | 在场所里做的事：场所会话（群、私聊）里放行、不问人，只读开着、没人能确认也一样；本机的会话拒绝，`by` 是 `permissions`，写给她出厂的那一句、说法对，工具没跑；载入以后照样；`venues` 有 `local` 的在本机的会话里照 `outbound`：完全放开跑，只读没人能确认的拒、说的不是「不在场所里」（施工 O-31 补） |
 | `crates/miyu-endpoint/tests/provide_venue.rs`（施工 O-31 前，O-31 补改） | 契约：扩展登记 `venue` 的工具收；`venues` 有 `local` 的本机的会话调到它照 `outbound` 判，只读时问人，人点头以前扩展收不到 `tool.call`（完全放开直接发，施工 LV-1）。扩展登记的工具 `venues` 没有 `local` 的本来就不在本机会话的工具面上，「不在场所里」那一句只剩给没写 `venues` 的工具兜底（`guard_venue.rs`） |

@@ -2,8 +2,8 @@
 //! （[`crate::Tool::runs_commands`]）多一个可选的钩子 [`crate::Tool::run_for_person`]，交回结构化的结果。
 //!
 //! **只给人用**：核心只在收到人发的 `session.send {shell: true}` 时调它（别的 agent、扩展、场所会话在协议那一层就拒了）；她的
-//! 工具调用走 [`crate::Tool::run`]，碰不到这里。这条路不判权限、不进沙盒、不过 `shell` 给她设的几道挡（高危、干等、到时挪到
-//! 后台、`miyu call` 的通道）：人亲手打的就是许可（2026-11-03 项目主人当面定）。
+//! 工具调用走 [`crate::Tool::run`]，碰不到这里。这条路不判权限、不进沙盒、不过 `shell` 给她设的几道挡（干等、到时挪到后台、
+//! `miyu call` 的通道）：人亲手打的就是许可（2026-11-03 项目主人当面定）。
 
 use std::future::Future;
 use std::io;

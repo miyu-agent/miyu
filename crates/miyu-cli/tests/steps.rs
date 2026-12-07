@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 
 use crate::support::outside::Outside;
 use crate::support::{Asked, Bare, Home, ask_at, asking_tools, dirs, install, plan, shipped_tools};
-use miyu_cli::{Output, Plan, Target};
+use miyu_cli::{Opening, Output, Permission, Plan, Target};
 use miyu_ipc::Listener;
 use miyu_session::testkit::{Play, Script};
 
@@ -110,20 +110,16 @@ async fn a_command_and_an_edit_print_what_happened_under_them() {
     );
 }
 
-/// 毁灭性的命令（施工 SEC-8；施工 HZ-2 起 `git reset --hard` 不再拦，改用删远端仓库）：直接拒，不问人；那一步照拒绝印，不算
-/// 「要确认没做」，退出码照常是 0、没有告警。真的核心、真的 `shell`：拒在跑之前。规则坏了真跑起来也碰不到真东西：账号、仓库都
-/// 不存在（`.invalid` 那种写不出来，用带随机数的名字），没装 `gh` 的只是找不到命令。
+/// 被拒的一步（施工 SEC-8；施工 HZ-3 起拦毁灭性命令的那一步去掉了，改用只读时写文件）：那一步照拒绝印，说法自己写着「未执行」
+/// 的不重复；不算「要确认没做」，退出码照常是 0、没有告警。真的核心、真的 `write`：只读在执行之前就拒，文件没写出来。
 #[tokio::test]
-async fn a_refused_command_is_one_step_and_the_exit_code_stays_zero() {
+async fn a_refused_step_is_one_step_and_the_exit_code_stays_zero() {
     let work = Outside::new();
-    let command = format!(
-        "gh repo delete miyu-test-nobody-{0}/none-{0} --yes",
-        std::process::id()
-    );
-    let delete = json!({ "command": command, "description": "Delete" });
+    let file = work.0.join("notes.md");
+    let write = json!({ "file_path": file.to_string_lossy(), "content": "x\n" });
     let home = home([
-        Play::calls(&[("shell", &delete.to_string())]),
-        Play::Says("没跑。"),
+        Play::calls(&[("write", &write.to_string())]),
+        Play::Says("没写。"),
     ]);
     let Asked {
         code,
@@ -133,16 +129,21 @@ async fn a_refused_command_is_one_step_and_the_exit_code_stays_zero() {
     } = home
         .ask(&Plan {
             cwd: work.text(),
-            ..plan("删掉那个仓库")
+            opening: Opening {
+                permission: Some(Permission::ReadOnly),
+                ..Opening::default()
+            },
+            ..plan("写一下")
         })
         .await;
     assert_eq!(code, 0, "{err}");
-    assert_eq!(out, "没跑。\n");
+    assert_eq!(out, "没写。\n");
     assert!(
-        screen.starts_with(&format!("$ {command} · 未执行：会删除远端的仓库\n")),
+        screen.starts_with("← 写入 notes.md · 只读模式，未执行\n"),
         "说法自己写着「未执行」，不再重复：{screen}"
     );
     assert!(!screen.contains("需要确认"), "不是要确认没做：{screen}");
+    assert!(!file.exists(), "没写");
 }
 
 #[tokio::test]

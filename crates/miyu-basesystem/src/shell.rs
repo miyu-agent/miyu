@@ -10,7 +10,6 @@ mod background;
 mod channel;
 mod clixml;
 mod env;
-mod hazard;
 mod moved;
 mod output;
 mod person;
@@ -33,8 +32,7 @@ use serde::Deserialize;
 use miyu_fs::tilde;
 use miyu_kernel::event::{JobKind, JobStarted};
 use miyu_kernel::template::Template;
-use miyu_kernel::tool::{Access, Worded};
-use miyu_policy::hazard::Kind;
+use miyu_kernel::tool::Access;
 use miyu_tool::{
     Background, Call, Done, Effect, Halt, PersonCommand, PersonLive, PersonRunning, Process as _,
     Progress, Running, Spec, Tool,
@@ -85,10 +83,6 @@ struct Texts {
     started_watch: Template,
     /// 不限时的监视（`jobs.max_running` 是 `0`，施工 TO-1）：同上，不说几分钟停下（`started-watch-endless.txt`），字段 `job`。
     started_watch_endless: Template,
-    /// 认出灭顶的高危、直接拒时写给她的一句（施工 5-17），字段 `reason`。
-    hazard: Template,
-    /// 拒的每一种各自说它做了什么（`shell/hazard/<种类>.txt`），填进 `hazard`。
-    reasons: Vec<(Kind, Template)>,
 }
 
 /// 她给的参数。
@@ -130,16 +124,6 @@ impl Shell {
                 started: text("started", &["job"])?,
                 started_watch: text("started-watch", &["job", "minutes"])?,
                 started_watch_endless: text("started-watch-endless", &["job"])?,
-                hazard: text("hazard", &["reason"])?,
-                reasons: Kind::ALL
-                    .into_iter()
-                    .map(|kind| {
-                        Ok((
-                            kind,
-                            text(&format!("hazard/{}", kind.code().replace('_', "-")), &[])?,
-                        ))
-                    })
-                    .collect::<Result<_, LoadError>>()?,
             },
             call: miyu_call::Texts::load(resources)?,
             section: miyu_call::Section::load(
@@ -320,11 +304,6 @@ impl Tool for Shell {
 
     fn background_parameters(&self) -> Vec<&str> {
         vec![miyu_tool::RUN_IN_BACKGROUND, WATCH]
-    }
-
-    /// 照命令的字面认毁灭性的命令（施工 5-17，`shell/hazard.rs`）。
-    fn hazard(&self, call: &Call) -> Option<Worded> {
-        self.assessed(call)
     }
 
     fn asking(&self, call: &Call) -> Vec<(&'static str, String)> {

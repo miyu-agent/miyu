@@ -157,24 +157,3 @@ fn a_venue_action_runs_only_in_a_venue() {
         }
     );
 }
-
-/// 毁灭性的命令（施工 5-17、SEC-8）：路径已经判拒的照拒，那一句不换；别的拒，拿的是工具交的那一句，问人的、放行的都一样。
-#[test]
-fn a_hazard_never_softens_a_refusal() {
-    let worded = |text: &str| Worded {
-        text: text.to_string(),
-        said: None,
-    };
-    let refused = deny(worded("forbidden"));
-    assert_eq!(hazardous(refused.clone(), worded("never")), refused);
-    assert_eq!(
-        hazardous(Verdict::Allow, worded("never")),
-        deny(worded("never"))
-    );
-    let asking = untargeted(Effective::ReadOnly, "shell", Access::Execute, false, &[]);
-    assert!(
-        matches!(asking, Verdict::Ask { .. }),
-        "沙盒用不了，只读问人"
-    );
-    assert_eq!(hazardous(asking, worded("never")), deny(worded("never")));
-}

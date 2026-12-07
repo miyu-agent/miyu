@@ -133,7 +133,7 @@ fn rule_and_detail(event: &Event) -> (Option<RawJson>, Value) {
     (request.rule.clone(), detail)
 }
 
-/// 施工 PV-RM 起权限策略问人的只剩不报路径的（只读时沙盒用不了的命令）、高危命令、装包卸包：照沙盒用不了的那一条问，用出厂的
+/// 施工 PV-RM 起权限策略问人的只剩不报路径的（只读时沙盒用不了的命令）、装包卸包：照沙盒用不了的那一条问，用出厂的
 /// `shell`。
 #[tokio::test]
 async fn asking_writes_what_the_sample_shows() {

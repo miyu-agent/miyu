@@ -1619,17 +1619,6 @@ The working directory {cwd} no longer exists, so no command can run here. The pe
 The sandbox blocks WMI. Commands that need it work outside the sandbox.
 ```
 
-#### `software/basesystem/shell/hazard.txt`
-
-- 什么时候加进来：`shell` 的命令认出毁灭性的命令（删根、家目录、系统目录、数据根，破坏性 git，格式化、写裸磁盘，容器拿走整个宿主），完全放开、只读都直接拒（施工 5-17；施工 SEC-8 起只读也拒，git 的五种、删数据根从问人改成拒；字段 `reason` 填下面十二份之一，第七份施工 5-17 三补，后六份施工 SEC-8）
-- token：TX-1 后 13（o200k 数，改前 19）；原来 整句 22 到 25，模板 20（2026-10-20 量）
-- 为什么加：拒了要告诉她为什么、换个办法：不说的话她会换个写法再试同一件事；说「never allowed」免得她以为点了就行。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法
-- 指纹：`3bb44575`
-
-```text
-Not run: this command {reason}, which is never allowed.
-```
-
 #### `software/basesystem/shell/started.txt`
 
 - 什么时候加进来：放到后台了，调用当场返回
@@ -3871,50 +3860,6 @@ Usage: miyu call <tool> --<param> <value>... | miyu call <tool> --json '<object>
 This miyu does not match the running Miyu, but the first miyu on PATH does.
 ```
 
-#### `software/basesystem/shell/hazard/delete-home.txt`
-
-- 什么时候加进来：删家目录或者它上面的（施工 5-17）
-- token：7（2026-10-20 量）
-- 为什么加：同上
-- 指纹：`da1b4891`
-
-```text
-would delete the home directory
-```
-
-#### `software/basesystem/shell/hazard/delete-system.txt`
-
-- 什么时候加进来：删系统目录表里的目录（施工 5-17；施工 HZ-2 起只认表，`/mnt`、`/media` 不算）
-- token：9（2026-10-20 量）
-- 为什么加：同上
-- 指纹：`6695a453`
-
-```text
-would delete a top-level system directory
-```
-
-#### `software/basesystem/shell/hazard/delete-data-root.txt`
-
-- 什么时候加进来：删、挪走、扔进回收站整个数据根或装着它的（施工 SEC-8；字同 RO-3补 删掉以前那一份）
-- token：8（o200k 数）
-- 为什么加：同上
-- 指纹：`a8d194b2`
-
-```text
-would delete Miyu's own data
-```
-
-#### `software/basesystem/shell/hazard/remote-repo-delete.txt`
-
-- 什么时候加进来：`gh repo delete` 这类，用 DELETE 调删仓库本身的接口（施工 SEC-11，2026-12-05 项目主人定：群里有人说 Miyu 把他 GitHub 上的仓库删了；字和 LiteMiyu 同一天对齐）
-- token：7（o200k 数）
-- 为什么加：同上
-- 指纹：`9c140c4d`
-
-```text
-would delete a repository on the remote
-```
-
 #### `software/memory/memory_search/where-group-unnamed.txt`
 
 - 什么时候加进来：场所是群（`qq:group:…`）、没有群名的（E-4 上以前记的、桥没交群名的；字段按 `QQ` 填）
@@ -5639,19 +5584,6 @@ Result: {result}
 
 ```text
 JSON shapes: {shapes}. Other tools print text.
-```
-
-### 填进 `hazard.txt` 的 `{reason}`
-
-#### `software/basesystem/shell/hazard/delete-root.txt`
-
-- 什么时候加进来：删根目录（施工 5-17）
-- token：7（2026-10-20 量）
-- 为什么加：说清拦的是哪一种
-- 指纹：`95a1800d`
-
-```text
-would delete the root directory
 ```
 
 ### 抽取、合并那一次请求的指令里，换进 `{owner}`

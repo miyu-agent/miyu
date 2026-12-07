@@ -7,7 +7,7 @@ use serde_json::json;
 use miyu_kernel::block::Block;
 use miyu_kernel::event::Said;
 use miyu_kernel::tool::Access;
-use miyu_tool::{Call, Done, Effect, Seen, Stop};
+use miyu_tool::{Call, Done, Effect};
 
 use crate::support::{Site, tool};
 
@@ -89,7 +89,7 @@ async fn the_working_directory_its_parents_home_and_root_are_not_deleted() {
 }
 
 /// 删数据根直接拒（施工 SEC-8，2026-12-01 项目主人定，改掉 RO-3补 的问人）：数据根自己、装着它的照「不许删」那一句拒，
-/// 不报高危、不问人；数据根里面的、别处的照常删，工具不报高危。
+/// 不问人。
 #[tokio::test]
 async fn the_data_root_and_what_holds_it_are_not_deleted() {
     let site = Site::new();
@@ -111,17 +111,6 @@ async fn the_data_root_and_what_holds_it_are_not_deleted() {
         );
     }
     assert!(site.0.join("data/inside.txt").is_file(), "都还在");
-    let tool = tool("trash");
-    let inside = site.real("data/inside.txt").to_string_lossy().into_owned();
-    for path in [data.as_str(), inside.as_str(), "old.txt"] {
-        let call = site.call_for(
-            "work",
-            json!({ "file_path": path }),
-            Seen::new(),
-            Stop::default(),
-        );
-        assert!(tool.hazard(&call).is_none(), "{path}：不走高危那一路");
-    }
 }
 
 #[cfg(target_os = "linux")]

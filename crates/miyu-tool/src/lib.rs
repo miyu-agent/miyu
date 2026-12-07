@@ -203,12 +203,6 @@ pub trait Tool: Send + Sync {
         None
     }
 
-    /// 这次调用是毁灭性的命令（施工 5-17、SEC-8，`internal/designs/11-权限与沙盒.md` 的 A19）：照参数算，不碰磁盘，交回拒的时候
-    /// 写给她的一句（连同给人看的说法）。权限策略每一级都照它直接拒，不问人。默认不是。
-    fn hazard(&self, _call: &Call) -> Option<miyu_kernel::tool::Worded> {
-        None
-    }
-
     /// 问人时交给说明（`detail`）的几格，键和值（施工 D-4）：照参数算，例如 `shell` 的 `title`、`command`。权限策略并进
     /// 它自己写的那几格。参数不对的交回空的。默认空。
     fn asking(&self, _call: &Call) -> Vec<(&'static str, String)> {
@@ -247,7 +241,7 @@ pub trait Tool: Send + Sync {
 
     /// 给人跑一条命令（施工 SH-1 上，设计 `57-人在会话里跑命令.md` 第二节第 1 条，[`crate::PersonCommand`]）：**只给人用**，
     /// 核心只在收到人发的 `session.send {shell: true}` 时调，她的调用走 [`Tool::run`] 碰不到。照这件工具跑命令的程序、环境变量
-    /// 跑，不判权限、不进沙盒、不查高危、不拦干等、到时整组杀、不开 `miyu call` 的通道；`halt` 举起来时整组杀、交回到这时的
+    /// 跑，不判权限、不进沙盒、不拦干等、到时整组杀、不开 `miyu call` 的通道；`halt` 举起来时整组杀、交回到这时的
     /// 输出。读到的输出边跑边交给 `live`（施工 BG-1，头读 `shell.output` 看）。声明跑命令的工具实现它（`shell` 是）；默认
     /// 没有，交回 `None`。
     fn run_for_person(

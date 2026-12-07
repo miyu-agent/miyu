@@ -95,8 +95,8 @@ impl Language {
         }
     }
 
-    /// 说法 `said` 自己已经写着没执行（施工 SEC-8：高危命令那几句「未执行：会删除家目录」、「只读模式，未执行」）：被拒的那一步
-    /// 不再加 [`Word::Denied`]，免得印成「未执行：未执行：…」。英文的说法写的是 `not run`。
+    /// 说法 `said` 自己已经写着没执行（施工 SEC-8：「只读模式，未执行」这类）：被拒的那一步不再加 [`Word::Denied`]，免得印成
+    /// 「未执行：只读模式，未执行」。英文的说法写的是 `not run`。
     pub(crate) fn says_not_run(&self, said: &str) -> bool {
         match self {
             Language::Chinese => said.contains("未执行"),

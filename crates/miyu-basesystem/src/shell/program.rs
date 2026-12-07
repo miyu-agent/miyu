@@ -47,7 +47,7 @@ impl Kind {
         }
     }
 
-    /// 照 POSIX shell 的写法拆命令（bash、zsh）：高危的规则照它挑 POSIX 那一路还是 PowerShell 那一路（施工 5-17、WN-1）。
+    /// 是 POSIX shell（bash、zsh）：脚本调工具的说明照它挑 POSIX 的例子还是 PowerShell 的（施工 M-4、WN-1）。
     pub(super) fn posix(self) -> bool {
         matches!(self, Kind::Bash | Kind::Zsh)
     }
