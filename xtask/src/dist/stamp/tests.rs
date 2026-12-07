@@ -1,4 +1,5 @@
-//! 头的版本（施工 RL-6）：只改那一段的那一行、别的一字不差；数组段、别的段里的 version 不算；读得出；没有的说没有。
+//! 头的版本（施工 RL-6）：只改那一段的那一行、别的一字不差；数组段、别的段里的 version 不算；读得出；没有的说没有。演练号时
+//! 包清单的最低核心版本跟着盖（施工 RD-20）。
 
 use super::*;
 
@@ -55,6 +56,39 @@ fn the_version_is_read_from_that_section_only() {
         version_in("[[package]]\nversion = \"9\"\n", "package"),
         None,
         "数组段不算"
+    );
+}
+
+/// 演练号时包清单里的最低核心版本 `miyu` 也盖成演练号（施工 RD-20）：不盖的话打出来的核心比它低、拒收自己带的头。
+/// `Cargo.toml` 不碰 `miyu`；没写 `miyu` 的包清单不加。
+#[test]
+fn a_rehearsal_also_stamps_the_core_floor_in_a_package_manifest() {
+    let manifest = "[package]\nversion = \"2026.12.0\"\n# 最低核心版本\nmiyu = \"2026.12.0\"\nprefix = \"tui\"\n";
+    let place = |file| Place {
+        file,
+        section: "package",
+    };
+    assert_eq!(
+        rehearsed(manifest, &place("tui/package.toml"), "2026.12.0-rc.12").as_deref(),
+        Some(
+            "[package]\nversion = \"2026.12.0-rc.12\"\n# 最低核心版本\nmiyu = \"2026.12.0-rc.12\"\nprefix = \"tui\"\n"
+        )
+    );
+    let cargo = "[package]\nversion = \"2026.12.0\"\nmiyu = \"keep\"\n";
+    assert_eq!(
+        rehearsed(cargo, &place("Cargo.toml"), "2026.12.0-rc.12").as_deref(),
+        Some("[package]\nversion = \"2026.12.0-rc.12\"\nmiyu = \"keep\"\n"),
+        "Cargo.toml 只盖 version"
+    );
+    assert_eq!(
+        rehearsed(
+            "[package]\nversion = \"1\"\n",
+            &place("webui/package.toml"),
+            "x"
+        )
+        .as_deref(),
+        Some("[package]\nversion = \"x\"\n"),
+        "没写 miyu 的不加"
     );
 }
 

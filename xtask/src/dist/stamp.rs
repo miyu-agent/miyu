@@ -5,7 +5,9 @@
 //!   同一个 rc 号，`miyu upgrade` 照标签找得到、核得上。
 //! - 核心是正式号：头的几处版本要和它一样，不一样的当场停下，先把 `heads.toml` 钉到定了号的提交。
 //!
-//! 几处照 TOML 的段找 `version = "…"` 那一行（[`PLACES`]），改的只有那一行，别的一个字节不动。
+//! 几处照 TOML 的段找 `version = "…"` 那一行（[`PLACES`]），改的只有那一行，别的一个字节不动。演练号时头的包清单里
+//! 「最低核心版本」`miyu = "…"` 那一行也盖成同一个演练号（施工 RD-20）：清单写的是正式号（例如 `2026.12.0`），演练号比同号的
+//! 正式号低，不盖的话打出来的核心拒收自己带的头，`dist` 停在「对着发行包录清单」（2026-12-06 用 `-rc.98` 试打包撞上）。
 
 use std::path::Path;
 
@@ -76,7 +78,7 @@ pub(super) fn head(id: &str, dir: &Path, version: &str) -> Result<(), String> {
         let text = std::fs::read_to_string(&path)
             .map_err(|error| format!("读不了 {}：{error}", path.display()))?;
         if rehearsal(version) {
-            let stamped = stamped(&text, place.section, version).ok_or_else(|| {
+            let stamped = rehearsed(&text, place, version).ok_or_else(|| {
                 format!("{} 的 [{}] 里没有 version", path.display(), place.section)
             })?;
             std::fs::write(&path, stamped)
@@ -102,17 +104,33 @@ pub(super) fn head(id: &str, dir: &Path, version: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// 演练号盖在一处上：那一段的 `version` 换成演练号；是包清单（`package.toml`）的，那一段写了最低核心版本 `miyu` 的也换成它
+/// （施工 RD-20），没写的不加。那一段没有 `version` 的没有。
+pub(super) fn rehearsed(text: &str, place: &Place, version: &str) -> Option<String> {
+    let stamped = stamped(text, place.section, version)?;
+    if !place.file.ends_with("package.toml") {
+        return Some(stamped);
+    }
+    Some(stamped_key(&stamped, place.section, "miyu", version).unwrap_or(stamped))
+}
+
 /// `text` 里 `[section]` 那一段的 `version = "…"` 换成 `version`；那一段没有的没有。
 pub(super) fn stamped(text: &str, section: &str, version: &str) -> Option<String> {
+    stamped_key(text, section, "version", version)
+}
+
+/// `text` 里 `[section]` 那一段头一行 `<key> = "…"` 换成 `value`；那一段没有的没有。
+fn stamped_key(text: &str, section: &str, key: &str, value: &str) -> Option<String> {
+    let start = format!("{key} = \"");
     let mut current = String::new();
     let mut done = false;
-    let mut out = String::with_capacity(text.len() + version.len());
+    let mut out = String::with_capacity(text.len() + value.len());
     for line in text.split_inclusive('\n') {
         if let Some(name) = header(line) {
             current = name.to_string();
-        } else if !done && current == section && line.trim_start().starts_with("version = \"") {
+        } else if !done && current == section && line.trim_start().starts_with(&start) {
             let ending = &line[line.trim_end_matches(['\r', '\n']).len()..];
-            out.push_str(&format!("version = \"{version}\"{ending}"));
+            out.push_str(&format!("{key} = \"{value}\"{ending}"));
             done = true;
             continue;
         }
