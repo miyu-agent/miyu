@@ -12,14 +12,14 @@ Each session can use one of two permission levels, `Full access` or `Read-only`,
 |---|---|---|
 | File tools reading | They can read anywhere, including Miyu's own data root. | The same as full access. |
 | File tools writing | They can write anywhere, including Miyu's own data root. | They do not write, and the timeline records `Read-only mode, not run`. |
-| Commands | They do not run in the sandbox; a few kinds of destructive commands are refused outright (see below). | They run in the sandbox and cannot write anywhere (see below); the kinds that are refused outright are refused here too. |
+| Commands | They do not run in the sandbox. | They run in the sandbox and cannot write anywhere (see below). |
 | Tools in extensions that go online | They are used directly. | They are used directly. |
 | Tools of MCP servers that are not marked read-only, and tools in extensions that send messages out | They are used directly. | They ask you before each use. |
 | Installing and removing packages, turning on an extension | Miyu asks you first every time. | Miyu does not do it. |
 
-The data root is the folder where Miyu keeps its own data. By default it is `~/.miyu`, and on Windows it is `%USERPROFILE%\.miyu`; if you set `MIYU_HOME`, the data root is the folder it points to. Miyu does not give the data root any extra protection: under full access, file tools and commands read and write it just like any other folder, and `~/.miyu/etc/private/secrets.toml`, which holds your keys, can be read too; under read-only, the data root can be read but not written, like everywhere else. Only commands that delete the whole data root, move it away or put it in the trash are refused outright, see "Commands that are refused outright" below; files and folders inside the data root are treated like anywhere else and are not affected. When `glob` and `grep` search down from a folder above it, they skip the data root, for the same reason they skip `.git`; if the search starts inside the data root, it works as usual.
+The data root is the folder where Miyu keeps its own data. By default it is `~/.miyu`, and on Windows it is `%USERPROFILE%\.miyu`; if you set `MIYU_HOME`, the data root is the folder it points to. Miyu does not give the data root any extra protection: under full access, file tools and commands read and write it just like any other folder, and `~/.miyu/etc/private/secrets.toml`, which holds your keys, can be read too; under read-only, the data root can be read but not written, like everywhere else. Commands that delete the whole data root run like any other command; only the AI deleting the whole data root, or a folder that contains it, with the `trash` tool is refused. When `glob` and `grep` search down from a folder above it, they skip the data root, for the same reason they skip `.git`; if the search starts inside the data root, it works as usual.
 
-Under full access, commands can do anything your system user can do. Miyu recognizes a few kinds of destructive commands only by their literal text (see "Commands that are refused outright" below). This protects against the AI's momentary mistakes, but it cannot stop a command written on purpose to get around it. If you want the AI to be unable to change anything, use read-only.
+Under full access, commands can do anything your system user can do. Miyu does not stop commands that delete the root, home or system directories or Miyu's data root, or that delete a remote repository either; they run directly. If you want the AI to be unable to change anything, use read-only.
 
 Read-only only stops writing; it does not hide anything from the AI: `~/.ssh`, browser data, other programs' logins and the like can still be read under read-only, and whatever the AI reads goes into the context and is sent to the model provider. If you do not want the AI to read these, you need to put Miyu inside another sandbox yourself, or run Miyu as a different system user. Miyu's own data root is the same: it can be read at both permission levels, including the secrets file that holds your keys, and under full access it can be written too.
 
@@ -52,32 +52,6 @@ You can switch the permission level in the following ways:
   ```
 
 You can also switch while the AI is working. Switching to read-only takes effect immediately, and write operations in the current step that have not run yet are refused; switching back to full access takes effect from the AI's next request to the model.
-
-## Commands that are refused outright
-
-The kinds of commands below are refused outright under both full access and read-only: no confirmation box appears and there is no switch, and the AI gets back a result saying the command was not run. Miyu recognizes these commands only by their literal text. This protects against the AI's momentary mistakes, but it cannot stop a command written on purpose to get around it. If you really need to run one of them, run it yourself in a terminal.
-
-- Deleting the root `/`, the home directory or a parent of it, or a system directory. System directories are only the ones in the table below. Deleting the folder itself counts, and so does a wildcard such as `/usr/*`; folders inside them and folders that are not in the table do not count:
-  - On Linux and macOS: `/bin`, `/boot`, `/dev`, `/etc`, `/home`, `/lib`, `/lib32`, `/lib64`, `/libx32`, `/opt`, `/proc`, `/root`, `/run`, `/sbin`, `/srv`, `/sys`, `/usr`, `/var`, `/nix` and `/snap`;
-  - On macOS also: `/System`, `/Library`, `/Applications`, `/Users` and `/private`.
-  - `/mnt`, `/media`, `/tmp`, `/Volumes` and any other folder not in the table do not count, so a command such as `rm -rf /mnt/*` is not refused when you install a system under `/mnt` from a live environment.
-- Deleting Miyu's whole data root or a folder that contains it, moving it away or putting it in the trash, whichever command is used, for example `rm -rf ~/.miyu`, `mv ~/.miyu ~/x`, `gio trash ~/.miyu`, `trash-put ~/.miyu` or `rsync` with `--remove-source-files`; the AI deleting it with the `trash` tool is refused too. Files and folders inside the data root are treated like anywhere else and are not affected.
-- Deleting a remote repository: `gh repo delete`, `glab repo delete`, `tea repo delete`, and calling an endpoint that deletes the repository itself with the `DELETE` method through `gh api`, `glab api`, `curl`, `wget` or `http` (httpie), for example `gh api -X DELETE repos/<user>/<repo>`, `curl -X DELETE https://api.github.com/repos/<user>/<repo>`, GitLab's `projects/<id>`, and the same endpoints on self-hosted GitHub and GitLab.
-
-Miyu still recognizes these when the command is prefixed with `sudo`, `doas`, `env`, `nice`, `nohup`, `timeout`, `time`, `stdbuf`, `command`, `exec`, `xargs`, `setsid`, `pkexec`, `run0`, `busybox` or `ionice`, or written inside `sh -c '…'`, `bash -lc '…'`, `eval`, `env -S '…'` or `su -c '…'`. The same goes for a script a shell reads from its standard input, such as the body of `bash <<'EOF'`, `sh <<< '…'` or `echo '…' | sh`. Escapes such as `$'\x2f'` and `~username` are expanded before the check, so `rm -rf $'\x2f'` counts as deleting the root and `rm -rf ~root` as deleting root's home directory. A delete whose target is only known at run time, for example `rm -rf "$OUT"` or `… | xargs rm -r`, is not refused, because its literal text does not say what it deletes.
-
-### How it is written on Windows
-
-On Windows the AI runs commands in PowerShell (see [Tools the AI can use](tools.md#shell)). On Windows the rules above recognize PowerShell and cmd syntax, and what is refused is the same as on Linux and macOS:
-
-| Kind | What is recognized on Windows |
-|---|---|
-| Deleting a remote repository | The same as the list above (`gh.exe` and `curl.exe` are recognized too); `Invoke-RestMethod` (`irm`) and `Invoke-WebRequest` (`iwr`) with `-Method Delete` are recognized as well. |
-| Deleting the root, the home directory or system directories | Deleting is recognized as `Remove-Item` (aliases `rm`, `del`, `erase`, `rd`, `rmdir`, `ri`, and cmd's `rd`, `del`). A drive letter itself (`C:\`) counts as the root; the five folders `Windows`, `Program Files`, `Program Files (x86)`, `ProgramData` and `Users` directly under a drive letter count as system directories (not case-sensitive), and folders you created such as `C:\dev` do not; `~`, `$HOME`, `$env:USERPROFILE` and `%USERPROFILE%` all count as the home directory. |
-| Deleting or moving away the data root | Deleting the whole data root or a folder that contains it, or moving them away with `Move-Item` (aliases `mi`, `mv`, `move`, and cmd's `move`) or `Rename-Item` (`rni`, `ren`). |
-
-- Commands written inside `cmd /c "…"`, `powershell -Command "…"` or `iex '…'` are recognized all the same. Program names, parameter names and paths are not case-sensitive, and parameter names shortened to their first letters (`-r`, `-rec`) are recognized too. Escapes such as `` `u{5c} `` inside double quotes are expanded before the check. A delete with `-WhatIf` does not count.
-- These are not recognized on Windows: commands encoded in `-EncodedCommand`, `Set-ExecutionPolicy`, deleting from the registry (`reg delete`, `Remove-Item HKLM:\…`), and deletes on network paths (`\\server\share`). These commands are not refused.
 
 ## The confirmation box
 

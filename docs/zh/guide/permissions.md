@@ -12,14 +12,14 @@
 |---|---|---|
 | 文件工具读取 | 可以读取任何位置，包括 Miyu 自己的数据根。 | 和开放权限相同。 |
 | 文件工具写入 | 可以写入任何位置，包括 Miyu 自己的数据根。 | 不写入，时间线上会记录 `只读模式，未执行`。 |
-| 命令 | 不在沙盒里运行；几类毁灭性的命令会被直接拒绝（见下文）。 | 在沙盒里运行，任何位置都写不进（见下文）；直接拒绝的那几类同样会被拒绝。 |
+| 命令 | 不在沙盒里运行。 | 在沙盒里运行，任何位置都写不进（见下文）。 |
 | 扩展里联网的工具 | 直接使用。 | 直接使用。 |
 | MCP 服务里没有标成只读的工具，以及扩展里对外发消息的工具 | 直接使用。 | 每次使用前都会问你。 |
 | 安装、卸载软件包，打开扩展 | 每次都会先问你。 | 不执行。 |
 
-数据根是 Miyu 存放自己数据的目录，默认是 `~/.miyu`，Windows 上是 `%USERPROFILE%\.miyu`；如果设置了 `MIYU_HOME`，数据根就是它指向的目录。Miyu 不会对数据根做额外的保护：开放权限下，文件工具和命令读写数据根和读写其他目录一样，存放密钥的 `~/.miyu/etc/private/secrets.toml` 也读得到；只读下，数据根和其他位置一样读得到、写不进。只有删除整个数据根、把它移走或者扔进回收站的命令会被直接拒绝，见下面的「直接拒绝的命令」；数据根里面的文件和目录和其他位置一样，不受影响。`glob`、`grep` 从上级目录往下搜索时会跳过数据根，道理和跳过 `.git` 一样；如果搜索的起点就在数据根里，会照常搜索。
+数据根是 Miyu 存放自己数据的目录，默认是 `~/.miyu`，Windows 上是 `%USERPROFILE%\.miyu`；如果设置了 `MIYU_HOME`，数据根就是它指向的目录。Miyu 不会对数据根做额外的保护：开放权限下，文件工具和命令读写数据根和读写其他目录一样，存放密钥的 `~/.miyu/etc/private/secrets.toml` 也读得到；只读下，数据根和其他位置一样读得到、写不进。删除整个数据根的命令也和其他命令一样运行，只有 AI 用 `trash` 工具删除整个数据根或者包含它的目录时会被拒绝。`glob`、`grep` 从上级目录往下搜索时会跳过数据根，道理和跳过 `.git` 一样；如果搜索的起点就在数据根里，会照常搜索。
 
-开放权限下，命令能做你这个系统用户能做的一切事情。Miyu 只根据命令的字面写法识别几类毁灭性的写法（见下面的「直接拒绝的命令」），目的是防止 AI 一时糊涂，挡不住故意绕开的写法。如果要让 AI 什么都改不了，就使用只读。
+开放权限下，命令能做你这个系统用户能做的一切事情。删除根目录、家目录、系统目录、Miyu 的数据根，或者删除远端仓库的命令，Miyu 也不会拦截，会直接运行。如果要让 AI 什么都改不了，就使用只读。
 
 只读只是不允许写入，不会替你隐藏任何东西：`~/.ssh`、浏览器的数据、其他程序的登录信息这些，在只读下 AI 照样读得到，读到的内容会进入上下文，并且发送给模型供应商。如果不想让 AI 读到这些内容，需要你自己把 Miyu 关进另一层沙盒，或者换一个系统用户运行 Miyu。Miyu 自己的数据根也是这样：两种权限级别下都读得到，包括存放密钥的密钥文件；开放权限下还写得进。
 
@@ -52,32 +52,6 @@
   ```
 
 AI 正在工作时也可以切换。切换到只读会立即生效，这一步里还没有执行的写操作会被直接拒绝；切换回开放权限，要从 AI 下一次请求模型时开始生效。
-
-## 直接拒绝的命令
-
-下面几类命令在开放权限和只读下都会被直接拒绝：不会弹出确认框，也没有开关，AI 拿到的结果是这条命令没有执行。Miyu 只根据命令的字面写法识别这些命令，目的是防止 AI 一时糊涂，挡不住故意绕开的写法。如果确实要运行其中一条，需要你自己在终端里运行。
-
-- 删除根目录 `/`、家目录或它的上级目录、系统目录。系统目录只认下面这张表，删除目录本身或者 `/usr/*` 这样的通配都算，表里目录的子目录和表外的目录不算：
-  - Linux 和 macOS 通用：`/bin`、`/boot`、`/dev`、`/etc`、`/home`、`/lib`、`/lib32`、`/lib64`、`/libx32`、`/opt`、`/proc`、`/root`、`/run`、`/sbin`、`/srv`、`/sys`、`/usr`、`/var`、`/nix`、`/snap`；
-  - macOS 另外还有：`/System`、`/Library`、`/Applications`、`/Users`、`/private`。
-  - `/mnt`、`/media`、`/tmp`、`/Volumes` 和其他不在表里的目录不算，所以在 live 环境里往 `/mnt` 下装系统时，`rm -rf /mnt/*` 这样的命令不会被拒绝。
-- 删除整个 Miyu 数据根或者包含它的目录，把它们移走或者扔进回收站，无论用的是哪个命令，例如 `rm -rf ~/.miyu`、`mv ~/.miyu ~/x`、`gio trash ~/.miyu`、`trash-put ~/.miyu`、带 `--remove-source-files` 的 `rsync`；AI 用 `trash` 工具删除也一样。数据根里面的文件、目录和其他位置一样，不受影响。
-- 删除远端的仓库：`gh repo delete`、`glab repo delete`、`tea repo delete`；用 `gh api`、`glab api`、`curl`、`wget`、`http`（httpie）以 `DELETE` 方法调用删除仓库本身的接口，例如 `gh api -X DELETE repos/<用户>/<仓库>`、`curl -X DELETE https://api.github.com/repos/<用户>/<仓库>`，GitLab 的 `projects/<编号>`，以及自建 GitHub、GitLab 的同类接口。
-
-命令前面套了 `sudo`、`doas`、`env`、`nice`、`nohup`、`timeout`、`time`、`stdbuf`、`command`、`exec`、`xargs`、`setsid`、`pkexec`、`run0`、`busybox`、`ionice`，或者写在 `sh -c '…'`、`bash -lc '…'`、`eval`、`env -S '…'`、`su -c '…'` 里面，Miyu 照样能认出来。交给 shell 从标准输入读的脚本也一样，例如 `bash <<'EOF'` 的正文、`sh <<< '…'`、`echo '…' | sh`。`$'\x2f'` 这类转义写法、`~用户名` 也会先解开再判断，例如 `rm -rf $'\x2f'` 就是删除根目录，`rm -rf ~root` 就是删除 root 的家目录。删除的目标要到运行时才能确定的命令，例如 `rm -rf "$OUT"`、`… | xargs rm -r`，Miyu 不会拒绝，因为从字面上看不出它删的是什么。
-
-### Windows 上的写法
-
-Windows 上 AI 用 PowerShell 运行命令（见 [工具](tools.md#shell)）。上面这些规则在 Windows 上按 PowerShell 和 cmd 的写法识别，拒绝的范围和 Linux、macOS 相同：
-
-| 类别 | Windows 上识别的写法 |
-|---|---|
-| 删除远端的仓库 | 和上面的列表相同（`gh.exe`、`curl.exe` 也能识别）；另外识别 `Invoke-RestMethod`（`irm`）、`Invoke-WebRequest`（`iwr`）带 `-Method Delete` 的写法。 |
-| 删除根目录、家目录、系统目录 | 删除的命令识别 `Remove-Item`（别名 `rm`、`del`、`erase`、`rd`、`rmdir`、`ri`，以及 cmd 的 `rd`、`del`）。盘符本身（`C:\`）算作根目录；盘符下的 `Windows`、`Program Files`、`Program Files (x86)`、`ProgramData`、`Users` 这五个目录算作系统目录（不区分大小写），你自己建的 `C:\dev` 这类目录不算；`~`、`$HOME`、`$env:USERPROFILE`、`%USERPROFILE%` 都算作家目录。 |
-| 删除或移走数据根 | 删除整个数据根或者包含它的目录，或者用 `Move-Item`（别名 `mi`、`mv`、`move`，以及 cmd 的 `move`）、`Rename-Item`（`rni`、`ren`）把它们移走。 |
-
-- 写在 `cmd /c "…"`、`powershell -Command "…"`、`iex '…'` 里面的命令同样能识别出来。程序名、参数名、路径不区分大小写，参数名只写了开头几个字母的（`-r`、`-rec`）也能识别。双引号里的 `` `u{5c} `` 这类转义会先解开再判断。带 `-WhatIf` 的删除不算。
-- Windows 上不识别的写法有：`-EncodedCommand` 里经过编码的命令，`Set-ExecutionPolicy`，删除注册表（`reg delete`、`Remove-Item HKLM:\…`），以及网络路径（`\\server\share`）上的删除。这些命令不会被拒绝。
 
 ## 确认框
 

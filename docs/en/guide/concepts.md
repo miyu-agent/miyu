@@ -40,7 +40,7 @@ A preset decides which features this session has on: which tools, skills, script
 
 ## Permission level
 
-Each session uses one of `Full access` and `Read-only`. Under full access, the AI can read and write files and run commands, and a few kinds of destructive commands are refused outright; under read-only, the AI cannot change anything, and commands run in the sandbox. For details, see [Permissions and sandbox](permissions.md).
+Each session uses one of `Full access` and `Read-only`. Under full access, the AI can read and write files and run any command; under read-only, the AI cannot change anything, and commands run in the sandbox. For details, see [Permissions and sandbox](permissions.md).
 
 ## Tools
 

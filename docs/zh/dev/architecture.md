@@ -200,7 +200,6 @@ miyu-sdk ──── miyu-ocr
 | 沙盒是否把读取也限制住（`miyu-sandbox` 的 `CONFINES_READS`） | 能；在 Landlock、seccomp 都管不住 Unix 套接字的机器上，通讯平台上别人的会话不运行命令 | 能 | 不能：在通讯平台上别人的会话（群聊、不是本人的私聊）里，命令一律拒绝（`miyu-session` 的 `guard.rs`） |
 | 核心退出后，它启动的命令跟着停止 | 看门的小程序 `miyu-watchdog`：每条命令的进程组一个，扩展、MCP 服务、worker 共用一个进程组和一个 | 同 Linux | 作业对象 |
 | AI 运行命令用的 shell（`miyu-basesystem` 的 `shell/program.rs`） | bash：在 `PATH` 里查找，找不到时用 `/bin/bash` | zsh：固定是 `/bin/zsh` | PowerShell 7：先找资源目录的 `pwsh/pwsh.exe`，再找 `PATH` 里的 `pwsh.exe`；都没有时用 `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`（5.1） |
-| 危险命令的识别（`shell/hazard.rs`，规则在 `miyu-policy` 的 `hazard`） | 识别 bash 的写法 | 识别 zsh 的写法 | 识别 PowerShell 和 cmd 的写法（`hazard/windows*`）；直接写入磁盘设备的那一类不识别 |
 | 停止核心的信号（`miyu-core` 的 `serve.rs`） | `Ctrl+C`、`SIGTERM` | `Ctrl+C`、`SIGTERM` | 只有 `Ctrl+C`。`miyu core stop` 通过协议停止核心，三个平台一样 |
 | 常驻（`miyu service enable`） | systemd 用户服务；没有 systemd 时写入 `~/.config/autostart/miyu.desktop` | launchd | 任务计划 |
 | 缓存目录（`miyu-store` 的 `root.rs`，不随 `MIYU_HOME` 变化） | `$XDG_CACHE_HOME/miyu`，没有设置时是 `~/.cache/miyu` | `~/Library/Caches/Miyu` | `%LOCALAPPDATA%\Miyu\cache` |

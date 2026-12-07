@@ -29,7 +29,7 @@ The user guide is written for people who use Miyu. If this is your first time, r
 | [Sessions](sessions.md) | Starting new sessions, continuing, the working directory, undo, compaction, export and import. |
 | [Personas and presets](personas-presets.md) | Who the AI is and which features are on, and how to choose them and write your own. |
 | [Models](models.md) | Connecting model providers, storing keys, switching models, model pools, and what to do when you are rate-limited. |
-| [Permissions and sandbox](permissions.md) | What the AI can do, when it asks you first, which commands are refused outright, and read-only and the sandbox. |
+| [Permissions and sandbox](permissions.md) | What the AI can do, when it asks you first, and read-only and the sandbox. |
 | [Memory](memory.md) | What the AI remembers, when it recalls it, and how to view and clear it. |
 | [Knowledge base](knowledge.md) | Handing documents to the AI to look things up in. |
 | [Letting the AI keep working on its own](automation.md) | Subagents, background commands, schedules and loops. |
