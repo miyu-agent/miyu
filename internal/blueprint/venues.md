@@ -30,7 +30,7 @@
 | `crates/miyu-endpoint/src/appending.rs` | `events.append`：种类、大小、格怎么查，记成谁（施工 O-13 上） |
 | `crates/miyu-endpoint/tests/venue_binding.rs`（施工 O-31 前） | `venue.binding`：桥问是主人的、没写的；写错的、多写格的、一次问几个的 `bad_params`；本机的头 `needs_approval`；只读 |
 | `crates/miyu-endpoint/src/settings/tests.rs` | 主人对应表这一项在起来时就认 |
-| `crates/miyu-endpoint/tests/platform_tools.rs`、`crates/miyu-config/src/package/links/tests.rs`（施工 IM-3） | 清单写两个平台：`tg:` 的群工具面有 `tg_send` 没有 `qq_send`、`qq:` 的群反过来，本机的会话都有；`qqnote`（没下划线）、`note` 哪里都给；两个平台的场所都能 `venue.plugins`，别的平台的 `bad_params`；主人第二个平台的私聊归主人、桥碰得到、列得出；软件包列表另带 `platforms`。列表空的、重复的、写法不对的、不是字的 `bad_platform` |
+| `crates/miyu-endpoint/tests/platform_tools.rs`、`crates/miyu-config/src/package/links/tests.rs`（施工 IM-3） | 清单写两个平台：`tg:` 的群工具面有 `tg_send`，本机也给的 `qq_send` 也有（施工 IM-7），只给群和私聊的 `qq_poke` 没有，`qq:` 的群反过来，本机的会话都有；预设关了这个包，`tg:` 的群里 `tg_send` 照给、`qq_send` 不给；`qqnote`（没下划线）、`note` 哪里都给；两个平台的场所都能 `venue.plugins`，别的平台的 `bad_params`；主人第二个平台的私聊归主人、桥碰得到、列得出；软件包列表另带 `platforms`。列表空的、重复的、写法不对的、不是字的 `bad_platform` |
 | `crates/miyu-endpoint/tests/venue_sessions.rs`（施工 O-32 前） | `venue.sessions`（两、三份核心先后起在同一个数据根上）：列得出、从新到旧；删了的、别的平台的、桥自己造的本机会话不列；从回收处拿回来的旧的、对方写进对应表另开以后关着的旧的不列；对应表里删掉了照列；多写格的 `bad_params`；本机的头 `needs_approval`（施工 SU-4 中改） |
 | `crates/miyu-endpoint/src/venues/records.rs` | `venue.records`：照会话日志和快照里的时区渲染判官看的记录（施工 O-24） |
 | `crates/miyu-endpoint/src/venues/records/read.rs`、`records/pass.rs`（施工 V-39 上；怎么放、骨架在 `sweep.rs`、`sweep/bones.rs`，施工 SP-2 挪出去和问话列表共用，V-43 挪到 `miyu-store`） | 判官的记录边读边记：一遍读下来只留要显示的最后几条、撤回和引用的编号；撤销过的照样交给真的有效历史，前面谁都碰不到的那一截收下就放；放早了的再读一遍、骨架认不得的整份读（下面第 3 条）；只解判官要的种类（施工 V-39 上补，`read.rs` 的 `ONLY`） |
@@ -108,7 +108,7 @@
 
 **平台包不过预设**（施工 IM-4）：接平台的包在自己平台的场所会话里整包开着，预设关不掉它（`presets.md`「接平台的包在自己平台的场所会话里」）。平台自己的开关（场所插件 `venue.plugins`、平台后台的功能开关）照旧管。
 
-**平台专用的工具**（施工 IM-3，接入通讯平台设计 07 第 4.6 节第 1 样）：接平台的包登记的、名字以 `<平台>_` 开头（平台是它清单 `[connection] platform` 里的一个）的工具是那个平台专用的（`miyu_tool::Tool::platform`，登记时定）。场所会话造工具面时只给场所平台对得上的：`tg:` 的群里不给 `qq_*`；本机的会话都给（终端里替人发消息）。不带平台前缀的照旧都给。工具面造会话时定，场所不变，不用每轮重筛。
+**平台专用的工具**（施工 IM-3，接入通讯平台设计 07 第 4.6 节第 1 样）：接平台的包登记的、名字以 `<平台>_` 开头（平台是它清单 `[connection] platform` 里的一个）的工具是那个平台专用的（`miyu_tool::Tool::platform`，登记时定）。场所会话造工具面时只给场所平台对得上的：`tg:` 的群里不给 `qq_*`；本机的会话都给（终端里替人发消息）。本机也给的（登记的 `venues` 带 `local`）别的平台的场所也给（施工 IM-7，2026-12-08 项目主人定：在 Discord 的频道里也查得了 QQ 的聊天），照会话种类的那道筛照旧（群里要 `group`、私聊要 `private`）；它们照预设开关，不沾「平台包不过预设」的光（`miyu_policy::PresetFile::keeps_elsewhere`）。只给群和私聊的（引用、@、戳一戳）照旧只给本平台。不带平台前缀的照旧都给。工具面造会话时定，场所不变，不用每轮重筛。
 
 **`session.send` 的 `as`**：
 

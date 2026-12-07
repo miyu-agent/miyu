@@ -221,6 +221,16 @@ impl Agents {
         let asks = Agents::asks(venue, lineage.map(|lineage| &lineage.parent), attended);
         let lists = Agents::lists_sessions(venue, lineage.map(|lineage| &lineage.parent));
         let foreground = Agents::foreground(preset.map(|(file, _)| file));
+        // 别的平台专用的工具（施工 IM-3、IM-7）：场所会话里，平台和场所编号的前缀对不上的。
+        let foreign = |name: &str| {
+            !local
+                && tools
+                    .get(name)
+                    .and_then(|tool| tool.platform())
+                    .is_some_and(|platform| {
+                        venue.as_str().split_once(':').map(|(prefix, _)| prefix) != Some(platform)
+                    })
+        };
         // 「脚本调工具」关着的预设（施工 M-6）：每件都当不能在脚本里调。
         let scripted = clicall::on(preset.map(|(file, _)| file));
         // 照工具自己声明的范围筛（施工 XG-2 上，`internal/designs/64-工具职能.md` 第五节）：只多拿掉，别处原有的限制照旧算。
@@ -267,16 +277,14 @@ impl Agents {
                         }
                     })
             })
-            // 平台专用的工具只给那个平台的场所（施工 IM-3）：`tg:` 的群里不给 `qq_*`；本机的会话照给。
+            // 平台专用的工具只给那个平台的场所（施工 IM-3）：`tg:` 的群里不给 `qq_*`；本机的会话照给。本机也给的
+            // （`venues.local`）别的平台的场所也给（施工 IM-7，2026-12-08 项目主人定：Discord 里也查得了 QQ 的聊天）。
             .filter(|spec| {
-                local
+                !foreign(&spec.name)
                     || tools
                         .get(&spec.name)
-                        .and_then(|tool| tool.platform())
-                        .is_none_or(|platform| {
-                            venue.as_str().split_once(':').map(|(prefix, _)| prefix)
-                                == Some(platform)
-                        })
+                        .and_then(|tool| tool.venues())
+                        .is_some_and(|venues| venues.local)
             })
             .filter(|spec| {
                 preset.is_none_or(|(preset, features)| {
@@ -284,7 +292,10 @@ impl Agents {
                     let feature = features
                         .and_then(|features| features.of_tool(package, &spec.name))
                         .unwrap_or(package);
-                    preset.keeps(feature, package, &spec.name)
+                    match foreign(&spec.name) {
+                        true => preset.keeps_elsewhere(feature, package, &spec.name),
+                        false => preset.keeps(feature, package, &spec.name),
+                    }
                 })
             })
             .map(|spec| {

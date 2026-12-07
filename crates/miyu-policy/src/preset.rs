@@ -149,6 +149,15 @@ impl PresetFile {
             && (self.own.contains(package) || !self.tools_off.contains(tool))
     }
 
+    /// 同 [`PresetFile::keeps`]，只是别的平台的工具跨到这个场所来（施工 IM-7）：照预设判，不因为包也接这个场所的平台就不过
+    /// 开关（[`PresetFile::situate`] 的 `own` 只管本平台的那几件）。
+    pub fn keeps_elsewhere(&self, feature: &str, package: &str, tool: &str) -> bool {
+        !self.withheld.contains(package)
+            && !self.switched_off.contains(package)
+            && self.decided(feature, package).0
+            && !self.tools_off.contains(tool)
+    }
+
     /// 叠好的文件的指纹（施工 P-2 下）：记进快照，回合开始时执行器照它认出预设的文件改了。名字、说明照以前的写法算
     /// （施工 P-3 补：没写的是空表、语言表照原样，一句字的是那句字），默认人格那一格照没写算（施工 P-4 上撤了）：以前造的
     /// 快照照旧对得上，开着的会话不白白换一次快照。

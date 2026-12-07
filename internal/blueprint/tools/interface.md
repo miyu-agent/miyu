@@ -54,7 +54,7 @@
 | `targets(&Call)` | 这次调用要碰的路径、是读是写；默认一条都没有。扩展的工具照 `provide` 规格的 `paths` 报（施工 XG-1 上，`providers.md`） |
 | `run(Call, Progress)` | 执行一次调用，交回 `Running`：一个交回 `Done` 的 future |
 | `venues()` | 给哪种会话（`Venues`：本机的、私聊、群）：提供者的工具照它挑；核心自带的没有，照工具面自己的规矩挑（施工 O-2 上，`providers.md`） |
-| `platform()` | 是哪个通讯平台专用的（施工 IM-3，`venues.md`「平台专用的工具」）：场所会话里只给平台对得上的，本机的会话照给；接平台的包登记的、名字以 `<平台>_` 开头的有，别的没有 |
+| `platform()` | 是哪个通讯平台专用的（施工 IM-3，`venues.md`「平台专用的工具」）：场所会话里只给平台对得上的，本机的会话照给，本机也给的（`venues.local`）别的平台的场所也给（施工 IM-7）；接平台的包登记的、名字以 `<平台>_` 开头的有，别的没有 |
 | `preview(Call)` | 问人之前先看一眼（施工 F-10 下，`tools/package.md`）：权限策略要问人时，执行器带着端口调它；成了的整份放进确认请求的说明 `preview`，不成的不问、照拒绝交给她；默认不看 |
 | `clicall_section(tools, shapes)` | 说明末尾讲脚本调工具的那一段（施工 M-4，`tools/shell.md`「脚本调工具」第 10 条）：组工具面时，有脚本里能调的工具才照它接上，`tools` 是能调的名单、`shapes` 是结果的样子；跑命令的工具有，默认没有 |
 | `runs_commands()` | 跑命令的工具（施工 BS-1 上，设计 44 第三节第 3 条）：它跑的命令里开 `miyu call` 的通道、说明后面接 `clicall_section`、放行它在沙盒外跑时 `miyu check` 提醒 `sandbox_shell`。核心照这一条认，不看名字；出厂的 `shell` 是，扩展的工具照 `provide` 规格的 `runs_commands`（施工 XG-1 下，`providers.md`「会跑命令的」），默认不是 |

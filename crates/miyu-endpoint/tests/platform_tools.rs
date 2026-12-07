@@ -1,5 +1,6 @@
 //! 接几个平台的包（施工 IM-3，接入通讯平台设计 07 第 4.6 节第 1 样）：清单 `[connection] platform` 写列表；它登记的、名字以
-//! `<平台>_` 开头的工具只给那个平台的场所会话（`tg:` 的群里不给 `qq_*`），本机的会话都给；不带平台前缀的照旧都给。这几个平台
+//! `<平台>_` 开头的工具只给那个平台的场所会话（`tg:` 的群里不给 `qq_*`），本机的会话都给；不带平台前缀的照旧都给。本机也给的
+//! （`venues.local`）别的平台的场所也给，照预设开关（施工 IM-7）：`tg:` 的群里有 `qq_send`，没有只给群和私聊的 `qq_poke`。这几个平台
 //! 的场所都算它的：主人在第二个平台的私聊归主人，桥碰得到、列得出。软件包列表的 `connection` 照旧带第一个，另带全部 `platforms`。
 
 use serde_json::{Value, json};
@@ -16,14 +17,18 @@ use crate::support::served::{replies, served_core_with};
 use crate::support::venues::{BINDINGS, snapshot};
 use crate::support::*;
 
-/// 桥登记的几件：两个平台各一件，一件不分平台，一件名字像但没有下划线。
+/// 桥登记的几件：两个平台各一件，一件不分平台，一件名字像但没有下划线，都给本机；`qq_poke` 只给群和私聊。
 fn tools() -> Value {
-    let one = |name: &str| {
+    let given = |name: &str, venues: &[&str]| {
         json!({"name": name, "description": "A test tool.", "input_schema": {"type": "object"},
-               "access": "read", "venues": ["local", "group", "private"]})
+               "access": "read", "venues": venues})
     };
-    json!({"tools": [one("qq_send"), one("tg_send"), one("note"), one("qqnote")]})
+    let one = |name: &str| given(name, &["local", "group", "private"]);
+    json!({"tools": [one("qq_send"), one("tg_send"), one("note"), one("qqnote"), given("qq_poke", &["group", "private"])]})
 }
+
+/// 桥登记的那几件的名字。
+const NAMES: [&str; 5] = ["qq_send", "tg_send", "note", "qqnote", "qq_poke"];
 
 /// 会话 `reply` 的工具面上的工具名，照名字排。
 fn face(home: &Home, reply: &Value) -> Vec<String> {
@@ -34,7 +39,7 @@ fn face(home: &Home, reply: &Value) -> Vec<String> {
         .tools
         .into_iter()
         .map(|tool| tool.name)
-        .filter(|name| ["qq_send", "tg_send", "note", "qqnote"].contains(&name.as_str()))
+        .filter(|name| NAMES.contains(&name.as_str()))
         .collect();
     names.sort();
     names
@@ -63,7 +68,7 @@ fn latest(home: &Home, reply: &Value) -> (Vec<String>, Vec<String>) {
         .tools
         .into_iter()
         .map(|tool| tool.name)
-        .filter(|name| ["qq_send", "tg_send", "note", "qqnote"].contains(&name.as_str()))
+        .filter(|name| NAMES.contains(&name.as_str()))
         .collect();
     names.sort();
     (
@@ -105,16 +110,16 @@ async fn a_platform_s_tools_are_only_given_in_its_own_venues() {
     let config = format!("{BINDINGS}\"tg:777\" = \"alice\"\n");
     let core = served_core_with(&home, &Script::new([Play::Says("在。")]), &config);
     let got = replies(&path, 10).await;
-    assert_eq!(got[1]["result"]["tools"], 4, "{got:?}");
+    assert_eq!(got[1]["result"]["tools"], 5, "{got:?}");
     assert_eq!(
         face(&home, &got[2]),
-        ["note", "qqnote", "tg_send"],
-        "tg 的群"
+        ["note", "qq_send", "qqnote", "tg_send"],
+        "tg 的群：本机也给的 qq_send 给，只给群和私聊的 qq_poke 不给"
     );
     assert_eq!(
         face(&home, &got[3]),
-        ["note", "qq_send", "qqnote"],
-        "qq 的群"
+        ["note", "qq_poke", "qq_send", "qqnote", "tg_send"],
+        "qq 的群：tg_send 本机也给，照样给"
     );
     assert_eq!(
         face(&home, &got[4]),
@@ -194,7 +199,7 @@ async fn a_platform_package_s_tools_skip_the_preset_in_its_own_venues() {
     assert_eq!(
         face(&home, &got[2]),
         ["note", "qqnote", "tg_send"],
-        "自己平台的群：预设关了照给，单件关了也照给"
+        "自己平台的群：预设关了照给，单件关了也照给；别的平台的 qq_send 照预设不给（施工 IM-7）"
     );
     let session = got[2]["result"]["session"].as_str().expect("有编号");
     let off = snapshot(&home, &dir(&home, session))
