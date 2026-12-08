@@ -220,15 +220,6 @@ pub fn steps() -> Vec<Step> {
     steps.extend([
         talk("/new 以后说一句", Act::Say),
         talk(
-            "记待办",
-            call(
-                "todowrite",
-                r#"{"todos": [{"content": "measure", "status": "in_progress"}, {"content": "report", "status": "pending"}]}"#,
-                "待办",
-                false,
-            ),
-        ),
-        talk(
             "提问，选第一项",
             call(
                 "ask_user",

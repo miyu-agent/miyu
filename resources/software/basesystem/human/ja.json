@@ -84,10 +84,6 @@
       "subject": "install",
       "icon": "≡"
     },
-    "todowrite": {
-      "name": "ToDo",
-      "icon": "≡"
-    },
     "send_message": {
       "name": "セッション間メッセージ",
       "subject": "to",
@@ -205,8 +201,6 @@
     "session_usage/failed": "使用量を読めませんでした：{error}",
     "ask_user/answered": "回答しました",
     "ask_user/unattended": "ここでは誰も答えられません",
-    "todowrite/updated": "ToDo を更新：{done}/{total} 完了",
-    "todowrite/cleared": "ToDo はすべて完了、クリアしました",
     "packages/listed": "パッケージを一覧しました",
     "packages/shown": "{package} を確認しました",
     "packages/inspected": "{path} を確認しました",

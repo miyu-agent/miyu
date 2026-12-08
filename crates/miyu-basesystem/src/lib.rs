@@ -33,7 +33,6 @@ mod shell;
 mod show;
 mod subagent;
 mod text;
-mod todowrite;
 mod trash;
 mod walk;
 mod write;
@@ -72,7 +71,7 @@ pub fn tools(resources: &Path) -> Result<Vec<Arc<dyn Tool>>, LoadError> {
     // 照一张表一件件读（施工 LW-8）：原来写成一个 `vec![…]`，十九件的读法都并进这一个函数，哪一件读不出来时要放掉前面已经
     // 读好的那几件，这一截收尾的代码在函数里占了一大半，平时一次都不走，却跟着留在核心的内存里（`perf.md`「排函数」）。
     // 表里每一件各是一个函数。
-    let loads: [Load; 19] = [
+    let loads: [Load; 18] = [
         |at, common| Ok(Arc::new(read::Read::load(at, common.clone())?)),
         |at, common| Ok(Arc::new(glob::Glob::load(at, common.clone())?)),
         |at, common| Ok(Arc::new(grep::Grep::load(at, common.clone())?)),
@@ -94,7 +93,6 @@ pub fn tools(resources: &Path) -> Result<Vec<Arc<dyn Tool>>, LoadError> {
         |at, common| Ok(Arc::new(sessions::Sessions::load(at, common.clone())?)),
         |at, _| Ok(Arc::new(session_usage::SessionUsage::load(at)?)),
         |at, common| Ok(Arc::new(ask_user::AskUser::load(at, common.clone())?)),
-        |at, common| Ok(Arc::new(todowrite::TodoWrite::load(at, common.clone())?)),
         |at, common| Ok(Arc::new(packages::Packages::load(at, common.clone())?)),
         |at, _| Ok(Arc::new(package::Package::load(at)?)),
     ];
@@ -106,7 +104,7 @@ type Load = fn(&Path, &common::Common) -> Result<Arc<dyn Tool>, LoadError>;
 
 /// 基础系统拆成的内置包（施工 BS-1 上中，设计 44 第三节第 1 条）：编号照清单的先后，`base-project-docs`、`base-clicall`
 /// 没有工具。施工 PN-5 起是 `base-*`（设计 48 第一节第 2 条），和工具名不再相同，工具归哪个包照 [`TOOLS`]。
-pub const PACKAGES: [&str; 19] = [
+pub const PACKAGES: [&str; 18] = [
     "base-read",
     "base-write",
     "base-edit",
@@ -118,7 +116,6 @@ pub const PACKAGES: [&str; 19] = [
     "base-subagent",
     "base-advisor",
     "base-ask-user",
-    "base-todowrite",
     "base-history",
     "base-session-usage",
     "base-sessions",
@@ -133,7 +130,7 @@ pub const GROUP: &str = "basesystem";
 
 /// 基础系统的每件工具归哪个包（施工 PN-3）：`sessions`、`send_message` 一个包，`packages`、`package` 一个包，别的一件一个包。
 /// 和各包清单的 `[features] tools` 一致，出厂资源的测试守着。
-pub const TOOLS: [(&str, &str); 19] = [
+pub const TOOLS: [(&str, &str); 18] = [
     ("read", "base-read"),
     ("write", "base-write"),
     ("edit", "base-edit"),
@@ -145,7 +142,6 @@ pub const TOOLS: [(&str, &str); 19] = [
     ("subagent", "base-subagent"),
     ("advisor", "base-advisor"),
     ("ask_user", "base-ask-user"),
-    ("todowrite", "base-todowrite"),
     ("history", "base-history"),
     ("session_usage", "base-session-usage"),
     ("sessions", "base-sessions"),

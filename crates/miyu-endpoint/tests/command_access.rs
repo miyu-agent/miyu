@@ -80,7 +80,7 @@ async fn access_lets_anyone_in_or_turns_a_command_off() {
     let reply = run(
         &mut client,
         "k3",
-        json!({"session": session, "text": "/todo", "as": member}),
+        json!({"session": session, "text": "/loop", "as": member}),
     )
     .await;
     assert_eq!(

@@ -32,7 +32,6 @@ fn catalog() -> Catalog {
         "sessions",
         "send_message",
         "ask_user",
-        "todowrite",
         "history",
         "session_usage",
         "packages",

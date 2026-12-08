@@ -18,13 +18,13 @@ fn names(reply: &Value) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn todo_goes_with_its_package_and_the_core_ones_stay() {
+async fn loop_goes_with_its_package_and_the_core_ones_stay() {
     let home = Home::new();
     let mut client = Client::connect(home.core(&Script::new([])));
     client.hello().await;
     let session = client.create("c1", "~").await;
     let removed = client
-        .call("r", "package.remove", json!({"package": "base-todowrite"}))
+        .call("r", "package.remove", json!({"package": "base-loop"}))
         .await;
     assert!(removed["result"].is_object(), "{removed}");
 
@@ -32,7 +32,7 @@ async fn todo_goes_with_its_package_and_the_core_ones_stay() {
         .call("c", "command.catalog", json!({"session": session}))
         .await;
     let listed = names(&listed);
-    assert!(!listed.contains(&"todo".to_string()), "{listed:?}");
+    assert!(!listed.contains(&"loop".to_string()), "{listed:?}");
     for core in ["clear", "stop", "workspace"] {
         assert!(
             listed.contains(&core.to_string()),
@@ -43,20 +43,20 @@ async fn todo_goes_with_its_package_and_the_core_ones_stay() {
         .call(
             "k",
             "command.run",
-            json!({"session": session, "text": "/todo"}),
+            json!({"session": session, "text": "/loop"}),
         )
         .await;
     assert_eq!(reason(&typed), Some("unknown_command"), "{typed}");
 
-    // 名字空出来：别的包带的 `/todo` 模板照平常装。
-    let folder = home.work.join("sources").join("mytodo");
+    // 名字空出来：别的包带的 `/loop` 模板照平常装。
+    let folder = home.work.join("sources").join("myloop");
     std::fs::create_dir_all(folder.join("commands")).expect("建得了");
     std::fs::write(
         folder.join("package.toml"),
         "[package]\nname = { en = \"Mine\" }\n",
     )
     .expect("写得进");
-    std::fs::write(folder.join("commands/todo.md"), "List what is left.\n").expect("写得进");
+    std::fs::write(folder.join("commands/loop.md"), "Run on a loop.\n").expect("写得进");
     let installed = client
         .call("i", "package.install", json!({"path": folder}))
         .await;

@@ -24,7 +24,6 @@ fn kinds_follow_the_tool() {
         ("WebSearch", "search"),
         ("shell", "execute"),
         ("web_fetch", "fetch"),
-        ("todowrite", "think"),
         ("subagent", "other"),
     ];
     for (name, wanted) in cases {

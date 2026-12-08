@@ -32,7 +32,6 @@ order = [
 name = { en = "Tasks and schedules", zh = "任务和定时", ja = "タスクと定期実行" }
 summary = { en = "To-do lists, scheduled and loop tasks", zh = "待办清单、定时任务和循环任务", ja = "ToDo リスト、定期実行とループタスク" }
 order = [
-    "base-todowrite",
     "base-schedule",
     "base-loop",
 ]

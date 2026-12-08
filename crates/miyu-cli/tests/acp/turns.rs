@@ -265,8 +265,8 @@ async fn a_slash_command_runs_as_miyu_runs_it() {
         !joined(&seen, "agent_message_chunk").is_empty(),
         "{seen:#?}"
     );
-    // Miyu 的命令：/todo 回一句，不开一轮。
-    let (seen, reply) = editor.say(&session, "/todo").await;
+    // Miyu 的命令：/loop off 回一句，不开一轮。
+    let (seen, reply) = editor.say(&session, "/loop off").await;
     assert_eq!(reply["result"]["stopReason"], "end_turn", "{reply}");
     assert!(
         !joined(&seen, "agent_message_chunk").is_empty(),

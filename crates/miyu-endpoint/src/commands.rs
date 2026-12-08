@@ -83,7 +83,6 @@ pub(crate) fn builtin() -> Commands {
     context::register(&mut commands);
     crate::memory::slash::register(&mut commands);
     looping::register(&mut commands);
-    todo::register(&mut commands);
     commands
 }
 
@@ -353,7 +352,6 @@ mod skills;
 mod templates;
 #[cfg(test)]
 mod tests;
-mod todo;
 mod usage;
 mod why;
 mod workspace;

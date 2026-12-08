@@ -39,7 +39,6 @@ mod shell_seen;
 mod show;
 mod stop;
 mod subagent;
-mod todowrite;
 mod trash;
 mod walk_home;
 mod watch;

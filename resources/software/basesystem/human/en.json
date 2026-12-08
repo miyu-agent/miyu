@@ -84,10 +84,6 @@
       "subject": "install",
       "icon": "≡"
     },
-    "todowrite": {
-      "name": "Todos",
-      "icon": "≡"
-    },
     "send_message": {
       "name": "Cross-session message",
       "subject": "to",
@@ -224,8 +220,6 @@
     "session_usage/failed": "Could not read the usage: {error}",
     "ask_user/answered": "You answered",
     "ask_user/unattended": "No one can answer here",
-    "todowrite/updated": "Updated the todos, done: {done}/{total}",
-    "todowrite/cleared": "All todos done, list cleared",
     "packages/listed": "Listed the packages",
     "packages/shown": "Looked at {package}",
     "packages/inspected": "Checked {path}",

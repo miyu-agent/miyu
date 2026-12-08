@@ -17,7 +17,6 @@ pub(crate) fn kind(name: &str) -> &'static str {
         "glob" | "grep" | "web_search" | "search_web" | "WebSearch" => "search",
         "shell" => "execute",
         "web_fetch" | "read_url_content" | "WebFetch" => "fetch",
-        "todowrite" => "think",
         _ => "other",
     }
 }

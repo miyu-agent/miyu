@@ -50,7 +50,6 @@ const SHIPPED: [Shipped; 5] = [
         "tasks",
         "任务和定时",
         &[
-            ("todowrite", "待办清单"),
             ("schedule", "定时任务"),
             ("loop", "循环任务"),
         ],
@@ -101,7 +100,6 @@ fn catalog() -> Catalog {
         ("base-write", all(&["write"])),
         ("base-sessions", all(&["sessions", "send_message"])),
         ("base-packages", all(&["packages", "package"])),
-        ("base-todowrite", all(&["todowrite"])),
         (
             "base-schedule",
             all(&["cron_create", "cron_delete", "cron_list"]),
@@ -246,7 +244,7 @@ async fn shipped_presets_are_sectioned_like_the_table() {
 
     let full = get(&mut client, "full").await;
     let opened = matches_shipped(&full, |_, _| (true, "default"));
-    assert_eq!(opened.len(), 34 + 2, "全部功能：都开着");
+    assert_eq!(opened.len(), 33 + 2, "全部功能：都开着");
 
     let dev = get(&mut client, "dev").await;
     let opened = matches_shipped(&dev, |group, feature| match (group, feature) {
@@ -357,7 +355,6 @@ async fn features_with_several_tools_list_them() {
     for one in [
         "read",
         "write",
-        "todowrite",
         "loop",
         "web-search",
         "roleplay",

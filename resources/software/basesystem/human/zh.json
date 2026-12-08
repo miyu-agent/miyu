@@ -84,10 +84,6 @@
       "subject": "install",
       "icon": "≡"
     },
-    "todowrite": {
-      "name": "待办",
-      "icon": "≡"
-    },
     "send_message": {
       "name": "跨会话消息",
       "subject": "to",
@@ -205,8 +201,6 @@
     "session_usage/failed": "无法读取用量：{error}",
     "ask_user/answered": "你已回答",
     "ask_user/unattended": "这里没有人可以回答",
-    "todowrite/updated": "更新了待办：已完成 {done}/{total}",
-    "todowrite/cleared": "待办已全部完成，已清空",
     "packages/listed": "列出了软件包",
     "packages/shown": "查看了 {package}",
     "packages/inspected": "检查了 {path}",

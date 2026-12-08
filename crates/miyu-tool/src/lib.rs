@@ -48,7 +48,6 @@ mod stamp;
 mod stop;
 #[cfg(feature = "testkit")]
 pub mod testkit;
-mod todos;
 mod usage;
 
 pub use advice::{ADVISOR, Advised, Advising, NotAdvised};
@@ -95,7 +94,6 @@ pub use settings::SettingsPort;
 pub use shelf::{Edition, Shelf};
 pub use stamp::modified_at;
 pub use stop::Stop;
-pub use todos::TODOWRITE;
 pub use usage::{ContextUse, SESSION_USAGE, Spending, Spent, UsagePort};
 
 use std::collections::BTreeMap;

@@ -73,7 +73,6 @@ fn the_catalog_has_the_base_system() {
             "shell",
             "show",
             "subagent",
-            "todowrite",
             "trash",
             "web_fetch",
             "web_search",

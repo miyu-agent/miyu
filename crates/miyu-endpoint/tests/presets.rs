@@ -385,7 +385,6 @@ async fn presets_are_listed_and_read_by_layer() {
             ("shell", "运行命令", true, true),
             ("show", "展示给用户", true, true),
             ("subagent", "子代理", true, true),
-            ("todowrite", "待办清单", true, true),
             ("trash", "删到回收站", true, true),
             ("write", "新建文件", true, true),
             // 出厂包 authoring 带的两个技能（施工 X-13 下），名字照连接的语言；「常规开发」开着它（施工 P-8）。
