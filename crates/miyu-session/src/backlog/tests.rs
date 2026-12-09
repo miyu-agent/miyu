@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use miyu_kernel::event::Event;
+use miyu_kernel::id::Seq;
 use miyu_tool::Log;
 
 use super::Backlog;
@@ -199,4 +200,32 @@ async fn nothing_to_replay_reads_nothing() {
         );
     }
     assert!(backlog(&dir, 0, 1).read().await.is_err(), "有要补的才读");
+}
+
+/// 写行的线程都 panic 了（施工 LW-40）：读的一方不再等着往排满了的队里放，panic 照样抛出去，不一直卡着。原来收块的那一头
+/// 还在，读的一方等在排队上，`scope` 收不了尾。
+#[test]
+fn writers_that_panic_do_not_leave_the_reader_waiting() {
+    let scratch = Scratch::new("panic");
+    let dir = scratch.0.join("s");
+    // 一段两条、二十段：读出来的块比写行的线程和排队的空位加起来还多。
+    let segments: Vec<(u64, String)> = (0..20)
+        .map(|k| (k * 2 + 1, lines(k * 2 + 1, k * 2 + 2)))
+        .collect();
+    write(&dir, &segments);
+    let (sent, got) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let log = Log::new(LogDir(dir));
+        let range = (Seq::new(1).expect("1"), Seq::new(40).expect("40"));
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            super::written(&log, range, &|_: &Event| -> String {
+                panic!("写行坏了")
+            })
+        }));
+        sent.send(caught.is_err()).expect("等的一方还在");
+    });
+    let panicked = got
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .expect("30 秒内回来，不卡住");
+    assert!(panicked, "panic 照样抛出去");
 }

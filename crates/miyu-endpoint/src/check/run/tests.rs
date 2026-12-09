@@ -89,3 +89,25 @@ fn a_real_program_runs_and_a_slow_one_is_stopped() {
     );
     assert!(matches!(missing, Ran::Failed(_)));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_check_that_leaves_a_child_holding_its_output_is_not_waited_for() {
+    // 施工 LW-40：检查自己退了，它放到后台的进程还拿着标准输出。原来读输出的线程等不到结尾，`run` 一直不回。
+    let sh = Launch::direct(std::path::PathBuf::from("/bin/sh"));
+    let (sent, got) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let script = "echo one; sleep 30 & echo $!; exit 1".to_string();
+        drop(sent.send(run(&sh, &["-c".to_string(), script], LIMIT)));
+    });
+    let ran = got
+        .recv_timeout(Duration::from_secs(10))
+        .expect("检查退了以后 10 秒内交回");
+    let Ran::Exited(Some(1), output) = ran else {
+        panic!("照退出码交回：{ran:?}");
+    };
+    let mut lines = output.lines();
+    assert_eq!(lines.next(), Some("one"), "退出以前写的照收");
+    let left = lines.next().expect("后台进程的编号");
+    drop(std::process::Command::new("kill").arg(left).status());
+}

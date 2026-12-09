@@ -52,6 +52,9 @@ pub(in crate::log) fn stream(
         ahead: threads * AHEAD,
     };
     std::thread::scope(|scope| {
+        // 交的一方停下时一定叫停（施工 LW-40）：走完、叫停、读到坏行，`each` panic 了也一样。不然领先的解的线程一直等着交出去，
+        // `scope` 收不了尾，本该抛出去的 panic 变成一直卡着。
+        let _done = Done(&shared);
         for _ in 0..threads {
             scope.spawn(|| shared.work(&pieces, how));
         }
@@ -76,7 +79,6 @@ pub(in crate::log) fn stream(
             }
             before += count;
         }
-        shared.stop();
         broken
     })
 }
@@ -179,5 +181,14 @@ impl Drop for Halt<'_> {
         if std::thread::panicking() {
             self.0.stop();
         }
+    }
+}
+
+/// 交的一方停下时叫停，不管是怎么停的（施工 LW-40）。
+struct Done<'a>(&'a Shared);
+
+impl Drop for Done<'_> {
+    fn drop(&mut self) {
+        self.0.stop();
     }
 }

@@ -1618,6 +1618,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sLW32"><span class="n">LW-32</span>录清单的界面语言定成中文<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW36"><span class="n">LW-36</span>旁听的消息不放回历史<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW37"><span class="n">LW-37</span>旁听的序号记成排好的一块<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sLW40"><span class="n">LW-40</span>敲门写不进就不死等<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO3"><span class="n">MO-3</span>macOS 排函数：发行包照起点清单排<span class="st">…</span></a></li>
@@ -63617,6 +63618,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/LW-37-旁听的序号记成排好的一块.md</code>；蓝图 <code>kernel/history.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sLW40" aria-labelledby="h-sLW40">
+  <div class="sheet-head"><h2 id="h-sLW40"><span class="no">LW-40</span>敲门写不进就不死等：等子线程、读子进程输出时不再一直卡着</h2><span class="pill done">已完成</span></div>
+  <p class="purpose">照 LiteMiyu2 的 RD-1、RD-2：发命令或叫醒以后没有期限地等，叫醒没送到、对面已经走了时一直卡着。电脑卡了打开 agent 来修，它不能跟着卡。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-endpoint/src/check/run.rs、miyu-store/src/log/open/parse/stream.rs、miyu-session/src/backlog.rs</span><span class="dir-note">LW-40</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>包的检查程序退了以后，输出最多再等 0.5 秒，照已经读到的收</li>
+              <li>几个线程一起解日志：交的一方不管怎么停下都叫停解的线程</li>
+              <li>补发写行的线程 panic 时把收块的那一头换成断开的</li>
+              <li>核心各 crate 里同类的写法查了一遍，清单在施工单里</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">程序退了，读它输出的不再等管道的结尾；叫停放在 Drop 里</span><span class="rl">internal/blueprint/packages.md「怎么走」第 6 条；store.md 第 6 条第 4 款；session/actor.md 第 6 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">LW-40</dd></div>
+        <div><dt>名称</dt><dd>敲门写不进就不死等</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-09</dd></div>
+        <div><dt>提交</dt><dd class="mono">LW-40</dd></div>
+        <div><dt>验收</dt><dd>三条新测试改前红、改后绿</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>三条新测试先在不修的代码上跑过：10 秒、30 秒、30 秒没回来，红；修了以后绿</span></li>
+        <li><span class="ok">✓</span><span>原有测试断言一条没改，全过</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/LW-40-敲门不死等.md</code>；蓝图 <code>packages.md</code>、<code>store.md</code>、<code>session/actor.md</code>。</li>
       </ul>
     </div>
   </div>

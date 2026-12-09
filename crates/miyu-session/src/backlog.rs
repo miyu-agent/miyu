@@ -121,6 +121,7 @@ fn written(
             let done = done.clone();
             let inbox = &inbox;
             scope.spawn(move || {
+                let _hangup = Hangup(inbox);
                 loop {
                     let next = inbox.lock().unwrap_or_else(PoisonError::into_inner).recv();
                     let Ok((at, events)) = next else {
@@ -157,6 +158,22 @@ fn written(
         read?;
         Ok(slots.into_iter().flatten().flatten().collect())
     })
+}
+
+/// 收块的那一头：几个写行的线程共用。
+type Inbox = Mutex<mpsc::Receiver<(usize, Vec<Event>)>>;
+
+/// 写行的线程 panic 时，把收块的那一头换成断开了的（施工 LW-40）：读的一方再排块当场失败、不再读，不会等在排满了的队上。原来
+/// 收块的那一头一直在，写行的线程都 panic 了以后读的一方永远等着排进去，`scope` 收不了尾，本该抛出去的 panic 变成一直卡着。
+struct Hangup<'a>(&'a Inbox);
+
+impl Drop for Hangup<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let (_, closed) = mpsc::sync_channel(0);
+            *self.0.lock().unwrap_or_else(PoisonError::into_inner) = closed;
+        }
+    }
 }
 
 #[cfg(test)]

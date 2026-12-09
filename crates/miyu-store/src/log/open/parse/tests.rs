@@ -136,3 +136,21 @@ fn a_stopped_stream_hands_over_nothing_more() {
     );
     assert_eq!(seen, [1, 2]);
 }
+
+/// 收的一方 panic 了（施工 LW-40）：领先的解的线程不再等它交，panic 照样抛出去，不一直卡着。原来只在解的线程自己 panic 时
+/// 叫停，收的一方 panic 时解的线程等在「领先太多」上，`scope` 收不了尾。
+#[test]
+fn a_panic_while_handing_over_does_not_hang() {
+    let bytes = joined(&many());
+    let (sent, got) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            stream(&bytes, Parse::Full, |_| panic!("收的一方坏了"))
+        }));
+        sent.send(caught.is_err()).expect("等的一方还在");
+    });
+    let panicked = got
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .expect("30 秒内回来，不卡住");
+    assert!(panicked, "panic 照样抛出去");
+}

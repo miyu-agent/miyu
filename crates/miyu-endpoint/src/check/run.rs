@@ -6,6 +6,7 @@
 
 use std::io::Read;
 use std::process::Stdio;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
@@ -17,6 +18,9 @@ use crate::Core;
 
 /// 一个包的检查最多等多久。
 const LIMIT: Duration = Duration::from_secs(30);
+
+/// 检查退了以后，读它输出的线程最多再等多久（施工 LW-40）：它放到后台的进程还拿着标准输出的不等，同后台命令（`jobs/run.rs`）。
+const DRAIN: Duration = Duration::from_millis(500);
 
 /// 一个包的检查最多收多少字节的输出：多的不读。
 const OUTPUT_BYTES: u64 = 1 << 20;
@@ -142,22 +146,27 @@ fn run(launch: &Launch, args: &[String], limit: Duration) -> Ran {
         Ok(child) => child,
         Err(error) => return Ran::Failed(error.to_string()),
     };
-    let stdout = child.stdout.take();
-    let reader = std::thread::spawn(move || {
-        let mut text = String::new();
-        if let Some(stdout) = stdout
-            && stdout.take(OUTPUT_BYTES).read_to_string(&mut text).is_err()
-        {
-            // 读不完、不是 UTF-8 的：读到哪算哪。
-        }
-        text
-    });
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let (finished, ended) = mpsc::channel();
+    if let Some(stdout) = child.stdout.take() {
+        let read = Arc::clone(&read);
+        // 读完了送一声；放到后台的进程拿着管道的，这个线程等它关了才走，没人等它（施工 LW-40）。
+        std::thread::spawn(move || {
+            collect(stdout.take(OUTPUT_BYTES), &read);
+            if finished.send(()).is_err() {
+                // 等的一方已经不等了：照它读到的收过了。
+            }
+        });
+    }
     let deadline = Instant::now() + limit;
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let output = reader.join().unwrap_or_default();
-                return Ran::Exited(status.code(), output);
+                // 程序退了，输出最多再等 [`DRAIN`]：它放到后台的进程继承了标准输出的，管道一直不到结尾（施工 LW-40）。
+                if ended.recv_timeout(DRAIN).is_err() {
+                    // 等不到的照已经读到的收。
+                }
+                return Ran::Exited(status.code(), text_of(&read));
             }
             Ok(None) if Instant::now() >= deadline => {
                 if child.kill().is_err() || child.wait().is_err() {
@@ -169,6 +178,38 @@ fn run(launch: &Launch, args: &[String], limit: Duration) -> Ran {
             Err(error) => return Ran::Failed(error.to_string()),
         }
     }
+}
+
+/// 一块块读到结尾，读到的接进 `read`：读不下去的读到哪算哪。
+fn collect(mut from: impl Read, read: &Mutex<Vec<u8>>) {
+    let mut buffer = [0_u8; 8192];
+    loop {
+        match from.read(&mut buffer) {
+            Ok(0) => return,
+            Ok(n) => lock(read).extend_from_slice(&buffer[..n]),
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return,
+        }
+    }
+}
+
+/// 读到的输出：不是 UTF-8 的只要前面是 UTF-8 的那一截（读到哪算哪）。
+fn text_of(read: &Mutex<Vec<u8>>) -> String {
+    let bytes = std::mem::take(&mut *lock(read));
+    match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(error) => {
+            let valid = error.utf8_error().valid_up_to();
+            let mut bytes = error.into_bytes();
+            bytes.truncate(valid);
+            String::from_utf8(bytes).unwrap_or_default()
+        }
+    }
+}
+
+/// 拿锁：读的线程 panic 了也照样拿。
+fn lock(read: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
+    read.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]
