@@ -146,13 +146,23 @@ pub fn split_code() -> Option<usize> {
 mod tests {
     use super::*;
 
+    /// 同一个测试程序里 `tune()` 的测试可能先切过（切只做一次，再调交回 `None`）：不照这一次交回的判断，照映射数判断，
+    /// 和测试的先后无关（LW-38 合并后并着跑偶发红）。
     #[test]
     fn splits_executable_and_rodata_segments_once() {
-        let pieces = split_code();
-        assert!(
-            pieces.is_some_and(|n| n > 2),
-            "Linux 上应将代码段与只读段切成多段，实际：{pieces:?}"
-        );
+        let _ = split_code();
         assert_eq!(split_code(), None, "重复调用不重复切分");
+        let exe = std::fs::read_link("/proc/self/exe").expect("读得到自己的程序");
+        let exe = exe.to_string_lossy();
+        let maps = std::fs::read_to_string("/proc/self/maps").expect("读得到映射");
+        let own = maps
+            .lines()
+            .filter(|line| line.ends_with(exe.as_ref()))
+            .filter(|line| line.contains(" r-xp ") || line.contains(" r--p "))
+            .count();
+        assert!(
+            own > 4,
+            "Linux 上代码段与只读段应切成多段，自己的 r-xp/r--p 映射只有 {own} 块"
+        );
     }
 }
