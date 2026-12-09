@@ -139,7 +139,7 @@ pub struct Loaded {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CatalogSource {
-    /// 安装包带的快照。
+    /// 安装包带的快照：施工 LW-39 起安装包不带目录，不再读出这一种，只在以前记下的答里还有。
     Snapshot,
     /// 缓存目录里后台拉的。
     Cache,

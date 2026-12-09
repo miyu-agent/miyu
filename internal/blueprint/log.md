@@ -139,7 +139,8 @@
 | `core` | WARN | `SIGTERM not watched`、`Ctrl+C not watched` | `error` | 装不上信号的监听 |
 | `core` | WARN | `second stop signal, exiting now`、`stopping took too long, exiting now` | | 收尾时又来一次停的信号、收尾过了 30 秒，当场退出（施工 CS-6） |
 | `core` | INFO | `model profiles loaded` | `profiles`（档案里几家） | 起来时读完供应商的档案（施工 8-6，`core.md`「模型」） |
-| `core` | INFO | `catalog loaded` | `source`（`snapshot` 或 `cache`）、`fetched`、`providers`、`models`、`ms` | 读完 models.dev 的目录（施工 8-7，`models.md`「怎么走」第二条第 2 条；V-2 下补起找到资源目录就读，不等 `ready`） |
+| `core` | INFO | `catalog loaded` | `source`（施工 LW-39 起只有 `cache`）、`fetched`、`providers`、`models`、`ms` | 读完 models.dev 的目录（施工 8-7，`models.md`「怎么走」第二条第 2 条；V-2 下补起找到资源目录就读，不等 `ready`） |
+| `core` | INFO | `catalog not fetched` | 没有键 | 起来时缓存里没有拉过的目录（全新安装、一直离线，施工 LW-39：安装包不带目录），目录是空的，用得到时再拉 |
 | `core` | WARN | `catalog unreadable`、`catalog empty` | `source`、`error`；`catalog empty` 没有键 | 一份目录读不了；两份都读不了 |
 | `core` | DEBUG | `wal checkpointed` | `done`、`busy` | 库闲下来以后合了一轮写前日志：合回、截短了几个，有读在读、没合完的几个；都没有的不记（施工 V-28，`store.md`「怎么走」第 14 条） |
 | `core` | WARN | `wal not checkpointed` | `db`（`sessions`、`usage`、`rates`、`schedules`、`recall`）、`error` | 一个库的写前日志合不了：留着，下一阵写以后再合（施工 V-28） |

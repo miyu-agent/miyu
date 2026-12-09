@@ -24,17 +24,11 @@ const STANDARD: [(&str, &str); 3] = [
     ("BSD-3-Clause", include_str!("notices/BSD-3-Clause.txt")),
 ];
 
-/// 资源里随包发的第三方数据：写在段前的说明、原文在仓库里的位置。
-const DATA: [(&str, &str); 2] = [
-    (
-        "Unicode Character Database 16.0.0 (EquivalentUnifiedIdeograph.txt, built into miyu-extract)",
-        "crates/miyu-extract/data/EquivalentUnifiedIdeograph.LICENSE",
-    ),
-    (
-        "models.dev model catalog snapshot (resources/models/models-dev.json)",
-        "resources/models/models-dev.LICENSE",
-    ),
-];
+/// 资源里随包发的第三方数据：写在段前的说明、原文在仓库里的位置。models.dev 的目录施工 LW-39 起不随包带，运行时下载，不在这里。
+const DATA: [(&str, &str); 1] = [(
+    "Unicode Character Database 16.0.0 (EquivalentUnifiedIdeograph.txt, built into miyu-extract)",
+    "crates/miyu-extract/data/EquivalentUnifiedIdeograph.LICENSE",
+)];
 
 /// 文件名照大写比，以这几样开头的是许可证文件。
 const NAMES: [&str; 5] = ["LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE"];

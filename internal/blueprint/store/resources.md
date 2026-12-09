@@ -27,8 +27,8 @@
 | `ResourceRoot::group_note()`、`group_chat(时区)` | 群会话的两份（施工 O-13 中）：格式说明 `core/venues/group.txt` 的原文；`GroupChat`，时区照交进来的，空的一条写什么照 `core/venues/no-text.txt` 的原文，群聊近况（施工 O-13 下）的块头、缺口提示照 `recent-open.txt`、`recent-omitted.txt` 的原文，预算是出厂的，语音那一句（施工 O-33）照 `voice.txt` 的原文。读不了的写明是哪一份 |
 | `ResourceRoot::private_media()`（施工 O-35） | 私聊里带的东西的记号要用的：语音那一句照 `core/venues/voice.txt` 的原文（同群会话钉下的那一份）；造会话时读进 `CoreTexts.private_media`。读不了的写明是哪一份 |
 | `ResourceRoot::forward()`（施工 O-34） | 合并转发那几行的三句：`core/venues/forward/` 下 `label.txt`、`numbered.txt`、`more.txt` 的原文；造会话时读进 `CoreTexts.forward`，判官看的记录在快照里没有群会话的字时也照它。读不了的写明是哪一份 |
-| `ResourceRoot::catalog_snapshot()` | models.dev 目录的快照在哪（`models/models-dev.json`，旁边是 `models-dev.meta.json`，施工 8-7）：约 5 MB，核心写了 `ready` 以后在后台读，读不了的照样起来（`models.md`「怎么走」第二条） |
 | `ResourceRoot::vendors()` | 认原厂的表的原文（`models/vendors.toml`，施工 8-7），怎么读由核心定 |
+| `ResourceRoot::models_dir()` | 模型这一块的资源在哪（`models/`，施工 LW-39：取代以前的 `catalog_snapshot`）：核心照里面的认原厂的表、图标表算记下的那份的版本串、拉图标 |
 | `ResourceRoot::profiles()` | 供应商的档案的原文（`models/profiles.toml`，施工 8-6），怎么读由核心定（`core.md`「模型」，`models.md`） |
 | `Human::load(资源目录, 语言)` | 读这种语言的给人看的字；一阵里读过的交回和放着的那份共用的一份（第 3 节第 8、9 条，施工 V-30、LW-26） |
 | `ResourceRoot::forget_words()` | 放掉读好放着的字，交回原来有没有（施工 V-30；施工 PERF-5 起连给模型看的字一起，第 2 节第 4 条）：核心安静下来时调 |
@@ -88,8 +88,6 @@
 | `software/mermaid/style.json` | `miyu-mermaid` | `mermaid.render` 第一次调时读一次，之后留着（施工 W-4，`mermaid.md`） |
 | `software/net/link_preview.json` | `miyu-net` | `link.preview` 第一次调时读一次，之后留着（施工 W-7，`net.md`）。是数据，不发给模型，不进登记簿 |
 | `web/web.json` | `miyu-web` 的 `Settings::load` | `miyu-web serve` 起来时读一次：出厂端口、空闲多久退出、`Content-Security-Policy`、扩展名到媒体类型（施工 W-9，`web-ui.md`）；`/media` 的票据多久不用作废、最多几张（施工 W-10）。是数据，不发给模型，不进登记簿 |
-| `models/models-dev.json`、`models-dev.meta.json` | `ResourceRoot::catalog_snapshot` | 核心写了 `ready` 以后读一次，和缓存目录里后台拉的那一份挑新的（施工 8-7，`models.md`）。原样的 `api.json` 和它是什么时候拉的。是数据，不发给模型，不进登记簿 |
-| `models/models-dev.LICENSE` | 没人读 | models.dev 的 MIT 许可证原文，跟着快照一起发（`licenses.md`「资源里的第三方数据」） |
 | `models/profiles.toml` | `ResourceRoot::profiles` | 核心起来时读一次，`[npm]`（包名 → 驱动，施工 8-7）、认得出的供应商的驱动、地址、开关、一张图怎么算（施工 8-6，`models.md`）。是数据，不发给模型，不进登记簿 |
 | `models/vendors.toml` | `ResourceRoot::vendors` | 核心起来时读一次，认原厂（施工 8-7，`models.md`「怎么走」第二条第 6 条）。是数据，不发给模型，不进登记簿 |
 
@@ -263,10 +261,5 @@
 - 同名覆盖：你的、出厂的两层，出厂的排在最后（`26-提示词.md` 第八节、J9，`16-人格与预设.md` 第四节）。现在只读资源目录这一处。
 - 网页这类资源（`12-进程形态与分发.md` 第三节）：`web/`，随 W-9。mermaid 要的字体、颜色这类已经有了（`software/mermaid/style.json`，施工 W-4）。
 
-**目录的快照怎么刷新**（施工 8-7）：下载原样的 `api.json`，旁边的 `meta` 写出处和服务器回的时刻（UTC），许可证照 models.dev 仓库的 `LICENSE` 原文：
-
-```sh
-curl -sS -D /tmp/models-dev.headers -o resources/models/models-dev.json https://models.dev/api.json
-python3 -c 'import json,email.utils; d=[l for l in open("/tmp/models-dev.headers") if l.lower().startswith("date:")][0].split(":",1)[1].strip(); print(json.dumps({"source":"https://models.dev/api.json","fetched":email.utils.parsedate_to_datetime(d).strftime("%Y-%m-%dT%H:%M:%S.000Z")}))' > resources/models/models-dev.meta.json
-```
+**目录的快照**：施工 8-7 到 LW-39 以前资源目录带一份 models.dev 目录的快照（`models/models-dev.json` 及 `meta`、许可证）；施工 LW-39（2026-12-09 项目主人定）去掉，目录只在运行时下载到缓存目录（`models.md`「怎么走」第二条），没有刷新快照这一步了。
 

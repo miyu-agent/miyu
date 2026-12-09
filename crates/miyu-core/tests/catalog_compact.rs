@@ -2,25 +2,17 @@
 //! 删掉以前留下的；以前的程序留在缓存里的原文读一次就改存；缓存里没有读得了的一份时，`meta` 再新也照没有算，要了就取。
 
 use std::collections::BTreeSet;
-use std::io::Write;
 use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 
-use miyu_core::models::catalog::{FILE, META, Meta, Places, compact};
-use miyu_core::models::digest;
+use miyu_core::models::catalog::{FILE, META, Meta, compact};
 use miyu_core::models::refresh::{Refreshed, Schedule};
 use miyu_http::testkit::{Piece, Reply, Server};
 use miyu_models::catalog::CatalogSource;
 use miyu_session::CatalogWant;
 
-use crate::catalog::{Dir, NEW, OLD, catalog, data, has, put, refresher};
-
-fn gzip(text: &str) -> Vec<u8> {
-    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-    encoder.write_all(text.as_bytes()).expect("压得了");
-    encoder.finish().expect("压得了")
-}
+use crate::catalog::{Dir, NEW, catalog, data, gz, has, put, refresher};
 
 /// 目录里的文件名，排好。
 fn names(dir: &std::path::Path) -> BTreeSet<String> {
@@ -37,7 +29,7 @@ async fn a_refresh_asks_for_gzip_and_keeps_only_the_compact_copy() {
     let data = data();
     let refresher = refresher(&dir, &data);
     // 以前的程序留下的原文、快照整理好的一份、别的写法版本的一份：拉到新的以后都用不着了。
-    for name in [FILE, digest::FILE, "models-dev.compact-v1.json"] {
+    for name in [FILE, "models-dev.digest.json", "models-dev.compact-v1.json"] {
         std::fs::write(refresher.cache.join(name), "{}").expect("写得进");
     }
     let server = Server::start(vec![Reply {
@@ -46,7 +38,7 @@ async fn a_refresh_asks_for_gzip_and_keeps_only_the_compact_copy() {
             ("Content-Encoding".to_string(), "gzip".to_string()),
             ("ETag".to_string(), "W/\"v1\"".to_string()),
         ],
-        body: vec![Piece::Bytes(gzip(&catalog("fresh")))],
+        body: vec![Piece::Bytes(gz(&catalog("fresh")))],
     }])
     .await;
     let url = format!("{}/api.json", server.base_url);
@@ -68,41 +60,29 @@ async fn a_refresh_asks_for_gzip_and_keeps_only_the_compact_copy() {
         Meta::read(&refresher.cache).and_then(|meta| meta.etag),
         Some("W/\"v1\"".to_string())
     );
-    // 下次起来照它读：快照旧，读的是缓存里整理好的那一份。
-    let places = Places {
-        snapshot: dir.at("snapshot"),
-        cache: Some(refresher.cache.clone()),
-        program: None,
-    };
-    put(&places.snapshot, &catalog("old"), Some(OLD), None);
-    assert_eq!(has(&places, "fresh"), Some((true, CatalogSource::Cache)));
+    // 下次起来照它读。
+    assert_eq!(
+        has(&refresher.cache, "fresh"),
+        Some((true, CatalogSource::Cache))
+    );
 }
 
 #[test]
 fn an_old_raw_copy_in_the_cache_is_read_once_and_kept_compact() {
     let dir = Dir::new();
-    let places = Places {
-        snapshot: dir.at("snapshot"),
-        cache: Some(dir.at("cache")),
-        program: None,
-    };
-    put(&places.snapshot, &catalog("old"), Some(OLD), None);
-    // 以前的程序拉到的：原文和 meta。
-    put(
-        dir.at("cache").as_path(),
-        &catalog("raw"),
-        Some(NEW),
-        Some("\"e\""),
-    );
-    assert_eq!(has(&places, "raw"), Some((true, CatalogSource::Cache)));
     let cache = dir.at("cache");
+    // 以前的程序拉到的：原文和 meta。
+    put(&cache, &catalog("raw"), Some(NEW), Some("\"e\""));
+    assert_eq!(has(&cache, "raw"), Some((true, CatalogSource::Cache)));
+    // 改存是另起的线程：等它写完（核心放锁之前也等，`pending.rs`）。
+    miyu_core::models::settled();
     assert!(!cache.join(FILE).exists(), "原文删掉了");
     assert!(compact(&cache).is_file(), "改存成整理好的");
     // 再读照整理好的那一份。
-    assert_eq!(has(&places, "raw"), Some((true, CatalogSource::Cache)));
-    // 整理好的坏了：退回快照。
+    assert_eq!(has(&cache, "raw"), Some((true, CatalogSource::Cache)));
+    // 整理好的坏了：目录是空的（施工 LW-39 起没有快照可退）。
     std::fs::write(compact(&cache), "{").expect("写得进");
-    assert_eq!(has(&places, "old"), Some((true, CatalogSource::Snapshot)));
+    assert_eq!(has(&cache, "raw"), None);
 }
 
 #[tokio::test]

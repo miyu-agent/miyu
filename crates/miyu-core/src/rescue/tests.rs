@@ -69,8 +69,20 @@ fn a_known_provider_is_read_from_the_profile_and_the_secrets_file() {
 
 #[test]
 fn the_address_comes_from_the_catalog_when_nothing_else_has_it() {
-    // OpenRouter 的档案只写了驱动，地址照资源目录里 models.dev 的快照。
+    // OpenRouter 的档案只写了驱动，地址照缓存里后台拉过的 models.dev 目录（施工 LW-39 起安装包不带目录）。
     let scratch = Scratch::new();
+    let cache = crate::models::cache(&scratch.env()).expect("算得出缓存目录");
+    std::fs::create_dir_all(&cache).expect("建得了");
+    let fetched = miyu_models::catalog::Catalog::parse(
+        r#"{"openrouter": {"id": "openrouter", "npm": "@openrouter/ai-sdk-provider", "api": "https://openrouter.ai/api/v1", "models": {}}}"#,
+    )
+    .expect("读得进")
+    .catalog;
+    std::fs::write(
+        crate::models::catalog::compact(&cache),
+        fetched.digest("cache"),
+    )
+    .expect("写得进");
     scratch.put(
         scratch.root().config_file(),
         "[providers.openrouter]\nkey = { secret = \"or\" }\n\n[models]\nchat = \"openrouter/a/b\"\n",

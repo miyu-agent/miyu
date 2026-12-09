@@ -1,8 +1,8 @@
 //! `miyu rescue` 照 Miyu 的对话模型配 LiteMiyu 的应急模式（施工 RC-1，`internal/blueprint/cli/rescue.md`）：核心可能正坏着，所以
 //! 不连核心、不拉起核心，在这个进程里照磁盘读一遍，同 CPU-1 在建运行时以前读系统配置（`workers.rs`）。
 //!
-//! 读的：系统配置（只认模型这一块的几项）、密钥文件、资源目录里的供应商档案和认原厂的表、models.dev 的目录（快照和缓存挑新的，
-//! 不整理、不写盘：程序位置不交，[`crate::models::catalog`] 就不存整理好的一份）。用出来的、供应商的列表、池的指针、冷却都不读：
+//! 读的：系统配置（只认模型这一块的几项）、密钥文件、资源目录里的供应商档案和认原厂的表、models.dev 的目录（缓存里后台拉过的
+//! 那一份，施工 LW-39 起安装包不带目录；没拉过的地址、驱动只照档案和配置）。用出来的、供应商的列表、池的指针、冷却都不读：
 //! 记在核心的状态里，应急时不靠它们。挑哪一个模型由 [`miyu_models::direct`] 算。
 //!
 //! 什么都不写：数据根不建骨架、不拿锁、不装运行日志。
@@ -27,7 +27,7 @@ use miyu_store::env::Env;
 use miyu_store::resources::ResourceRoot;
 use miyu_store::root::DataRoot;
 
-use crate::models::{self, catalog::Places};
+use crate::models;
 
 /// 照这个进程的环境算 [`model_in`]。
 ///
@@ -57,15 +57,7 @@ pub fn model_in(env: &Env) -> Result<Direct, String> {
         .vendors()
         .map_err(|error| error.to_string())
         .and_then(|text| models::vendors(&text))?;
-    let catalog = models::catalog::load(&Places {
-        snapshot: resources
-            .catalog_snapshot()
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_default(),
-        cache: models::cache(env),
-        program: None,
-    });
+    let catalog = models::catalog::load(models::cache(env).as_deref());
     let (learned, lists) = (Learned::default(), BTreeMap::new());
     let knowledge = Knowledge {
         profiles: &profiles,

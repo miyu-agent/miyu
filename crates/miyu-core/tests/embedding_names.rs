@@ -1,5 +1,5 @@
-//! 出厂的认能出向量的规矩（施工 R-5 再补，`internal/blueprint/models.md`「协议」`model.list` 的「能出向量的」）照资源目录的目录快照
-//! 认：几家常见的 embedding 模型认得出，重排的不算，认出来的没有一个能调工具（聊天模型一个不认）。
+//! 出厂的认能出向量的规矩（施工 R-5 再补，`internal/blueprint/models.md`「协议」`model.list` 的「能出向量的」）照真目录摘出来的
+//! 一小份（`testdata/catalog-sample.json`，施工 LW-39）认：几家常见的 embedding 模型认得出，重排的不算，认出来的没有一个能调工具（聊天模型一个不认）。
 
 use miyu_models::catalog::Catalog;
 use miyu_models::embedding::EmbeddingNames;
@@ -11,8 +11,10 @@ fn the_shipped_rules_pick_embedding_models_from_the_snapshot() {
     let resources = resources();
     let names =
         EmbeddingNames::parse(&resources.embedding_names().expect("读得到")).expect("出厂的写法对");
-    let text = std::fs::read_to_string(resources.catalog_snapshot()).expect("有快照");
-    let catalog = Catalog::parse(&text).expect("读得进").catalog;
+    // 安装包不带目录（施工 LW-39）：照真目录摘出来的一小份认。
+    let catalog = Catalog::parse(include_str!("../testdata/catalog-sample.json"))
+        .expect("读得进")
+        .catalog;
     let mut picked = Vec::new();
     for provider in catalog.providers() {
         for (model, entry) in &provider.models {
@@ -44,5 +46,5 @@ fn the_shipped_rules_pick_embedding_models_from_the_snapshot() {
         chatty.is_empty(),
         "认出来的能调工具，多半是聊天模型：{chatty:?}"
     );
-    assert!(picked.len() >= 60, "认出来的太少：{}", picked.len());
+    assert!(picked.len() >= 10, "认出来的太少：{}", picked.len());
 }

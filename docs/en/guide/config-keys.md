@@ -188,7 +188,7 @@ These keys control updates to the model catalog. They are on the settings page u
 
 | Key | Type | Default | Allowed values | Description | Takes effect | Project config |
 |---|---|---|---|---|---|---|
-| `models.catalog.update` | Switch | `true` | | Fetches a newer model catalog in the background when it is needed. When it is off, only the catalog that came with the install and catalogs already fetched are used. The environment variable `MIYU_CATALOG_UPDATE` takes priority over it. | Immediately | No |
+| `models.catalog.update` | Switch | `true` | | Fetches a newer model catalog in the background when it is needed. When it is off, only catalogs already fetched are used; if none was ever fetched, there is no catalog. The environment variable `MIYU_CATALOG_UPDATE` takes priority over it. | Immediately | No |
 | `models.catalog.url` | URL | `"https://models.dev/api.json"` | | The address the model catalog is fetched from. | Immediately | No |
 | `models.catalog.every` | Duration | `"24h"` | `1h` to `720h` | When you open the model list or set up a provider, the catalog is fetched again only if the copy on hand is older than this. | Immediately | No |
 

@@ -100,9 +100,6 @@ fn a_provider_written_twice_counts_the_later_one() {
 /// 写下来的一字不差。
 const GOLDEN_TRIMMED: &str = "73bdd714bd6ef57d4cb5e07d1a266c23ca0cabf66700ff7e46f64bb577124411";
 
-/// 同上，安装包带的那一份快照（2026-11-17 拉的）。快照换了这个数跟着变，所以只在手动对照时跑。
-const GOLDEN_SNAPSHOT: &str = "52d4ae2cf762feb4d548c2bfbab70cdcc11325c1025dc95de30c2574db607c96";
-
 /// 写成整理好的一份（指纹 `golden`）的 SHA-256。
 fn digest_hash(read: &Read) -> String {
     let digest = read.catalog.digest("golden");
@@ -115,17 +112,6 @@ fn the_one_pass_reading_gives_what_the_old_reading_gave() {
     let read = streamed(TRIMMED, 4096).expect("读得进");
     assert_eq!(read.skipped, ["deepseek/deepseek-broken"]);
     assert_eq!(digest_hash(&read), GOLDEN_TRIMMED);
-}
-
-/// 真的快照（9922 个模型）新旧对照：`cargo test -p miyu-models --lib -- --ignored snapshot_gives`。
-#[test]
-#[ignore = "对照：快照换了要重量这个数"]
-fn the_one_pass_reading_of_the_snapshot_gives_what_the_old_reading_gave() {
-    let text = include_str!("../../../../../resources/models/models-dev.json");
-    let read = streamed(text, 64 * 1024).expect("读得进");
-    assert!(read.skipped.is_empty(), "{:?}", read.skipped);
-    assert_eq!(digest_hash(&read), GOLDEN_SNAPSHOT);
-    assert_eq!(Catalog::parse(text).expect("读得进"), read);
 }
 
 /// 底下断了、交了坏的字节：读不了，原话接着底下的那一句。

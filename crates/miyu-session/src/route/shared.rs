@@ -54,7 +54,7 @@ mod wanted;
 pub use listing::{LISTING_CAP, LISTING_FILE, Listed};
 pub use recall::{CatalogReader, Holding, RECALL_CAP, RECALL_FILE};
 use recall::{Held, Recall};
-pub use wanted::{CatalogWant, CatalogWanted};
+pub use wanted::{CatalogWant, CatalogWanted, FIRST_CATALOG_WAIT};
 
 /// 核心一份的模型资料。
 #[derive(Debug)]

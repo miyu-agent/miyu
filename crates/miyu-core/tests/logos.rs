@@ -160,3 +160,46 @@ async fn without_the_default_picture_nothing_is_replaced() {
     assert_eq!(data.logo("anthropic"), None);
     assert!(!dir.0.join("models/logos").exists(), "缓存不动");
 }
+
+/// 一份目录都没有（施工 LW-39：安装包不带目录，全新安装、一直离线）：不去拉、不算失败，等拉到目录以后再拉。
+#[tokio::test]
+async fn with_no_catalog_the_logos_wait_for_one() {
+    let dir = Dir::new();
+    let data = Arc::new(ModelData::new(
+        Profiles::default(),
+        Vendors::default(),
+        None,
+    ));
+    data.loaded(None, Observed::default());
+    let server = Server::start(vec![ok(DEFAULT), ok(MONO)]).await;
+    let (sender, settings) = tokio::sync::watch::channel(miyu_core::models::refresh::Schedule {
+        update: true,
+        url: None,
+        every: std::time::Duration::from_secs(86_400),
+    });
+    let running = tokio::spawn(logos(&dir, &data, &server.base_url, &[]).run(settings));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(server.received().is_empty(), "没有目录不拉");
+    // 拉到了目录：接着拉图标。
+    let catalog =
+        Catalog::parse(&json!({"anthropic": {"id": "anthropic", "models": {}}}).to_string())
+            .expect("写法对")
+            .catalog;
+    data.replace_catalog(
+        Loaded {
+            catalog,
+            source: CatalogSource::Cache,
+            fetched: "2026-12-09T00:00:00.000Z".to_string(),
+        },
+        None,
+    );
+    let shown = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while data.logo("anthropic").is_none() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    assert!(shown.is_ok(), "有了目录就拉");
+    drop(sender);
+    running.await.expect("没有 panic");
+}

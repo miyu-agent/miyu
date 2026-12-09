@@ -1,5 +1,5 @@
 //! 模型（施工 8-6、8-7）：出厂的档案读得进来、DeepSeek 那一套开关和请求形状探针用的那一套一样（档案替了原来写在代码里的
-//! `Compat::deepseek()`）；TOML 怎么变成 JSON；出厂的目录快照、认原厂的表读得进来、对得上。
+//! `Compat::deepseek()`）；TOML 怎么变成 JSON；认原厂的表、常用几家照目录（真目录摘出来的一小份）对得上。
 
 use miyu_drivers::openai_chat::Compat;
 use std::collections::BTreeMap;
@@ -128,33 +128,26 @@ fn toml_becomes_json_and_bad_profiles_say_so() {
     }
 }
 
-/// 出厂的目录快照读得进来（施工 8-7）：原样的 `api.json`，DeepSeek 官方的 `deepseek-flash` 在里面，收图；`meta` 说得出
-/// 来源和时刻。认原厂的表读得进来，每个原厂都是快照里有的编号。
+/// 真目录摘出来的一小份（`testdata/catalog-sample.json`，施工 LW-39：安装包不带目录以后，从 2026-11-17 的 models.dev 目录
+/// 摘出认原厂的表、常用几家点名的每一家，加几家 embedding 模型多的，每家留几个模型）。认原厂的表、常用几家新写了编号的，
+/// 照真目录把那一家补进来。
+pub(crate) fn sample() -> miyu_models::catalog::Read {
+    Catalog::parse(include_str!("../../testdata/catalog-sample.json")).expect("读得出来")
+}
+
+/// 摘出来的目录读得进来：DeepSeek 官方的 `deepseek-flash` 在里面，收图。认原厂的表读得进来，每个原厂都是目录里有的编号。
 #[test]
-fn the_bundled_catalog_and_vendor_table_read() {
-    let read = Catalog::parse(include_str!("../../../../resources/models/models-dev.json"))
-        .expect("读得出来");
-    let catalog = read.catalog;
-    assert!(catalog.providers().count() > 100, "完整的目录");
+fn the_vendor_table_names_providers_in_the_catalog() {
+    let catalog = sample().catalog;
     let flash = catalog.model("deepseek", "deepseek-flash").expect("有");
     assert_eq!(
         (flash.window, flash.max_output),
         (Some(1_048_576), Some(393_216))
     );
     assert!(flash.inputs.is_some_and(|inputs| inputs.has("image")));
-    let meta: catalog::Meta = serde_json::from_str(include_str!(
-        "../../../../resources/models/models-dev.meta.json"
-    ))
-    .expect("meta 读得出来");
-    assert_eq!(meta.source, "https://models.dev/api.json");
-    assert!(
-        miyu_kernel::time::Timestamp::parse(&meta.fetched).is_ok(),
-        "{}",
-        meta.fetched
-    );
     let text = include_str!("../../../../resources/models/vendors.toml");
     vendors(text).expect("读得进来");
-    // 表里写的每一个原厂（引号里的）都是快照里有的编号：写错了这一家就认不出原厂。
+    // 表里写的每一个原厂（引号里的）都是目录里有的编号：写错了这一家就认不出原厂。
     let ids: Vec<&str> = text
         .lines()
         .filter(|line| !line.starts_with('#'))
@@ -167,18 +160,16 @@ fn the_bundled_catalog_and_vendor_table_read() {
     assert!(vendors("gpt = 1\n").is_err());
 }
 
-/// 出厂的常用几家（施工 8-11 再补）读得进来，写的每一个编号（`catalog`、`catalog_zh`）照出厂的目录快照、档案都是能用的：写错了
+/// 出厂的常用几家（施工 8-11 再补）读得进来，写的每一个编号（`catalog`、`catalog_zh`）照目录（摘出来的那一份）、档案都是能用的：写错了
 /// 这一家就从 `miyu setup`、第一次引导里不声不响地消失，推不出驱动的标成用不了（OpenRouter 曾这样，档案补了驱动）。
 #[test]
-fn every_featured_provider_is_usable_with_the_bundled_data() {
+fn every_featured_provider_is_usable_with_the_catalog() {
     let featured =
         miyu_models::onboard::featured(include_str!("../../../../resources/models/featured.toml"))
             .expect("读得进来");
     let loaded = Loaded {
-        catalog: Catalog::parse(include_str!("../../../../resources/models/models-dev.json"))
-            .expect("读得出来")
-            .catalog,
-        source: CatalogSource::Snapshot,
+        catalog: sample().catalog,
+        source: CatalogSource::Cache,
         fetched: String::new(),
     };
     let profiles = profiles(include_str!("../../../../resources/models/profiles.toml"))

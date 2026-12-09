@@ -73,10 +73,6 @@ fn nothing_of_the_life_feature_is_left_in_source_or_resources() {
     let banned = banned();
     let mut hits = Vec::new();
     for path in files {
-        // 模型目录是别处抓来的一大份数据，里面的字不归我们管。
-        if path.ends_with("resources/models/models-dev.json") {
-            continue;
-        }
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };

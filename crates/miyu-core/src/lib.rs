@@ -48,7 +48,6 @@ mod workers;
 pub use kit::Kit;
 pub use serve::{Stopped, idle_limit, serve, serve_then};
 
-use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
@@ -132,11 +131,7 @@ pub fn main(options: Options) -> ExitCode {
     // 系统的证书不再先读（施工 V-33）：第一次验对方的证书时才读（`miyu_http::tls`），一回一次网都不上的核心不读。
     // 目录最先读（施工 V-2 下补）：和下面读清单、配置、生成文件并着走。
     let catalog = models::read_early(
-        resources
-            .catalog_snapshot()
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_default(),
+        resources.models_dir(),
         models::cache(&env),
         env.exe.clone(),
         Some(models::dirs(&root)),

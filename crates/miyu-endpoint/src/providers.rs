@@ -47,9 +47,13 @@ struct CatalogParams {
 /// `provider.detect`：没有参数，写了的不看（参数是不是对象，读请求时已经查过）。
 pub(crate) async fn detect(core: &Core) -> Result<Value, Refusal> {
     let data = Arc::clone(&core.model_data);
-    // 第一次接入算用得到目录（施工 LW-39）：旧过 `every` 的在后台取，这一次照手里的。
-    data.want_catalog(miyu_session::CatalogWant::Fresh);
     data.wait().await;
+    // 第一次接入算用得到目录（施工 LW-39）：旧过 `every` 的在后台取，这一次照手里的；手里一份都没有的等这一次取完。
+    data.want_catalog_now(
+        miyu_session::CatalogWant::Fresh,
+        miyu_session::FIRST_CATALOG_WAIT,
+    )
+    .await;
     let listed = data.with_holding(&data.held().await, false, onboard::listed);
     let values = core.config().resolved().values();
     let (by_env, by_url) = configured_by(&data, &values);
@@ -106,8 +110,13 @@ pub(crate) async fn detect(core: &Core) -> Result<Value, Refusal> {
 pub(crate) async fn catalog(core: &Core, peer: Peer, params: Value) -> Result<Value, Refusal> {
     let params: CatalogParams = serde_json::from_value(params).map_err(|_| Refusal::BAD_PARAMS)?;
     // 走供应商设置算用得到目录（施工 LW-39）：同 [`detect`]。
+    core.model_data.wait().await;
     core.model_data
-        .want_catalog(miyu_session::CatalogWant::Fresh);
+        .want_catalog_now(
+            miyu_session::CatalogWant::Fresh,
+            miyu_session::FIRST_CATALOG_WAIT,
+        )
+        .await;
     if params.featured == Some(true) {
         return featured(core, peer.language).await;
     }

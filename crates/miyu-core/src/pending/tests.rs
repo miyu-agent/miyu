@@ -1,4 +1,5 @@
-//! 放锁之前等完后台写盘（施工 TMP-1 补2）：读目录时另起线程写的整理好的一份，[`finish`] 交回时已经在缓存目录里了。写得慢的
+//! 放锁之前等完后台写盘（施工 TMP-1 补2）：读目录时另起线程改存的整理好的一份（施工 LW-39：以前的程序留下的原文），[`finish`]
+//! 交回时已经在缓存目录里了。写得慢的
 //! （测试里让它先睡一会儿，像门禁满载时那样）也等。关门（[`close`]，施工 CS-8）的几条用自己的一份 [`Pending`]：整个进程那一份
 //! 关了门，同一个进程里别的测试就写不了了。
 
@@ -6,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
 use super::*;
-use crate::models::catalog::{FILE, Places, load};
+use crate::models::catalog::{FILE, compact, load};
 use crate::models::digest;
 
 /// 一个新的空目录。
@@ -18,25 +19,20 @@ fn scratch() -> PathBuf {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_nanos())
     ));
-    std::fs::create_dir_all(dir.join("snapshot")).expect("建得了");
+    std::fs::create_dir_all(dir.join("cache")).expect("建得了");
     dir
 }
 
 #[test]
-fn the_catalog_digest_is_written_before_finish_returns() {
+fn the_raw_copy_is_kept_compact_before_finish_returns() {
     digest::SLOW.store(true, Ordering::Relaxed);
     let dir = scratch();
     let catalog = r#"{"p": {"id": "p", "models": {"m": {"limit": {"context": 1000}}}}}"#;
-    std::fs::write(dir.join("snapshot").join(FILE), catalog).expect("写得进");
-    let places = Places {
-        snapshot: dir.join("snapshot"),
-        cache: Some(dir.join("cache")),
-        program: std::env::current_exe().ok(),
-    };
-    assert!(load(&places).is_some(), "读得出来");
+    std::fs::write(dir.join("cache").join(FILE), catalog).expect("写得进");
+    assert!(load(Some(&dir.join("cache"))).is_some(), "读得出来");
     finish();
     assert!(
-        dir.join("cache").join(digest::FILE).is_file(),
+        compact(&dir.join("cache")).is_file(),
         "整理好的一份在放锁之前写完"
     );
     std::fs::remove_dir_all(dir).expect("删得掉");
@@ -89,12 +85,12 @@ fn finish_waits_even_when_another_finish_took_the_writes() {
 #[test]
 fn finish_waits_for_a_catalog_read_still_going() {
     crate::models::catalog::SLOW.store(true, Ordering::Relaxed);
-    // 快照在资源目录里，留着；缓存目录在数据根里，夹具删的是它。
-    let (resources, home) = (scratch(), scratch());
+    // 缓存目录在数据根里，夹具删的是它；里面是以前的程序留下的原文，读完要改存。
+    let home = scratch();
     let catalog = r#"{"p": {"id": "p", "models": {"m": {"limit": {"context": 1000}}}}}"#;
-    std::fs::write(resources.join("snapshot").join(FILE), catalog).expect("写得进");
+    std::fs::write(home.join("cache").join(FILE), catalog).expect("写得进");
     let early = crate::models::read_early(
-        resources.join("snapshot"),
+        home.join("models"),
         Some(home.join("cache")),
         std::env::current_exe().ok(),
         None,
@@ -103,10 +99,9 @@ fn finish_waits_for_a_catalog_read_still_going() {
     std::fs::remove_dir_all(&home).expect("删得掉");
     drop(early);
     std::thread::sleep(std::time::Duration::from_millis(1500));
-    let left = home.join("cache").join(digest::FILE);
+    let left = compact(&home.join("cache"));
     let found = left.is_file();
     drop(std::fs::remove_dir_all(&home));
-    std::fs::remove_dir_all(&resources).expect("删得掉");
     assert!(
         !found,
         "放锁以后没人再写：删掉的数据根里又出现了 {}",

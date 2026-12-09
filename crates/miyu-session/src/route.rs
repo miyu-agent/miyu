@@ -79,8 +79,8 @@ pub use probe::{Probe, Probed, Stage, probe};
 pub use quota::{REUSE as QUOTA_REUSE, quota};
 pub use retire::Retirement;
 pub use shared::{
-    CatalogReader, CatalogWant, CatalogWanted, Holding, LISTING_CAP, LISTING_FILE, Listed,
-    ModelData, ModelDirs, Observed, RECALL_CAP, RECALL_FILE, read_observed,
+    CatalogReader, CatalogWant, CatalogWanted, FIRST_CATALOG_WAIT, Holding, LISTING_CAP,
+    LISTING_FILE, Listed, ModelData, ModelDirs, Observed, RECALL_CAP, RECALL_FILE, read_observed,
 };
 
 use std::future::Future;

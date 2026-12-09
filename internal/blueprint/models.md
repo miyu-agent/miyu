@@ -73,7 +73,6 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 | `crates/miyu-cli/src/setup.rs`、`setup/` | `miyu setup`（`cli/setup.md`）；`miyu ask` 没模型时先走它（`ask.rs` 的 `model_ready_on`） | 8-11 |
 | `crates/miyu-cli/src/ask.rs`、`ask/talk.rs` | `miyu ask --model`：新开的会话 `session.create` 带上，接着的先 `session.configure`（`talk.rs` 的「找会话」） | 8-10 |
 | `xtask/src/dev_home.rs` | `cargo xtask dev-home`：开发时照环境变量造一个带配置的数据根；测试在 `crates/miyu/tests/dev_home.rs`（原样编进去） | 8-6 |
-| `resources/models/models-dev.json`、`models-dev.meta.json`、`models-dev.LICENSE` | 安装包带的完整目录快照，原样的 `api.json`，和它是什么时候拉的；models.dev 的 MIT 许可证原文（`licenses.md`） | 8-7 |
 | `resources/models/profiles.toml` | 驱动怎么认（`[npm]`：包名 → 驱动，8-7），认得出的供应商的档案：开关、另配的头、占位工具、找 key 的环境变量、本机服务探哪里。现在有 `[npm]`、`[providers.deepseek]`：驱动、地址、开关（8-18 多开关思考的 `toggle`）、一张图怎么算（「能收哪些输入」8-7 拿掉，照模型资料）、官方 Responses 接口自带的联网搜索（DSR-3，档案多一格 `search`，见「样子」档案那一段后面的说明）；`[providers.ollama]`：名字、驱动、地址，只为「找现成的」（8-11，档案多一格 `name`）；`anthropic`、`openai` 两段（8-12、8-13）；`[providers.opencode-go]`：另配的头（8-14，档案多一格 `headers`）、查额度的接口（QU-1，档案多一格 `quota`）；`[providers.opencode]`：另配的头（`User-Agent` 也在里头）+ `placeholder_tools`（8-14 补，第八条） | 8-6 起 |
 | `crates/miyu-models/src/headers.rs` | 另配的头的模板：只认 `{session_digest}`，读档案时查、发之前照种子换（8-14） | 8-14 |
 | `crates/miyu-models/src/quota.rs` | 供应商的额度（QU-1，「怎么走」第十七条）：档案的 `quota` 一格（地址、格式 `QuotaFormat`），配置的 `[providers.<id>.quota]` 盖地址（`settled`；认得出官方地址的一家，供应商地址不是官方的没有，QU-2），读回应成几个窗口或者余额（`read`，交 `Reading`） | QU-1、QU-2 |
@@ -364,7 +363,7 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 | `pools` | 每个池，照名字排：`name`、`strategy`（生效的分法：写了的照写的，没写的照成员定，一个成员都认不出的照写的或 `pin`）、`models`（照配置写的原样，认不出的也在）（8-8）；`usable`（成员不是空的；下架的模型拿空了的池留着，标成假，8-23）；`subagent`（开关，没写的是 `false`）、`description`（没写的是 `null`）（8-8 补）。8-8 的 `tiers` 8-8 补去掉了；`fixed`（三个固定池之一，Q-1：永远在、配置里没写也列出来，头不给删、不给改名；它们的 `subagent` 没写的是 `true`） |
 | `side` | 旁路请求登记（Q-2），照编号排：`id`、`tier`（池名）、`name`、`summary`（照连接的语言，`core/human` 的 `model/side/<编号>`、`model/side/<编号>/summary`；扩展登记的照它清单里写的，施工 Q-3）、`resolved`（这一刻会落到哪：档位池解析得出的是池名，空的是 `session`）、`package`（扩展登记的写包的编号，出厂的没有：编号都带斜杠，头照编号分不出来，施工 SDP-1）。扩展的编号是 `<包>/<编号>` |
 | `uses` | `chat`、`vision` 各配的引用，没配的是 `null`（8-7 只有 `chat`，8-8 加 `vision`） |
-| `catalog` | 在用的目录：`source`（`snapshot` 或 `cache`）、`fetched`；两份都读不了的是 `null` |
+| `catalog` | 在用的目录：`source`（施工 LW-39 起只有 `cache`；`snapshot` 只在以前记下的答里还有）、`fetched`；没拉过、读不了的是 `null` |
 
 - 先等目录读完（核心找到资源目录就开始读，施工 V-2 下补）。`provider` 写了、不是配好了的：`unknown_provider`；不是字符串的：`bad_params`。
 - 照不算项目配置的最终值答（项目配置里本来就不能写模型这一块）。
@@ -573,13 +572,10 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 
 | 位置 | 是什么 | 丢了怎样 |
 |---|---|---|
-| `resources/models/models-dev.json` | 安装包带的目录：models.dev 的 `api.json`，原样的字节 | 起得来，目录是空的，WARN |
-| `resources/models/models-dev.meta.json` | `{"source":<网址>,"fetched":<时刻>}`，时刻是 RFC 3339 的 UTC（`2026-10-01T03:25:54.000Z`），照字的先后比新旧 | 当作最旧 |
-| `resources/models/models-dev.LICENSE` | models.dev 的 MIT 许可证原文，跟着快照一起发（8-7） | 没人读 |
 | `resources/models/profiles.toml` | 驱动怎么认、认得出的供应商的档案 | 起不来：安装坏了 |
 | `resources/models/vendors.toml` | 认原厂 | 起不来：安装坏了 |
-| `<缓存目录>/models/models-dev.compact-v<写法版本>.json`、`models-dev.meta.json` | 后台拉的目录，只存整理好的一份（施工 LW-39：拉的时候边收边读、当场写，不留原文；写法版本是 `DIGEST_VERSION`），`meta` 另带 `etag`。整台机器共用（`store.md` 第 3 条）。以前的程序留下的原文 `models-dev.json` 读到时改存成整理好的、删掉 | 照快照，马上再拉（不带 `etag`） |
-| `<缓存目录>/models/models-dev.digest.json` | 快照整理好的一份（施工 V-5 中，认指纹）；缓存拉到新的以后删掉 | 下次读快照时现解原文、再写一份 |
+| `<缓存目录>/models/models-dev.compact-v<写法版本>.json`、`models-dev.meta.json` | 后台拉的目录，只存整理好的一份（施工 LW-39：拉的时候边收边读、当场写，不留原文；写法版本是 `DIGEST_VERSION`），`meta` 另带 `etag`。整台机器共用（`store.md` 第 3 条）。以前的程序留下的原文 `models-dev.json` 读到时改存成整理好的、删掉 | 目录是空的，用得到时再拉（不带 `etag`） |
+| `<缓存目录>/models/models-dev.digest.json` | 以前的程序留下的快照整理好的一份（施工 V-5 中；施工 LW-39 起安装包不带快照，不再写、不再读），拉到新的时删掉 | 没人读 |
 | `var/lib/models/learned.json` | 用出来的：`{"<供应商>/<模型>":{"window":{"value":…,"at":…}}}` | 重新学 |
 | `var/cache/models/providers/<编号>.json` | 供应商的列表：`{"fetched":…,"models":[{"id":…,"window":…}]}` | 下次再拉 |
 | `var/lib/models/pools.json` | 池的指针：`{"<池>":<下一个是第几个>}` | 从头轮 |
@@ -625,7 +621,7 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 
 **二、模型资料**（8-7）
 
-1. **目录从哪来**：安装包带一份完整的 `api.json`（施工 8-7 下载的 2026-10-01 那一份：5.3 MB，225 家、8341 个模型；施工 MD-SNAP 换成 2026-11-17 的：6.7 MB，324 家、9922 个模型），缓存目录里有后台拉的一份（施工 LW-39 起只存整理好的一份，第 3 条）。两份比 `meta` 的 `fetched`，用新的。新的读不了，用另一份。都读不了，目录是空的，记 `WARN catalog unreadable`，照样起来（现在读不出模型资料起不来，改掉：目录只是资料的一层）。
+1. **目录从哪来**：只有缓存目录里后台拉的一份（施工 LW-39，2026-12-09 项目主人定，照 11-28 的原意「不随包带 models-dev.json，运行时从 models.dev 取」）。以前安装包带一份完整的 `api.json`（施工 8-7 下载的 2026-10-01 那一份；施工 MD-SNAP 换成 2026-11-17 的：6.7 MB，324 家、9922 个模型），两份比 `meta` 的 `fetched` 用新的；LW-39 起去掉，装好以后少占约 7 MB。没拉过的（全新安装、一直离线）目录是空的，照样起来，记一行 `INFO catalog not fetched`：所有模型照「目录里查不到」办（窗口、最大输出、价格不知道，照配置里写的、供应商列表报的、用出来的；没有的不主动压缩、不算金额，第四条、第九条），认不出目录里的供应商（地址、驱动只照档案和配置）；用得到时照第 3 条取。拉过却读不了的记 `WARN catalog unreadable`、`WARN catalog empty`，同样当空的。
 2. **读**：找到资源目录就在一个线程里读（施工 V-2 下补；原来写了 `ready` 以后才读），只读用得上的格（下面），读完才答要它的（造会话、载入、`model.list`）。存法紧凑（施工 V-2 下）：同样的字只存一份（模型名既是表的键也是两份索引里的条目，家族、发布日期、状态这些照字共用），认得的几种输入是几个开关，目录的币种 `USD` 不另分配；出厂的快照（8341 个模型）读进来真用着的从 11.5 MB、十三万多次分配降到约 8.2 MB、四万次。施工 V-5 中再压：一家的模型是照名字排好的一排（`ModelTable`），两份索引平铺成两排，价格、思考强度原文写得一样的共用一份，约 4.4 MB、两万二千次。一个模型的格坏了（类型不对、数是负的），跳过它，记一行 `DEBUG catalog entry skipped`；一家供应商自己的格坏了，整家跳过。整份不是 JSON 对象的，算读不了。一样新的两份先用快照。读完记 `INFO catalog loaded source=<snapshot 或 cache> fetched=<…> providers=<…> models=<…> ms=<…>`，8-7 照这一行对 `23-性能预算.md` 的启动预算。
    - **不常驻**（施工 V-25 下，2026-10-30 项目主人定「匹配一次就存下来，以后只读存下的」，核心主会话定的做法；`miyu-session` 的 `route/shared/recall.rs`、`miyu-core` 的 `models/recall.rs`）：一个核心真问到的只有配置里那几家、那几个模型，所以整份目录平时不进内存。用到的输入第一次照整份目录查一次，答（第 8 条的 `Recalled`）记下来、存进 `var/cache/models/catalog.json`，以后每一轮、核心重启都只照记下的答（不写进 `config.toml`，人写的照旧优先）。
      1. **认哪一份**：记下的那份带版本串 `of`：整理好的一份现成的指纹（哪一份、原文多大、什么时候改的、`fetched`，程序多大、什么时候改的），加认原厂的表 `vendors.toml` 的内容哈希。对不上的整份作废、重算。
@@ -641,17 +637,18 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
         4. 不清：配置里删掉的供应商记下的留着（只多不少，键带着认出的那一家和手写的 `catalog`，配置一改问的就是另一个键，不会答错），只占盘，换版本时跟着重算。
         5. 换了目录（起来时版本对不上读了整份目录、后台拉到新的、临时读回来的版本不一样）：照新目录把文件里记下的键全部重算，清单里新多出来的模型顺手问好（过了上限的不问），写回（`relist`）：头连上来列整份时不用再读。
         6. 常驻的（没有缓存目录、不知道程序在哪、测试）照旧拿整份目录现算；没有 `state` 的读不了也写不了这个文件，每次都临时读。
-   - **整理好的一份**（施工 V-5 中，`models/digest.rs`、`miyu-models` 的 `catalog/digest.rs`）：原文现解约 22 ms，核心每次起来都解，正赶上头连上来载入会话、和读日志抢 CPU，被挤到 50 多毫秒；载入会话又要等它。所以快照解过一次，就另起一个线程把读好的目录照存法写一份 `<缓存目录>/models/models-dev.digest.json`（同样的字、价格、思考强度各写一次，别处写编号；两份索引——名字、规整过的名字——也照平铺的样子写进去，施工 V-8；约 1.6 MB），下次起来照它读，那一行多一格 `digest=true`。读回来照编号拼索引，不再一个个规整、排序：施工 V-8 以前约 8 ms、三成多花在现建索引上，以后约 4.4 ms（本机单测，一个核上）。索引拼不成的（键的先后乱了、段对不上）和编号越界一样当没有。认不认它照指纹：原文是哪一份、多大、什么时候改的、`fetched`，程序多大、什么时候改的（程序换了，读原文的写法可能变了），再加写法的版本；对不上、读不懂、编号越界的都当没有，照原文解，解完再写一份。不知道程序在哪、没有缓存目录的不存不读。写的时候先写临时文件再换名，写不成的记一行 `DEBUG catalog digest not written`。写的线程登记下来，核心放锁之前等它写完（施工 TMP-1 补2，`core.md`「停下」第 6 条）；起来时读目录的线程还没读完的也等它读完、写完（施工 TMP-3）。
-     - **缓存那一份**（施工 LW-39）：后台拉的不留原文，拉的时候就写成整理好的一份（第 3 条），读的时候只读它，读不了的（坏了、没有）照「这一份读不了」退回快照，不另认指纹、不认程序：写法版本在文件名里（`models-dev.compact-v<版本>.json`），程序换了写法版本的读不到它，到点马上拉。以前的程序留下的原文还在的，那份原文比整理好的新（这一版起不再写原文）：照原文解一次、当场写成整理好的一份（版本串照它算，所以不另起线程）、删掉原文；写不进的照原文用，记 `DEBUG catalog digest not written`，下次再改存。记下的那份（不常驻）的版本串照「这一份的正文」算：缓存是整理好的那一份，还有原文的是原文（`models/catalog.rs` 的 `body`）。
+   - **整理好的一份**（施工 V-5 中，`miyu-models` 的 `catalog/digest.rs`）：读好的目录照存法写一份（同样的字、价格、思考强度各写一次，别处写编号；两份索引——名字、规整过的名字——也照平铺的样子写进去，施工 V-8；约 1.9 MB），读回来照编号拼索引，约 10 ms，不再从原文现解（约 22 ms）。索引拼不成的（键的先后乱了、段对不上）和编号越界一样当没有。施工 V-5 中到 LW-39 以前，这一份是解过安装包带的快照、缓存里的原文以后另起线程写的（`models-dev.digest.json`，认原文、程序的指纹）；LW-39 起快照没了，缓存那一份本身就是整理好的。
+     - **缓存那一份**（施工 LW-39）：后台拉的不留原文，拉的时候就写成整理好的一份（第 3 条），读的时候只读它，读不了的（坏了）照「这一份读不了」当空的，不另认指纹、不认程序：写法版本在文件名里（`models-dev.compact-v<版本>.json`），程序换了写法版本的读不到它，到点马上拉。以前的程序留下的原文还在的，那份原文比整理好的新（这一版起不再写原文）：照原文解一次，另起线程写成整理好的一份、再删掉原文（先写好再删，任何时候至少有一份；写的线程登记下来，核心放锁之前等它写完，施工 TMP-1 补2）；写不进的记 `DEBUG catalog digest not written`，下次照原文再解。记下的那份（不常驻）的版本串照「这一份的正文」算：缓存是整理好的那一份，还有原文的是原文（`models/catalog.rs` 的 `body`）。
    - 供应商：`id`、`name`、`env`、`npm`、`api`、`doc`、`models`。
    - 模型：`id`、`name`、`family`、`tool_call`、`modalities.input`、`limit.context`、`limit.input`、`limit.output`、`cost`（`input`、`output`、`cache_read`、`cache_write`、`reasoning`、`tiers`、`context_over_200k`）、`reasoning_options`、`provider.npm`、`status`。
 3. **后台更新**（`models.catalog.update` 开着的）：**只在用得到的时候取**（施工 LW-39，照 LiteMiyu2 帮手一百一十八第三步；项目主人 2026-11-28「模型目录可以参考 Litemiyu 的做法，动态按需查询」）。核心起来、平时说话都不因为目录旧了去取；用得到的地方经 `ModelData::want_catalog` 说一声（`miyu-session` 的 `route/shared/wanted.rs`，核心在写了 `ready` 以后、读完目录以前装上口子，读完以前说的也记着），后台更新照 `refresh::due` 判取不取，取的时候 GET `url`，带上次的 `etag`（`If-None-Match`），连接 10 秒、整个 60 秒、最多 32 MiB：
    - **要新的**（`CatalogWant::Fresh`）：`model.list`（打开模型列表）、`provider.catalog`（供应商设置）、`provider.detect`（第一次接入）一进来就说，这一次照手里的答，不等取完。缓存旧过 `every` 的取；上次失败一小时内不再试。
    - **补取**（`CatalogWant::Missing`）：起来时读完目录、配置每次改了，把配置里写的都问一遍（`ModelData::remember_configured`），认出了目录里那一家、模型却对不上的（第 4 条的 `Found` 不是 `Matched`；本机的服务、认不出的中转不算）照字排好交出来，有的说一声。这一批没为它取过的取（取到了、304 都把这一批记进缓存 `meta` 的 `missing`，以后核心每次起来、配置每次改说同一批都不再取），不看旧不旧；上次失败五分钟内不再试（`RETRY_MISSING`）。
    - 缓存里没有这个程序读得了的一份的（整理好的那一份不在、写法换了版本；以前的程序留下的原文算有），`meta` 再新也当没拉过，不带 `etag`。
-   - 代价：一直只说话、从不打开模型列表的，窗口、价格停在上次取的那一份（或者安装包带的快照）。供应商的图标照旧定时拉（施工 8-31，`models/logos.rs`）。
+   - **一份都没有的**（全新安装、一直离线）：配置里写的模型全算查不到，起来就补取一次；打开模型列表、供应商设置、第一次接入的等这一次处理完再答（取到了、取不到、不该取都算，最多 20 秒，`FIRST_CATALOG_WAIT`，`ModelData::want_catalog_now`），有目录可列；离线的取不到马上就答，照没有目录列。要新的、补取失败了都照五分钟再试，联上网以后很快就取得到。拉到以前常驻（目录是空的），拉到以后常驻那一份，下次起来改成不常驻。
+   - 代价：一直只说话、从不打开模型列表的，窗口、价格停在上次取的那一份。供应商的图标照旧定时拉（施工 8-31，`models/logos.rs`）。
    - **请求压缩、边收边读**（施工 LW-39，照 LiteMiyu2 帮手一百一十八第一、二步；`miyu_http::get_streamed`）：请求带 `Accept-Encoding: gzip`（models.dev 回 `gzip`：2026-12-09 实测 6,892,437 → 717,792 字节；`ETag` 变成弱的 `W/"…"`，带回去照样 304），回 `gzip` 的边收边解，不写的照原样，别的写法算失败。正文一块块经通道交给阻塞线程（最多压 8 块），那边一遍读完：最外层一家一家地读，一次只拿着一家的原文，读成资料就放掉（`Catalog::read_from`），整份原文不进内存。收到的、解开的各数 32 MiB。
-   - 200：至少有一家供应商才算好的。读完当场照存法写成整理好的一份（第 2 条「整理好的一份」那种，指纹是 `cache`、认不认只看写法版本），写进缓存目录（临时文件再改名，`meta` 一起），不留原文；以前的程序留下的原文、快照整理好的那一份（缓存这份新，用不着）、别的写法版本整理好的一并删掉（删不掉的记 `DEBUG catalog leftover not removed`，下次再删）；换上新的，记 `INFO catalog refreshed …`。不常驻的（施工 V-25 下）：照写好的原文算新的版本串，在阻塞线程里照新目录把记下的键全部重算、原子地换上新的一份、写盘（`INFO catalog recall rebuilt why=refresh …`），`listing.json` 跟着重算（V-32，第 2 条第 7 款），新目录随后放掉、还堆；版本串算不出来的从此常驻这一份。304：只改 `meta` 的 `fetched`（版本串跟着变：下次临时读、下次起来时照新的重算一次）。
+   - 200：至少有一家供应商才算好的。读完当场照存法写成整理好的一份（第 2 条「整理好的一份」那种，指纹是 `cache`、认不认只看写法版本），写进缓存目录（临时文件再改名，`meta` 一起），不留原文；以前的程序留下的原文、快照整理好的那一份（`models-dev.digest.json`）、别的写法版本整理好的一并删掉（删不掉的记 `DEBUG catalog leftover not removed`，下次再删）；换上新的，记 `INFO catalog refreshed …`。不常驻的（施工 V-25 下）：照写好的原文算新的版本串，在阻塞线程里照新目录把记下的键全部重算、原子地换上新的一份、写盘（`INFO catalog recall rebuilt why=refresh …`），`listing.json` 跟着重算（V-32，第 2 条第 7 款），新目录随后放掉、还堆；版本串算不出来的从此常驻这一份。304：只改 `meta` 的 `fetched`（版本串跟着变：下次临时读、下次起来时照新的重算一次）。
    - 别的、读不了的：记 `WARN catalog refresh failed error=…`，照上面的时长再试。缓存目录算不出来的不拉，记一行。
    - 换上的新目录，会话在下一个回合开始时用（第六条第 3 条），新会话当场用。已经记下的金额不重算（第九条第 3 条）。
 4. **四层对目录**：对一家配好的供应商 P（编号、地址、手写的 `catalog`）的一个模型 M，照这个先后，对上就停，交回目录里的一个条目和第几层：
@@ -1164,6 +1161,7 @@ mimo = ["xiaomi"]
 | `WARN` | `catalog recall unreadable error=…` | `var/cache/models/catalog.json` 读不了、读不懂、写法的版本不对：当没有，整份重算（施工 V-25 下） |
 | `DEBUG` | `catalog read for an input not recalled ms=… remember=…` | 遇到没记过的输入，临时读了一次整份目录（施工 V-25 下） |
 | `DEBUG` | `catalog digest not written error=…` | 整理好的一份写不进缓存目录（施工 V-5 中） |
+| `INFO` | `catalog not fetched` | 起来时缓存里没有拉过的一份（全新安装、一直离线，施工 LW-39）：目录是空的，用得到时再拉 |
 | `DEBUG` | `catalog leftover not removed error=…` | 拉到新的以后，缓存目录里用不着的（以前的原文、快照整理好的、别的写法版本的）删不掉（施工 LW-39） |
 | `ERROR` | `catalog tidy panicked panic=…` | 删用不着的那个阻塞任务 panic 了（施工 LW-39） |
 | `WARN` | `catalog unreadable source=… error=…` | 一份读不了。两份都读不了再记一行 `catalog empty` |
@@ -1292,7 +1290,7 @@ mimo = ["xiaomi"]
 | `crates/miyu-session/tests/route_retire.rs`、`crates/miyu-endpoint/tests/models_retire.rs` | 下架的模型（8-23）：池的成员回 404、当场拉的列表里没有它的交「下架了」，列表里还有、拉不成的交「没下架」，别的错、直接写着的不查不拉；端点从配置里写着它的池都拿掉、推 `config.changed`（`by` 是内核）、删空了的池留着 `usable` 是假、`models.chat` 不动，列表里还有的不动 | 8-23 |
 | `crates/miyu-models/src/onboard/tests.rs` | 找哪些变量（只有一个名字的、几家同名一家一条）、只探本机能用的几家、档案的一家也列、名字档案的先；搜（编号、名字、不分大小写）、排（能用的先、名字不分大小写）、`limit`；推荐（够格的里发布最晚的、没日期的排后、一样的取靠前的、都不够格取第一个、`deprecated`、窗口、工具）；候选写成的最终值和写进配置的一样推、`{value}` 的引用不和真的密钥撞名 | 8-11 |
 | `crates/miyu-endpoint/tests/providers.rs`、`providers_test.rs` | `provider.detect` 照交进来的环境找、值不交、空白的不算设了，本机的服务几家一起探（假服务器等三家都到了才回，挨个探的一家都探不到）、300 毫秒没回的、回错的、读不出的当没有，配好的写 `configured`（变量、地址），`looked_for` 不带值；`provider.catalog` 搜、排、`supported`、`local` 的标法、`limit`、参数不对，`featured` 照资源的先后、名字照语言、中文挑国内的、目录里没有的跳过、不看 `query` 和 `limit`（8-11 再补）；`provider.test`（`providers_test.rs`）对假服务器：成了交 `first_token_ms`、收到第一段正文就停（假服务器停住不动也照样成了）、只有一条 user 没有工具、配好的存列表、候选不存、`{value}` 去掉前后空白，列不出的照目录列，认证失败交分类、状态、原话，推荐的不是列表第一个，推不出的 `config`，没有模型可试的 `list`，参数不对、`unknown_provider` | 8-11 |
-| `crates/miyu-core/tests/catalog.rs`、`crates/miyu-core/src/models/tests.rs` | 快照和缓存挑新的、坏的退回另一份、没有 `meta` 的当最旧、都坏照样起来，后台拉（写缓存、换上）、304、失败一小时后再试（定时的那一条 LW-39 挪进 `catalog_wanted.rs`）；出厂的快照、`meta`、认原厂的表读得进、表里的原厂都在目录里；解过留一份整理好的、下次照它读，原文、程序换了重解，不知道程序在哪不存（V-5 中） | 8-7、V-5 中 |
+| `crates/miyu-core/tests/catalog.rs`、`crates/miyu-core/src/models/tests.rs` | 只读缓存里拉过的一份，没拉过的、只有 `meta` 的、坏了的目录是空的（施工 LW-39 起不带快照），后台拉（写缓存、换上）、304、失败一小时后再试；认原厂的表、常用几家照真目录摘出来的一小份（`crates/miyu-core/testdata/catalog-sample.json`）对得上 | 8-7、LW-39 |
 | `crates/miyu-models/src/headers/tests.rs`、`profile/tests.rs`、`catalog/tests.rs`、`facts/tests.rs`、`provider/tests.rs` 的 8-14 那几条 | 摘要怎么算、同一个种子同一个值、值里只认 `{session_digest}`；目录读模型的包名、交错思考的字段；只取第 1、2 层；同一家的模型照目录走三种驱动、没有驱动的 `no_model`、手写的供应商驱动压过目录；交错思考照目录回传、档案写了的照档案、不走 openai-chat 的不管；8-14 补：档案的 `placeholder_tools` 读成名字列表 | 8-14、8-14 补 |
 | `crates/miyu-session/tests/route_zen.rs` | 只写 key：Go 的模型各发各的路径、认证头照各自的驱动、输出上限照模型的驱动填；请求带 `x-opencode-session`，一次性的照用途、会话照会话编号；DeepSeek 回传空串；没有驱动的模型 `no_model`、没发、别的照常；没写头的一家不带；8-14 补：Zen 的 User-Agent 盖成 `opencode/2.0.21`、三个头照用途换、工具面里缺的补占位（空参数、说明照资源）、没写头的照客户端默认；`route/placeholder.rs` 的三条单测：缺的照名字排着补、已经有的一字节不动、空的不补 | 8-14、8-14 补 |
 | `crates/miyu-http/tests/auth.rs` | 认证头照驱动（`Bearer`、`x-api-key` 加版本头），没有 key 的不带，打印端点不漏 key（8-6，放在用假服务器的集成测试里） | 8-6 |
@@ -1315,7 +1313,7 @@ mimo = ["xiaomi"]
 | `crates/miyu-http/tests/get.rs`（8-11 那一条） | `get_full` 出错时交回状态码、头、响应体，原话和 `get` 的一样 | 8-11 |
 | `crates/miyu-http/tests/stream.rs` | 请求带 `Accept-Encoding: gzip`、`gzip` 的解开一字不差、后一半还没到就开始读；不写的照原样、304；收到的和解开的各有上限、别的写法、坏的压缩、半路断了、不是 2xx、超时都是错，原话里没有地址 | LW-39 |
 | `crates/miyu-models/src/catalog/parse/tests.rs` | 边取边读（一次 1、7、4096 个字节）和整段读出来的一样；写成整理好的一份和改以前的读法一字不差（SHA-256）；同一家写两遍以后一段为准；底下断了、后面跟着别的字的读不了 | LW-39 |
-| `crates/miyu-core/tests/catalog_wanted.rs`、`crates/miyu-endpoint/tests/models_wanted.rs` | 只在用得到的时候取：`due` 的每一种；起来没人要不取、`update` 关着不取、要了取、刚取过不再取、查不到的同一批只补一次（记进 `meta`）；`model.list`、`provider.catalog`、`provider.detect` 说「要新的」；`remember_configured` 只交认出了那一家、查不到的 | LW-39 |
+| `crates/miyu-core/tests/catalog_wanted.rs`、`crates/miyu-endpoint/tests/models_wanted.rs` | 只在用得到的时候取：`due` 的每一种（一份都没有的五分钟再试、补取的那一批都取过的不取）；一份目录都没有的配置里写的全算查不到、打开模型列表等后台这一次处理完；起来没人要不取、`update` 关着不取、要了取、刚取过不再取、查不到的同一批只补一次（记进 `meta`）；`model.list`、`provider.catalog`、`provider.detect` 说「要新的」；`remember_configured` 只交认出了那一家、查不到的 | LW-39 |
 | `crates/miyu-core/tests/catalog_compact.rs`、`tests/catalog_measure.rs`（量尺） | 后台更新请求压缩、缓存里只留整理好的一份和 `meta`、删掉以前留下的；以前的程序留下的原文读一次就改存、整理好的坏了退回快照；缓存里没有读得了的一份时 `meta` 再新也马上拉、不带 `ETag`。量尺：拉一次、拉完读两次多久，缓存里多少字节 | LW-39 |
 | `xtask/src/ledger.rs` | 新的几句和登记簿对得上（8-8、8-8 补：`subagent.json` 换了指纹；8-15：`session_usage.json` 和七句） | 8-8、8-11、8-14、8-15 |
 | `crates/miyu-core/tests/settings.rs`、`crates/miyu/tests/config.rs` | `usage.currency` 登记进清单、三种语言有名字和说明、生成的样本跟着变（8-15） | 8-15 |
@@ -1483,7 +1481,7 @@ mimo = ["xiaomi"]
 | 认原厂：几家同名的照字节序一家家看它的 `family`（没有的用模型名），第一个列了原厂的就是 | 图纸第 6 条说的是「这个条目」，几家同名时 `family` 可能不一样 | 只看第一家的 `family`：别家写对了也认不出 |
 | 目录的索引：模型名、规整以后的名字各一张表，第 4 层照规整以后的名字在 `-` 处切前缀查表 | 一个模型查一次不用扫八千个；`model.list` 一家几百个模型照样快 | 每次扫全表 |
 | 坏的模型跳过，交回跳过的名字由核心记 `DEBUG catalog entry skipped`；一家供应商自己的格坏了整家跳过 | 纯逻辑一层不记日志 | 一家坏了整份读不了 |
-| 一样新的两份目录先用快照；没有 `meta` 的当最旧 | 快照是随安装包验过的 | 先用缓存 |
+| 一样新的两份目录先用快照；没有 `meta` 的当最旧（施工 LW-39 起不带快照，作废） | 快照是随安装包验过的 | 先用缓存 |
 | 304 只改缓存 `meta` 的时刻，不换在用的目录；缓存的目录本体还在才带 `ETag` | 内容没变；本体没了还说 304，手里什么都没有 | 304 也重读一遍缓存：白读 5 MB |
 | 拉目录、拉列表共用一个 GET 的客户端（连接 10 秒），整个 60 秒、32 MiB；列表整个 30 秒、16 MiB | 图纸第二条第 3、10 条；几千个模型的列表也就几 MB | 和请求模型共用客户端：连接超时 30 秒 |
 | `model.list` 不写 `refresh` 的，后台只拉这一家用得了的（推得出驱动、地址）、没有列表或者旧过 24 小时的；拉不到的每问一次记一行 | 用不了的拉了也是白拉 | 每家都拉 |
@@ -1491,7 +1489,7 @@ mimo = ["xiaomi"]
 | `model.list` 的 `uses` 8-7 只有 `chat`，`pools`、`tiers` 不写 | 不为以后写代码：`vision`、池、挡位随 8-8 | 写空的：头以为配置里没写 |
 | `model.list` 照不算项目配置的最终值答，手写来源的 `file` 是那一层文件的写法（`config.toml`） | 项目配置里不能写模型这一块 | 照某个目录带项目配置：`model.list` 没有目录参数 |
 | 列模型用的驱动带空的占位字（只有编码用它） | 列模型、认证头用不着占位；不为它改驱动的造法 | 驱动另开一个不带字的造法 |
-| 快照带 models.dev 的 MIT 许可证原文 `models-dev.LICENSE`（`licenses.md`） | MIT 要求随副本带上版权和许可声明 | 不带：许可证不全 |
+| 快照带 models.dev 的 MIT 许可证原文 `models-dev.LICENSE`（`licenses.md`；施工 LW-39 起不带快照，许可证原文跟着去掉） | MIT 要求随副本带上版权和许可声明 | 不带：许可证不全 |
 
 8-6b 施工时照推荐定的技术细节（2026-10-01，项目主人定要做、施工员照推荐定写法；配置那一半在 `config.md`「施工时定的」8-6b）：
 

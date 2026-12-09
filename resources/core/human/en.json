@@ -328,7 +328,7 @@
       },
       "models.catalog.update": {
         "name": "Update the catalog",
-        "description": "Fetch a newer model catalog from models.dev in the background when it is needed. Off uses only the bundled and already fetched ones."
+        "description": "Fetch a newer model catalog from models.dev in the background when it is needed. Off uses only the ones already fetched."
       },
       "packages.source": {"name": "Package source address", "description": "Where to look up and download packages. The official source by default; any other address must serve content signed by the official key."},
       "packages.mirrors": {"name": "Mirrors", "description": "Tried in order before the source when it is slow or unreachable. Content is still checked against the signature and hashes, so a mirror can't change it."},

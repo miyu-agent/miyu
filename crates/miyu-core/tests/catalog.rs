@@ -1,6 +1,6 @@
-//! 读目录、后台更新（施工 8-7，`internal/blueprint/models.md`「怎么走」第二条第 1 到 3 条）：快照和缓存挑新的、坏的退回另一份、
-//! 都坏照样起来；后台拉、304、失败一小时后再试、关掉 `update` 不拉。用假服务器，不连外网。地址写成环境变量的引用的照核心
-//! 的环境取（施工 8-8）。
+//! 读目录、后台更新（施工 8-7，`internal/blueprint/models.md`「怎么走」第二条第 1 到 3 条）：只有缓存里后台拉的那一份（施工
+//! LW-39 起安装包不带目录），没拉过的、坏了的目录是空的，照样起来；后台拉、304、失败一小时后再试。用假服务器，不连外网。
+//! 地址写成环境变量的引用的照核心的环境取（施工 8-8）。
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,12 +12,14 @@ use tokio::sync::{mpsc, watch};
 
 use miyu_config::secret::Reference;
 use miyu_config::{Address, Value, Values};
-use miyu_core::models::catalog::{FILE, META, Meta, Places, compact, load};
-use miyu_core::models::digest;
+use miyu_core::models::catalog::{FILE, META, Meta, compact, load};
 use miyu_core::models::refresh::{RETRY, Refreshed, Refresher, Schedule, next_try};
 use miyu_http::testkit::{Piece, Reply, Server};
 use miyu_http::{Proxy, fetcher};
 use miyu_models::catalog::{Catalog, CatalogSource};
+
+/// 缓存里那一份记的指纹（同 `models/catalog.rs` 的 `BODY_OF`）。
+pub(crate) const BODY_OF: &str = "cache";
 use miyu_models::matching::Vendors;
 use miyu_models::profile::Profiles;
 use miyu_models::settings::CatalogSettings;
@@ -72,9 +74,24 @@ pub(crate) fn put(dir: &Path, text: &str, fetched: Option<&str>, etag: Option<&s
     }
 }
 
-/// 在用的目录里有没有模型 `model`，和它是哪一份。
-pub(crate) fn has(places: &Places, model: &str) -> Option<(bool, CatalogSource)> {
-    let loaded = load(places)?;
+/// 压成 gzip：假服务器照 models.dev 那样回压缩过的。
+pub(crate) fn gz(text: &str) -> Vec<u8> {
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut encoder, text.as_bytes()).expect("压得了");
+    encoder.finish().expect("压得了")
+}
+
+/// 在缓存目录 `dir` 照后台拉过的样子放一份：整理好的目录 `text`，`fetched` 是什么时候拉的（没有的不写 `meta`）。
+pub(crate) fn put_compact(dir: &Path, text: &str, fetched: Option<&str>) {
+    put(dir, "", fetched, None);
+    std::fs::remove_file(dir.join(FILE)).expect("删得掉");
+    let read = Catalog::parse(text).expect("读得进").catalog;
+    std::fs::write(compact(dir), read.digest(BODY_OF)).expect("写得进");
+}
+
+/// 读缓存目录 `cache` 里的目录：有没有模型 `model`，和它是哪一份。
+pub(crate) fn has(cache: &Path, model: &str) -> Option<(bool, CatalogSource)> {
+    let loaded = load(Some(cache))?;
     Some((loaded.catalog.model("p", model).is_some(), loaded.source))
 }
 
@@ -82,69 +99,27 @@ pub(crate) const OLD: &str = "2026-09-01T00:00:00.000Z";
 pub(crate) const NEW: &str = "2026-10-01T00:00:00.000Z";
 
 #[test]
-fn the_newer_copy_wins_and_a_broken_one_falls_back() {
+fn only_the_fetched_copy_is_read_and_a_missing_or_broken_one_is_empty() {
     let dir = Dir::new();
-    let places = Places {
-        snapshot: dir.at("snapshot"),
-        cache: Some(dir.at("cache")),
-        program: None,
-    };
-    put(&places.snapshot, &catalog("old"), Some(OLD), None);
-    put(
-        dir.at("cache").as_path(),
-        &catalog("new"),
-        Some(NEW),
-        Some("\"e\""),
-    );
-    assert_eq!(
-        has(&places, "new"),
-        Some((true, CatalogSource::Cache)),
-        "缓存新"
-    );
-    put(
-        &places.snapshot,
-        &catalog("newest"),
-        Some("2026-12-01T00:00:00.000Z"),
-        None,
-    );
-    assert_eq!(
-        has(&places, "newest"),
-        Some((true, CatalogSource::Snapshot)),
-        "快照新"
-    );
-    // 新的坏了：退回另一份。
-    put(
-        &places.snapshot,
-        "{not json",
-        Some("2026-12-01T00:00:00.000Z"),
-        None,
-    );
-    assert_eq!(has(&places, "new"), Some((true, CatalogSource::Cache)));
-    // 没有 meta 的当最旧。
-    put(&places.snapshot, &catalog("nometa"), None, None);
-    std::fs::remove_file(places.snapshot.join(META)).expect("删得掉");
-    assert_eq!(has(&places, "new"), Some((true, CatalogSource::Cache)));
-    // 都坏了：没有目录，照样起来。
-    put(dir.at("cache").as_path(), "[]", Some(NEW), None);
-    put(&places.snapshot, "", Some(OLD), None);
-    assert_eq!(has(&places, "x"), None);
-    // 没有缓存目录、缓存里还没有：只读快照。
-    let only = Places {
-        snapshot: places.snapshot.clone(),
-        cache: None,
-        program: None,
-    };
-    put(&only.snapshot, &catalog("snap"), Some(OLD), None);
-    assert_eq!(has(&only, "snap"), Some((true, CatalogSource::Snapshot)));
-    let empty_cache = Places {
-        snapshot: only.snapshot.clone(),
-        cache: Some(dir.at("never")),
-        program: None,
-    };
-    assert_eq!(
-        has(&empty_cache, "snap"),
-        Some((true, CatalogSource::Snapshot))
-    );
+    let cache = dir.at("cache");
+    // 没拉过（全新安装、一直离线）：目录是空的，照样起来；没有缓存目录的也是。
+    assert_eq!(has(&cache, "x"), None, "没拉过");
+    assert!(load(None).is_none(), "没有缓存目录");
+    // 只有 `meta`、正文没了的：当没有。
+    put(&cache, "", Some(NEW), None);
+    std::fs::remove_file(cache.join(FILE)).expect("删得掉");
+    assert_eq!(has(&cache, "x"), None, "只有 meta");
+    // 拉过的：照整理好的一份读。
+    put_compact(&cache, &catalog("fetched"), Some(NEW));
+    assert_eq!(has(&cache, "fetched"), Some((true, CatalogSource::Cache)));
+    // 坏了的：读不了，目录是空的。
+    std::fs::write(compact(&cache), "{").expect("写得进");
+    assert_eq!(has(&cache, "fetched"), None, "坏了");
+    // 没有 `meta` 的照样读，`fetched` 是空的。
+    put_compact(&cache, &catalog("nometa"), None);
+    std::fs::remove_file(cache.join(META)).expect("删得掉");
+    let loaded = load(Some(&cache)).expect("读得出");
+    assert_eq!(loaded.fetched, "");
 }
 
 #[test]
@@ -302,91 +277,6 @@ async fn an_address_from_the_environment_is_fetched_from_where_it_points() {
     assert!(!running.is_finished(), "没有地址不停下");
     drop(sender);
     running.await.expect("没有 panic");
-}
-
-#[test]
-fn a_parsed_copy_is_kept_digested_and_read_back_until_the_source_or_program_changes() {
-    // 施工 V-5 中：解过一次就在缓存目录里留一份整理好的，下次照它读；原文、程序换了的重解。
-    let dir = Dir::new();
-    let program = dir.at("bin").join("miyu");
-    std::fs::write(&program, b"program one").expect("写得进");
-    let places = Places {
-        snapshot: dir.at("snapshot"),
-        cache: Some(dir.at("cache")),
-        program: Some(program.clone()),
-    };
-    put(&places.snapshot, &catalog("parsed"), Some(OLD), None);
-    let kept = dir.at("cache").join(digest::FILE);
-    assert_eq!(
-        has(&places, "parsed"),
-        Some((true, CatalogSource::Snapshot))
-    );
-    let since = std::time::Instant::now();
-    while !kept.exists() && since.elapsed() < Duration::from_secs(5) {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(kept.exists(), "解过以后留了一份");
-    // 换成另一份同指纹的：读的是它，证明没再解原文。
-    let of = digest::fingerprint(
-        CatalogSource::Snapshot,
-        &places.snapshot.join(FILE),
-        OLD,
-        Some(&program),
-    )
-    .expect("算得出指纹");
-    let other = Catalog::parse(&catalog("digested"))
-        .expect("读得进")
-        .catalog;
-    std::fs::write(&kept, other.digest(&of)).expect("写得进");
-    assert_eq!(
-        has(&places, "digested"),
-        Some((true, CatalogSource::Snapshot))
-    );
-    // 程序换了：重解原文。
-    std::fs::write(&program, b"program two, longer").expect("写得进");
-    assert_eq!(
-        has(&places, "parsed"),
-        Some((true, CatalogSource::Snapshot))
-    );
-    // 不知道程序在哪的：不存不读。
-    let dir = Dir::new();
-    let unknown = Places {
-        snapshot: dir.at("snapshot"),
-        cache: Some(dir.at("cache")),
-        program: None,
-    };
-    put(&unknown.snapshot, &catalog("plain"), Some(OLD), None);
-    assert_eq!(
-        has(&unknown, "plain"),
-        Some((true, CatalogSource::Snapshot))
-    );
-    std::thread::sleep(Duration::from_millis(200));
-    assert!(
-        !dir.at("cache").join(digest::FILE).exists(),
-        "不知道程序在哪不留"
-    );
-}
-
-/// 量尺（施工 8-7，「起草时定的」第 13 条，预算 150 毫秒）：读安装包带的快照要多久，读五次各印一行。
-/// `cargo test --release -p miyu-core --test catalog -- --ignored --nocapture`。只断言读得出来，不断言耗时。
-#[test]
-#[ignore = "量尺：看耗时，照 release 量"]
-fn measure_reading_the_bundled_snapshot() {
-    let places = Places {
-        snapshot: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/models"),
-        cache: None,
-        program: None,
-    };
-    for round in 1..=5 {
-        let started = std::time::Instant::now();
-        let loaded = load(&places).expect("读得出来");
-        println!(
-            "round {round}: {} ms, {} providers, {} models",
-            started.elapsed().as_millis(),
-            loaded.catalog.providers().count(),
-            loaded.catalog.model_count()
-        );
-    }
 }
 
 /// 纳秒时刻：临时目录名里加上它，Windows 很快复用进程号，光靠进程号和序号会撞上前一个测试进程留下的目录。

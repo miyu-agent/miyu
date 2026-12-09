@@ -368,10 +368,10 @@ impl ResourceRoot {
         })
     }
 
-    /// models.dev 目录的快照在哪（`models/models-dev.json`，施工 8-7）：原样的 `api.json`，旁边的 `models-dev.meta.json` 是
-    /// 它是什么时候拉的。约 5 MB，由核心起来以后在后台读；读不了的照样起来（`models.md`「怎么走」第二条第 1 条）。
-    pub fn catalog_snapshot(&self) -> std::path::PathBuf {
-        self.path.join("models").join("models-dev.json")
+    /// 模型这一块的资源在哪（`models/`）：认原厂的表、图标表在里面，核心照它们算记下的那份的版本串、拉图标（施工 LW-39：以前
+    /// 这里还有 models.dev 目录的快照，2026-12-09 起安装包不带目录）。
+    pub fn models_dir(&self) -> std::path::PathBuf {
+        self.path.join("models")
     }
 
     /// `provider.test` 发的那一句（`core/models/probe.txt`，施工 8-11，`models.md`「怎么走」第七条第 4 条）：原文，去掉行尾

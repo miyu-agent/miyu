@@ -195,7 +195,7 @@
             },
             "update": {
               "default": true,
-              "description": "Fetch a newer model catalog from models.dev in the background when it is needed. Off uses only the bundled and already fetched ones. Allowed values: true or false. Can be set only in the system config. Takes effect immediately.",
+              "description": "Fetch a newer model catalog from models.dev in the background when it is needed. Off uses only the ones already fetched. Allowed values: true or false. Can be set only in the system config. Takes effect immediately.",
               "title": "Update the catalog",
               "type": "boolean"
             },

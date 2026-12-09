@@ -144,12 +144,10 @@ impl ModelData {
     }
 
     /// 配置换了（施工 V-25 下）：把配置里写过的都照记下的问一遍，新写的没记过就在这里临时读整份目录记下——在阻塞线程里调，
-    /// 路由下一轮问到时就不用在 tokio 的线程上读了。常驻的什么都不做。交回配置里写的、目录里查不到的模型
-    /// （`<供应商>/<模型>`，照字排好；只算认出了目录里那一家的，施工 LW-39：核心照它补取一次目录）；常驻的是空的。
+    /// 路由下一轮问到时就不用在 tokio 的线程上读了（常驻的不用记，只问）。交回配置里写的、目录里查不到的模型（`<供应商>/<模型>`，
+    /// 照字排好，施工 LW-39：核心照它补取一次目录）：有目录的只算认出了目录里那一家的；一份目录都没有的（全新安装、一直离线）
+    /// 配置里写的全算。
     pub fn remember_configured(&self, resolved: &Resolved) -> Vec<String> {
-        if self.current_recalled().is_none() {
-            return Vec::new();
-        }
         self.asking(true, |knowledge| ask_configured(resolved, knowledge))
     }
 
@@ -405,14 +403,21 @@ fn ask_configured(resolved: &Resolved, knowledge: &Knowledge<'_>) -> Vec<String>
         );
     }
     let mut missing = Vec::new();
+    // 一份目录都没有：谁都认不出，配置里写的全算查不到（施工 LW-39）。
+    let blind = knowledge.lookup.is_none();
     for id in &providers {
-        let Ok(found) = provider::provider(&values, knowledge, id) else {
-            continue;
-        };
+        let found = provider::provider(&values, knowledge, id);
         for (_, model) in models.iter().filter(|(provider, _)| provider == id) {
-            let (_, matched) = facts(resolved, knowledge, &found, model);
-            // 认出了目录里那一家、模型却对不上的才算查不到：本机的服务、自建的中转本来就不在目录里，补取也没用。
-            if found.recognized.is_some() && !matches!(matched, Found::Matched(_)) {
+            let lacking = match &found {
+                Ok(found) => {
+                    let (_, matched) = facts(resolved, knowledge, found, model);
+                    // 有目录时，认出了目录里那一家、模型却对不上的才算查不到：本机的服务、自建的中转本来就不在目录里，补取也没用。
+                    blind || (found.recognized.is_some() && !matches!(matched, Found::Matched(_)))
+                }
+                // 合不出这一家（没有目录就不知道地址、驱动的）：没有目录时也算，有目录时补取也没用。
+                Err(_) => blind,
+            };
+            if lacking {
                 missing.push(format!("{id}/{model}"));
             }
         }

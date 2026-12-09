@@ -131,3 +131,57 @@ async fn opening_the_model_list_or_provider_setup_wants_a_fresh_catalog() {
         "供应商设置、第一次接入"
     );
 }
+
+/// 一份目录都没有（施工 LW-39：安装包不带目录，全新安装、一直离线）：配置里写的全算查不到。
+#[test]
+fn with_no_catalog_every_configured_model_is_lacking() {
+    let home = Home::new();
+    let data = ModelData::new(Profiles::default(), Vendors::default(), None);
+    data.loaded(None, Observed::default());
+    assert_eq!(
+        data.remember_configured(config(&home, CONFIG).resolved()),
+        [
+            "custom/custom-7b",
+            "deepseek/deepseek-flash",
+            "deepseek/deepseek-v9-new"
+        ]
+    );
+}
+
+/// 一份目录都没有的，打开模型列表要等后台这一次处理完再答（最多 `FIRST_CATALOG_WAIT`）；有目录的不等。
+#[tokio::test]
+async fn with_no_catalog_the_first_look_waits_for_the_fetch() {
+    let data = Arc::new(ModelData::new(
+        Profiles::default(),
+        Vendors::default(),
+        None,
+    ));
+    data.loaded(None, Observed::default());
+    let answering = Arc::downgrade(&data);
+    data.on_catalog_wanted(Arc::new(move |_| {
+        let answering = answering.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            if let Some(data) = answering.upgrade() {
+                data.catalog_want_handled();
+            }
+        });
+    }));
+    let started = std::time::Instant::now();
+    data.want_catalog_now(CatalogWant::Fresh, miyu_session::FIRST_CATALOG_WAIT)
+        .await;
+    let waited = started.elapsed();
+    assert!(
+        waited >= std::time::Duration::from_millis(350)
+            && waited < std::time::Duration::from_secs(10),
+        "等到处理完：{waited:?}"
+    );
+    data.loaded(Some(loaded()), Observed::default());
+    let started = std::time::Instant::now();
+    data.want_catalog_now(CatalogWant::Fresh, miyu_session::FIRST_CATALOG_WAIT)
+        .await;
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(200),
+        "有目录不等"
+    );
+}

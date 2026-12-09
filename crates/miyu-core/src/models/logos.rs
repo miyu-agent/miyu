@@ -93,6 +93,16 @@ impl Logos {
                     Err(_) => return,
                 },
             };
+            // 一份目录都没有（全新安装、一直离线，施工 LW-39）：等拉到目录再拉图标，不算失败。
+            if due && !self.data.has_catalog() {
+                tokio::select! {
+                    () = self.data.catalog_arrived() => {}
+                    changed = settings.changed() => match changed {
+                        Ok(()) => continue,
+                        Err(_) => return,
+                    },
+                }
+            }
             if due {
                 // 到点才拉，单拎出去（施工 LW-8，`miyu_kernel::apart`）。
                 failed = match miyu_kernel::apart::future(self.once()).await {

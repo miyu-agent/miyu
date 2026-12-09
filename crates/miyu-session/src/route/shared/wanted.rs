@@ -4,8 +4,12 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::sync::watch;
 
 use super::ModelData;
+use super::recall::Held;
 
 /// 为什么要目录。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,11 +21,15 @@ pub enum CatalogWant {
     Missing(Vec<String>),
 }
 
+/// 手里一份目录都没有时，打开模型列表、第一次接入最多等后台取多久（施工 LW-39）：取一次的总时限是 60 秒，等不了那么久；
+/// 离线的取不到马上就交回，正常的网络下 0.7 MB 几秒内取完。
+pub const FIRST_CATALOG_WAIT: Duration = Duration::from_secs(20);
+
 /// 听的一方：核心的后台更新。
 pub type CatalogWanted = Arc<dyn Fn(CatalogWant) + Send + Sync>;
 
-/// 装上的那一个：`ModelData` 要能打印，闭包打印不出来，只写有。
-pub(super) struct Listener(CatalogWanted);
+/// 装上的那一个，和它每处理完一次要目录就加一的计数（等着的照它往下走）。`ModelData` 要能打印，闭包打印不出来，只写有。
+pub(super) struct Listener(CatalogWanted, watch::Sender<u64>);
 
 impl fmt::Debug for Listener {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -32,13 +40,60 @@ impl fmt::Debug for Listener {
 impl ModelData {
     /// 要目录时告诉 `port`（施工 LW-39）：核心起来时装上，只装一次，再装的不理。
     pub fn on_catalog_wanted(&self, port: CatalogWanted) {
-        drop(self.wanted.set(Listener(port)));
+        drop(self.wanted.set(Listener(port, watch::channel(0).0)));
     }
 
     /// 说一声要目录；没装的没人听。只是告诉，不等取完。
     pub fn want_catalog(&self, want: CatalogWant) {
-        if let Some(Listener(port)) = self.wanted.get() {
+        if let Some(Listener(port, _)) = self.wanted.get() {
             port(want);
         }
     }
+
+    /// 同 [`ModelData::want_catalog`]；手里一份目录都没有的（全新安装、一直离线，施工 LW-39 起安装包不带目录）再等这一次处理完
+    /// （取到了、取不到、不该取），最多等 `limit`：打开模型列表、第一次接入时有目录可列。有目录的、没装的不等。
+    pub async fn want_catalog_now(&self, want: CatalogWant, limit: Duration) {
+        let Some(Listener(port, handled)) = self.wanted.get() else {
+            return;
+        };
+        if self.has_catalog() {
+            port(want);
+            return;
+        }
+        let mut handled = handled.subscribe();
+        let mut catalog = self.catalog.subscribe();
+        port(want);
+        let waited = tokio::time::timeout(limit, async {
+            tokio::select! {
+                _ = handled.changed() => {}
+                _ = catalog.wait_for(present) => {}
+            }
+        })
+        .await;
+        drop(waited);
+    }
+
+    /// 后台更新处理完一次要目录（施工 LW-39）：等着的往下走。
+    pub fn catalog_want_handled(&self) {
+        if let Some(Listener(_, handled)) = self.wanted.get() {
+            handled.send_modify(|count| *count += 1);
+        }
+    }
+
+    /// 等到手里有目录（施工 LW-39）：供应商的图标照目录拉，全新安装、一直离线的先等目录。已经有的马上交回。
+    pub async fn catalog_arrived(&self) {
+        let mut catalog = self.catalog.subscribe();
+        // 发的一方就是自己，`wait_for` 只会因为它没了出错：那时也不用等了。
+        drop(catalog.wait_for(present).await);
+    }
+
+    /// 手里有没有目录：常驻的整份、不常驻的记下的那份都算。
+    pub fn has_catalog(&self) -> bool {
+        present(&self.catalog.borrow())
+    }
+}
+
+/// 有目录：常驻的整份读成了，或者不常驻（不常驻的一定是读到过一份）。
+fn present(held: &Option<Held>) -> bool {
+    matches!(held, Some(Held::Full(Some(_)) | Held::Recalled(_)))
 }

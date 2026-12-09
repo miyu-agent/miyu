@@ -1,0 +1,2418 @@
+{
+ "alibaba": {
+  "api": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+  "doc": "https://www.alibabacloud.com/help/en/model-studio/models",
+  "env": [
+   "DASHSCOPE_API_KEY"
+  ],
+  "id": "alibaba",
+  "models": {
+   "deepseek-v4-flash-0731": {
+    "attachment": false,
+    "canonical_model_id": "deepseek/deepseek-v4-flash-0731",
+    "cost": {
+     "cache_read": 0.088,
+     "input": 0.44,
+     "output": 1.32
+    },
+    "description": "Official DeepSeek V4 Flash release with enhanced agentic capabilities and integrated DSpark speculative decoding",
+    "family": "deepseek-flash",
+    "id": "deepseek-v4-flash-0731",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-05",
+    "last_updated": "2026-07-31",
+    "limit": {
+     "context": 1000000,
+     "output": 384000
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "DeepSeek V4 Flash 0731",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     },
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "high",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-07-31",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "glm-5.2": {
+    "attachment": false,
+    "canonical_model_id": "zhipuai/glm-5.2",
+    "cost": {
+     "cache_read": 0.28,
+     "cache_write": 0,
+     "input": 1.4,
+     "output": 4.4
+    },
+    "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
+    "family": "glm",
+    "id": "glm-5.2",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "last_updated": "2026-06-13",
+    "limit": {
+     "context": 1000000,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "GLM-5.2",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     },
+     {
+      "type": "effort",
+      "values": [
+       "high",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-06-13",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "Alibaba",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "alibaba-cn": {
+  "api": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "doc": "https://www.alibabacloud.com/help/en/model-studio/models",
+  "env": [
+   "DASHSCOPE_API_KEY"
+  ],
+  "id": "alibaba-cn",
+  "models": {
+   "MiniMax-M2.5": {
+    "attachment": false,
+    "cost": {
+     "input": 0.3,
+     "output": 1.2
+    },
+    "description": "MiniMax model for chat, coding, office work, and agentic tasks",
+    "family": "minimax",
+    "id": "MiniMax-M2.5",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "last_updated": "2026-02-12",
+    "limit": {
+     "context": 204800,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax-M2.5",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-02-12",
+    "temperature": true,
+    "tool_call": true
+   },
+   "MiniMax/MiniMax-M2.7": {
+    "attachment": false,
+    "cost": {
+     "cache_read": 0.06,
+     "cache_write": 0.375,
+     "input": 0.3,
+     "output": 1.2
+    },
+    "description": "MiniMax model for chat, coding, office work, and agentic tasks",
+    "family": "minimax",
+    "id": "MiniMax/MiniMax-M2.7",
+    "last_updated": "2026-03-18",
+    "limit": {
+     "context": 204800,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax-M2.7",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-03-18",
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "Alibaba (China)",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "anthropic": {
+  "doc": "https://docs.anthropic.com/en/docs/about-claude/models",
+  "env": [
+   "ANTHROPIC_API_KEY"
+  ],
+  "id": "anthropic",
+  "models": {
+   "claude-fable-5": {
+    "attachment": true,
+    "cost": {
+     "cache_read": 1,
+     "cache_write": 12.5,
+     "input": 10,
+     "output": 50
+    },
+    "description": "Claude model for creative writing, analysis, and controlled agent workflows",
+    "family": "claude-fable",
+    "id": "claude-fable-5",
+    "last_updated": "2026-06-09",
+    "limit": {
+     "context": 1000000,
+     "output": 128000
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Claude Fable 5",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-06-07",
+    "structured_output": true,
+    "temperature": false,
+    "tool_call": true
+   },
+   "claude-fable-5-1": {
+    "attachment": true,
+    "canonical_model_id": "anthropic/claude-fable-5-1",
+    "cost": {
+     "cache_read": 0.25,
+     "cache_write": 12.5,
+     "input": 10,
+     "output": 50
+    },
+    "description": "Claude model for demanding reasoning and long-horizon agentic work",
+    "family": "claude-fable",
+    "id": "claude-fable-5-1",
+    "knowledge": "2026-06",
+    "last_updated": "2026-09-01",
+    "limit": {
+     "context": 1000000,
+     "output": 128000
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Claude Fable 5.1",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-09-01",
+    "structured_output": true,
+    "temperature": false,
+    "tool_call": true
+   }
+  },
+  "name": "Anthropic",
+  "npm": "@ai-sdk/anthropic"
+ },
+ "cline-pass": {
+  "api": "https://api.cline.bot/api/v1",
+  "doc": "https://docs.cline.bot/getting-started/clinepass",
+  "env": [
+   "CLINE_API_KEY"
+  ],
+  "id": "cline-pass",
+  "models": {
+   "cline-pass/deepseek-v4-flash": {
+    "attachment": false,
+    "canonical_model_id": "deepseek/deepseek-v4-flash",
+    "cost": {
+     "cache_read": 0.0028,
+     "input": 0.14,
+     "output": 0.28
+    },
+    "description": "Fast DeepSeek V4 lane for economical reasoning, coding, and long-context work",
+    "family": "deepseek-flash",
+    "id": "cline-pass/deepseek-v4-flash",
+    "knowledge": "2025-05",
+    "last_updated": "2026-04-24",
+    "limit": {
+     "context": 1000000,
+     "output": 384000
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "DeepSeek V4 Flash",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "none",
+       "low",
+       "high",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-04-24",
+    "status": "deprecated",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "cline-pass/deepseek-v4-pro": {
+    "attachment": false,
+    "canonical_model_id": "deepseek/deepseek-v4-pro",
+    "cost": {
+     "cache_read": 0.022,
+     "input": 0.66,
+     "output": 1.98
+    },
+    "description": "Open MoE flagship with million-token context for coding and long agent runs",
+    "family": "deepseek-thinking",
+    "id": "cline-pass/deepseek-v4-pro",
+    "knowledge": "2025-05",
+    "last_updated": "2026-04-24",
+    "limit": {
+     "context": 1000000,
+     "output": 384000
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "DeepSeek V4 Pro",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "none",
+       "high",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-04-24",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "ClinePass",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "deepseek": {
+  "api": "https://api.deepseek.com",
+  "doc": "https://api-docs.deepseek.com/quick_start/pricing",
+  "env": [
+   "DEEPSEEK_API_KEY"
+  ],
+  "id": "deepseek",
+  "models": {
+   "deepseek-flash": {
+    "attachment": true,
+    "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017",
+    "cost": {
+     "cache_read": 0.003,
+     "input": 0.15,
+     "output": 0.6,
+     "reasoning": 0.6
+    },
+    "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+    "family": "deepseek-flash",
+    "id": "deepseek-flash",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-05",
+    "last_updated": "2026-10-17",
+    "limit": {
+     "context": 1048576,
+     "output": 393216
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "DeepSeek V4.1 Flash 1017",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     },
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "high",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-10-17",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "deepseek-v4-flash": {
+    "attachment": true,
+    "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017",
+    "cost": {
+     "cache_read": 0.003,
+     "input": 0.15,
+     "output": 0.6,
+     "reasoning": 0.6
+    },
+    "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+    "family": "deepseek-flash",
+    "id": "deepseek-v4-flash",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-05",
+    "last_updated": "2026-10-17",
+    "limit": {
+     "context": 1048576,
+     "output": 393216
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "DeepSeek V4 Flash",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     },
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "high",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-10-17",
+    "status": "deprecated",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "DeepSeek",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "digitalocean": {
+  "api": "https://inference.do-ai.run/v1",
+  "doc": "https://docs.digitalocean.com/products/gradient-ai-platform/details/models/",
+  "env": [
+   "DIGITALOCEAN_ACCESS_TOKEN"
+  ],
+  "id": "digitalocean",
+  "models": {
+   "all-mini-lm-l6-v2": {
+    "attachment": false,
+    "canonical_model_id": "sentence-transformers/all-minilm-l6-v2",
+    "cost": {
+     "input": 0.009,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "id": "all-mini-lm-l6-v2",
+    "last_updated": "2021-08-30",
+    "limit": {
+     "context": 256,
+     "output": 384
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "All-MiniLM-L6-v2",
+    "open_weights": true,
+    "reasoning": false,
+    "release_date": "2021-08-30",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "anthropic-claude-4.5-sonnet": {
+    "attachment": true,
+    "canonical_model_id": "anthropic/claude-sonnet-4-5",
+    "cost": {
+     "cache_read": 0.3,
+     "cache_write": 3.75,
+     "context_over_200k": {
+      "cache_read": 0.6,
+      "cache_write": 7.5,
+      "input": 6,
+      "output": 22.5
+     },
+     "input": 3,
+     "output": 15,
+     "tiers": [
+      {
+       "cache_read": 0.6,
+       "cache_write": 7.5,
+       "input": 6,
+       "output": 22.5,
+       "tier": {
+        "size": 200000,
+        "type": "context"
+       }
+      }
+     ]
+    },
+    "description": "Balanced Claude model for coding, analysis, agent workflows, and cost control",
+    "family": "claude-sonnet",
+    "id": "anthropic-claude-4.5-sonnet",
+    "knowledge": "2025-07-31",
+    "last_updated": "2025-09-29",
+    "limit": {
+     "context": 200000,
+     "output": 64000
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Anthropic Claude 4.5 Sonnet",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "medium",
+       "high"
+      ]
+     }
+    ],
+    "release_date": "2025-09-29",
+    "temperature": true,
+    "tool_call": true
+   },
+   "bge-m3": {
+    "attachment": false,
+    "canonical_model_id": "baai/bge-m3",
+    "cost": {
+     "input": 0.02,
+     "output": 0
+    },
+    "description": "Multilingual embedding model combining dense, sparse, and multi-vector retrieval",
+    "family": "bge",
+    "id": "bge-m3",
+    "last_updated": "2024-01-30",
+    "limit": {
+     "context": 8192,
+     "output": 1024
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "BGE M3",
+    "open_weights": true,
+    "reasoning": false,
+    "release_date": "2024-01-30",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "bge-reranker-v2-m3": {
+    "attachment": false,
+    "canonical_model_id": "baai/bge-reranker-v2-m3",
+    "cost": {
+     "input": 0.01,
+     "output": 0
+    },
+    "description": "Reranking model for improving retrieval quality in search and recommendation systems",
+    "family": "bge",
+    "id": "bge-reranker-v2-m3",
+    "last_updated": "2024-03-15",
+    "limit": {
+     "context": 8192,
+     "output": 1
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "BGE Reranker v2 M3",
+    "open_weights": true,
+    "reasoning": false,
+    "release_date": "2024-03-15",
+    "temperature": false,
+    "tool_call": false,
+    "type": "reranking"
+   },
+   "e5-large-v2": {
+    "attachment": false,
+    "canonical_model_id": "intfloat/e5-large-v2",
+    "cost": {
+     "input": 0.02,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "id": "e5-large-v2",
+    "last_updated": "2023-05",
+    "limit": {
+     "context": 512,
+     "output": 1024
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "E5 Large v2",
+    "open_weights": true,
+    "reasoning": false,
+    "release_date": "2023-05",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "gte-large-en-v1.5": {
+    "attachment": false,
+    "cost": {
+     "input": 0.09,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "text-embedding",
+    "id": "gte-large-en-v1.5",
+    "last_updated": "2026-04-16",
+    "limit": {
+     "context": 8192,
+     "output": 1024
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "GTE Large (v1.5)",
+    "open_weights": true,
+    "reasoning": false,
+    "release_date": "2024-03-27",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "qwen3-embedding-0.6b": {
+    "attachment": false,
+    "cost": {
+     "input": 0.04,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "text-embedding",
+    "id": "qwen3-embedding-0.6b",
+    "last_updated": "2026-04-16",
+    "limit": {
+     "context": 8000,
+     "output": 1024
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Qwen3 Embedding 0.6B",
+    "open_weights": true,
+    "reasoning": false,
+    "release_date": "2025-06-03",
+    "status": "beta",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   }
+  },
+  "name": "DigitalOcean",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "google": {
+  "doc": "https://ai.google.dev/gemini-api/docs/models",
+  "env": [
+   "GOOGLE_API_KEY",
+   "GOOGLE_GENERATIVE_AI_API_KEY",
+   "GEMINI_API_KEY"
+  ],
+  "id": "google",
+  "models": {
+   "deep-research-max-preview-04-2026": {
+    "attachment": true,
+    "canonical_model_id": "google/deep-research-max-preview-04-2026",
+    "cost": {
+     "cache_read": 0.2,
+     "context_over_200k": {
+      "cache_read": 0.4,
+      "input": 4,
+      "output": 18
+     },
+     "input": 2,
+     "output": 12,
+     "tiers": [
+      {
+       "cache_read": 0.4,
+       "input": 4,
+       "output": 18,
+       "tier": {
+        "size": 200000,
+        "type": "context"
+       }
+      }
+     ]
+    },
+    "description": "Maximum-comprehensiveness agentic researcher for multi-step investigation, synthesis, and cited reports",
+    "family": "gemini-pro",
+    "id": "deep-research-max-preview-04-2026",
+    "knowledge": "2025-01",
+    "last_updated": "2026-04-21",
+    "limit": {
+     "context": 1048576,
+     "output": 65536
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "video",
+      "audio",
+      "pdf"
+     ],
+     "output": [
+      "text",
+      "image"
+     ]
+    },
+    "name": "Deep Research Max Preview (Apr-21-2026)",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-04-21",
+    "temperature": true,
+    "tool_call": true
+   },
+   "deep-research-preview-04-2026": {
+    "attachment": true,
+    "canonical_model_id": "google/deep-research-preview-04-2026",
+    "cost": {
+     "cache_read": 0.2,
+     "context_over_200k": {
+      "cache_read": 0.4,
+      "input": 4,
+      "output": 18
+     },
+     "input": 2,
+     "output": 12,
+     "tiers": [
+      {
+       "cache_read": 0.4,
+       "input": 4,
+       "output": 18,
+       "tier": {
+        "size": 200000,
+        "type": "context"
+       }
+      }
+     ]
+    },
+    "description": "Agentic model for autonomous multi-step research, synthesis, and cited reports",
+    "family": "gemini-pro",
+    "id": "deep-research-preview-04-2026",
+    "knowledge": "2025-01",
+    "last_updated": "2026-04-21",
+    "limit": {
+     "context": 1048576,
+     "output": 65536
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "video",
+      "audio",
+      "pdf"
+     ],
+     "output": [
+      "text",
+      "image"
+     ]
+    },
+    "name": "Deep Research Preview (Apr-21-2026)",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-04-21",
+    "temperature": true,
+    "tool_call": true
+   },
+   "gemini-embedding-001": {
+    "attachment": false,
+    "cost": {
+     "input": 0.15,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "gemini",
+    "id": "gemini-embedding-001",
+    "knowledge": "2025-05",
+    "last_updated": "2025-05-20",
+    "limit": {
+     "context": 2048,
+     "output": 1
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Gemini Embedding 001",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2025-05-20",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "gemini-embedding-2": {
+    "attachment": true,
+    "canonical_model_id": "google/gemini-embedding-2",
+    "cost": {
+     "input": 0.2,
+     "input_audio": 6.5,
+     "output": 0
+    },
+    "description": "Multimodal embedding model mapping text, images, video, audio, and PDFs into a unified embedding space",
+    "family": "gemini",
+    "id": "gemini-embedding-2",
+    "knowledge": "2025-11",
+    "last_updated": "2026-04-22",
+    "limit": {
+     "context": 8192,
+     "output": 1
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "audio",
+      "video",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Gemini Embedding 2",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2026-04-22",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   }
+  },
+  "name": "Google",
+  "npm": "@ai-sdk/google"
+ },
+ "huggingface": {
+  "api": "https://router.huggingface.co/v1",
+  "doc": "https://huggingface.co/docs/inference-providers",
+  "env": [
+   "HF_TOKEN"
+  ],
+  "id": "huggingface",
+  "models": {
+   "MiniMaxAI/MiniMax-M1-80k": {
+    "attachment": false,
+    "canonical_model_id": "minimax/minimax-m1-80k",
+    "cost": {
+     "input": 0.55,
+     "output": 2.2
+    },
+    "description": "MiniMax model for chat, coding, office work, and agentic tasks",
+    "family": "minimax",
+    "id": "MiniMaxAI/MiniMax-M1-80k",
+    "last_updated": "2025-06-17",
+    "limit": {
+     "context": 1000000,
+     "output": 80000
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax M1 80K",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-06-17",
+    "temperature": true,
+    "tool_call": true
+   },
+   "MiniMaxAI/MiniMax-M2": {
+    "attachment": false,
+    "canonical_model_id": "minimax/MiniMax-M2",
+    "cost": {
+     "input": 0.3,
+     "output": 1.2
+    },
+    "description": "Efficient open MiniMax model built for coding agents and tool-heavy workflows",
+    "family": "minimax",
+    "id": "MiniMaxAI/MiniMax-M2",
+    "last_updated": "2025-10-27",
+    "limit": {
+     "context": 204800,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax-M2",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-10-27",
+    "temperature": true,
+    "tool_call": true
+   },
+   "Qwen/Qwen3-Embedding-4B": {
+    "attachment": false,
+    "canonical_model_id": "alibaba/qwen3-embedding-4b",
+    "cost": {
+     "input": 0.01,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "qwen",
+    "id": "Qwen/Qwen3-Embedding-4B",
+    "knowledge": "2024-12",
+    "last_updated": "2025-06-05",
+    "limit": {
+     "context": 32768,
+     "output": 0
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Qwen 3 Embedding 4B",
+    "open_weights": true,
+    "provider": {
+     "api": "https://router.huggingface.co/deepinfra/v1/openai"
+    },
+    "reasoning": false,
+    "release_date": "2025-06-05",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "Qwen/Qwen3-Embedding-8B": {
+    "attachment": false,
+    "canonical_model_id": "alibaba/qwen3-embedding-8b",
+    "cost": {
+     "input": 0.01,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "qwen",
+    "id": "Qwen/Qwen3-Embedding-8B",
+    "knowledge": "2024-12",
+    "last_updated": "2025-06-05",
+    "limit": {
+     "context": 32768,
+     "output": 0
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Qwen 3 Embedding 8B",
+    "open_weights": true,
+    "provider": {
+     "api": "https://router.huggingface.co/deepinfra/v1/openai"
+    },
+    "reasoning": false,
+    "release_date": "2025-06-05",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   }
+  },
+  "name": "Hugging Face",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "minimax": {
+  "api": "https://api.minimax.io/anthropic/v1",
+  "doc": "https://platform.minimax.io/docs/guides/quickstart",
+  "env": [
+   "MINIMAX_API_KEY"
+  ],
+  "id": "minimax",
+  "models": {
+   "MiniMax-M2": {
+    "attachment": false,
+    "cost": {
+     "input": 0.3,
+     "output": 1.2
+    },
+    "description": "Efficient open MiniMax model built for coding agents and tool-heavy workflows",
+    "family": "minimax",
+    "id": "MiniMax-M2",
+    "last_updated": "2025-10-27",
+    "limit": {
+     "context": 204800,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax-M2",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-10-27",
+    "status": "deprecated",
+    "temperature": true,
+    "tool_call": true
+   },
+   "MiniMax-M2.1": {
+    "attachment": false,
+    "cost": {
+     "cache_read": 0.03,
+     "cache_write": 0.375,
+     "input": 0.3,
+     "output": 1.2
+    },
+    "description": "Earlier MiniMax agent model for practical coding and productivity tasks",
+    "family": "minimax",
+    "id": "MiniMax-M2.1",
+    "last_updated": "2025-12-23",
+    "limit": {
+     "context": 204800,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax-M2.1",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-12-23",
+    "status": "deprecated",
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "MiniMax (minimax.io)",
+  "npm": "@ai-sdk/anthropic"
+ },
+ "minimax-cn": {
+  "api": "https://api.minimax.cn/anthropic/v1",
+  "doc": "https://platform.minimaxi.com/docs/guides/quickstart",
+  "env": [
+   "MINIMAX_API_KEY"
+  ],
+  "id": "minimax-cn",
+  "models": {
+   "MiniMax-M2": {
+    "attachment": false,
+    "cost": {
+     "cache_read": 0.0314,
+     "cache_write": 0.3922,
+     "input": 0.3137,
+     "output": 1.2549
+    },
+    "description": "MiniMax model for chat, coding, office work, and agentic tasks",
+    "family": "minimax",
+    "id": "MiniMax-M2",
+    "last_updated": "2025-10-27",
+    "limit": {
+     "context": 204800,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax-M2",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-10-27",
+    "status": "deprecated",
+    "temperature": true,
+    "tool_call": true
+   },
+   "MiniMax-M2.1": {
+    "attachment": false,
+    "cost": {
+     "cache_read": 0.0314,
+     "cache_write": 0.3922,
+     "input": 0.3137,
+     "output": 1.2549
+    },
+    "description": "MiniMax model for chat, coding, office work, and agentic tasks",
+    "family": "minimax",
+    "id": "MiniMax-M2.1",
+    "last_updated": "2025-12-23",
+    "limit": {
+     "context": 204800,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiniMax-M2.1",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-12-23",
+    "status": "deprecated",
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "MiniMax (minimax.cn)",
+  "npm": "@ai-sdk/anthropic"
+ },
+ "mistral": {
+  "doc": "https://docs.mistral.ai/getting-started/models/",
+  "env": [
+   "MISTRAL_API_KEY"
+  ],
+  "id": "mistral",
+  "models": {
+   "codestral-2508": {
+    "attachment": true,
+    "canonical_model_id": "mistral/codestral-2508",
+    "cost": {
+     "cache_read": 0.03,
+     "input": 0.3,
+     "output": 0.9
+    },
+    "description": "Mistral code model for low-latency completion, fill-in-the-middle, and code generation",
+    "family": "codestral",
+    "id": "codestral-2508",
+    "last_updated": "2025-07-30",
+    "limit": {
+     "context": 256000,
+     "output": 8192
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Codestral 25.08",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2025-07-30",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "codestral-latest": {
+    "attachment": true,
+    "cost": {
+     "cache_read": 0.03,
+     "input": 0.3,
+     "output": 0.9
+    },
+    "description": "Mistral code model for completions, refactors, and developer IDE workflows",
+    "family": "codestral",
+    "id": "codestral-latest",
+    "knowledge": "2024-10",
+    "last_updated": "2025-01-04",
+    "limit": {
+     "context": 256000,
+     "output": 4096
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Codestral (latest)",
+    "open_weights": true,
+    "reasoning": false,
+    "release_date": "2024-05-29",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "mistral-embed": {
+    "attachment": false,
+    "cost": {
+     "input": 0.1,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "mistral-embed",
+    "id": "mistral-embed",
+    "last_updated": "2023-12-11",
+    "limit": {
+     "context": 8000,
+     "output": 3072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Mistral Embed",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2023-12-11",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   }
+  },
+  "name": "Mistral",
+  "npm": "@ai-sdk/mistral"
+ },
+ "moonshotai": {
+  "api": "https://api.moonshot.ai/v1",
+  "doc": "https://platform.moonshot.ai/docs/api/chat",
+  "env": [
+   "MOONSHOT_API_KEY"
+  ],
+  "id": "moonshotai",
+  "models": {
+   "kimi-k2.6": {
+    "attachment": true,
+    "canonical_model_id": "moonshotai/kimi-k2.6",
+    "cost": {
+     "cache_read": 0.16,
+     "input": 0.95,
+     "output": 4
+    },
+    "description": "Multimodal Kimi workhorse for agent loops, coding tasks, and visual context",
+    "family": "kimi-k2",
+    "id": "kimi-k2.6",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-01",
+    "last_updated": "2026-04-20",
+    "limit": {
+     "context": 262144,
+     "output": 262144
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "video"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Kimi K2.6",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2026-04-20",
+    "structured_output": true,
+    "temperature": false,
+    "tool_call": true
+   },
+   "kimi-k2.7-code": {
+    "attachment": true,
+    "canonical_model_id": "moonshotai/kimi-k2.7-code",
+    "cost": {
+     "cache_read": 0.19,
+     "input": 0.95,
+     "output": 4
+    },
+    "description": "Coding-focused Kimi model, stronger on long-horizon repo work with less overthinking",
+    "family": "kimi-k2",
+    "id": "kimi-k2.7-code",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-01",
+    "last_updated": "2026-06-12",
+    "limit": {
+     "context": 262144,
+     "output": 262144
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "video"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Kimi K2.7 Code",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-06-12",
+    "structured_output": true,
+    "temperature": false,
+    "tool_call": true
+   }
+  },
+  "name": "Moonshot AI",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "moonshotai-cn": {
+  "api": "https://api.moonshot.cn/v1",
+  "doc": "https://platform.moonshot.cn/docs/api/chat",
+  "env": [
+   "MOONSHOT_API_KEY"
+  ],
+  "id": "moonshotai-cn",
+  "models": {
+   "kimi-k2.6": {
+    "attachment": true,
+    "canonical_model_id": "moonshotai/kimi-k2.6",
+    "cost": {
+     "cache_read": 0.1643,
+     "input": 0.9711,
+     "output": 4.0337
+    },
+    "description": "Multimodal Kimi workhorse for agent loops, coding tasks, and visual context",
+    "family": "kimi-k2",
+    "id": "kimi-k2.6",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-01",
+    "last_updated": "2026-04-20",
+    "limit": {
+     "context": 262144,
+     "output": 262144
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "video"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Kimi K2.6",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2026-04-20",
+    "structured_output": true,
+    "temperature": false,
+    "tool_call": true
+   },
+   "kimi-k2.7-code": {
+    "attachment": true,
+    "canonical_model_id": "moonshotai/kimi-k2.7-code",
+    "cost": {
+     "cache_read": 0.1942,
+     "input": 0.9711,
+     "output": 4.0337
+    },
+    "description": "Coding-focused Kimi model, stronger on long-horizon repo work with less overthinking",
+    "family": "kimi-k2",
+    "id": "kimi-k2.7-code",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-01",
+    "last_updated": "2026-06-12",
+    "limit": {
+     "context": 262144,
+     "output": 262144
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "video"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Kimi K2.7 Code",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-06-12",
+    "structured_output": true,
+    "temperature": false,
+    "tool_call": true
+   }
+  },
+  "name": "Moonshot AI (China)",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "openai": {
+  "doc": "https://platform.openai.com/docs/models",
+  "env": [
+   "OPENAI_API_KEY"
+  ],
+  "id": "openai",
+  "models": {
+   "chatgpt-image-latest": {
+    "attachment": true,
+    "cost": {
+     "cache_read": 1.25,
+     "input": 5,
+     "output": 10
+    },
+    "description": "Image model for prompt-driven generation, editing, and visual design workflows",
+    "family": "gpt-image",
+    "id": "chatgpt-image-latest",
+    "last_updated": "2025-12-16",
+    "limit": {
+     "context": 0,
+     "input": 0,
+     "output": 0
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image"
+     ],
+     "output": [
+      "text",
+      "image"
+     ]
+    },
+    "name": "chatgpt-image-latest",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2025-12-16",
+    "status": "deprecated",
+    "temperature": false,
+    "tool_call": false,
+    "type": "image"
+   },
+   "gpt-3.5-turbo": {
+    "attachment": false,
+    "cost": {
+     "cache_read": 0,
+     "input": 0.5,
+     "output": 1.5
+    },
+    "description": "Compact GPT model for low-latency assistance and high-volume workloads",
+    "family": "gpt",
+    "id": "gpt-3.5-turbo",
+    "knowledge": "2021-09-01",
+    "last_updated": "2023-11-06",
+    "limit": {
+     "context": 16385,
+     "output": 4096
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "GPT-3.5-turbo",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2023-03-01",
+    "status": "deprecated",
+    "structured_output": false,
+    "temperature": true,
+    "tool_call": false
+   },
+   "text-embedding-3-large": {
+    "attachment": false,
+    "cost": {
+     "input": 0.13,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "text-embedding",
+    "id": "text-embedding-3-large",
+    "knowledge": "2024-01",
+    "last_updated": "2024-01-25",
+    "limit": {
+     "context": 8191,
+     "output": 3072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "text-embedding-3-large",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2024-01-25",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "text-embedding-3-small": {
+    "attachment": false,
+    "cost": {
+     "input": 0.02,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "text-embedding",
+    "id": "text-embedding-3-small",
+    "knowledge": "2024-01",
+    "last_updated": "2024-01-25",
+    "limit": {
+     "context": 8191,
+     "output": 1536
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "text-embedding-3-small",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2024-01-25",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   },
+   "text-embedding-ada-002": {
+    "attachment": false,
+    "cost": {
+     "input": 0.1,
+     "output": 0
+    },
+    "description": "Embedding model for semantic search, retrieval, clustering, and ranking pipelines",
+    "family": "text-embedding",
+    "id": "text-embedding-ada-002",
+    "knowledge": "2022-12",
+    "last_updated": "2022-12-15",
+    "limit": {
+     "context": 8192,
+     "output": 1536
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "text-embedding-ada-002",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2022-12-15",
+    "temperature": false,
+    "tool_call": false,
+    "type": "embedding"
+   }
+  },
+  "name": "OpenAI",
+  "npm": "@ai-sdk/openai"
+ },
+ "opencode": {
+  "api": "https://opencode.ai/inference/openai/v1",
+  "doc": "https://opencode.ai/v2/docs/console/models/",
+  "env": [
+   "OPENCODE_API_KEY"
+  ],
+  "id": "opencode",
+  "models": {
+   "beam-free": {
+    "attachment": false,
+    "canonical_model_id": "reflection/beam-1.0-501b-a23b",
+    "cost": {
+     "cache_read": 0,
+     "input": 0,
+     "output": 0
+    },
+    "description": "Sparse mixture-of-experts reasoning model with 23B active parameters for coding and agentic workflows",
+    "family": "beam",
+    "id": "beam-free",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2026-06-30",
+    "last_updated": "2026-10-16",
+    "limit": {
+     "context": 1048576,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Beam Free",
+    "open_weights": true,
+    "provider": {
+     "api": "https://opencode.ai/inference/openai/v1"
+    },
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-10-05",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "big-pickle": {
+    "attachment": false,
+    "cost": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 0,
+     "output": 0
+    },
+    "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+    "family": "big-pickle",
+    "id": "big-pickle",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-01",
+    "last_updated": "2025-10-17",
+    "limit": {
+     "context": 200000,
+     "input": 160000,
+     "output": 32000
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Big Pickle",
+    "open_weights": false,
+    "provider": {
+     "api": "https://opencode.ai/inference/openai/v1"
+    },
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-10-17",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "OpenCode",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "opencode-go": {
+  "api": "https://opencode.ai/inference/go/openai/v1",
+  "doc": "https://opencode.ai/v2/docs/console/go/",
+  "env": [
+   "OPENCODE_API_KEY"
+  ],
+  "id": "opencode-go",
+  "models": {
+   "beam-free": {
+    "attachment": false,
+    "canonical_model_id": "reflection/beam-1.0-501b-a23b",
+    "cost": {
+     "cache_read": 0,
+     "input": 0,
+     "output": 0
+    },
+    "description": "Sparse mixture-of-experts reasoning model with 23B active parameters for coding and agentic workflows",
+    "family": "beam",
+    "id": "beam-free",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2026-06-30",
+    "last_updated": "2026-10-16",
+    "limit": {
+     "context": 1048576,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Beam Free",
+    "open_weights": true,
+    "provider": {
+     "api": "https://opencode.ai/inference/go/openai/v1"
+    },
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-10-05",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "cat-jam-free": {
+    "attachment": false,
+    "cost": {
+     "cache_read": 0,
+     "input": 0,
+     "output": 0
+    },
+    "description": "A text-only reasoning model for coding and agentic workflows, with tool calling and structured JSON outputs.",
+    "id": "cat-jam-free",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "last_updated": "2026-10-12",
+    "limit": {
+     "context": 1048576,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Cat Jam Free",
+    "open_weights": false,
+    "provider": {
+     "api": "https://opencode.ai/inference/go/openai/v1"
+    },
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "effort",
+      "values": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ]
+     }
+    ],
+    "release_date": "2026-10-12",
+    "status": "deprecated",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "OpenCode Go",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "openrouter": {
+  "api": "https://openrouter.ai/api/v1",
+  "doc": "https://openrouter.ai/models",
+  "env": [
+   "OPENROUTER_API_KEY"
+  ],
+  "id": "openrouter",
+  "models": {
+   "aion-labs/aion-2.0": {
+    "attachment": false,
+    "canonical_model_id": "aion-labs/aion-2.0",
+    "cost": {
+     "cache_read": 0.2,
+     "input": 0.8,
+     "output": 1.6
+    },
+    "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+    "id": "aion-labs/aion-2.0",
+    "last_updated": "2025-12-21",
+    "limit": {
+     "context": 131072,
+     "output": 32768
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Aion-2.0",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2025-12-21",
+    "structured_output": false,
+    "temperature": true,
+    "tool_call": true
+   },
+   "aion-labs/aion-3.0": {
+    "attachment": false,
+    "canonical_model_id": "aion-labs/aion-3.0",
+    "cost": {
+     "cache_read": 0.75,
+     "input": 3,
+     "output": 6
+    },
+    "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+    "id": "aion-labs/aion-3.0",
+    "last_updated": "2026-05-05",
+    "limit": {
+     "context": 131072,
+     "output": 32768
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Aion-3.0",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-05-05",
+    "structured_output": false,
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "OpenRouter",
+  "npm": "@openrouter/ai-sdk-provider"
+ },
+ "xai": {
+  "doc": "https://docs.x.ai/docs/models",
+  "env": [
+   "XAI_API_KEY"
+  ],
+  "id": "xai",
+  "models": {
+   "grok-4.20-0309-non-reasoning": {
+    "attachment": true,
+    "cost": {
+     "cache_read": 0.2,
+     "context_over_200k": {
+      "cache_read": 0.4,
+      "input": 2.5,
+      "output": 5
+     },
+     "input": 1.25,
+     "output": 2.5,
+     "tiers": [
+      {
+       "cache_read": 0.4,
+       "input": 2.5,
+       "output": 5,
+       "tier": {
+        "size": 200000,
+        "type": "context"
+       }
+      }
+     ]
+    },
+    "description": "Grok model for agentic tool use, reasoning, coding, and live assistance",
+    "family": "grok",
+    "id": "grok-4.20-0309-non-reasoning",
+    "last_updated": "2026-03-09",
+    "limit": {
+     "context": 1000000,
+     "output": 30000
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Grok 4.20 (Non-Reasoning)",
+    "open_weights": false,
+    "reasoning": false,
+    "release_date": "2026-03-09",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   },
+   "grok-4.20-0309-reasoning": {
+    "attachment": true,
+    "cost": {
+     "cache_read": 0.2,
+     "context_over_200k": {
+      "cache_read": 0.4,
+      "input": 2.5,
+      "output": 5
+     },
+     "input": 1.25,
+     "output": 2.5,
+     "tiers": [
+      {
+       "cache_read": 0.4,
+       "input": 2.5,
+       "output": 5,
+       "tier": {
+        "size": 200000,
+        "type": "context"
+       }
+      }
+     ]
+    },
+    "description": "Reasoning Grok for document-heavy analysis and long-horizon tool use",
+    "family": "grok",
+    "id": "grok-4.20-0309-reasoning",
+    "last_updated": "2026-03-09",
+    "limit": {
+     "context": 1000000,
+     "output": 30000
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "Grok 4.20 (Reasoning)",
+    "open_weights": false,
+    "reasoning": true,
+    "reasoning_options": [],
+    "release_date": "2026-03-09",
+    "structured_output": true,
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "xAI",
+  "npm": "@ai-sdk/xai"
+ },
+ "xiaomi": {
+  "api": "https://api.xiaomimimo.com/v1",
+  "doc": "https://platform.xiaomimimo.com/#/docs",
+  "env": [
+   "XIAOMI_API_KEY"
+  ],
+  "id": "xiaomi",
+  "models": {
+   "mimo-v2.5": {
+    "attachment": true,
+    "canonical_model_id": "xiaomi/mimo-v2.5",
+    "cost": {
+     "cache_read": 0.0028,
+     "input": 0.14,
+     "output": 0.28
+    },
+    "description": "Open MiMo model for multimodal coding agents and long-context automation",
+    "family": "mimo",
+    "id": "mimo-v2.5",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2024-12",
+    "last_updated": "2026-04-22",
+    "limit": {
+     "context": 1048576,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "audio",
+      "video"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiMo-V2.5",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2026-04-22",
+    "status": "deprecated",
+    "temperature": true,
+    "tool_call": true
+   },
+   "mimo-v2.5-pro": {
+    "attachment": false,
+    "canonical_model_id": "xiaomi/mimo-v2.5-pro",
+    "cost": {
+     "cache_read": 0.0036,
+     "input": 0.435,
+     "output": 0.87
+    },
+    "description": "Stronger MiMo Pro tier for multimodal reasoning and coding-agent execution",
+    "family": "mimo",
+    "id": "mimo-v2.5-pro",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2024-12",
+    "last_updated": "2026-04-22",
+    "limit": {
+     "context": 1048576,
+     "output": 131072
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "MiMo-V2.5-Pro",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2026-04-22",
+    "status": "deprecated",
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "Xiaomi",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "zai": {
+  "api": "https://api.z.ai/api/paas/v4",
+  "doc": "https://docs.z.ai/guides/overview/pricing",
+  "env": [
+   "ZHIPU_API_KEY"
+  ],
+  "id": "zai",
+  "models": {
+   "glm-4.5": {
+    "attachment": false,
+    "canonical_model_id": "zhipuai/glm-4.5",
+    "cost": {
+     "cache_read": 0.11,
+     "cache_write": 0,
+     "input": 0.6,
+     "output": 2.2
+    },
+    "description": "Hybrid-reasoning GLM release that made the 4.5 line broadly useful",
+    "family": "glm",
+    "id": "glm-4.5",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-04",
+    "last_updated": "2025-07-28",
+    "limit": {
+     "context": 131072,
+     "output": 98304
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "GLM-4.5",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2025-07-28",
+    "temperature": true,
+    "tool_call": true
+   },
+   "glm-4.5-air": {
+    "attachment": false,
+    "canonical_model_id": "zhipuai/glm-4.5-air",
+    "cost": {
+     "cache_read": 0.03,
+     "cache_write": 0,
+     "input": 0.2,
+     "output": 1.1
+    },
+    "description": "Lighter GLM-4.5 variant for fast coding assistance and cheaper agents",
+    "family": "glm-air",
+    "id": "glm-4.5-air",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-04",
+    "last_updated": "2025-07-28",
+    "limit": {
+     "context": 131072,
+     "output": 98304
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "GLM-4.5-Air",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2025-07-28",
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "Z.AI",
+  "npm": "@ai-sdk/openai-compatible"
+ },
+ "zhipuai": {
+  "api": "https://open.bigmodel.cn/api/paas/v4",
+  "doc": "https://docs.bigmodel.cn/cn/guide/start/pricing",
+  "env": [
+   "ZHIPU_API_KEY"
+  ],
+  "id": "zhipuai",
+  "models": {
+   "glm-4.5": {
+    "attachment": false,
+    "canonical_model_id": "zhipuai/glm-4.5",
+    "cost": {
+     "cache_read": 0.11,
+     "cache_write": 0,
+     "input": 0.6,
+     "output": 2.2
+    },
+    "description": "Hybrid-reasoning GLM release that made the 4.5 line broadly useful",
+    "family": "glm",
+    "id": "glm-4.5",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-04",
+    "last_updated": "2025-07-28",
+    "limit": {
+     "context": 131072,
+     "output": 98304
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "GLM-4.5",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2025-07-28",
+    "temperature": true,
+    "tool_call": true
+   },
+   "glm-4.5-air": {
+    "attachment": false,
+    "canonical_model_id": "zhipuai/glm-4.5-air",
+    "cost": {
+     "cache_read": 0.0239,
+     "cache_write": 0,
+     "input": 0.11952,
+     "output": 0.89637,
+     "tiers": [
+      {
+       "cache_read": 0.03585,
+       "cache_write": 0,
+       "input": 0.17927,
+       "output": 1.19516,
+       "tier": {
+        "size": 32000,
+        "type": "context"
+       }
+      }
+     ]
+    },
+    "description": "Lighter GLM-4.5 variant for fast coding assistance and cheaper agents",
+    "family": "glm-air",
+    "id": "glm-4.5-air",
+    "interleaved": {
+     "field": "reasoning_content"
+    },
+    "knowledge": "2025-04",
+    "last_updated": "2025-07-28",
+    "limit": {
+     "context": 131072,
+     "output": 98304
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "name": "GLM-4.5-Air",
+    "open_weights": true,
+    "reasoning": true,
+    "reasoning_options": [
+     {
+      "type": "toggle"
+     }
+    ],
+    "release_date": "2025-07-28",
+    "temperature": true,
+    "tool_call": true
+   }
+  },
+  "name": "Zhipu AI",
+  "npm": "@ai-sdk/openai-compatible"
+ }
+}

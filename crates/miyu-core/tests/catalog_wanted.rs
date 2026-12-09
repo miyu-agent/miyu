@@ -52,6 +52,26 @@ fn due_follows_what_was_wanted() {
         "补取失败了：五分钟内不再试"
     );
     assert!(due(now, &lacking, old, day, Some(now - RETRY_MISSING)));
+    // 手里一份都没有（施工 LW-39：全新安装、一直离线）：要新的也照五分钟再试。
+    assert!(
+        due(now, &fresh, None, day, Some(now - RETRY_MISSING)),
+        "没有一份：五分钟后再试"
+    );
+    assert!(!due(
+        now,
+        &fresh,
+        None,
+        day,
+        Some(now - Duration::from_secs(60))
+    ));
+    // 补取的那一批都在取过的里面（有目录以后查不到的变少了）：不取。
+    let fewer = CatalogWant::Missing(Vec::new());
+    let wider = ["p/new".to_string(), "p/local".to_string()];
+    assert!(!due(now, &fewer, Some((now, &wider[..])), day, None));
+    assert!(
+        !due(now, &lacking, Some((now, &wider[..])), day, None),
+        "是取过的那一批的一部分"
+    );
 }
 
 #[tokio::test]

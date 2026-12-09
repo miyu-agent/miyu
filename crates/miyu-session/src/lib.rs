@@ -106,10 +106,10 @@ pub use plugins::VenuePlugins;
 pub use port::{ASIDE_LIMIT, Cancel, ForSession, ModelPort, Models, Reports, Sight};
 pub use route::{
     Answer, Ask, Broken, CatalogReader, CatalogWant, CatalogWanted, Declared, DriverAsk,
-    DriverPending, DriverPort, Holding, IDLE, LISTING_CAP, LISTING_FILE, LOCAL_WAIT, Listed,
-    Missing, ModelData, ModelDirs, NotYet, Observed, OneShot, Probe, Probed, QUOTA_REUSE,
-    RECALL_CAP, RECALL_FILE, REFETCH, Retirement, Routes, Running, STALE, Stage, Unanswered,
-    Watched, driver_check, find_local, probe, quota, read_observed, refresh_list,
+    DriverPending, DriverPort, FIRST_CATALOG_WAIT, Holding, IDLE, LISTING_CAP, LISTING_FILE,
+    LOCAL_WAIT, Listed, Missing, ModelData, ModelDirs, NotYet, Observed, OneShot, Probe, Probed,
+    QUOTA_REUSE, RECALL_CAP, RECALL_FILE, REFETCH, Retirement, Routes, Running, STALE, Stage,
+    Unanswered, Watched, driver_check, find_local, probe, quota, read_observed, refresh_list,
 };
 pub use shown::{Next, Shown};
 pub use spawn::{Advice, Child, ForkChild, Lineage, NotWatched, Pending, SessionPort};

@@ -9,7 +9,7 @@
 //! 档案、认原厂的表是 TOML，这里读成 JSON 交给 `miyu-models`（那一层只用白名单里的 `serde_json`）。
 
 pub mod catalog;
-pub mod digest;
+pub(crate) mod digest;
 pub mod logos;
 pub mod recall;
 pub mod refresh;
@@ -33,7 +33,6 @@ use miyu_session::{
 use miyu_store::resources::ResourceRoot;
 
 use crate::TARGET;
-use catalog::Places;
 use recall::{Read, Version};
 use refresh::{Refresher, Schedule};
 
@@ -78,42 +77,30 @@ pub fn prepare(resources: &ResourceRoot, state: Option<ModelDirs>) -> Result<Rou
     })
 }
 
-/// 照资源目录造路由，当场读完快照（不看缓存、不后台更新、不写 `state`）：测试、进程内的头用。
+/// 照资源目录造路由，没有目录（不看缓存、不后台更新、不写 `state`；施工 LW-39 起安装包不带目录）：测试、进程内的头用。
 ///
 /// # Errors
 ///
 /// 同 [`prepare`]。
 pub fn routes(resources: &ResourceRoot) -> Result<Arc<dyn Models>, String> {
     let routes = prepare(resources, None)?;
-    let places = Places {
-        snapshot: resources.path().join("models"),
-        cache: None,
-        program: None,
-    };
-    routes
-        .data
-        .loaded(catalog::load(&places), Observed::default());
+    routes.data.loaded(None, Observed::default());
     Ok(Arc::new(routes))
 }
 
-/// 最早的一步（施工 V-2 下补）：找到资源目录就在一个线程里读目录（快照和缓存挑新的），和读配置、生成文件这些起来的步子
-/// 并着走。头一连上就要载入会话，载入要等目录读完：原来造好路由才开始读，起来约 15 ms 以后才动手。线程起不来的，到
-/// [`begin`] 再读。`program` 是程序的真实位置：缓存目录里整理好的一份认它（施工 V-5 中，[`digest`]）。`state` 是
-/// 路由写东西的两处 [`ModelDirs`]：拉到的那一处记下的那份对得上排第一的那份目录的，不读整份目录（施工 V-25 下，[`recall`]）。
+/// 最早的一步（施工 V-2 下补）：一起来就在一个线程里读缓存目录 `cache`（`<缓存目录>/models`）里后台拉的目录，和读配置、生成
+/// 文件这些起来的步子并着走。头一连上就要载入会话，载入要等目录读完。线程起不来的，到 [`begin`] 再读。`models` 是资源目录的
+/// `models/`（认原厂的表、图标表在里面），`program` 是程序的真实位置：两样一起算记下的那份的版本串（[`recall::Version`]）。
+/// `state` 是路由写东西的两处 [`ModelDirs`]：拉到的那一处记下的那份对得上缓存里那一份的，不读整份目录（施工 V-25 下，[`recall`]）。
 pub fn read_early(
-    snapshot: PathBuf,
+    models: PathBuf,
     cache: Option<PathBuf>,
     program: Option<PathBuf>,
     state: Option<ModelDirs>,
 ) -> Early {
-    let version = Version::of_places(&snapshot, program.as_deref());
-    let places = Places {
-        snapshot,
-        cache,
-        program,
-    };
+    let version = Version::of_places(&models, program.as_deref());
     let (reading, versioned, at) = (
-        places.clone(),
+        cache.clone(),
         version.clone(),
         state.as_ref().map(|dirs| dirs.cache.clone()),
     );
@@ -123,7 +110,7 @@ pub fn read_early(
     let thread = std::thread::Builder::new()
         .name("catalog".to_string())
         .spawn(move || {
-            let read = recall::early(&reading, versioned.as_ref(), at.as_deref());
+            let read = recall::early(reading.as_deref(), versioned.as_ref(), at.as_deref());
             drop(held);
             read
         });
@@ -131,7 +118,8 @@ pub fn read_early(
         tracing::warn!(target: TARGET, error = %error, "catalog thread not started");
     }
     Early {
-        places,
+        models,
+        cache,
         version,
         state,
         thread: thread.ok(),
@@ -140,7 +128,10 @@ pub fn read_early(
 
 /// [`read_early`] 起的那一次读。
 pub struct Early {
-    places: Places,
+    /// 资源目录的 `models/`：图标表在里面。
+    models: PathBuf,
+    /// 缓存目录（`<缓存目录>/models`）；算不出来的没有。
+    cache: Option<PathBuf>,
     /// 算版本串要的（施工 V-25 下）；没有的照旧常驻。
     version: Option<Version>,
     /// 路由写东西的两处：记下的那份在拉到的那一处（[`ModelDirs::cache`]）。
@@ -151,15 +142,15 @@ pub struct Early {
 impl Early {
     /// 缓存目录（`<缓存目录>/models`）：写了 `ready` 以后照它在后台更新（[`follow`]）。算不出来的没有。
     pub fn cache(&self) -> Option<PathBuf> {
-        self.places.cache.clone()
+        self.cache.clone()
     }
 
     /// 等它读完；线程没起来的现在读，读的线程 panic 了的当没读到。在阻塞线程里调。
     fn finish(&mut self) -> Read {
         let Some(thread) = self.thread.take() else {
             let _held = crate::pending::working();
-            let cache = self.state.as_ref().map(|dirs| dirs.cache.as_path());
-            return recall::early(&self.places, self.version.as_ref(), cache);
+            let state = self.state.as_ref().map(|dirs| dirs.cache.as_path());
+            return recall::early(self.cache.as_deref(), self.version.as_ref(), state);
         };
         thread.join().unwrap_or_else(|_| {
             tracing::error!(target: TARGET, "catalog read panicked");
@@ -177,7 +168,7 @@ pub(crate) fn dirs(root: &miyu_store::root::DataRoot) -> ModelDirs {
 }
 
 /// 等后台读目录的、写整理好的那一份的线程都做完（施工 FL-13）：只有测试用（`testkit` 特性）。测试的夹具删临时目录之前调：
-/// 写整理好的那一份的线程（[`digest`]）是读完目录才起的，[`ModelData::wait`] 等到的时候它可能还没写；夹具先删了目录，它会
+/// 改存以前的原文的线程（`digest.rs`）是读完目录才起的，[`ModelData::wait`] 等到的时候它可能还没写；夹具先删了目录，它会
 /// 把目录一层层建回来、留在临时目录里。核心自己放锁之前只关门、等已经起了的写完，不等还在读的（`pending.rs`，施工 CS-8）。会阻塞到
 /// 都做完。
 #[cfg(any(test, feature = "testkit"))]
@@ -197,7 +188,7 @@ pub fn begin(
     state: Option<ModelDirs>,
     config: Option<Resolved>,
 ) -> Reading {
-    let table = early.places.snapshot.join(logos::TABLE);
+    let table = early.models.join(logos::TABLE);
     let reading = Arc::clone(&data);
     let version = early.version.clone();
     let task = tokio::task::spawn_blocking(move || {
@@ -206,7 +197,8 @@ pub fn begin(
         let reader = early
             .version
             .clone()
-            .map(|version| recall::reader(early.places.clone(), version));
+            .zip(early.cache.clone())
+            .map(|(version, cache)| recall::reader(cache, version));
         match (early.finish(), reader, config.as_ref()) {
             (Read::Recalled(recalled), Some(reader), _) => {
                 reading.recalled(recalled, observed, reader);
@@ -262,7 +254,7 @@ pub struct Reading {
 }
 
 /// 写了 `ready` 以后：等读完，再照 `settings` 在后台拉图标、等着要目录的时候取（施工 LW-39：只在用得到的时候取，
-/// [`refresh`]）。缓存目录 `cache`（`<缓存目录>/models`）算不出来的只读快照、不拉。要目录的口子（`ModelData::
+/// [`refresh`]）。缓存目录 `cache`（`<缓存目录>/models`）算不出来的没有目录、不拉。要目录的口子（`ModelData::
 /// on_catalog_wanted`）当场装上：读完以前打开模型列表的也记着；读完以后配置里写的模型查不到的，补取一次。
 pub fn follow(reading: Reading, cache: Option<PathBuf>, settings: watch::Receiver<Schedule>) {
     let (wanted, wants) = mpsc::unbounded_channel();

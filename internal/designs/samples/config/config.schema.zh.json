@@ -195,7 +195,7 @@
             },
             "update": {
               "default": true,
-              "description": "用得到的时候在后台从 models.dev 获取新的模型目录。关闭后只使用安装包自带的目录和已经获取过的目录。取值：true 或 false。只能在系统配置中设置。立即生效。",
+              "description": "用得到的时候在后台从 models.dev 获取新的模型目录。关闭后只使用已经获取过的目录。取值：true 或 false。只能在系统配置中设置。立即生效。",
               "title": "后台更新目录",
               "type": "boolean"
             },

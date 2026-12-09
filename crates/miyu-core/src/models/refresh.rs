@@ -8,7 +8,7 @@
 //! - 请求压缩（施工 LW-39，`miyu_http::get_streamed`）：回 `gzip` 的边收边解，正文一块块交给阻塞线程边读边抽出用得上的
 //!   格，整份原文不进内存（压缩的、解开的各数 32 MiB 的上限）。
 //! - 200：至少有一家供应商才算好的；缓存目录里只写整理好的一份（[`super::catalog::compact`]，临时文件再改名，`meta` 一起），
-//!   不留原文，以前的程序留下的原文、快照整理好的那一份（缓存这一份新，用不着了）、别的写法版本的一并删掉；换上新的，记
+//!   不留原文，以前的程序留下的原文、快照整理好的那一份（施工 LW-39 起不带快照）、别的写法版本的一并删掉；换上新的，记
 //!   `INFO catalog refreshed`。目录不常驻的（施工 V-25 下）：照新目录把记下的键全部重算、原子地换上、写盘，新目录随后放掉。304：只改 `meta` 的 `fetched`，记 `INFO catalog not modified`。
 //! - 别的、读不了的、写不进的：记 `WARN catalog refresh failed`；要新的一小时内、补取的五分钟内不再试。
 //! - 配置改了（当场生效）照新的算。缓存目录算不出来的不拉。
@@ -27,8 +27,9 @@ use miyu_models::catalog::{Catalog, CatalogSource, Loaded};
 use miyu_models::settings::CatalogSettings;
 use miyu_session::{CatalogWant, ModelData};
 
-use super::catalog::{BODY_OF, COMPACT_PREFIX, FILE, META, Meta, compact};
-use super::digest;
+use super::catalog::{
+    BODY_OF, COMPACT_PREFIX, FILE, LEFTOVER_DIGEST, META, Meta, compact, has_copy,
+};
 use super::recall::Version;
 use crate::TARGET;
 
@@ -116,7 +117,8 @@ pub type Cached<'a> = (SystemTime, &'a [String]);
 /// 为 `want` 取不取（施工 LW-39）：`copy` 是缓存里那一份（没有读得了的、时刻读不懂的没有），`failed` 是上次失败的时刻。
 ///
 /// - 要新的：上次失败一小时内不取；没有一份的取；旧过 `every` 的取。
-/// - 补取：上次失败五分钟内不取；没有一份的取；这一批没为它取过的取（`copy` 记的那一批和它不一样）。
+/// - 补取：上次失败五分钟内不取；没有一份的取；这一批里有没为它取过的取（不都在 `copy` 记的那一批里）。
+/// - 手里一份都没有的（全新安装、一直离线，施工 LW-39 起安装包不带目录）：哪一种都照五分钟再试，联上网以后很快就取得到。
 pub fn due(
     now: SystemTime,
     want: &CatalogWant,
@@ -131,9 +133,10 @@ pub fn due(
         ),
         CatalogWant::Missing(missing) => (
             RETRY_MISSING,
-            copy.is_none_or(|(_, tried)| tried != missing.as_slice()),
+            copy.is_none_or(|(_, tried)| !missing.iter().all(|model| tried.contains(model))),
         ),
     };
+    let retry = if copy.is_none() { RETRY_MISSING } else { retry };
     stale && failed.is_none_or(|failed| failed + retry <= now)
 }
 
@@ -164,14 +167,16 @@ impl Refresher {
             }
             let now = settings.borrow_and_update().clone();
             if !now.update {
+                self.data.catalog_want_handled();
                 continue;
             }
             // 缓存里没有这个程序读得了的一份的（写法换了版本、被删了），`meta` 再新也当没拉过（施工 LW-39）。
-            let meta = Meta::read(&self.cache).filter(|_| self.has_copy());
+            let meta = Meta::read(&self.cache).filter(|_| has_copy(&self.cache));
             let copy = meta
                 .as_ref()
                 .and_then(|meta| Some((time(&meta.fetched)?, meta.missing.as_slice())));
             if !due(SystemTime::now(), &want, copy, now.every, failed) {
+                self.data.catalog_want_handled();
                 continue;
             }
             let refreshed = match &now.url {
@@ -186,6 +191,8 @@ impl Refresher {
                 Refreshed::Failed => Some(SystemTime::now()),
                 Refreshed::Replaced | Refreshed::NotModified => None,
             };
+            // 等着这一次的（手里一份都没有时打开列表、第一次接入，`ModelData::wait_for_catalog`）照这一声往下走。
+            self.data.catalog_want_handled();
         }
     }
 
@@ -205,17 +212,12 @@ impl Refresher {
         }
     }
 
-    /// 缓存里有没有一份：整理好的，或者以前的程序留下的原文（读到时改存）。
-    fn has_copy(&self) -> bool {
-        compact(&self.cache).is_file() || self.cache.join(FILE).is_file()
-    }
-
     async fn fetch(&self, url: &str, missing: &[String]) -> Result<Refreshed, String> {
         let meta = Meta::read(&self.cache);
         // 缓存的目录本体还在才带 `ETag`：不然 304 了手里什么都没有。
         let etag = meta
             .as_ref()
-            .filter(|_| self.has_copy())
+            .filter(|_| has_copy(&self.cache))
             .and_then(|meta| meta.etag.clone());
         let got = get_streamed(
             Get {
@@ -266,7 +268,7 @@ impl Refresher {
                 let of = self
                     .version
                     .as_ref()
-                    .and_then(|version| version.of(CatalogSource::Cache, &body, &fetched));
+                    .and_then(|version| version.of(&body, &fetched));
                 let data = Arc::clone(&self.data);
                 let loaded = Loaded {
                     catalog,
@@ -296,12 +298,12 @@ fn take(body: &mut dyn std::io::Read) -> Result<(Catalog, String), String> {
     Ok((read.catalog, digested))
 }
 
-/// 拉到新的以后，缓存目录里用不着的删掉（施工 LW-39）：以前的程序留下的原文，快照整理好的那一份（缓存这一份比它新），
+/// 拉到新的以后，缓存目录里用不着的删掉（施工 LW-39）：以前的程序留下的原文、快照整理好的那一份（施工 LW-39 起不带快照），
 /// 别的写法版本整理好的。删不掉的不管，下次再删。
 async fn tidy(cache: PathBuf) {
     let current = compact(&cache);
     let tidied = tokio::task::spawn_blocking(move || {
-        let mut stale = vec![cache.join(FILE), cache.join(digest::FILE)];
+        let mut stale = vec![cache.join(FILE), cache.join(LEFTOVER_DIGEST)];
         if let Ok(entries) = std::fs::read_dir(&cache) {
             stale.extend(entries.flatten().map(|entry| entry.path()).filter(|path| {
                 *path != current

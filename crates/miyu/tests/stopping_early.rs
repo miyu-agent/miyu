@@ -55,7 +55,6 @@ fn one_stop_signal_ends_a_core_still_reading_the_catalog() {
         home.root.path().join("var/cache/test-cache/miyu/models")
     };
     std::fs::create_dir_all(&models).expect("建得了");
-    // 缓存的比快照新：先读它，读的线程卡在打开命名管道上。
     std::fs::write(
         models.join("models-dev.meta.json"),
         r#"{"source": "test", "fetched": "2099-01-01T00:00:00.000Z"}"#,

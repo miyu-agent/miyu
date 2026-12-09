@@ -101,10 +101,10 @@ README 那一节（例子）：
 | 文件 | 从哪来 | 许可证 | 怎么守 |
 |---|---|---|---|
 | `crates/miyu-extract/data/EquivalentUnifiedIdeograph.txt` | Unicode 16.0.0 的字符数据库（施工 K-5：中文 PDF 里部首的码位换回平常的字，`knowledge.md`「怎么走」第二条第 5 款），原样，编进 `miyu-extract` | Unicode License v3（`Unicode-3.0`，在能用的名单里） | 原文放在旁边的 `EquivalentUnifiedIdeograph.LICENSE`。换 Unicode 的版本时整份替换 |
-| `resources/models/models-dev.json` | models.dev 的 `api.json`（模型目录，施工 8-7） | MIT（models.dev 仓库的 `LICENSE`，2025 models.dev） | 原文放在旁边的 `models-dev.LICENSE`，跟着快照一起发。MIT 能和 GPL-3.0 合在一起发 |
+| models.dev 的模型目录（不随安装包发，核心运行时下载到缓存目录，施工 LW-39；施工 8-7 到 LW-39 以前随包带一份快照） | models.dev 的 `api.json` | MIT（models.dev 仓库的 `LICENSE`，2025 models.dev） | 只拉、只缓存（存成整理好的一份），不随包发，所以不带许可证原文 |
 | 供应商图标（不随安装包发，核心拉到缓存目录，施工 8-31） | models.dev 的 `logos/<编号>.svg`；lobe-icons 的 `@lobehub/icons-static-svg`（钉住版本） | 两份都是 MIT（models.dev 仓库的 `LICENSE`；lobe-icons 仓库的 `LICENSE`） | 只拉、只缓存，不改不发；标志是各家的商标，归各自所有者（README 写一句）。资源里只有对照表 `resources/models/logos.json`，是我们写的 |
 
-- 施工 8-7 定的（2026-10-01，施工员确认，主会话同意照图纸带快照）：快照约 5.3 MB，进仓库压缩以后约 0.5 MB，仓库的包原来约 13.5 MB，涨不到 4%。刷新一次快照是一次替换，照「怎么刷新」（`store/resources.md`）做。
+- 施工 8-7 定的（2026-10-01，施工员确认，主会话同意照图纸带快照）：快照约 5.3 MB，进仓库压缩以后约 0.5 MB。施工 LW-39（2026-12-09 项目主人定）去掉快照，目录只在运行时下载，`models-dev.LICENSE` 跟着去掉，`THIRD-PARTY-LICENSES.txt` 里那一段也不再有。
 
 ### 出处
 

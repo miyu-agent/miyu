@@ -63590,7 +63590,8 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
               <li>拉目录带 Accept-Encoding: gzip，回 gzip 的边收边解</li>
               <li>正文一块块交给阻塞线程，一家一家地读，整份原文不进内存</li>
               <li>缓存里只写整理好的一份（文件名带写法版本），删掉用不着的</li>
-              <li>以前留下的原文读到时改存；没有读得了的一份时马上拉</li>
+              <li>以前留下的原文读到时改存；只在用得到的时候取</li>
+              <li>安装包不带目录：没拉过的目录是空的，第一次接入、开模型列表时先取</li>
             </ol>
           </div>
         </div>
@@ -63607,7 +63608,7 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
         <div><dt>名称</dt><dd>模型目录不留原文、压缩下载</dd></div>
         <div><dt>日期</dt><dd class="mono">2026-12-09</dd></div>
         <div><dt>提交</dt><dd class="mono">LW-39</dd></div>
-        <div><dt>验收</dt><dd>下载 6.9 → 0.7 MB；缓存里目录 8.6 → 1.9 MB</dd></div>
+        <div><dt>验收</dt><dd>下载 6.9 → 0.7 MB；缓存里目录 8.6 → 1.9 MB；装好以后少约 7 MB</dd></div>
       </dl>
     </figcaption>
   </figure>
