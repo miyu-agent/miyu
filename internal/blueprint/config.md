@@ -283,6 +283,7 @@ miyu_config::settings! {
 | `providers.<id>.driver` | 选项 `openai-chat`、`anthropic`、`openai-responses`，接上装着的包 `[[driver]]` 声明的 `<包>/<驱动名>`（施工 MD-1，`miyu_config::driver_ref`）；写成 `<包>/<驱动名>`、这时不在选项里的照原样留、记警告 `unknown_driver`，这一家用不了、不退回内置驱动（core1 11-07 定） | 没有：照档案推（档案、npm 表、默认只推得出内置的） | 系统 | 不能写 | `next_turn` | 8-6、MD-1 |
 | `providers.<id>.base_url` | 网址 | 没有：照档案推 | 系统 | 不能写 | `next_turn` | 8-6 |
 | `providers.<id>.key` | 密钥 | 没有：不带认证头 | 系统 | 不能写 | `next_turn` | 8-6（8-25 从 `keys` 列表改成一个，`15-模型与供应商.md` M10） |
+| `providers.<id>.headers` | 文字的列表，每条最多 200 个字符：`名字: 值`，值里能写 `{session_digest}` | 没有：只有档案里那一份 | 系统 | 不能写 | `next_turn` | 手写的另配的头（`models.md` 的 `headers`）；设置页不画 |
 | `providers.<id>.catalog` | 名字 | 没有：照编号 | 系统 | 不能写 | `next_turn` | 8-6 |
 | `providers.<id>.models.<model>.window` | 整数 1 到 100000000 | 没有：照模型资料 | 系统 | 不能写 | `next_turn`（施工 8-10 起：开着的会话下一个回合开始时用上） | 8-6 |
 | `providers.<id>.price_multiplier`、`providers.<id>.models.<model>.price_multiplier` | 小数 0 到 1000 | 没有：1 | 系统 | 不能写 | `next_turn` | 8-7 |
@@ -1277,6 +1278,10 @@ default = "full"
 # 驱动：和这家供应商通信使用的接口。Miyu 能识别的供应商可以不填写。
 # 取值：openai-chat、anthropic 或 openai-responses。只能在系统配置中设置。下一轮生效。
 # driver =
+
+# 请求头：另外加在请求上的头，只写在配置文件里（设置页不显示），每一条写成「名字: 值」。值里可以写 {session_digest}，照会话编号换。同名的（不分大小写）覆盖档案里的同名头。
+# 取值：不超过 200 个字符的文本 的列表。只能在系统配置中设置。下一轮生效。
+# headers =
 
 # 密钥：一家供应商只有一个密钥；如果要同时使用几份额度，把它们配置成几家供应商，再放进同一个池。不填写时请求不带认证头。
 # 取值：{ secret = "…" } 或 { env = "…" }。只能在系统配置中设置。下一轮生效。

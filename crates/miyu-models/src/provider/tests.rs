@@ -11,6 +11,7 @@ use miyu_drivers::openai_chat::{ReasoningField, ReasoningReplay};
 
 mod extension;
 mod recognized;
+mod written;
 
 fn values(source: &str) -> Values {
     resolved(source).values()

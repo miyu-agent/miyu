@@ -98,7 +98,7 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 | `driver` | `openai-chat`、`anthropic`、`openai-responses` | 照档案、目录推（第一条第 2 条）；都推不出的用 `openai-chat`（施工 8-26） | 怎么说话 |
 | `base_url` | 网址，或者 `{ env = "…" }`（施工 8-6b，照密钥一样的读法，没有 `{ secret = … }`：地址不进密钥文件） | 照档案、目录推 | 地址，路径由驱动接在后面。推不出来的必写。是引用的，真要连供应商的那一刻才照核心的环境解出来（`config.md` 第九条第 5 条），没设、设成空的这一家没有地址（`no_model`）；`config.get`、`model.list` 都照写的样子交，不交解出来的地址 |
 | `key` | `{ secret = "…" }` 或 `{ env = "…" }` | 没有 | 一家一个（8-25，`15-模型与供应商.md` M10）。不写的不带认证头：本机的服务。老的 `keys` 列表当不认识的键报错 |
-| `headers` | 表：头的名字 → 字符串，或 `{ secret }`、`{ env }` | 空 | 另配的头。字符串里能写 `{session_digest}`（第八条第 1 条）。和档案里的同名时盖掉档案的。还没登记：8-14 只做档案里的，手写的随用到它的那一步 |
+| `headers` | 列表，每一条 `名字: 值`，值里能写 `{session_digest}` | 空 | 另配的头（8-14 只做档案里的；手写的登记在 `crates/miyu-models/src/provider.rs` 的 `written_headers`）。名字照 HTTP 头的写法（RFC 9110 的 token），值里的 `{session_digest}` 照会话编号换。和档案里的同名时（不分大小写）盖掉档案的。只在配置文件里写，设置页不画（`hidden`）：这一项只给手改配置文件的人 |
 | `catalog` | models.dev 里一家供应商的编号 | 不写 | 手写指定：这家对应目录里的哪一家（第二条第 4 条第 2 层）。例如只转 DeepSeek 的中转写 `deepseek` |
 | `price_multiplier` | 不小于 0 的数 | 1 | 倍率（第二条第 11 条） |
 | `cache` | `contract`、`best_effort`、`per_request` | 驱动的默认 | 缓存属于哪一类（`08-上下文投影.md` 第六节）。8-8 登记，现在只用来定池不写分法时怎么分（`[pools.<名字>]`）；key 默认钉不钉随用到它的那一步。没有哪种驱动的默认是 `per_request` |

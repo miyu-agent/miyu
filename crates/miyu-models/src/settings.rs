@@ -51,6 +51,14 @@ miyu_config::settings! {
             applies: next_turn,
             ui: { page: "models", group: "providers", control: text },
         },
+        /// 另配的请求头：每一条写成 `名字: 值`，名字照 HTTP 头的写法，值是模板、只认 `{session_digest}`
+        /// （[`crate::headers`]），照会话编号换好再发。同名的（不分大小写）盖过档案里那一份。只在配置文件里写，设置页不画。
+        headers: Option<Vec<String>> = none {
+            kind: texts [200],
+            layers: [System],
+            applies: next_turn,
+            ui: { page: "models", group: "providers", control: list, hidden: true },
+        },
         /// 手写指定这一家对应目录里的哪一家：照它找档案、认目录（`models.md`「怎么走」第二条第 4 条第 2 层）。
         catalog: Option<String> = none {
             kind: name,
