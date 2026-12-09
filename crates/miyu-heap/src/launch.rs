@@ -4,8 +4,15 @@
 //!
 //! 核心起的命令不该跟着变（人在自己的终端里跑同一条命令是 glibc 默认的样子）：拉起的一方把自己原来的那一份记在
 //! [`INHERITED`] 里，核心给命令挑环境变量时照它恢复（`miyu-basesystem` 的 `shell/env.rs`）。
+//!
+//! macOS 上带的是另一项，让系统的分配器省着用内存（施工 LW-42，[`mod@thrifty`]、`heap.md`「省着用的分配器」）：核心进来以后
+//! 把它从自己的环境里删掉（[`arrive`]），起的命令、子进程照旧拿不到。
 
 use std::ffi::{OsStr, OsString};
+
+pub mod thrifty;
+
+pub use thrifty::{arrive, arrived};
 
 /// 每条线程的缓存每种大小最多留几块。2026-11-22 量过（施工单 `LW-12-线程缓存少留.md`）：留 4 块时核心连着一个头空闲少约
 /// 0.7 MB，量尺的各项时延没有退步；一块都不留再少 0.3 MB，重开大会话、追加事件、流式一轮慢一成。
@@ -20,12 +27,20 @@ pub const INHERITED: &str = "MIYU_GLIBC_TUNABLES";
 /// 线程缓存每种大小留几块的那一项。
 const COUNT: &str = "glibc.malloc.tcache_count";
 
-/// 拉起核心时另外设上的环境变量；`current` 是拉起的一方自己的 [`TUNABLES`]。用的不是 glibc 的（macOS、Windows、musl）没有；
-/// `current` 里已经写了线程缓存留几块的也没有：照人写的。
-pub fn vars(current: Option<&OsStr>) -> Vec<(&'static str, OsString)> {
-    match cfg!(all(target_os = "linux", target_env = "gnu")) {
-        true => composed(current),
-        false => Vec::new(),
+/// 拉起核心时另外设上的环境变量；`env` 照名字读拉起的一方自己的环境变量（平时就是 `std::env::var_os`）。
+///
+/// - glibc 上是线程缓存那两项（[`TUNABLES`]、[`INHERITED`]）；拉起的一方的 [`TUNABLES`] 里已经写了线程缓存留几块的没有：
+///   照人写的。
+/// - macOS 上是省着用的那一项加记号（[`thrifty::SETTING`]、[`thrifty::MARK`]，施工 LW-42）；拉起的一方自己设了那一项的
+///   没有：照人设的。
+/// - 别的（Windows、musl）没有。
+pub fn vars(env: impl Fn(&str) -> Option<OsString>) -> Vec<(&'static str, OsString)> {
+    if cfg!(all(target_os = "linux", target_env = "gnu")) {
+        composed(env(TUNABLES).as_deref())
+    } else if cfg!(target_os = "macos") {
+        thrifty::wanted(env)
+    } else {
+        Vec::new()
     }
 }
 
@@ -119,11 +134,14 @@ mod tests {
     }
 
     #[test]
-    fn only_glibc_gets_them() {
-        let got = vars(None);
-        match cfg!(all(target_os = "linux", target_env = "gnu")) {
-            true => assert_eq!(got.len(), 2),
-            false => assert!(got.is_empty()),
+    fn only_glibc_and_macos_get_them() {
+        let got: Vec<&str> = vars(|_| None).into_iter().map(|(name, _)| name).collect();
+        if cfg!(all(target_os = "linux", target_env = "gnu")) {
+            assert_eq!(got, [TUNABLES, INHERITED]);
+        } else if cfg!(target_os = "macos") {
+            assert_eq!(got, ["MallocSpaceEfficient", thrifty::MARK]);
+        } else {
+            assert!(got.is_empty());
         }
     }
 

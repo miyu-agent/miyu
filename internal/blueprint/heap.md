@@ -2,15 +2,16 @@
 
 ### 是什么
 
-核心用系统的分配器（`23-性能预算.md` F3）。glibc 释放的内存多半留在自己手里、不还给系统：读完模型目录剩下的、关掉的大会话放下的，核心的内存一直不回落（施工 V-2 中量过：一万条事件的会话关掉以后核心还占 48 MB，空闲时 27 MB）。这个 crate 做两件：glibc 上调几个参数（arena 的个数、大块的门槛、顶上留多少），把堆里空着的还给系统。macOS 的分配器同样把放掉的块留在手里，系统内存紧了才还，所以「还给系统」这一件在 macOS 上也做（施工 LW-18，下面「怎么走」第 6 条）；调参数只在 glibc 上做。别的平台（Windows、musl）的分配器自己会还，两件都什么都不做。另交出堆的统计、进程这时占了多少内存，核心照它自己记账（F4，施工 V-4，下面「自己记账」）；还交出这台机器、核心所在 cgroup 还剩多少可用内存，核心照它和自己的常驻判内存紧不紧，紧的把闲着的会话卸出内存（施工 MEM-1 读法、MEM-2 卸会话，下面「还剩多少内存」）。
+核心用系统的分配器（`23-性能预算.md` F3）。glibc 释放的内存多半留在自己手里、不还给系统：读完模型目录剩下的、关掉的大会话放下的，核心的内存一直不回落（施工 V-2 中量过：一万条事件的会话关掉以后核心还占 48 MB，空闲时 27 MB）。这个 crate 做两件：glibc 上调几个参数（arena 的个数、大块的门槛、顶上留多少），把堆里空着的还给系统。macOS 的分配器同样把放掉的块留在手里，系统内存紧了才还，所以「还给系统」这一件在 macOS 上也做（施工 LW-18，下面「怎么走」第 6 条）；调参数只在 glibc 上做，macOS 上的核心改由拉起的一方设一个环境变量，让分配器省着用（施工 LW-42，下面「省着用的分配器」）。别的平台（Windows、musl）的分配器自己会还，两件都什么都不做。另交出堆的统计、进程这时占了多少内存，核心照它自己记账（F4，施工 V-4，下面「自己记账」）；还交出这台机器、核心所在 cgroup 还剩多少可用内存，核心照它和自己的常驻判内存紧不紧，紧的把闲着的会话卸出内存（施工 MEM-1 读法、MEM-2 卸会话，下面「还剩多少内存」）。
 
 ### 在哪
 
 | 代码 | 管什么 |
 |---|---|
 | `crates/miyu-heap/src/lib.rs` | `tune`、`trim`、`stats`、`huge_pages_off`；glibc 上声明、调 `mallopt`（四个参数，顶上那两个是施工 LW-25 加的）、`malloc_trim`、`mallinfo2`，Linux 上关透明大页（施工 YC-12）；macOS 上声明、调 `malloc_zone_pressure_relief`（施工 LW-18）；别的平台是空的 |
-| `crates/miyu-heap/src/launch.rs`（施工 LW-12） | 拉起核心时带的环境变量：线程缓存每种大小留几块（`TCACHE`）、拼出要设的两项（`vars`）、核心起的命令恢复成原来的值（`restored`）；下面「线程缓存」 |
-| `crates/miyu/src/tuned.rs`（施工 LW-12） | 主程序拉起核心的命令带上这两项；前台跑核心的进程没带着时，带上以后重新执行自己（下面「线程缓存」第 2、3 条） |
+| `crates/miyu-heap/src/launch.rs`（施工 LW-12） | 拉起核心时带的环境变量：线程缓存每种大小留几块（`TCACHE`）、照平台拼出要设的几项（`vars`）、核心起的命令恢复成原来的值（`restored`）；下面「线程缓存」 |
+| `crates/miyu-heap/src/launch/thrifty.rs`（施工 LW-42） | macOS 上省着用的分配器：要设的那一项和记号（`SETTING`、`MARK`、`wanted`），核心进来以后从环境里删掉（`arrive`）、记下（`arrived`）；下面「省着用的分配器」 |
+| `crates/miyu/src/tuned.rs`（施工 LW-12，LW-42 补） | 主程序拉起核心的命令带上这几项；前台跑核心的进程没带着时，带上以后重新执行自己（下面「线程缓存」第 2、3 条）；带着记号进来的先删掉、不再执行（「省着用的分配器」第 3 条） |
 | `crates/miyu-heap/src/usage.rs` | 进程这时占了多少内存：Linux 上读 `/proc/self/smaps_rollup`、`/proc/self/status`，两份的读法是纯的（施工 V-4）；macOS 上问内核 `proc_pid_rusage`（施工 V-4 补） |
 | `crates/miyu-heap/src/room.rs`、`room/macos.rs`、`room/windows.rs`（施工 MEM-1，MEM-2 分开交） | 还剩多少可用内存：Linux 上读 `/proc/meminfo` 和 cgroup v2 一路往上的几层，读法是纯的、读文件的照传进来的函数；macOS 上问 sysctl，Windows 上问 `GlobalMemoryStatusEx` |
 | `crates/miyu-endpoint/src/sessions/pressure.rs`（施工 MEM-2，MEM-4 改门槛、近线快查） | 隔 10 秒（近线时隔 1 秒）、开会话时照它和 `usage::resident` 判紧不紧（门槛离总量还有 10%、最多 2 GiB、不低于 5%），紧的把闲着的会话卸出内存（`protocol.md`「会话表」第 10 条） |
@@ -35,7 +36,8 @@
 - `tune() -> bool`：起别的线程之前调一次，glibc 上照 `M_ARENA_MAX`、`M_MMAP_THRESHOLD`、`M_TOP_PAD`、`M_TRIM_THRESHOLD` 设成上面这四个，交回都设成了没有；别的平台交回假。Linux 上（不管是不是 glibc）还给这个进程关掉透明大页（`PR_SET_THP_DISABLE`，施工 YC-12，下面「怎么走」第 4 条），关没关上不在交回的里面。
 - `huge_pages_off() -> bool`（施工 YC-12）：这个进程的透明大页关着没有（`PR_GET_THP_DISABLE`），核心记进 `DEBUG heap tuned` 的 `huge_pages_off`；别的平台交回假。
 - `launch::TCACHE`（施工 LW-12）：4。glibc 每条线程的缓存每种大小最多留几块，默认是 16（下面「线程缓存」）。
-- `launch::vars(拉起的一方自己的 GLIBC_TUNABLES) -> 要另外设的环境变量`（施工 LW-12）：glibc 上交回两项，`GLIBC_TUNABLES`（原来的值后面接上 `glibc.malloc.tcache_count=4`）和 `MIYU_GLIBC_TUNABLES`（原来的值，没有设置时是空的）；其他平台、原来的值里已经写了 `glibc.malloc.tcache_count` 时不交回任何变量。
+- `launch::vars(照名字读拉起的一方的环境变量的函数) -> 要另外设的环境变量`（施工 LW-12，LW-42 改成交函数）：glibc 上交回两项，`GLIBC_TUNABLES`（原来的值后面接上 `glibc.malloc.tcache_count=4`）和 `MIYU_GLIBC_TUNABLES`（原来的值，没有设置时是空的），原来的值里已经写了 `glibc.malloc.tcache_count` 时不交回；macOS 上交回 `MallocSpaceEfficient=1`、`MIYU_THRIFTY_MALLOC=1`，拉起的一方设了前一项时不交回（下面「省着用的分配器」）；其他平台不交回任何变量。
+- `launch::arrive() -> bool`、`launch::arrived() -> bool`（施工 LW-42）：前者在核心进来时、起别的线程以前调一次，macOS 上带着 `MIYU_THRIFTY_MALLOC` 的把它和那一项从自己的环境里删掉、交回真；后者交回这个进程是不是这样进来的，核心记进 `DEBUG heap tuned` 的 `thrifty`。别的平台都交回假。
 - `launch::restored(核心环境里的 MIYU_GLIBC_TUNABLES, 核心自己的 GLIBC_TUNABLES) -> 命令拿到的 GLIBC_TUNABLES`（施工 LW-12）：有前者时使用前者，前者是空的时不传；没有前者时使用后者。
 - `launch::tunables() -> String`（施工 LW-12）：这个进程带着的 `GLIBC_TUNABLES`，核心记进 `DEBUG heap tuned` 的 `tunables`；没有设置时是空的。
 - `trim() -> bool`：glibc 上是 `malloc_trim(0)`，macOS 上是 `malloc_zone_pressure_relief`（施工 LW-18），交回还了没有；别的平台交回假。要走一遍堆，在阻塞线程里调。
@@ -72,8 +74,20 @@ glibc 的每条线程有自己的缓存（tcache）：线程释放的小块先�
 5. 核心运行的命令不带核心自己的这一项：拉起的一方把原来的 `GLIBC_TUNABLES` 记在 `MIYU_GLIBC_TUNABLES` 里，核心为命令挑选环境变量时用它恢复（`tools/shell.md`「环境变量」）。这样，AI 运行的命令和你在自己的终端里运行同一条命令时，分配器的行为相同。扩展、MCP 服务这些由核心直接启动的进程会继承核心的值。
 6. 核心启动时在 `DEBUG heap tuned` 那一行记下 `tunables`（这个进程带着的 `GLIBC_TUNABLES`），可以用它确认这一项有没有生效。
 7. 量尺拉起核心时也带上这两项（`crates/miyu-perf/src/sandbox.rs`），所以量尺量的是用户实际使用的状态；在模拟器里录排函数的清单时，核心也不会因为补环境变量而重新执行自己、离开模拟器。
-8. 其他平台（macOS、Windows、musl）不使用 glibc，`launch::vars` 不交回任何变量，以上各条都不发生。
+8. 其他平台（macOS、Windows、musl）不使用 glibc，`launch::vars` 不交回这两项，以上各条都不发生。macOS 上交回的是另一项（下面「省着用的分配器」）。
 9. **施工 LW-25 重量过、仍然留 4 块**：顶上不多留以后，核心空闲时线程分配区里剩下最多的是各线程缓存里的小块（gdb 数过：540 kB 的页上只压着缓存里的块）。同一天在顶上不多留的基础上对照了几种更少留的（`GLIBC_TUNABLES`，只给核心）：每种大小留 2 块，三个状态合计再少约 0.6 MB；留 1 块再少约 1.5 MB；不留再少约 2.1 MB；进缓存的块最大 256 字节（`tcache_max`）再少约 1.1 MB。这几种都让量尺的从头投影（重开大会话后头一次说）慢约四成（合并所有样本的 p50 从 2.65 ms 到 3.69–3.81 ms，几遍量下来每一遍都慢），不留的还让重开大会话慢约一成，所以都没有选。
+
+### 省着用的分配器（施工 LW-42，macOS）
+
+macOS 的分配器为了多线程快，放掉的块留在手里等着复用、整页不还，`malloc_zone_pressure_relief`（上面「怎么走」第 6 条）也只还得回一部分。分配器认环境变量 `MallocSpaceEfficient=1`（`man malloc`）：照省空间的路数放块、空了就还。分配器在进程起来、头一次分配以前读它，所以照「线程缓存」那一套由拉起核心的一方设。做法搬自 LiteMiyu2（MC-4），只搬了这一项。
+
+1. 设什么：`launch::vars` 在 macOS 上交回 `MallocSpaceEfficient=1` 和记号 `MIYU_THRIFTY_MALLOC=1`。
+2. 怎么带上：同「线程缓存」第 2、3 条：`miyu` 自己拉起核心时设在命令上；launchd、人直接运行 `miyu core` 起的核心没带着，进核心之前带上它重新执行自己一次（进程号不变，launchd 照旧认这个进程）。量尺拉起核心也带上（第 7 条同理）。
+3. 子进程不带：核心进来以后头一件事（`tuned.rs` 的 `relaunch` 开头，`launch::arrive`）看到记号，把记号和那一项从自己的环境里删掉，不再重新执行（删掉以后再看就又「缺」了，会一直执行下去）。之后核心起的命令、MCP 服务、扩展拿到的环境和没设时一样：人在自己的终端里跑同一条命令是系统默认的样子。不照「线程缓存」第 5 条只在命令里恢复：那一条管不到 MCP 服务和扩展。删环境变量要 `unsafe`，删之前问 `pthread_is_threaded_np`：已经有别的线程的不删，照样当省着用的，只是子进程跟着带。
+4. 人自己设了 `MallocSpaceEfficient` 的（设成空的也算）照人的：不加、不删、不重新执行，`thrifty=false`；人设的值照常传给命令。分配器别的变量不管。
+5. 核心起来那一行 `DEBUG heap tuned` 记 `thrifty`（`launch::arrived`），可以用它确认生效了没有。
+6. 量到的（2026-12-09，Mac Studio M4 Max 16 核，macOS 26.6；施工单 `LW-42-macOS分配器和钥匙串.md`「量到的」）：核心空闲 `phys_footprint` 约 27 → 5.6 MB；16 个会话同时说完 320 轮以后约 347 → 17 MB，核心的 CPU 时间多约 16%，每轮用时不变。
+7. **不设 `MallocMaxMagazines=1`**（LiteMiyu2 MC-4 两个一起设）：只留一份小块缓存，空闲时再少约 0.9 MB，可是 16 个会话同时忙时核心的 CPU 时间是不设时的 11 倍、每轮慢 5 倍多，4 个会话时 CPU 多九成：核心的工作线程照核数开，抢同一份缓存的锁。
 
 ### 本机时区（施工 LW-5）
 
@@ -114,7 +128,9 @@ glibc 的每条线程有自己的缓存（tcache）：线程释放的小块先�
 | 测试 | 守什么 |
 |---|---|
 | `crates/miyu-log/src/zone/tests.rs`（施工 LW-5） | 本机时区新旧对照：一年多里每隔 22 小时一个时刻，运行日志的时刻、和 UTC 差多少写出来和 jiff 照系统认的一样；读不出来的、不是时区文件的交给 jiff；照抄的一份照它认；链到 zoneinfo 里的名字和 jiff 认的一样 |
-| `crates/miyu-heap/src/launch.rs` 里的测试（施工 LW-12） | 没有设置时设上线程缓存那一项、原来的值记成空的；原来有其他项时保留在前面并记下；人自己写了留几块时不设；只有 glibc 上交回变量；命令拿回拉起的一方原来的值 |
+| `crates/miyu-heap/src/launch.rs` 里的测试（施工 LW-12） | 没有设置时设上线程缓存那一项、原来的值记成空的；原来有其他项时保留在前面并记下；人自己写了留几块时不设；只有 glibc、macOS 上交回变量（施工 LW-42）；命令拿回拉起的一方原来的值 |
+| `crates/miyu-heap/src/launch/thrifty.rs` 里的测试（施工 LW-42） | 没设时交回那一项加记号，别的变量、`MallocMaxMagazines` 不碍事；人设了那一项（设成空的也算）的什么都不交；没带着记号的进程没有「进来」 |
+| `crates/miyu/tests/thrifty.rs`（施工 LW-42，Unix） | 真的拉起核心：直接运行的核心在 macOS 上 `heap tuned` 记 `thrifty=true`、别的平台 `false`，人用 `!` 跑的 `env` 里没有那一项、记号和 `MallocMaxMagazines`；人设了 `MallocSpaceEfficient=0` 的 `thrifty=false`，命令看到的只有人设的那一项 |
 | `crates/miyu/tests/tuned.rs`（施工 LW-12） | 真的拉起核心、读它的环境：直接运行的核心也带上了那两项；人自己设置的其他项保留并记下；人自己写了留几块时保持原样；其他平台什么都不带 |
 | `crates/miyu-heap/src/tests.rs` | glibc 上调得成；放掉一堆小块以后还得回去；调好以后一条新线程写过 4 MB 中块、放掉，各 arena 从系统要来的合计回到原样、差不到 64 KiB（施工 LW-25：顶上不多留）；macOS 上放掉 32 MB 小块、还一次以后进程的占用落回去 16 MB 以上（施工 LW-18，CI 的 macOS 上跑）；别的平台都交回假；glibc 上有堆的统计、分出去的算在用的里（施工 V-4）；Linux 上 `tune` 以后透明大页关着（施工 YC-12） |
 | `crates/miyu-heap/src/usage/tests.rs`（施工 V-4） | 真机的 `smaps_rollup` 读成字节；不是它的读不出来；`VmRSS`；Linux 上量得到自己、有 PSS 这几样，macOS 上量得到自己、有 `footprint`、没有 Linux 那几样（施工 V-4 补，CI 的 macOS 上跑），Windows 没有 |

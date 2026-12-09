@@ -128,11 +128,9 @@ impl Sandbox {
             command
         };
         command.env_remove("MIYU_LOG");
-        // 照 `miyu` 拉起核心的样子带上线程缓存少留的那一项（施工 LW-12）：量的是人用到的那个样子；模拟器里录的时候核心也就
-        // 不会为了补上它重新执行自己、跑出模拟器。
-        command.envs(miyu_heap::launch::vars(
-            std::env::var_os(miyu_heap::launch::TUNABLES).as_deref(),
-        ));
+        // 照 `miyu` 拉起核心的样子带上分配器的那几项（glibc 上线程缓存少留，施工 LW-12；macOS 上省着用，施工 LW-42）：量的是
+        // 人用到的那个样子；模拟器里录的时候核心也就不会为了补上它们重新执行自己、跑出模拟器。
+        command.envs(miyu_heap::launch::vars(|name| std::env::var_os(name)));
         if let Some(level) = launch.log {
             command.env("MIYU_LOG", level);
         }

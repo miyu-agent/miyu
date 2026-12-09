@@ -92,7 +92,7 @@
 
 进核心之前还有一步（施工 LW-12，`heap.md`「线程缓存」）：如果这个进程没有带着「线程缓存少留」的环境变量（不是由 `miyu` 拉起的核心，例如 systemd 托管的、直接运行 `miyu core` 的），主程序带上它、用原来的参数重新执行自己一次，进程号不变；已经带着时直接往下运行。只有 glibc 上有这一步。
 
-0. 进程的堆（施工 V-2 再补，`heap.md`）：起别的线程之前，glibc 上把 arena 限到 8 个、大块的门槛定在 128 KiB；记一行 `DEBUG heap tuned tuned=<真假> arenas=8 mmap_from=131072 huge_pages_off=<真假> tunables=<这个进程带着的 GLIBC_TUNABLES>`（装了日志以后补记）。别的平台什么都不做。
+0. 进程的堆（施工 V-2 再补，`heap.md`）：起别的线程之前，glibc 上把 arena 限到 8 个、大块的门槛定在 128 KiB；记一行 `DEBUG heap tuned tuned=<真假> arenas=8 mmap_from=131072 huge_pages_off=<真假> tunables=<这个进程带着的 GLIBC_TUNABLES> thrifty=<真假>`（装了日志以后补记；`thrifty` 是 macOS 上照省着用的分配器起来的，施工 LW-42，`heap.md`「省着用的分配器」）。别的平台什么都不做。
 1. 读一次环境的快照（`MIYU_HOME`、`MIYU_RESOURCES`、家目录、程序的真实位置这些），数据根、资源目录、沙盒的助手照它找；`MIYU_LOG`、放套接字的目录到用的那一步才读；配置里 `{ env }` 引用的变量到用的时候才查（施工 8-6 起核心不再读开发用的环境变量、`DEEPSEEK_API_KEY`）。
 2. 找数据根，建骨架（`store.md`）。
 3. 拿单实例锁 `run/core.lock`，不等。拿不到：已经有一个核心在跑，写 `running`，退出码 0，运行日志一个字都不写。先拿锁、再装日志：两个核心不写同一份日志。

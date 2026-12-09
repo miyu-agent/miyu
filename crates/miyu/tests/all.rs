@@ -60,6 +60,8 @@ mod takeover;
 mod terminal;
 #[cfg(unix)]
 mod terminal_front;
+#[cfg(unix)]
+mod thrifty;
 mod tuned;
 mod undo;
 #[cfg(unix)]
