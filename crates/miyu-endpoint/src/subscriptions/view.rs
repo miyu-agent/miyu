@@ -109,7 +109,7 @@ impl View {
             .iter()
             .map(|row| (row.job.clone(), row.state))
             .collect();
-        self.tree = tree::measure(&self.core, &rows).await;
+        self.tree = tree::measure(&self.core, self.handle.id(), &rows).await;
     }
 
     /// 这一刻的整份会话状态：订阅的回应带它。
@@ -334,10 +334,11 @@ async fn relay(
             }
             touched = view.touched.recv() => {
                 // 有子代理的才重量：子代理新派的孙会话还不在记着的成员里，它动了也算（子代理那一项的 `spawned` 跟着变）。
+                let has_kids = !view.tree.branches.is_empty() || view.tree.kids.is_some();
                 let moved = match &touched {
-                    Ok(touched) => !view.tree.branches.is_empty() && touched != session,
+                    Ok(touched) => has_kids && touched != session,
                     // 漏了几条：不知道是谁，照动了算。
-                    Err(broadcast::error::RecvError::Lagged(_)) => !view.tree.branches.is_empty(),
+                    Err(broadcast::error::RecvError::Lagged(_)) => has_kids,
                     Err(broadcast::error::RecvError::Closed) => false,
                 };
                 if moved

@@ -448,3 +448,49 @@ fn use_sorts_rows_into_main_compaction_subagent_and_helpers() {
     assert_eq!(Group::parse("use"), Some(Group::Use));
     assert_eq!(Group::Use.name(), "use");
 }
+
+#[test]
+fn descendants_sums_children_and_grandchildren_without_root() {
+    let scratch = Scratch::new("usage-descendants");
+    let root = root_in(&scratch);
+    let (index, _) = UsageIndex::open(&root);
+    drop(spoken(&root, &index));
+    let parent = session(1);
+    assert!(
+        index.descendants(&parent).unwrap().is_none(),
+        "没有子会话时交空"
+    );
+    let child = session(3);
+    let mut child_log = write_log(&root.session_dir(&child), &[]);
+    land(
+        &index,
+        &mut child_log,
+        &child,
+        &who(Some(&parent)),
+        &[
+            created(at(20), Some(&parent)),
+            called(2, at(21), "deepseek-pro", Some([10, 20, 5, 3]), "", ""),
+        ],
+    );
+    let grandchild = session(4);
+    let mut grandchild_log = write_log(&root.session_dir(&grandchild), &[]);
+    land(
+        &index,
+        &mut grandchild_log,
+        &grandchild,
+        &who(Some(&child)),
+        &[
+            created(at(22), Some(&child)),
+            called(2, at(23), "deepseek-pro", Some([4, 6, 1, 2]), "", ""),
+        ],
+    );
+    let kids = index
+        .descendants(&parent)
+        .unwrap()
+        .expect("子孙会话算在一起");
+    assert_eq!(kids.requests, 2, "不含根会话自己");
+    assert_eq!(kids.usage.uncached, 14);
+    assert_eq!(kids.usage.cache_read, 26);
+    assert_eq!(kids.usage.cache_write, 6);
+    assert_eq!(kids.usage.output, 5);
+}

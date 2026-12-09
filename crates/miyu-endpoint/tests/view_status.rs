@@ -173,3 +173,41 @@ async fn a_no_tools_session_says_so_like_the_list() {
         "{status}"
     );
 }
+
+/// 复现 view.status.context.used 与 session.context.used 脱节：
+/// 回合撤回（`session.revert`）后，`session.context` 按内核当前历史重算，
+/// `view.status.context.used` 必须同步，不能滞留在撤回前的大数值上。
+#[tokio::test]
+async fn status_context_used_stays_in_sync_with_session_context_after_revert() {
+    let home = Home::new();
+    let script = Script::new([Play::Says("第一轮回复。")]).reports(500_000);
+    let mut client = Client::connect(home.core(&script));
+    client.hello().await;
+    let session = client.create("c1", "~").await;
+    subscribe_view(&mut client, &session).await;
+    let pushed = through(
+        &mut client,
+        "s1",
+        "session.send",
+        json!({"session": session, "text": "hello world"}),
+        idle,
+    )
+    .await;
+    let before = statuses(&pushed).pop().expect("推过状态");
+    assert_eq!(before["context"]["used"], json!(500_000), "{before}");
+
+    let reverted = client
+        .call("r1", "session.revert", json!({"session": session}))
+        .await;
+    assert!(reverted.get("error").is_none(), "{reverted}");
+
+    let sub = subscribe_view(&mut client, &session).await;
+    let after_status = &sub["result"]["status"];
+    let after_context = client
+        .call("ctx1", "session.context", json!({"session": session}))
+        .await;
+    assert_eq!(
+        after_status["context"]["used"], after_context["result"]["used"],
+        "撤回后 view.status.context.used 必须与 session.context.used 一致：{after_status} vs {after_context}"
+    );
+}

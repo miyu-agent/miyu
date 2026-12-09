@@ -149,6 +149,33 @@ impl UsageIndex {
         };
         sum(db, query)
     }
+
+    /// 会话 `root` 所有子孙会话（不含 `root` 自己）的累计用量；没有子孙或账本用不了时是 `None`。
+    /// 调的一方先补（[`UsageIndex::catch_up`]）。
+    ///
+    /// # Errors
+    ///
+    /// 读不了；有一格读不懂。
+    pub fn descendants(&self, root: &SessionId) -> Result<Option<Total>, UsageError> {
+        let db = self.lock();
+        let Some(db) = db.as_ref() else {
+            return Ok(None);
+        };
+        let mut sessions = tree(db, root.as_str())?;
+        sessions.remove(root.as_str());
+        if sessions.is_empty() {
+            return Ok(None);
+        }
+        let query = Query {
+            from: None,
+            until: None,
+            group: Vec::new(),
+            session: None,
+            offset: UtcOffset::UTC,
+            daily: true,
+        };
+        Ok(sum_in(db, &query, Some(&sessions))?.into_iter().next())
+    }
 }
 
 /// 照 `query` 加起来：一组一行；要换算的另带按 UTC 日子、币种分开的金额。
@@ -158,8 +185,17 @@ fn sum(db: &Connection, query: &Query) -> Result<Vec<Total>, UsageError> {
         Some((root, false)) => Some(BTreeSet::from([root.as_str().to_string()])),
         Some((root, true)) => Some(tree(db, root.as_str())?),
     };
+    sum_in(db, query, sessions.as_ref())
+}
+
+/// 在给定的会话集合 `sessions` 内照 `query` 汇总。
+fn sum_in(
+    db: &Connection,
+    query: &Query,
+    sessions: Option<&BTreeSet<String>>,
+) -> Result<Vec<Total>, UsageError> {
     let keys: Vec<&str> = query.group.iter().map(|group| group.column()).collect();
-    let (filter, values) = filter(query, sessions.as_ref());
+    let (filter, values) = filter(query, sessions);
     let listed = |extra: &str| {
         let mut all = keys.join(", ");
         if !extra.is_empty() {
