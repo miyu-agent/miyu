@@ -58,7 +58,6 @@
 | `tools/packages.md` | 她看软件包：列出、看一个、装之前看一个包文件夹（施工 F-10 上） |
 | `tools/package.md` | 她装、卸软件包：访问类别 `install` 照级别问人，问人的卡片带看一眼的那一份（施工 F-10 下） |
 | `tools/ask_user.md` | 问人一组题、等回答（施工 D-2） |
-| `tools/todowrite.md` | 这个会话的待办清单，每次整份换（施工 D-3） |
 | `cli/ask.md`、`cli/acp.md`、`cli/undo.md`、`cli/redo.md`、`cli/compact.md`、`cli/recap.md`、`cli/rename.md`、`cli/session.md`、`cli/config.md`、`cli/login.md`、`cli/setup.md`、`cli/kb.md`、`cli/dev.md`、`cli/rescue.md`、`cli/main.md` | 每条命令一页（`cli/acp.md` 施工 ACP-6，`cli/kb.md` 施工 K-7 下，`cli/rescue.md` 施工 RC-1，`cli/dev.md` 施工 MD-3，`cli/compact.md` 施工 6-8，`cli/redo.md` 施工 4-7 再补，`cli/recap.md` 施工 3-8 四补，`cli/rename.md` 施工 3-8 五补，`cli/config.md` 施工 8-2，`cli/login.md` 施工 8-5，`cli/setup.md` 施工 8-11）；主程序 |
 | `sandbox.md` | 沙盒：规格、助手 `miyu-sandbox`、探测、找助手（施工 5-1 起） |
 | `sandbox/linux.md` | 沙盒在 Linux 上怎么收紧：只用 Landlock，整盘能读、只管写（施工 5-2 起，5-3 改成只管写） |

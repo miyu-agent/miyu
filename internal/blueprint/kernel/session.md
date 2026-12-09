@@ -611,7 +611,7 @@
 8. **进请求**：组装出来的主请求、摘要请求，把里面出现的每一张图的转述放进 `described`（`kernel/request.md`「替它看的图」）；驱动照这一次端点看不看得了图挑原图还是转述（`drivers/openai-chat.md` 第 9 条）。
 9. `image.described` 不进她的上下文、不渲染，也不挡接着写（`kernel/request.md`「组装」第 7 条）；账本不另查（`kernel/events-bodies.md`）。
 
-**待办**（施工 D-3，`todos.rs`、`history/todos.rs`，`tools/todowrite.md`）：
+**待办**（施工 D-3，`todos.rs`、`history/todos.rs`；2026-12-09 起 `todowrite` 工具和 `/todo` 命令去掉了，下面只管读旧日志里的 `todo.written`、`todos.cleared`）：
 
 1. 当前的清单是有效历史里最近一份没撤掉的 `todo.written`（`todowrite` 那次调用的效果）、人清掉的 `todos.cleared`、清空上下文的检查点（`trigger` 是 `clear`）：后两种算一份空的（施工 D-3 再补，2026-10-17 项目主人定：`/clear` 连待办一起清，另有 `/todo clear` 只清待办）；平常的压缩不动清单。有效历史另记一张表：每写一次记一项、带着写它的那一轮，压缩不丢（压缩换掉了那一条也在），撤销、恢复照 `turn.reverted`、`turn.unreverted` 改「撤掉了没有」，和派出去过的任务一个办法（`kernel/history.md`）。载入时照整份日志重算。
 2. 交给头：`Session::todos()` 是当前的整份（没写过、清空了、写过的都撤掉了的是空的），执行器造会话、载入时放进给头看的那一份，`subscribe` 照它回 `todos`（`protocol.md`）。

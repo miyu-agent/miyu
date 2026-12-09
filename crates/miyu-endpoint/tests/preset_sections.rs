@@ -49,10 +49,7 @@ const SHIPPED: [Shipped; 5] = [
     (
         "tasks",
         "任务和定时",
-        &[
-            ("schedule", "定时任务"),
-            ("loop", "循环任务"),
-        ],
+        &[("schedule", "定时任务"), ("loop", "循环任务")],
     ),
     (
         "environment",
@@ -352,13 +349,7 @@ async fn features_with_several_tools_list_them() {
         "功能关着的工具都关着"
     );
     assert_eq!(item(&quiet, "schedule")["by"], "preset");
-    for one in [
-        "read",
-        "write",
-        "loop",
-        "web-search",
-        "roleplay",
-    ] {
+    for one in ["read", "write", "loop", "web-search", "roleplay"] {
         assert!(
             item(&quiet, one).get("tools").is_none(),
             "{one} 一件或没有工具，不列"

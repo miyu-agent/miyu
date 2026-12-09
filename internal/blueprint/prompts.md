@@ -2653,28 +2653,6 @@ Go on with these answers in mind.
 No one can answer questions here.
 ```
 
-#### `software/basesystem/todowrite/updated.txt`
-
-- 什么时候加进来：`todowrite` 换上了一份、还有没做完的
-- token：12（字段按 `1`、`3` 算，2026-10-07 量）
-- 为什么加：一句短话，不把清单原样回给她（opencode 那样会多一份 token，施工 D-3）
-- 指纹：`78ce8c1d`
-
-```text
-Todo list updated: {done} of {total} done.
-```
-
-#### `software/basesystem/todowrite/cleared.txt`
-
-- 什么时候加进来：`todowrite`：全部做完（连同空的）
-- token：TX-1 后 7（o200k 数，改前 10）；原来 11（2026-10-07 量）
-- 为什么加：全部做完的清空（照 Claude Code），告诉她清了，下一次从空的写起（施工 D-3）。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法
-- 指纹：`ac8768b7`
-
-```text
-All todos done. List cleared.
-```
-
 #### `software/memory/common/bad-args.txt`
 
 - 什么时候加进来：三件的参数读不懂（字段按 ``missing field `text` `` 填）
@@ -5098,21 +5076,6 @@ Start a subagent in a new session to do one task and wait for it. Its report arr
   "description": "Ask the user one or more questions with options and wait for the answers. Put the recommended option first and add \"(Recommended)\" to its label. The user can also type their own answer.",
   "parameters": {"type":"object","properties":{"questions":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string"},"header":{"type":"string","description":"Short tag shown above the question."},"options":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"description":{"type":"string"},"preview":{"type":"string","description":"Monospace text shown while the option is focused, like code or a sketch."}},"required":["label"]}},"multiSelect":{"type":"boolean"}},"required":["question"]}}},"required":["questions"]},
   "scope": "local_main_attended"
-}
-```
-
-#### `software/basesystem/tools/todowrite.json`
-
-- 什么时候加进来：会话的工具面里有 `todowrite`：本机的会话，主会话、子会话都有（每次请求都带）
-- token：TX-1 后 80（o200k 数，改前 103）；原来 139（2026-10-07 主会话照开发端点量，十五件一起时的边际份量）
-- 为什么加：她做多步的活时维护一张待办清单，头照着显示（施工 D-3，`10-自带软件.md` 第三节，`tools/todowrite.md`）。每次整份换，照 Claude Code、codex、opencode 的基本款（2026-10-07 项目主人定）；不要 Claude Code 的 `activeForm`，头照 `content` 显示就够。三句：是什么、整份换、怎么标状态。施工 TX-1（2026-10-30）：删了怎么标状态那一句（2026-10-07 定的三句之一，项目主人照推荐定删）。施工 XG-2 上加 `"scope"`（工具职能，`64-工具职能.md`；不发给模型，token 不变）
-- 指纹：`9cd9b434`
-
-```json
-{
-  "description": "This session's task list, which the user sees. Each call replaces the whole list.",
-  "parameters": {"type":"object","properties":{"todos":{"type":"array","items":{"type":"object","properties":{"content":{"type":"string"},"status":{"type":"string","enum":["pending","in_progress","completed"]}},"required":["content","status"]}}},"required":["todos"]},
-  "scope": "local"
 }
 ```
 
