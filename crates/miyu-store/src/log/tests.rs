@@ -1,9 +1,10 @@
 //! 会话日志的测试：写几批、关掉再打开；换段；崩了留下的半行；坏了的几种；空的最后一段；没有这个
 //! 会话；只读地一段一段读；真会话来回一趟（`real.rs`）；从记下的位置读起（`marked.rs`，施工 3-8 七补）；一批写到一半出错（`torn.rs`，施工 AUD-5）；平常追加不强制
-//! 写盘（`forced.rs`，施工 IO-1）。都在临时目录里。
+//! 写盘（`forced.rs`，施工 IO-1）；断电以后末尾缺的、半截的、零字节的（`power.rs`，施工 LW-41）。都在临时目录里。
 
 mod forced;
 mod marked;
+mod power;
 #[cfg(unix)]
 mod private;
 mod real;

@@ -1619,6 +1619,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sLW36"><span class="n">LW-36</span>旁听的消息不放回历史<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW37"><span class="n">LW-37</span>旁听的序号记成排好的一块<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW40"><span class="n">LW-40</span>敲门写不进就不死等<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sLW41"><span class="n">LW-41</span>会话日志不每轮刷盘<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO3"><span class="n">MO-3</span>macOS 排函数：发行包照起点清单排<span class="st">…</span></a></li>
@@ -63668,6 +63669,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/LW-40-敲门不死等.md</code>；蓝图 <code>packages.md</code>、<code>store.md</code>、<code>session/actor.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sLW41" aria-labelledby="h-sLW41">
+  <div class="sheet-head"><h2 id="h-sLW41"><span class="no">LW-41</span>会话日志不每轮刷盘：核对 IO-1、补断电以后日志末尾的测试</h2><span class="pill done">已完成</span></div>
+  <p class="purpose">照 LiteMiyu2 帮手一百一十七：会话日志不每轮强制写盘，用户的文件、配置照旧同步。IO-1 已经做完，这一步核对、实测、补测试。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-store/src/log/tests/power.rs、miyu-perf/src/measure/tools.rs、report/tools.rs</span><span class="dir-note">LW-41</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>重列还在强制写盘的地方：换段、截半行、配置、密钥、策略快照、工具写用户文件</li>
+              <li>沙箱里整轮工具调用跑在 strace 下：强制写盘 83 次，会话目录里 0 次</li>
+              <li>断电以后日志末尾的五种样子各一条测试</li>
+              <li>量尺里「同步了才推」的说明照 IO-1 改</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">会话关闭、压缩、正常退出都不另刷</span><span class="rl">internal/blueprint/store.md 第 5 条第 4 款、第 6 条（测试表加一行）</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">LW-41</dd></div>
+        <div><dt>名称</dt><dd>会话日志不每轮刷盘</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-09</dd></div>
+        <div><dt>提交</dt><dd class="mono">LW-41</dd></div>
+        <div><dt>验收</dt><dd>会话目录里强制写盘 0 次</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>power.rs 五条全过</span></li>
+        <li><span class="ok">✓</span><span>strace 数：83 次强制写盘，会话目录 0 次</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/LW-41-日志不每轮刷盘.md</code>；蓝图 <code>store.md</code>。</li>
       </ul>
     </div>
   </div>

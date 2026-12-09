@@ -208,7 +208,7 @@ pub fn render(results: &ToolResults, name: &str) -> String {
     line("## 对照拆开".to_string());
     line(String::new());
     line(format!(
-        "回答写完到量尺收到 `turn.ended` {}（回合结束落了盘、同步了才推）；收到 `turn.ended` 到读全下一个请求头 {}（量尺再说一句、核心收下、组装、发出：底子）；另记收到 `turn.ended` 到 `session.send` 的回应 {}（这一句同步了才回，请求常常先到）。p50 / p95，毫秒。",
+        "回答写完到量尺收到 `turn.ended` {}（回合结束写进了日志才推）；收到 `turn.ended` 到读全下一个请求头 {}（量尺再说一句、核心收下、组装、发出：底子）；另记收到 `turn.ended` 到 `session.send` 的回应 {}（这一句写进了日志才回，请求常常先到）。p50 / p95，毫秒。",
         spread(&steps.baseline.ended),
         spread(&steps.baseline.resend),
         spread(&steps.baseline.sent)
