@@ -9,6 +9,7 @@ mod catalog;
 mod catalog_compact;
 mod catalog_measure;
 mod catalog_recall;
+mod catalog_wanted;
 mod closing;
 mod config_words;
 mod embed_package;

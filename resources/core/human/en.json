@@ -328,7 +328,7 @@
       },
       "models.catalog.update": {
         "name": "Update the catalog",
-        "description": "Fetch a newer model catalog from models.dev in the background. Off uses only the bundled and already fetched ones."
+        "description": "Fetch a newer model catalog from models.dev in the background when it is needed. Off uses only the bundled and already fetched ones."
       },
       "packages.source": {"name": "Package source address", "description": "Where to look up and download packages. The official source by default; any other address must serve content signed by the official key."},
       "packages.mirrors": {"name": "Mirrors", "description": "Tried in order before the source when it is slow or unreachable. Content is still checked against the signature and hashes, so a mirror can't change it."},
@@ -342,7 +342,7 @@
       },
       "models.catalog.every": {
         "name": "Update interval",
-        "description": "Fetch again once the cached catalog is this old."
+        "description": "When you open the model list or set up a provider, fetch again if the catalog on hand is this old."
       },
       "models.cooldown.rate_limited.base": {
         "name": "Rate limit cooldown (initial)",

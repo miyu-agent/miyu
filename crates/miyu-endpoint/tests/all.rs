@@ -184,6 +184,7 @@ mod models_pools;
 mod models_recall;
 mod models_retire;
 mod models_temperature;
+mod models_wanted;
 mod note;
 mod notices_claim;
 mod orphans;

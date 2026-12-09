@@ -1,17 +1,18 @@
 //! 缓存里不留原文（施工 LW-39，`internal/blueprint/models.md`「怎么走」第二条第 3 条）：后台更新请求压缩、只写整理好的一份，
-//! 删掉以前留下的；以前的程序留在缓存里的原文读一次就改存；缓存里没有读得了的一份时，`meta` 再新也马上拉。
+//! 删掉以前留下的；以前的程序留在缓存里的原文读一次就改存；缓存里没有读得了的一份时，`meta` 再新也照没有算，要了就取。
 
 use std::collections::BTreeSet;
 use std::io::Write;
 use std::time::Duration;
 
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 use miyu_core::models::catalog::{FILE, META, Meta, Places, compact};
 use miyu_core::models::digest;
 use miyu_core::models::refresh::{Refreshed, Schedule};
 use miyu_http::testkit::{Piece, Reply, Server};
 use miyu_models::catalog::CatalogSource;
+use miyu_session::CatalogWant;
 
 use crate::catalog::{Dir, NEW, OLD, catalog, data, has, put, refresher};
 
@@ -105,7 +106,7 @@ fn an_old_raw_copy_in_the_cache_is_read_once_and_kept_compact() {
 }
 
 #[tokio::test]
-async fn with_no_readable_copy_in_the_cache_the_loop_fetches_at_once() {
+async fn with_no_readable_copy_a_fresh_want_fetches_at_once() {
     let dir = Dir::new();
     let data = data();
     let refresher = refresher(&dir, &data);
@@ -125,6 +126,7 @@ async fn with_no_readable_copy_in_the_cache_the_loop_fetches_at_once() {
         source: "https://models.dev/api.json".to_string(),
         fetched: now,
         etag: Some("\"old\"".to_string()),
+        missing: Vec::new(),
     };
     std::fs::write(refresher.cache.join(META), meta.to_json()).expect("写得进");
     std::fs::write(refresher.cache.join("models-dev.compact-v1.json"), "{}").expect("写得进");
@@ -139,7 +141,9 @@ async fn with_no_readable_copy_in_the_cache_the_loop_fetches_at_once() {
         url: Some(format!("{}/api.json", server.base_url)),
         every: Duration::from_secs(86_400),
     });
-    let running = tokio::spawn(refresher.run(receiver));
+    let (wanted, wants) = mpsc::unbounded_channel();
+    wanted.send(CatalogWant::Fresh).expect("收得到");
+    let running = tokio::spawn(refresher.run(receiver, wants));
     let waited = tokio::time::timeout(Duration::from_secs(10), async {
         while data.catalog().is_none() {
             tokio::time::sleep(Duration::from_millis(20)).await;

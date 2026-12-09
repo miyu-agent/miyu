@@ -328,7 +328,7 @@
       },
       "models.catalog.update": {
         "name": "后台更新目录",
-        "description": "在后台从 models.dev 获取最新的模型目录。关闭后只使用安装包自带的目录和已经获取过的目录。"
+        "description": "用得到的时候在后台从 models.dev 获取新的模型目录。关闭后只使用安装包自带的目录和已经获取过的目录。"
       },
       "packages.source": {"name": "软件源地址", "description": "从这个地址查询和下载软件包。默认是官方软件源；更换地址后，那里的内容仍然必须有官方的签名。"},
       "packages.mirrors": {"name": "镜像", "description": "官方软件源无法连接或者速度慢时，按填写的先后顺序先尝试这几个地址。下载的内容仍然会验证签名和哈希，所以镜像无法篡改内容。"},
@@ -342,7 +342,7 @@
       },
       "models.catalog.every": {
         "name": "更新间隔",
-        "description": "缓存的目录超过这么久之后才会重新获取。"
+        "description": "打开模型列表、设置供应商时，手上的目录超过这么久才会重新获取。"
       },
       "models.cooldown.rate_limited.base": {
         "name": "限速冷却（初始）",

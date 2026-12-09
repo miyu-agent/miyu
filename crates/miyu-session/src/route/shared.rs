@@ -49,10 +49,12 @@ mod recall;
 mod renamed;
 #[cfg(test)]
 mod tests;
+mod wanted;
 
 pub use listing::{LISTING_CAP, LISTING_FILE, Listed};
 pub use recall::{CatalogReader, Holding, RECALL_CAP, RECALL_FILE};
 use recall::{Held, Recall};
+pub use wanted::{CatalogWant, CatalogWanted};
 
 /// 核心一份的模型资料。
 #[derive(Debug)]
@@ -82,6 +84,8 @@ pub struct ModelData {
     /// 扩展提供的模型驱动的通道（施工 MD-2，`route/driver_port.rs`）：核心起来时装上（[`ModelData::on_drivers`]）；没装的扩展驱动
     /// 当用不了。
     drivers: OnceLock<Arc<dyn DriverPort>>,
+    /// 要目录时告诉谁（施工 LW-39，`wanted.rs`）：核心起来时装上。
+    wanted: OnceLock<wanted::Listener>,
     /// 扩展驱动最近几次报的 `sent`（施工 MD-3，`route/extension/wires.rs`）。
     wires: Mutex<Wires>,
     /// 占位工具给模型看的说明（施工 8-14 补）：档案点名了占位工具的供应商，工具面里缺这几件时补上
@@ -132,6 +136,7 @@ impl ModelData {
             ledger: Mutex::new(None),
             retiring: Mutex::new(Retiring::default()),
             drivers: OnceLock::new(),
+            wanted: OnceLock::new(),
             wires: Mutex::default(),
             placeholder_tool: String::new(),
             logos: RwLock::new(Arc::new(BTreeMap::new())),

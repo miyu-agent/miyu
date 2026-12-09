@@ -17,7 +17,7 @@ pub mod refresh;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 use miyu_config::merge::Resolved;
 use miyu_config::secret::Reference;
@@ -27,7 +27,9 @@ use miyu_models::cooldown::Rules;
 use miyu_models::matching::Vendors;
 use miyu_models::profile::Profiles;
 use miyu_models::settings::CatalogSettings;
-use miyu_session::{IDLE, ModelData, ModelDirs, Models, Observed, Routes, read_observed};
+use miyu_session::{
+    CatalogWant, IDLE, ModelData, ModelDirs, Models, Observed, Routes, read_observed,
+};
 use miyu_store::resources::ResourceRoot;
 
 use crate::TARGET;
@@ -205,14 +207,14 @@ pub fn begin(
             .version
             .clone()
             .map(|version| recall::reader(early.places.clone(), version));
-        match (early.finish(), reader, config) {
+        match (early.finish(), reader, config.as_ref()) {
             (Read::Recalled(recalled), Some(reader), _) => {
                 reading.recalled(recalled, observed, reader);
             }
             (Read::Full(Some(loaded), Some(of)), Some(reader), Some(config)) => {
                 let started = std::time::Instant::now();
                 let empty = Recalled::new(&of, loaded.source, &loaded.fetched);
-                let recalled = reading.fill(empty, &loaded, &config);
+                let recalled = reading.fill(empty, &loaded, config);
                 let (providers, models) = recalled.len();
                 tracing::info!(
                     target: TARGET,
@@ -234,9 +236,14 @@ pub fn begin(
                 reading.loaded(None, observed);
             }
         }
+        // 配置里写的、目录里查不到的（施工 LW-39）：交给 [`follow`] 补取一次。都记下了的只照记下的问，不读目录。
+        let missing = config
+            .as_ref()
+            .map(|config| reading.remember_configured(config))
+            .unwrap_or_default();
         // 读目录剩下的还给系统（23 F3，施工 V-2 再补）：原文、解析的半成品、不常驻时整份目录都放掉了，glibc 不还就一直占着。
         miyu_heap::trim();
-        logos::table(&table)
+        (logos::table(&table), missing)
     });
     Reading {
         data,
@@ -248,32 +255,46 @@ pub fn begin(
 /// [`begin`] 起的那一次读。
 pub struct Reading {
     data: Arc<ModelData>,
-    task: tokio::task::JoinHandle<Option<miyu_models::logos::LogoTable>>,
+    /// 读好的图标表，配置里写的、目录里查不到的（施工 LW-39）。
+    task: tokio::task::JoinHandle<(Option<miyu_models::logos::LogoTable>, Vec<String>)>,
     /// 算版本串要的：后台更新换新目录时照它算（施工 V-25 下）。
     version: Option<Version>,
 }
 
-/// 写了 `ready` 以后：等读完，再照 `settings` 在后台更新目录、拉图标。缓存目录 `cache`（`<缓存目录>/models`）算不出来的只读
-/// 快照、不拉。
+/// 写了 `ready` 以后：等读完，再照 `settings` 在后台拉图标、等着要目录的时候取（施工 LW-39：只在用得到的时候取，
+/// [`refresh`]）。缓存目录 `cache`（`<缓存目录>/models`）算不出来的只读快照、不拉。要目录的口子（`ModelData::
+/// on_catalog_wanted`）当场装上：读完以前打开模型列表的也记着；读完以后配置里写的模型查不到的，补取一次。
 pub fn follow(reading: Reading, cache: Option<PathBuf>, settings: watch::Receiver<Schedule>) {
+    let (wanted, wants) = mpsc::unbounded_channel();
+    if cache.is_some() {
+        let sender = wanted.clone();
+        reading.data.on_catalog_wanted(Arc::new(move |want| {
+            // 后台更新停了（核心在走）的收不到，无妨。
+            drop(sender.send(want));
+        }));
+    }
     tokio::spawn(async move {
         let Reading {
             data,
             task,
             version,
         } = reading;
-        let table = match task.await {
-            Ok(table) => table,
+        let (table, missing) = match task.await {
+            Ok(read) => read,
             Err(error) => {
                 tracing::error!(target: TARGET, panic = error.is_panic(), "catalog read panicked");
                 data.loaded(None, Observed::default());
-                None
+                (None, Vec::new())
             }
         };
         // 缓存目录算不出来的不拉：算的时候已经记过一行 `WARN catalog cache unavailable`（[`cache`]）。
         let Some(cache) = cache else {
             return;
         };
+        if !missing.is_empty() {
+            drop(wanted.send(CatalogWant::Missing(missing)));
+        }
+        drop(wanted);
         // 和拉供应商的列表用同一个 GET 的客户端（[`prepare`] 造的）。
         if let Some(client) = data.fetcher().cloned() {
             // 供应商的图标（施工 8-31）：和目录一个节奏，另一个任务。
@@ -294,7 +315,7 @@ pub fn follow(reading: Reading, cache: Option<PathBuf>, settings: watch::Receive
                 cache,
                 version,
             }
-            .run(settings)
+            .run(settings, wants)
             .await;
         }
     });
@@ -363,10 +384,18 @@ pub fn follow_recall(
         while config.changed().await.is_ok() {
             let resolved = config.borrow_and_update().resolved().clone();
             let data = Arc::clone(&data);
+            let asking = Arc::clone(&data);
             let remembered =
-                tokio::task::spawn_blocking(move || data.remember_configured(&resolved)).await;
-            if let Err(error) = remembered {
-                tracing::error!(target: TARGET, panic = error.is_panic(), "catalog recall panicked");
+                tokio::task::spawn_blocking(move || asking.remember_configured(&resolved)).await;
+            match remembered {
+                // 新写的模型目录里查不到的，补取一次（施工 LW-39）。
+                Ok(missing) if !missing.is_empty() => {
+                    data.want_catalog(CatalogWant::Missing(missing));
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::error!(target: TARGET, panic = error.is_panic(), "catalog recall panicked");
+                }
             }
         }
     });

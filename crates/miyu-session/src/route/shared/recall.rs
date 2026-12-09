@@ -23,6 +23,7 @@ use miyu_config::merge::Resolved;
 use miyu_models::Knowledge;
 use miyu_models::catalog::{CatalogLookup, CatalogSource, Loaded, Recalled, Recalling};
 use miyu_models::facts::facts;
+use miyu_models::matching::Found;
 use miyu_models::provider;
 use miyu_models::reference::{Reference, named};
 use miyu_models::settings::UseSettings;
@@ -137,17 +138,19 @@ impl ModelData {
             missed: None,
         });
         self.run(Some(loaded), Some(lookup), |knowledge| {
-            ask_configured(resolved, knowledge);
+            drop(ask_configured(resolved, knowledge));
         });
         cell.into_inner().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// 配置换了（施工 V-25 下）：把配置里写过的都照记下的问一遍，新写的没记过就在这里临时读整份目录记下——在阻塞线程里调，
-    /// 路由下一轮问到时就不用在 tokio 的线程上读了。常驻的什么都不做。
-    pub fn remember_configured(&self, resolved: &Resolved) {
-        if self.current_recalled().is_some() {
-            self.asking(true, |knowledge| ask_configured(resolved, knowledge));
+    /// 路由下一轮问到时就不用在 tokio 的线程上读了。常驻的什么都不做。交回配置里写的、目录里查不到的模型
+    /// （`<供应商>/<模型>`，照字排好；只算认出了目录里那一家的，施工 LW-39：核心照它补取一次目录）；常驻的是空的。
+    pub fn remember_configured(&self, resolved: &Resolved) -> Vec<String> {
+        if self.current_recalled().is_none() {
+            return Vec::new();
         }
+        self.asking(true, |knowledge| ask_configured(resolved, knowledge))
     }
 
     /// 借一份整份目录（施工 V-25 下）：常驻的直接给；不常驻的临时读一份（同时有人借着的借同一份），读回来的版本和记下的那份
@@ -383,8 +386,8 @@ impl ModelData {
 }
 
 /// 把配置 `resolved` 里写过的都问一遍：每一家配好的供应商（[`provider::provider`]），和它写过的每个模型的资料
-/// （[`facts`]）。路由、回合开始、池的成员、配置检查问的都在里面。
-fn ask_configured(resolved: &Resolved, knowledge: &Knowledge<'_>) {
+/// （[`facts`]）。路由、回合开始、池的成员、配置检查问的都在里面。交回目录里查不到的（[`ModelData::remember_configured`]）。
+fn ask_configured(resolved: &Resolved, knowledge: &Knowledge<'_>) -> Vec<String> {
     let values = resolved.values();
     let mut models: BTreeSet<(String, String)> = named(&values).into_iter().collect();
     if let Some(Ok(Reference::Model { provider, model })) = UseSettings::from(&values)
@@ -401,14 +404,21 @@ fn ask_configured(resolved: &Resolved, knowledge: &Knowledge<'_>) {
                 .map(|model| (id.clone(), model)),
         );
     }
+    let mut missing = Vec::new();
     for id in &providers {
         let Ok(found) = provider::provider(&values, knowledge, id) else {
             continue;
         };
         for (_, model) in models.iter().filter(|(provider, _)| provider == id) {
-            drop(facts(resolved, knowledge, &found, model));
+            let (_, matched) = facts(resolved, knowledge, &found, model);
+            // 认出了目录里那一家、模型却对不上的才算查不到：本机的服务、自建的中转本来就不在目录里，补取也没用。
+            if found.recognized.is_some() && !matches!(matched, Found::Matched(_)) {
+                missing.push(format!("{id}/{model}"));
+            }
         }
     }
+    missing.sort();
+    missing
 }
 
 /// 拿一把锁；别的线程拿着时出了 panic 的照样用：里面的每一样都是整条放进去的。

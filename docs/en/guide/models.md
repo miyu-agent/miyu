@@ -263,13 +263,13 @@ If you only want to use another model for a while, you can do it in the followin
 
 ## The model catalog
 
-Context windows, prices, the inputs a model accepts, and the addresses and drivers of recognized providers all come from the catalog at [models.dev](https://models.dev). A copy of the catalog comes with the install, and the core fetches newer copies in the background:
+Context windows, prices, the inputs a model accepts, and the addresses and drivers of recognized providers all come from the catalog at [models.dev](https://models.dev). A copy of the catalog comes with the install. The core fetches a newer copy in the background only when the catalog is needed: when you open the model list, set up a provider, or go through first-time setup, it fetches once if the copy on hand is older than `models.catalog.every`; when a model in your config is not in the catalog (while its provider is recognized there), it fetches once more, and only once for the same models. Chatting and starting the core do not fetch the catalog because it is old, so if you never open the model list, context windows and prices stay as in the last copy fetched. The download is compressed, about 0.7 MB, and the cache keeps only a compact copy.
 
 | Key | Default | Description |
 |---|---|---|
 | `models.catalog.update` | `true` | When it is off, only the catalog that came with the install and catalogs already fetched are used. The environment variable `MIYU_CATALOG_UPDATE=false` takes priority over it |
 | `models.catalog.url` | `https://models.dev/api.json` | The address the catalog is fetched from. It can also be written as `{ env = "VARIABLE" }` |
-| `models.catalog.every` | `24h` | The catalog is fetched again only when the copy on hand is older than this; the range is 1 hour to 30 days |
+| `models.catalog.every` | `24h` | When you open the model list or set up a provider, the catalog is fetched again only if the copy on hand is older than this; the range is 1 hour to 30 days |
 
 ## Rate limits and used-up quota
 

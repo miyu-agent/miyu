@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use serde_json::json;
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 use miyu_config::secret::Reference;
 use miyu_config::{Address, Value, Values};
@@ -21,7 +21,7 @@ use miyu_models::catalog::{Catalog, CatalogSource};
 use miyu_models::matching::Vendors;
 use miyu_models::profile::Profiles;
 use miyu_models::settings::CatalogSettings;
-use miyu_session::{ModelData, Observed};
+use miyu_session::{CatalogWant, ModelData, Observed};
 
 /// 用完就删的临时目录。
 pub(crate) struct Dir(PathBuf);
@@ -66,6 +66,7 @@ pub(crate) fn put(dir: &Path, text: &str, fetched: Option<&str>, etag: Option<&s
             source: "https://models.dev/api.json".to_string(),
             fetched: fetched.to_string(),
             etag: etag.map(str::to_string),
+            missing: Vec::new(),
         };
         std::fs::write(dir.join(META), meta.to_json()).expect("写得进");
     }
@@ -194,7 +195,7 @@ pub(crate) fn refresher(dir: &Dir, data: &Arc<ModelData>) -> Refresher {
     }
 }
 
-fn ok(body: &str, etag: &str) -> Reply {
+pub(crate) fn ok(body: &str, etag: &str) -> Reply {
     Reply {
         status: 200,
         headers: vec![("ETag".to_string(), etag.to_string())],
@@ -247,42 +248,6 @@ async fn a_refresh_writes_the_cache_and_swaps_the_catalog() {
     );
 }
 
-#[tokio::test]
-async fn the_loop_fetches_when_due_and_not_when_update_is_off() {
-    let dir = Dir::new();
-    let data = data();
-    let server = Server::start(vec![ok(&catalog("looped"), "\"v1\"")]).await;
-    let url = format!("{}/api.json", server.base_url);
-    let settings = |update: bool| Schedule {
-        update,
-        url: Some(url.clone()),
-        every: Duration::from_secs(86_400),
-    };
-    // 关着：不拉。
-    let (sender, receiver) = watch::channel(settings(false));
-    let running = tokio::spawn(refresher(&dir, &data).run(receiver));
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert!(server.received().is_empty(), "关掉 update 不拉");
-    // 打开（当场生效）：缓存里没有，马上拉。
-    sender.send_replace(settings(true));
-    let waited = tokio::time::timeout(Duration::from_secs(10), async {
-        while data.catalog().is_none() {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    })
-    .await;
-    assert!(waited.is_ok(), "打开以后拉了");
-    assert_eq!(server.received().len(), 1);
-    // 刚拉过：等一天，不再拉。
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(server.received().len(), 1);
-    drop(sender);
-    tokio::time::timeout(Duration::from_secs(60), running)
-        .await
-        .expect("配置没了就停")
-        .expect("没有 panic");
-}
-
 /// 地址写成环境变量的引用（施工 8-8，8-6b 留下的：以前读成空的、一直拉不到）：照核心的环境取，后台照它拉；没设、设成空的
 /// 没有地址，到点了照失败算。
 #[tokio::test]
@@ -308,7 +273,9 @@ async fn an_address_from_the_environment_is_fetched_from_where_it_points() {
     let dir = Dir::new();
     let data = data();
     let (sender, receiver) = watch::channel(schedule);
-    let running = tokio::spawn(refresher(&dir, &data).run(receiver));
+    let (wanted, wants) = mpsc::unbounded_channel();
+    wanted.send(CatalogWant::Fresh).expect("收得到");
+    let running = tokio::spawn(refresher(&dir, &data).run(receiver, wants));
     let waited = tokio::time::timeout(Duration::from_secs(10), async {
         while data.catalog().is_none() {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -327,7 +294,9 @@ async fn an_address_from_the_environment_is_fetched_from_where_it_points() {
     };
     let (sender, receiver) = watch::channel(schedule);
     let (other, nothing) = (Dir::new(), self::data());
-    let running = tokio::spawn(refresher(&other, &nothing).run(receiver));
+    let (wanted, wants) = mpsc::unbounded_channel();
+    wanted.send(CatalogWant::Fresh).expect("收得到");
+    let running = tokio::spawn(refresher(&other, &nothing).run(receiver, wants));
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(nothing.catalog().is_none());
     assert!(!running.is_finished(), "没有地址不停下");

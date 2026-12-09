@@ -187,6 +187,8 @@ pub(crate) async fn list(core: &Core, language: &str, params: Value) -> Result<V
         params => serde_json::from_value(params).map_err(|_| Refusal::BAD_PARAMS)?,
     };
     let data = Arc::clone(&core.model_data);
+    // 打开模型列表算用得到目录（施工 LW-39）：旧过 `every` 的在后台取，这一次照手里的答。
+    data.want_catalog(miyu_session::CatalogWant::Fresh);
     data.wait().await;
     let snapshot = snapshot(core);
     let values = snapshot.resolved.values();

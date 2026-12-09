@@ -1,36 +1,42 @@
-//! 后台更新目录（`internal/blueprint/models.md`「怎么走」第二条第 3 条，施工 8-7）：`models.catalog.update` 开着的，缓存的
-//! `fetched` 旧过 `every` 的（缓存里没有能读的一份的当最旧），GET `url`，带上次的 `ETag`，连接 10 秒、整个 60 秒、最多
-//! 32 MiB。
+//! 后台更新目录（`internal/blueprint/models.md`「怎么走」第二条第 3 条，施工 8-7）：`models.catalog.update` 开着的，GET
+//! `url`，带上次的 `ETag`，连接 10 秒、整个 60 秒、最多 32 MiB。
 //!
+//! - 只在用得到的时候取（施工 LW-39，照 LiteMiyu2 帮手一百一十八第三步）：核心起来、平时说话都不因为目录旧了去取。用得到的
+//!   地方经 `miyu_session::ModelData::want_catalog` 说一声（[`due`] 判取不取）：打开模型列表、走供应商设置和第一次接入的，
+//!   缓存旧过 `every`（缓存里没有读得了的一份的当最旧）才取；配置里写的模型认出了目录里那一家、模型却查不到的，这一批没为它
+//!   取过才补取一次（取过的记在 `meta` 的 `missing`）。
 //! - 请求压缩（施工 LW-39，`miyu_http::get_streamed`）：回 `gzip` 的边收边解，正文一块块交给阻塞线程边读边抽出用得上的
 //!   格，整份原文不进内存（压缩的、解开的各数 32 MiB 的上限）。
 //! - 200：至少有一家供应商才算好的；缓存目录里只写整理好的一份（[`super::catalog::compact`]，临时文件再改名，`meta` 一起），
 //!   不留原文，以前的程序留下的原文、快照整理好的那一份（缓存这一份新，用不着了）、别的写法版本的一并删掉；换上新的，记
 //!   `INFO catalog refreshed`。目录不常驻的（施工 V-25 下）：照新目录把记下的键全部重算、原子地换上、写盘，新目录随后放掉。304：只改 `meta` 的 `fetched`，记 `INFO catalog not modified`。
-//! - 别的、读不了的、写不进的：记 `WARN catalog refresh failed`，一小时后再试。
-//! - 核心一直开着的，每过 `every` 再查一次；配置改了（当场生效）照新的算。缓存目录算不出来的不拉。
+//! - 别的、读不了的、写不进的：记 `WARN catalog refresh failed`；要新的一小时内、补取的五分钟内不再试。
+//! - 配置改了（当场生效）照新的算。缓存目录算不出来的不拉。
 //! - `url` 可以是环境变量的引用（施工 8-8，[`Schedule`]）：照核心的环境取，没设、设成空的到点了照失败算，记一行 `WARN`。
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 use miyu_config::Address;
 use miyu_http::{Client, Get, Streamed, get_streamed};
 use miyu_kernel::time::Timestamp;
 use miyu_models::catalog::{Catalog, CatalogSource, Loaded};
 use miyu_models::settings::CatalogSettings;
-use miyu_session::ModelData;
+use miyu_session::{CatalogWant, ModelData};
 
 use super::catalog::{BODY_OF, COMPACT_PREFIX, FILE, META, Meta, compact};
 use super::digest;
 use super::recall::Version;
 use crate::TARGET;
 
-/// 失败了多久以后再试。
+/// 要新的（[`CatalogWant::Fresh`]）失败了多久以后再试。
 pub const RETRY: Duration = Duration::from_secs(60 * 60);
+
+/// 补取（[`CatalogWant::Missing`]）失败了多久以后再试（施工 LW-39）。
+pub const RETRY_MISSING: Duration = Duration::from_secs(5 * 60);
 
 /// 整个最多多久。
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -59,7 +65,7 @@ pub struct Schedule {
     pub update: bool,
     /// 从哪拉：写死的照写的；是环境变量的引用的照核心的环境取，没设、设成空的是空的。
     pub url: Option<String>,
-    /// 缓存旧过这么久才拉。
+    /// 要新的时，缓存旧过这么久才拉。
     pub every: Duration,
 }
 
@@ -89,7 +95,8 @@ pub enum Refreshed {
     Failed,
 }
 
-/// 还要等多久再拉：`fetched` 是缓存上次拉的时刻（没有的马上拉），`failed` 是上次失败的时刻（有的照一小时后）。
+/// 还要等多久再拉：`fetched` 是上次拉的时刻（没有的马上拉），`failed` 是上次失败的时刻（有的照一小时后）。供应商的图标照它
+/// 定时拉（`super::logos`）；目录施工 LW-39 起只在用得到的时候取（[`due`]）。
 pub fn next_try(
     now: SystemTime,
     fetched: Option<SystemTime>,
@@ -103,52 +110,93 @@ pub fn next_try(
     due.duration_since(now).unwrap_or(Duration::ZERO)
 }
 
+/// 缓存里那一份：什么时候拉的，那时照哪一批查不到的补取过（`meta` 的 `missing`）。
+pub type Cached<'a> = (SystemTime, &'a [String]);
+
+/// 为 `want` 取不取（施工 LW-39）：`copy` 是缓存里那一份（没有读得了的、时刻读不懂的没有），`failed` 是上次失败的时刻。
+///
+/// - 要新的：上次失败一小时内不取；没有一份的取；旧过 `every` 的取。
+/// - 补取：上次失败五分钟内不取；没有一份的取；这一批没为它取过的取（`copy` 记的那一批和它不一样）。
+pub fn due(
+    now: SystemTime,
+    want: &CatalogWant,
+    copy: Option<Cached<'_>>,
+    every: Duration,
+    failed: Option<SystemTime>,
+) -> bool {
+    let (retry, stale) = match want {
+        CatalogWant::Fresh => (
+            RETRY,
+            copy.is_none_or(|(fetched, _)| fetched + every <= now),
+        ),
+        CatalogWant::Missing(missing) => (
+            RETRY_MISSING,
+            copy.is_none_or(|(_, tried)| tried != missing.as_slice()),
+        ),
+    };
+    stale && failed.is_none_or(|failed| failed + retry <= now)
+}
+
 impl Refresher {
-    /// 一直跑：照 `settings`（配置改了当场换）算什么时候拉，到了拉一次。`settings` 的发送方没了就停。
-    pub async fn run(self, mut settings: watch::Receiver<Schedule>) {
+    /// 一直跑：每收到一次要目录（`wants`），照 `settings`（配置改了当场换）判取不取（[`due`]），该取的取一次。`settings`、
+    /// `wants` 的发送方没了就停。
+    pub async fn run(
+        self,
+        mut settings: watch::Receiver<Schedule>,
+        mut wants: mpsc::UnboundedReceiver<CatalogWant>,
+    ) {
         let mut failed = None;
+        // 最近一次说的「配置里写的、目录里查不到的」：取到了记进 `meta`，同一批不再为它取。
+        let mut missing: Vec<String> = Vec::new();
         loop {
-            let now = settings.borrow_and_update().clone();
-            let wait = now.update.then(|| {
-                // 缓存里没有这个程序读得了的一份的（写法换了版本、被删了），`meta` 再新也当没拉过（施工 LW-39）。
-                let fetched = Meta::read(&self.cache)
-                    .filter(|_| self.has_copy())
-                    .and_then(|meta| time(&meta.fetched));
-                next_try(SystemTime::now(), fetched, now.every, failed)
-            });
-            let due = match wait {
-                Some(wait) => tokio::select! {
-                    () = tokio::time::sleep(wait) => true,
-                    changed = settings.changed() => match changed {
-                        Ok(()) => false,
-                        Err(_) => return,
-                    },
+            let want = tokio::select! {
+                want = wants.recv() => match want {
+                    Some(want) => want,
+                    None => return,
                 },
-                None => match settings.changed().await {
-                    Ok(()) => false,
+                changed = settings.changed() => match changed {
+                    Ok(()) => continue,
                     Err(_) => return,
                 },
             };
-            if due {
-                let refreshed = match &now.url {
-                    // 到点才拉，单拎出去（施工 LW-8，`miyu_kernel::apart`）。
-                    Some(url) => miyu_kernel::apart::future(self.once(url)).await,
-                    None => {
-                        tracing::warn!(target: TARGET, error = "models.catalog.url has no address", "catalog refresh failed");
-                        Refreshed::Failed
-                    }
-                };
-                failed = match refreshed {
-                    Refreshed::Failed => Some(SystemTime::now()),
-                    Refreshed::Replaced | Refreshed::NotModified => None,
-                };
+            if let CatalogWant::Missing(list) = &want {
+                missing.clone_from(list);
             }
+            let now = settings.borrow_and_update().clone();
+            if !now.update {
+                continue;
+            }
+            // 缓存里没有这个程序读得了的一份的（写法换了版本、被删了），`meta` 再新也当没拉过（施工 LW-39）。
+            let meta = Meta::read(&self.cache).filter(|_| self.has_copy());
+            let copy = meta
+                .as_ref()
+                .and_then(|meta| Some((time(&meta.fetched)?, meta.missing.as_slice())));
+            if !due(SystemTime::now(), &want, copy, now.every, failed) {
+                continue;
+            }
+            let refreshed = match &now.url {
+                // 到点才拉，单拎出去（施工 LW-8，`miyu_kernel::apart`）。
+                Some(url) => miyu_kernel::apart::future(self.once_for(url, &missing)).await,
+                None => {
+                    tracing::warn!(target: TARGET, error = "models.catalog.url has no address", "catalog refresh failed");
+                    Refreshed::Failed
+                }
+            };
+            failed = match refreshed {
+                Refreshed::Failed => Some(SystemTime::now()),
+                Refreshed::Replaced | Refreshed::NotModified => None,
+            };
         }
     }
 
     /// 拉一次 `url`。
     pub async fn once(&self, url: &str) -> Refreshed {
-        match self.fetch(url).await {
+        self.once_for(url, &[]).await
+    }
+
+    /// 拉一次 `url`，拉到了（连同 304）把 `missing`（这时配置里写的、目录里查不到的）记进 `meta`。
+    async fn once_for(&self, url: &str, missing: &[String]) -> Refreshed {
+        match self.fetch(url, missing).await {
             Ok(refreshed) => refreshed,
             Err(error) => {
                 tracing::warn!(target: TARGET, error = %error, "catalog refresh failed");
@@ -162,7 +210,7 @@ impl Refresher {
         compact(&self.cache).is_file() || self.cache.join(FILE).is_file()
     }
 
-    async fn fetch(&self, url: &str) -> Result<Refreshed, String> {
+    async fn fetch(&self, url: &str, missing: &[String]) -> Result<Refreshed, String> {
         let meta = Meta::read(&self.cache);
         // 缓存的目录本体还在才带 `ETag`：不然 304 了手里什么都没有。
         let etag = meta
@@ -188,6 +236,7 @@ impl Refresher {
             Streamed::NotModified => {
                 let mut meta = meta.ok_or("not modified without a cached copy")?;
                 meta.fetched = fetched;
+                meta.missing = missing.to_vec();
                 write(&self.cache.join(META), meta.to_json().into_bytes()).await?;
                 tracing::info!(target: TARGET, "catalog not modified");
                 Ok(Refreshed::NotModified)
@@ -200,6 +249,7 @@ impl Refresher {
                     source: url.to_string(),
                     fetched: fetched.clone(),
                     etag,
+                    missing: missing.to_vec(),
                 };
                 let body = compact(&self.cache);
                 write(&body, digested.into_bytes()).await?;

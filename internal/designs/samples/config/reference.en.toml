@@ -93,11 +93,11 @@ merge_every = "16h"
 # vision =
 
 [models.catalog]
-# Update interval: Fetch again once the cached catalog is this old.
+# Update interval: When you open the model list or set up a provider, fetch again if the catalog on hand is this old.
 # Allowed values: a length of time from 1h to 720h, written like 30s, 10m or 1h. Can be set only in the system config. Takes effect immediately.
 every = "24h"
 
-# Update the catalog: Fetch a newer model catalog from models.dev in the background. Off uses only the bundled and already fetched ones.
+# Update the catalog: Fetch a newer model catalog from models.dev in the background when it is needed. Off uses only the bundled and already fetched ones.
 # Allowed values: true or false. Can be set only in the system config. Takes effect immediately.
 update = true
 

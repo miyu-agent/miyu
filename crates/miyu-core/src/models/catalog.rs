@@ -56,6 +56,9 @@ pub struct Meta {
     /// 上次回的 `ETag`：缓存的才有。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub etag: Option<String>,
+    /// 拉这一份时，配置里写的、目录里查不到的那一批（施工 LW-39，`super::refresh`）：同一批不再为它补取。缓存的才有。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<String>,
 }
 
 impl Meta {

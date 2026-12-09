@@ -55,6 +55,7 @@ impl Dir {
             source: "https://models.dev/api.json".to_string(),
             fetched: "2026-10-01T00:00:00.000Z".to_string(),
             etag: None,
+            missing: Vec::new(),
         };
         std::fs::write(dir.join("snapshot").join(META), meta.to_json()).expect("写得进");
         std::fs::write(dir.join("snapshot").join(FILE), catalog(1000)).expect("写得进");

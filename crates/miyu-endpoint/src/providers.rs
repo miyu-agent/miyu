@@ -47,6 +47,8 @@ struct CatalogParams {
 /// `provider.detect`：没有参数，写了的不看（参数是不是对象，读请求时已经查过）。
 pub(crate) async fn detect(core: &Core) -> Result<Value, Refusal> {
     let data = Arc::clone(&core.model_data);
+    // 第一次接入算用得到目录（施工 LW-39）：旧过 `every` 的在后台取，这一次照手里的。
+    data.want_catalog(miyu_session::CatalogWant::Fresh);
     data.wait().await;
     let listed = data.with_holding(&data.held().await, false, onboard::listed);
     let values = core.config().resolved().values();
@@ -103,6 +105,9 @@ pub(crate) async fn detect(core: &Core) -> Result<Value, Refusal> {
 /// 8-11 再补，[`featured`]）。
 pub(crate) async fn catalog(core: &Core, peer: Peer, params: Value) -> Result<Value, Refusal> {
     let params: CatalogParams = serde_json::from_value(params).map_err(|_| Refusal::BAD_PARAMS)?;
+    // 走供应商设置算用得到目录（施工 LW-39）：同 [`detect`]。
+    core.model_data
+        .want_catalog(miyu_session::CatalogWant::Fresh);
     if params.featured == Some(true) {
         return featured(core, peer.language).await;
     }
