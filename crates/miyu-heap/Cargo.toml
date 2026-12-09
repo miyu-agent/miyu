@@ -27,6 +27,9 @@ undocumented_unsafe_blocks = "deny"
 # 工作区里本来就有。
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1", features = ["thread"] }
+# Linux 上启动时把代码段和纯只读段的映射切成小段（`split.rs`，照 litemiyu2 VS-1 / e072c627）：
+# 要调 `getauxval` 读程序头、`madvise` 改映射标记。MIT OR Apache-2.0，工作区里本来就有。
+libc = "0.2"
 
 # macOS 上问内核自己占了多少内存（施工 V-4 补，`usage.rs`）：`proc_pid_rusage`；还剩多少可用内存（施工 MEM-1，`room/macos.rs`）：
 # `sysctlbyname`。

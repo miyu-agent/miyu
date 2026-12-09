@@ -34,6 +34,7 @@ pub const TRIM_FROM: i32 = 4 * 1024;
 /// `AnonHugePages` 约等于整个匿名内存）。关没关上不在交回的里面，照 [`huge_pages_off`] 问。这个标记 `fork`、`exec` 都传下去：
 /// 经助手跑的命令由助手换成命令之前恢复（`miyu-sandbox`），扩展、MCP 服务和不经助手的命令跟着关着，只是用不上大页。
 pub fn tune() -> bool {
+    let _ = split::split_code();
     huge::disable();
     imp::tune()
 }
@@ -69,6 +70,7 @@ pub fn stats() -> Option<Stats> {
 
 pub mod launch;
 pub mod room;
+pub mod split;
 pub mod usage;
 
 #[cfg(target_os = "linux")]

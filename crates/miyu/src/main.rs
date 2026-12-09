@@ -119,6 +119,7 @@ fn main() -> ExitCode {
             return code;
         }
         tuned::relaunch();
+        let _ = miyu_heap::split::split_code();
         return miyu_core::main(miyu_core::Options {
             idle: idle.map(Duration::from_secs),
         });
