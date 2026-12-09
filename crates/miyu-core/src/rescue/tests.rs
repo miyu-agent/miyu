@@ -8,7 +8,7 @@ use miyu_store::env::Platform;
 
 use super::*;
 
-/// 一个临时的数据根（还没建）和它的环境：资源目录是源码树的，缓存目录在它里面。
+/// 一个临时的数据根（还没建）和它的环境：资源目录是源码树的，缓存目录、家目录在它里面。
 struct Scratch(PathBuf);
 
 impl Scratch {
@@ -23,7 +23,8 @@ impl Scratch {
         Env {
             platform: Platform::current(),
             miyu_home: Some(self.0.clone().into_os_string()),
-            home: None,
+            // macOS 的缓存目录照家目录算（`~/Library/Caches/Miyu`）：指到临时目录里，不碰真的家目录（LW-39 补，macOS CI 红过）。
+            home: Some(self.0.join("home")),
             xdg_cache_home: Some(cache.clone()),
             local_app_data: Some(cache),
             miyu_resources: Some(
