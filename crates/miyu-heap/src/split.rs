@@ -85,8 +85,11 @@ mod imp {
     }
 
     fn aux(kind: libc::c_ulong) -> usize {
+        #[allow(
+            unsafe_code,
+            reason = "调 libc 的 getauxval 读 ELF 程序头信息，见下一行"
+        )]
         // SAFETY: `getauxval` 只读内核在启动时交给进程的辅助向量，无该项时返回 0。
-        #[allow(unsafe_code, reason = "调 libc 的 getauxval 读 ELF 程序头信息，见上一行")]
         let value = unsafe { libc::getauxval(kind) };
         usize::try_from(value).unwrap_or(0)
     }
@@ -97,9 +100,12 @@ mod imp {
         if at == 0 || count == 0 || !at.is_multiple_of(std::mem::align_of::<Phdr>()) {
             return None;
         }
+        #[allow(
+            unsafe_code,
+            reason = "把内核提供的 ELF 程序头表作为只读切片读取，见下一行"
+        )]
         // SAFETY: `AT_PHDR` 与 `AT_PHNUM` 由内核在装载 ELF 时写入，指向进程只读映射中的程序头表，
         // 整个进程生命周期内有效且不可变；上方已校验非空且满足对齐。
-        #[allow(unsafe_code, reason = "把内核提供的 ELF 程序头表作为只读切片读取，见上一行")]
         Some(unsafe { std::slice::from_raw_parts(at as *const Phdr, count) })
     }
 
@@ -112,9 +118,12 @@ mod imp {
     }
 
     fn advise(at: usize, len: usize, how: libc::c_int) -> bool {
+        #[allow(
+            unsafe_code,
+            reason = "调 libc 的 madvise 切分自身只读/代码段 VMA，见下一行"
+        )]
         // SAFETY: `at..at+len` 来自进程自身有效映射的 `PT_LOAD` 段且按页对齐，
         // `MADV_DONTDUMP` / `MADV_DODUMP` 仅改变 core dump 标记，不修改映射内容或权限。
-        #[allow(unsafe_code, reason = "调 libc 的 madvise 切分自身只读/代码段 VMA，见上一行")]
         let rc = unsafe { libc::madvise(at as *mut c_void, len, how) };
         rc == 0
     }

@@ -33,6 +33,7 @@ pub const TRIM_FROM: i32 = 4 * 1024;
 /// `trim` 以后 PSS 569 MB 降到 82 MB，接下来五分钟每分钟涨约 90 MB，回到约 476 MB 不再落，在用的堆只有 13 MB，
 /// `AnonHugePages` 约等于整个匿名内存）。关没关上不在交回的里面，照 [`huge_pages_off`] 问。这个标记 `fork`、`exec` 都传下去：
 /// 经助手跑的命令由助手换成命令之前恢复（`miyu-sandbox`），扩展、MCP 服务和不经助手的命令跟着关着，只是用不上大页。
+/// Linux 上同时把自己的代码段、只读段的映射切成小段（[`split`]，施工 LW-38，照 LiteMiyu2 VS-1）。
 pub fn tune() -> bool {
     let _ = split::split_code();
     huge::disable();

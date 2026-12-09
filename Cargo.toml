@@ -41,32 +41,6 @@ lto = "fat"
 codegen-units = 1
 opt-level = "s"
 
-# 照 litemiyu2 CC-1：核心空闲与常规对话路径不走或极少走的冷包按最小体积编（`opt-level = "z"`），
-# 缩小二进制体积与冷代码段占用，热路径包（miyu-core / miyu-endpoint / miyu-session / miyu-store 等）保持 "s"。
-[profile.release.package.miyu-cli]
-opt-level = "z"
-
-[profile.release.package.clap_builder]
-opt-level = "z"
-
-[profile.release.package.miyu-mermaid]
-opt-level = "z"
-
-[profile.release.package.mermaid-rs-renderer]
-opt-level = "z"
-
-[profile.release.package.miyu-wallpaper]
-opt-level = "z"
-
-[profile.release.package.miyu-source]
-opt-level = "z"
-
-[profile.release.package.similar]
-opt-level = "z"
-
-[profile.release.package.image]
-opt-level = "z"
-
 [profile.dev.package.argon2]
 opt-level = 3
 
