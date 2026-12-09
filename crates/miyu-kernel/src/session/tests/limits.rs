@@ -250,8 +250,8 @@ fn the_breakdown_splits_the_context_by_who_put_it_there() {
     }));
     assert_eq!(
         session.breakdown().anchor,
-        None,
-        "换了模型：锚是别的模型报的，不算"
+        Some(total),
+        "换了模型：最近一次实测照用，会话内容没变"
     );
 }
 

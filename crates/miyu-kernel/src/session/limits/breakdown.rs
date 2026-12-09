@@ -145,11 +145,12 @@ impl Session {
             Some(price) => price,
             None => &NO_PRICE,
         };
-        let anchor = self.limits.as_ref().and_then(|limits| {
-            estimate::anchor(&self.history)
-                .filter(|anchor| anchor.model == limits.model)
-                .map(|anchor| anchor.reported)
-        });
+        // 换了模型也照用最近一次实测（会话内容没变）：走压缩代理时本地估算会高十倍以上，实测更可信。
+        let anchor = if self.limits.is_some() {
+            estimate::anchor(&self.history).map(|anchor| anchor.reported)
+        } else {
+            None
+        };
         Breakdown {
             limits: self.context_limits(),
             used: self.used(&request),

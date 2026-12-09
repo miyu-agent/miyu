@@ -63,6 +63,7 @@ async fn a_small_file_read_before_the_cut_comes_back_and_survives_a_reload() {
         Play::Says("嗯。"),
         Play::Says("还在。"),
     ])
+    .silent()
     .window(32_000);
     let cwd = work.to_string_lossy().into_owned();
     let opening = Opening {

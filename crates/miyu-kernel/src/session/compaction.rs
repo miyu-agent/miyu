@@ -224,7 +224,6 @@ impl Session {
         Some(estimate::usage(
             request,
             anchor.as_ref(),
-            &limits.model,
             &self.price()?,
             estimate::scale(history, &limits.model),
         ))

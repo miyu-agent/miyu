@@ -107,6 +107,7 @@ impl Price for Pixels {
     }
 }
 
+mod anchor;
 mod context;
 #[test]
 fn text_is_utf8_bytes_over_four_rounded_up() {
@@ -227,7 +228,6 @@ fn the_anchor_is_the_latest_finished_call_with_usage() {
         anchor(&history),
         Some(Anchor {
             seq: Seq::new(4).unwrap(),
-            model: flash(),
             messages: 3,
             reported: 200,
         })
@@ -327,16 +327,10 @@ fn calls_of_undone_turns_are_not_anchors() {
     assert_eq!(anchor(&history).map(|a| a.reported), Some(100));
 }
 
-#[test]
-fn there_is_no_anchor_without_a_call() {
-    assert_eq!(anchor(&History::default()), None);
-}
-
-/// 锚：发给 deepseek-flash、一条消息、报了 `reported`。
+/// 锚：一次请求、`messages` 条消息、报了 `reported`。
 fn anchored(messages: u64, reported: u64) -> Anchor {
     Anchor {
         seq: Seq::new(3).unwrap(),
-        model: flash(),
         messages,
         reported,
     }
@@ -351,10 +345,26 @@ fn the_tool_face_counts_as_its_json() {
         parameters: raw(r#"{"type":"object"}"#),
     });
     let face = json(&now.tools).len() as u64;
-    assert_eq!(
-        usage(&now, None, &flash(), &FLAT, Scale::ONE),
-        face.div_ceil(4) + 1
-    );
+    assert_eq!(usage(&now, None, &FLAT, Scale::ONE), face.div_ceil(4) + 1);
+}
+
+/// 压缩代理（billion-context）下，锚的实测是压完真发出去的量，本地 head 估的是压缩前的整段历史：
+/// 用量照实测算，不再和本地估算取大，否则会抬到十倍以上、压缩线被误触发（会话 01a2560e：
+/// estimate 994,027 / reported 105,919）。
+#[test]
+fn the_reported_usage_beats_an_inflated_head() {
+    let now = request("", vec![user(&"字".repeat(4_000)), user("bbbb")]);
+    let anchor = anchored(0, 1_000);
+    // 第一条本地估 3,000 token（12,000 字节 ÷ 4），实测只报了 1,000；再加上后一条的本地估算。
+    assert_eq!(usage(&now, Some(&anchor), &FLAT, Scale::ONE), 1_001);
+}
+
+/// 锚盖住整个请求时，用量就是实测用量。
+#[test]
+fn the_reported_usage_covers_the_whole_request() {
+    let now = request("", vec![user(&"字".repeat(3_000)), user("bbbb")]);
+    let anchor = anchored(1, 1_000);
+    assert_eq!(usage(&now, Some(&anchor), &FLAT, Scale::ONE), 1_000);
 }
 
 /// 留尾巴时一条事件的估算（施工 6-2 下）：人的消息、回复、工具结果照内容块，事实照原文，别的事件算 0。
