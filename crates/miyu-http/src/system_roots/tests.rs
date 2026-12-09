@@ -2,12 +2,9 @@
 //! 不挂住（施工 LW-43）。假的子进程用系统自带的 `sh`、`cat`、`yes`、`sleep`，不写临时脚本：刚写完的脚本碰上别的测试线程
 //! 正在起子进程，内核会拒绝执行它（`ETXTBSY`，LiteMiyu2 KC-1 撞到过）。
 
-use std::process::Command;
-use std::time::{Duration, Instant};
-
 use rustls::pki_types::CertificateDer;
 
-use super::{Failed, HEADER, LARGEST, MOST, decode, encode, fetch};
+use super::{HEADER, LARGEST, MOST, decode, encode};
 
 /// 几张假的「证书」：格式不管里面是什么，带中文和零字节的也照字节来回。
 fn certs() -> Vec<CertificateDer<'static>> {
@@ -69,6 +66,11 @@ fn bad_output_is_refused() {
 
 #[cfg(unix)]
 mod processes {
+    // 只有起真子进程的这几条用得到（Windows 上没有 `sh`，整组不编，放在外面会成了没用到的引用，LW-43 补）。
+    use std::process::Command;
+    use std::time::{Duration, Instant};
+
+    use super::super::{Failed, fetch};
     use super::*;
 
     fn sh(script: &str) -> Command {
