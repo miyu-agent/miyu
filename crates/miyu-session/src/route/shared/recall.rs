@@ -60,7 +60,7 @@ pub(super) struct Recall {
     reader: OnceLock<CatalogReader>,
     /// 临时读来的那一份和它的版本串：只留弱引用，借的人都放了就放掉。同时要的（几个 `model.list` 一起来）借同一份，不各读
     /// 一次。读的时候拿着这把锁，后来的等它读完再借。
-    slot: Mutex<Option<(Weak<Loaded>, String)>>,
+    pub(super) slot: Mutex<Option<(Weak<Loaded>, String)>>,
     /// 补算没记过的输入时拿着：同时遇到同一个没记过的输入的，后来的等前一个记下了再照记下的答，整份目录只读一次。`model.list`
     /// 补 `listing.json` 也拿它（施工 V-32）。
     pub(super) missing: Mutex<()>,
@@ -111,6 +111,34 @@ impl Holding {
 }
 
 impl ModelData {
+    /// 起来时没拉过目录（施工 LW-39：安装包不带目录，全新安装、一直离线）：目录是空的，留着临时读的办法；拉到第一份以后照重启
+    /// 以后的样子改成不常驻（[`ModelData::replace_catalog`]），整份目录不留在内存里。
+    pub fn not_fetched(&self, observed: Observed, reader: CatalogReader) {
+        if self.recall.reader.set(reader).is_err() {
+            tracing::debug!(target: TARGET, "catalog reader already set");
+        }
+        self.loaded(None, observed);
+    }
+
+    /// 能不能改成不常驻：起来时装上了临时读的办法。
+    pub(super) fn can_recall(&self) -> bool {
+        self.recall.reader.get().is_some()
+    }
+
+    /// 拉到第一份目录（施工 LW-39）：从空的记下的那份起照新目录重算、写盘（和后台拉到新目录一样），整份目录放掉、还堆。以后
+    /// 没记过的输入临时读缓存里那一份、记下，和重启以后一样。
+    pub(super) fn adopt(&self, loaded: Loaded, of: &str) {
+        let empty = Arc::new(Mutex::new(Recalled::new(
+            "",
+            loaded.source,
+            &loaded.fetched,
+        )));
+        self.catalog
+            .send_replace(Some(Held::Recalled(Arc::clone(&empty))));
+        self.swap_refreshed(&empty, loaded, of);
+        miyu_heap::trim();
+    }
+
     /// 起来时不常驻（施工 V-25 下）：换上记下的那份（版本已经验过，或者刚照整份目录记好）、读好的用出来的、供应商的列表，以后
     /// 没记过的照 `reader` 临时读整份目录。写一遍盘，等着的都放行（[`ModelData::wait`]）。
     pub fn recalled(&self, recalled: Recalled, mut observed: Observed, reader: CatalogReader) {

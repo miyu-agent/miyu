@@ -222,6 +222,8 @@ pub fn begin(
                 drop(loaded);
                 reading.recalled(recalled, observed, reader);
             }
+            // 没拉过目录（施工 LW-39）：空的，留着临时读的办法，拉到第一份以后照重启以后的样子不常驻。
+            (Read::Full(None, _), Some(reader), _) => reading.not_fetched(observed, reader),
             (Read::Full(loaded, _), _, _) => reading.loaded(loaded, observed),
             (Read::Recalled(_), None, _) => {
                 // 记下的那份对上了却没有读法（不会发生：两样都照 `version` 来）：当没读到。

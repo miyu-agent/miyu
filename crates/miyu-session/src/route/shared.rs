@@ -268,6 +268,8 @@ impl ModelData {
                 // 新目录只借来重算，放掉了：还给系统（23 F3）。
                 miyu_heap::trim();
             }
+            // 没拉过目录、拉到了第一份（施工 LW-39）：照重启以后的样子改成不常驻，整份目录不留。
+            (Some(Held::Full(None)), Some(of)) if self.can_recall() => self.adopt(catalog, &of),
             _ => {
                 self.catalog
                     .send_replace(Some(Held::Full(Some(Arc::new(catalog)))));

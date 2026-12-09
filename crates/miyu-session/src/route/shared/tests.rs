@@ -91,3 +91,43 @@ fn what_is_learned_and_what_is_fetched_are_kept_apart() {
     assert!(read.learned.window("dev", "m").is_some());
     drop(std::fs::remove_dir_all(&scratch));
 }
+
+/// 缓存里拉过的一份目录（只有一家 `p`、一个模型 `m`）。
+fn fetched() -> miyu_models::catalog::Loaded {
+    let text = r#"{"p": {"id": "p", "models": {"m": {"limit": {"context": 1000}}}}}"#;
+    miyu_models::catalog::Loaded {
+        catalog: miyu_models::catalog::Catalog::parse(text)
+            .expect("读得进")
+            .catalog,
+        source: miyu_models::catalog::CatalogSource::Cache,
+        fetched: "2026-12-09T00:00:00.000Z".to_string(),
+    }
+}
+
+/// 没拉过目录、拉到了第一份（施工 LW-39）：照重启以后的样子改成不常驻，整份目录不留在内存里；以后要整份的照缓存里那一份
+/// 临时读。
+#[test]
+fn the_first_catalog_fetched_is_not_kept_whole() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let data = data();
+    let reads = Arc::new(AtomicUsize::new(0));
+    let counting = Arc::clone(&reads);
+    let reader: super::CatalogReader = Arc::new(move || {
+        counting.fetch_add(1, Ordering::SeqCst);
+        Some((fetched(), "v1".to_string()))
+    });
+    data.not_fetched(super::Observed::default(), reader);
+    assert!(!data.has_catalog(), "没拉过");
+    data.replace_catalog(fetched(), Some("v1".to_string()));
+    let recalled = data.current_recalled().expect("改成不常驻了");
+    assert_eq!(super::recall::lock(&recalled).of(), "v1");
+    let kept = super::recall::lock(&data.recall.slot)
+        .as_ref()
+        .and_then(|(loaded, _)| loaded.upgrade());
+    assert!(kept.is_none(), "整份目录放掉了");
+    assert!(data.has_catalog());
+    assert!(data.catalog().is_some(), "要整份的临时读");
+    assert_eq!(reads.load(Ordering::SeqCst), 1, "照缓存里那一份读了一次");
+}
