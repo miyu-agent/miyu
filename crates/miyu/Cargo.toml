@@ -21,6 +21,9 @@ miyu-cli = { path = "../miyu-cli" }
 miyu-heap = { path = "../miyu-heap" }
 # 核心进程：miyu core（施工 3-9 上）。
 miyu-core = { path = "../miyu-core" }
+# 核心读系统根证书的子进程就是这个程序（施工 LW-43，`src/system_roots.rs`）：认它的参数、读完写出去；macOS 上进核心之前
+# 记下自己。
+miyu-http = { path = "../miyu-http" }
 
 [dev-dependencies]
 # 测试 `cargo xtask dev-home` 造的配置照清单读得进来（施工 8-6）。

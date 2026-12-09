@@ -72,11 +72,12 @@ fn verifier() -> Arc<WebPkiServerVerifier> {
         .expect("webpki 自带的根证书不是空的")
 }
 
-/// webpki 自带的根证书，再加系统的；读不懂的那一张跳过，和 reqwest 一样：一张坏证书不该让整个客户端造不出来。
+/// webpki 自带的根证书，再加系统的；读不懂的那一张跳过，和 reqwest 一样：一张坏证书不该让整个客户端造不出来。系统的那些
+/// 照 [`crate::system_roots`] 读：核心在 macOS 上在子进程里读（施工 LW-43），别的照旧在进程里读，读到的一样。
 fn roots() -> rustls::RootCertStore {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    for cert in rustls_native_certs::load_native_certs().certs {
+    for cert in crate::system_roots::native() {
         drop(roots.add(cert));
     }
     roots

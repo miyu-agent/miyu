@@ -1621,6 +1621,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sLW40"><span class="n">LW-40</span>敲门写不进就不死等<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW41"><span class="n">LW-41</span>会话日志不每轮刷盘<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW42"><span class="n">LW-42</span>macOS 核心省着用分配器<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sLW43"><span class="n">LW-43</span>macOS 钥匙串的证书在子进程里读<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
@@ -63770,6 +63771,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/LW-42-macOS分配器和钥匙串.md</code>；蓝图 <code>heap.md</code>、<code>core.md</code>、<code>cli/main.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sLW43" aria-labelledby="h-sLW43">
+  <div class="sheet-head"><h2 id="h-sLW43"><span class="no">LW-43</span>macOS 上核心读钥匙串的证书挪到子进程里</h2><span class="pill review">待合</span></div>
+  <p class="purpose">macOS 上在进程里读一次钥匙串的信任设置，会留下约 4 MB 还不回去的内存，常驻的核心一直背着。改成核心起一个读完就退的子进程读，证书经标准输出交回，信任哪些证书不变。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-http/src/system_roots.rs、tls.rs　crates/miyu/src/system_roots.rs、main.rs</span><span class="dir-note">LW-43</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>miyu __system-roots：调同一个 load_native_certs，照「头一行、长度加证书、长度 0 收尾」写到标准输出</li>
+              <li>macOS 上进核心之前记下自己；第一次验对方的证书时起它，最多等 5 秒</li>
+              <li>起不来、退出码不是 0、超时、超限、格式不对的记一行 WARN，退回在进程里读</li>
+              <li>别的平台、一下就完的命令照旧在进程里读</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">macOS 上的核心在子进程里读系统的根证书</span><span class="rl">internal/blueprint/http.md「客户端」第 2 条</span></div>
+          <div class="tile new"><span class="nm">主程序认 __system-roots，不写进帮助</span><span class="rl">internal/blueprint/cli/main.md「怎么走」第 7 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">LW-43</dd></div>
+        <div><dt>名称</dt><dd>macOS 上核心读钥匙串的证书挪到子进程里</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-09</dd></div>
+        <div><dt>提交</dt><dd class="mono">LW-43</dd></div>
+        <div><dt>验收</dt><dd>Mac Studio：读一次钥匙串核心多出的占用 4 MB → 不变</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>Linux 上格式、假的子进程四条，真的 miyu __system-roots 三条过；去掉主程序认参数的那一段，两条红</span></li>
+        <li><span class="ok">✓</span><span>Mac 上子进程交回的和在进程里读钥匙串的是同样的几张；读一次钥匙串核心多出的占用约 4 MB → 不变（和 LW-42 一起约 0.2 MB）；人加进钥匙串的 CA 在 ssh 里设不成信任，没实测</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/LW-42-macOS分配器和钥匙串.md</code>；蓝图 <code>http.md</code>、<code>cli/main.md</code>。</li>
       </ul>
     </div>
   </div>

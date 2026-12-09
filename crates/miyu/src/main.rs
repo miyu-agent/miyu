@@ -19,6 +19,7 @@ use miyu_cli::help::{Page, page};
 use miyu_cli::language::{self, Language};
 use miyu_cli::{Direction, misuse_offering};
 
+mod system_roots;
 mod tuned;
 
 /// 退出码：用法不对（`22-命令行.md` 第二节）。
@@ -112,6 +113,10 @@ enum CoreAction {
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().collect();
+    // 核心读系统根证书的子进程（施工 LW-43）：读完就退，什么都不搭。
+    if let Some(code) = system_roots::asked(&args) {
+        return code;
+    }
     // 头拉起核心的快路（施工 LW-8，`core.md`「起来的先后」）：认得出的直接进核心，不搭整棵命令行树。
     if let Some(idle) = running_core(args.get(1..).unwrap_or_default()) {
         // 人在终端前台直接跑的只当前台壳，真正的核心另开会话拉起（施工 CS-11）。
@@ -119,6 +124,7 @@ fn main() -> ExitCode {
             return code;
         }
         tuned::relaunch();
+        system_roots::install();
         return miyu_core::main(miyu_core::Options {
             idle: idle.map(Duration::from_secs),
         });
@@ -258,6 +264,7 @@ fn dispatch(args: Vec<OsString>) -> ExitCode {
                 return code;
             }
             tuned::relaunch();
+            system_roots::install();
             miyu_core::main(miyu_core::Options {
                 idle: idle_seconds.map(Duration::from_secs),
             })

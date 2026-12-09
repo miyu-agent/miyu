@@ -12,6 +12,7 @@
 //!   [`get_full()`] 出错时另交回状态码、响应头、响应体（施工 8-11）；
 //! - [`is_loopback_host()`]、[`is_loopback_url()`]：地址是不是回环（施工 8-11 补：回环地址不该被代理挡住）；
 //! - [`tls()`]：整个进程共用的一份 TLS 配置，系统的证书只读一次（施工 V-5 上）；
+//! - [`system_roots`]：系统的根证书可以在子进程里读（施工 LW-43：macOS 上读钥匙串留下的内存不留在核心里）；
 //! - `testkit`（开关）：测试用的假服务器。
 
 mod body;
@@ -24,6 +25,7 @@ mod post;
 pub mod proxy;
 mod resend;
 mod send;
+pub mod system_roots;
 #[cfg(feature = "testkit")]
 pub mod testkit;
 mod tls;
