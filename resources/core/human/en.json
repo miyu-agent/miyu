@@ -241,6 +241,10 @@
         "name": "Catalog provider",
         "description": "Which provider in the model catalog this one is, for example deepseek for a relay that only forwards DeepSeek."
       },
+      "providers.<id>.headers": {
+        "name": "Request headers",
+        "description": "Extra headers sent with every request. Write them in the config file only; Settings does not show this key. One entry is \"name: value\". A value may contain {session_digest}, filled from the session id. An entry replaces the profile's header of the same name regardless of case."
+      },
       "providers.<id>.models.<model>.window": {
         "name": "Context window",
         "description": "The context window of this model, in tokens."

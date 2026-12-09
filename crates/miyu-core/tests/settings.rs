@@ -89,6 +89,7 @@ fn the_registered_list_is_well_formed() {
             "providers.<id>.driver",
             "providers.<id>.base_url",
             "providers.<id>.key",
+            "providers.<id>.headers",
             "providers.<id>.catalog",
             "providers.<id>.price_multiplier",
             "providers.<id>.local",

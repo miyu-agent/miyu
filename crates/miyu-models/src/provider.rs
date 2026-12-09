@@ -432,7 +432,7 @@ pub fn provider(values: &Values, knowledge: &Knowledge<'_>, id: &str) -> Result<
             .as_ref()
             .is_some_and(|compat| compat.reasoning.is_some()),
         quota,
-        headers: profile.headers,
+        headers: written::written_headers(id, settings.headers.as_deref(), profile.headers)?,
         placeholders: profile.placeholder_tools,
         search: profile.search,
     })
@@ -484,6 +484,7 @@ pub(crate) fn on_this_machine(base_url: &str) -> bool {
 }
 
 mod driver_from;
+mod written;
 pub use driver_from::DriverFrom;
 
 #[cfg(test)]
