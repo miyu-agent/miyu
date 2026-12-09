@@ -32,6 +32,9 @@ http = "1"
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
 rustls-native-certs = "0.8"
 webpki-roots = "1"
+# 拉目录请求压缩、边收边解（施工 LW-39，`stream.rs`）：工作区里本来就有的同一版（reqwest 的 gzip 特性、zip 带进来的），
+# 没有新包。MIT 或 Apache-2.0。
+flate2 = "1"
 # 运行日志的门面（施工 3-7 上）：只发，不管写成什么样、写到哪，那是 miyu-log 的事。
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 

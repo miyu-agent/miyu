@@ -92,6 +92,8 @@ miyu-tool = { path = "../miyu-tool", features = ["testkit"] }
 tokio = { version = "1", features = ["io-util", "macros", "rt", "time"] }
 # 测试里把搜索来源指到本机的假服务器（施工 N-2 下，`kit.rs` 的测试）。
 miyu-net = { path = "../miyu-net", features = ["testkit"] }
+# 测试里的假服务器回压缩过的目录（施工 LW-39）：工作区里本来就有的同一版。MIT 或 Apache-2.0。
+flate2 = "1"
 
 [lints]
 workspace = true

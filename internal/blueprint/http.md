@@ -19,7 +19,8 @@ HTTP 执行器：照驱动编码好的请求体发一次请求，流式地读回
 | `crates/miyu-http/src/body.rs` | 请求体（施工 V-38）：片段清单造流、能从头再造；blob 在阻塞线程里一小块一小块读、编成 base64；哈希跟着送出去的字节算，没送完的算完 |
 | `crates/miyu-http/src/body/batch.rs` | 请求体里有 blob 的那一截（施工 PF-1）：从第一段 blob 起剩下的在一个阻塞任务里生成出来，攒满 1 MiB 交一块 |
 | `crates/miyu-http/src/resend.rs` | 发出去、等到响应头（施工 V-38）：跟 307、308，对方没处理就拒了的再发，条件、次数照 reqwest 0.12.28 原来的 |
-| `crates/miyu-http/src/get.rs` | 一次 GET（施工 8-7）：拉 models.dev 的目录、拉供应商的模型列表 |
+| `crates/miyu-http/src/get.rs` | 一次 GET（施工 8-7）：拉供应商的模型列表（拉 models.dev 的目录施工 LW-39 起走下一行） |
+| `crates/miyu-http/src/stream.rs` | 边收边读的一次 GET（施工 LW-39）：拉 models.dev 的目录，请求压缩、边收边解 |
 | `crates/miyu-http/src/post.rs` | 一次 POST、整个读完（施工 R-5 补）：远程的 embedding。带着头和 JSON 的请求体，有总时限、大小上限，出错的说法同一次 GET（`Failed`：原话不带地址，回的不是 2xx 的带状态码、响应头、最多 64 KiB 的响应体） |
 | `crates/miyu-http/src/testkit.rs` | 测试用的假服务器，`testkit` 开关打开才编进去 |
 | `crates/miyu-session/src/route.rs`（和 `route/` 下的几份） | 用它的：会话请求模型的端口，取 blob、编码、发；等的基数 `IDLE` |
@@ -35,6 +36,7 @@ HTTP 执行器：照驱动编码好的请求体发一次请求，流式地读回
 | `is_loopback_url(url)` | 地址的主机是不是回环（施工 8-11 补）；读不出主机名的当不是 |
 | `Get` | 一次 GET 要的（施工 8-7）：`client`、`url`、`headers`（认证头这些，照先后）、`etag`（上次的 `ETag`，带上了发 `If-None-Match`）、`timeout`（整个最多多久）、`limit`（响应体最多多少字节） |
 | `get(Get) -> Result<Got, String>` | GET 一次，整个读完（施工 8-7）。`Got::Body { bytes, etag }`：2xx；`Got::NotModified`：304。出错交回英文的一句：`HTTP <状态>`、`body over <N> bytes`、`timed out after <秒> seconds`、头写不进（只报头的名字）、连不上（reqwest 的错去掉地址再接起来） |
+| `get_streamed(Get, read) -> Result<Streamed<T>, String>` | 边收边读的一次 GET（施工 LW-39）：请求带 `Accept-Encoding: gzip`（只有这一处带），回的 `Content-Encoding` 是 `gzip` 的边收边解（`flate2`），没写、写 `identity` 的照原样，别的报 `content encoding is not gzip`。正文经通道一块块交给阻塞线程里的 `read`（最多压 8 块，读得慢收的一方等着），`read` 读出什么交回什么（`Streamed::Read { value, etag }`；304 是 `Streamed::NotModified`）。`limit` 收到的、解开的各数一遍：`body over <N> bytes`、`body over <N> bytes once decompressed`。收的一方断了、超了上限的照收的一方的原话，不然照 `read` 交回的；时限、头、原话不带地址同 `get` |
 | `Proxy` | `FromEnvironment`：照环境变量走代理，平时用；`Off`：不走代理，测试连本机的假服务器用 |
 | `Endpoint::new(base_url, key)` | 发给谁：地址（例如 `https://api.deepseek.com`，路径由驱动接在后面）、key |
 | `Endpoint::keyless(base_url)` | 只有地址、没有 key 的（本机的服务，施工 8-6）：不带认证头 |
@@ -65,7 +67,7 @@ HTTP 执行器：照驱动编码好的请求体发一次请求，流式地读回
 4. 连上一个地址最多等 30 秒，连不上是可重试的错。**TCP 保活**（施工 TO-2，2026-12-07 项目主人定）：连接闲了 30 秒开始探，每 15 秒探一次，连着 4 次没回音算断（约 90 秒；`tcp_keepalive`、`tcp_keepalive_interval`、`tcp_keepalive_retries`，走代理的保的是到代理的那一段）。请求模型不照对方安静多久判错（「发一次」第 4、6 条），连接还在不在只认这一层：对方的机器没了、网络断了，读的那一头出错，照「连接断了」收。
 5. `FromEnvironment` 照环境变量 `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY`、`NO_PROXY`（小写的也认），这是 reqwest 的默认做法；不读 Windows、macOS 的系统代理设置。`Off` 一概不走代理。**地址落在本机的一律直连**（施工 8-11 补）：照 `is_loopback_url` 判，不管 `FromEnvironment` 还是 `Off`，主机是 `localhost`（大小写不论）、`*.localhost`，或者是回环的 IP（`127.0.0.0/8`、`::1`，IPv4 映射的也算）的都不走代理——环境变量里的代理不会自动放行回环地址，`NO_PROXY` 没写回环地址的机器探不到本机的服务。挑哪个客户端（照环境变量的、不走代理的）由上一层照每次请求的地址选（`miyu-session` 的 `ModelData::fetcher_for`、`Routes::client`/`Routes::direct`），`miyu-http` 本身不挑，只给判断的方法（`is_loopback_host`、`is_loopback_url`）。不改 `NO_PROXY` 的读法，也不读系统的代理设置。
 6. 链接卡片（`miyu-net`，施工 W-7）另有自己的客户端，不经 `miyu-http`：每一跳先过地址闸；不走代理的钉住本机解析好的地址，走代理的先在本机解析一遍过闸再交给代理；走不走代理照同一套环境变量，判法也是 reqwest 用的那一份（`hyper-util` 的 `Matcher`）。见 `net.md`「怎么走」第 3、5 条。
-7. **不自动解压**（W-7 补）：`miyu-net` 开了 reqwest 的 `gzip`、`brotli`、`deflate`、`zstd` 这几个特性，让 B 站这类不管请求带不带 `Accept-Encoding` 都压着发页面的站也能解开。cargo 的特性是整个工作区合起来的——这几个特性一开，`miyu-http` 的客户端也会被动跟着编进去。为了请求模型那条路一个字节不变（不多带 `Accept-Encoding`、不自动解压），`client.rs`「照连接的时限造」里明确调用 `no_gzip()`、`no_brotli()`、`no_deflate()`、`no_zstd()` 四个方法关掉——这几个方法 reqwest 不管对应特性开没开都存在，就是为了防着被别的包带起来这种情况。改完用请求形状探针确认字节零变化。
+7. **不自动解压**（W-7 补）：`miyu-net` 开了 reqwest 的 `gzip`、`brotli`、`deflate`、`zstd` 这几个特性，让 B 站这类不管请求带不带 `Accept-Encoding` 都压着发页面的站也能解开。cargo 的特性是整个工作区合起来的——这几个特性一开，`miyu-http` 的客户端也会被动跟着编进去。为了请求模型那条路一个字节不变（不多带 `Accept-Encoding`、不自动解压），`client.rs`「照连接的时限造」里明确调用 `no_gzip()`、`no_brotli()`、`no_deflate()`、`no_zstd()` 四个方法关掉——这几个方法 reqwest 不管对应特性开没开都存在，就是为了防着被别的包带起来这种情况。改完用请求形状探针确认字节零变化。拉 models.dev 的目录要压缩（施工 LW-39）也不开它们：`get_streamed` 自己在那一次请求上带 `Accept-Encoding: gzip`、自己解，客户端照旧关着。
 
 **发一次**
 
@@ -159,6 +161,7 @@ HTTP 执行器：照驱动编码好的请求体发一次请求，流式地读回
 | `crates/miyu-http/tests/reply_measure.rs`（量尺，施工 PF-2，`#[ignore]`） | 照压测的假模型回 6 帧、一帧一次写，挤在两个核上时：对方收齐请求体到交出 `Sent`、对方写完到 `send` 收场、到另一个任务收到各多久；可以另起忙着的任务；只量不断言 |
 | `crates/miyu-http/tests/send_limits.rs`（施工 TO-2） | 只发保活注释一阵、一个字节都不发一阵、压着响应头一阵（都比 `idle` 长得多）以后接着来内容的，照常说完；内容一直在来、比原来的总时限（`idle` 的 10 倍）长的照常说完；只差 `[DONE]` 停住的不等满 `idle`（施工 YC-8） |
 | `crates/miyu-http/tests/auth.rs`（施工 8-6） | 认证头照驱动：`openai-chat` 带 `Bearer`，带 `x-api-key` 的驱动不带 `Authorization`；没有 key 的端点一个认证头都不带；打印端点不漏 key |
+| `crates/miyu-http/tests/stream.rs`（施工 LW-39） | 请求带 `Accept-Encoding: gzip`、解开一字不差、后一半还没到就开始读；不写的照原样、304；两种上限、别的写法、坏的压缩、半路断了、不是 2xx、超时，原话里没有地址 |
 | `crates/miyu-http/tests/get.rs`（施工 8-7） | 带头、带 `If-None-Match`、交回 `ETag`；304；不是 2xx 的、超过上限的、超时的各说一句；连不上的原话里没有地址和 key；`fetcher()` 也不带 `Accept-Encoding`（W-7 补） |
 | `crates/miyu-http/tests/log.rs` | 说完、限速、连不上、地址读不出主机名、叫停，各记哪两行；key、请求体和回复里的字、路径和参数、出错的原话一个字都不记 |
 | `crates/miyu-http/src/loopback.rs`（源码里的单元测试，施工 8-11 补） | 认回环：`127.0.0.1`、`127.1.2.3`、`localhost`（大小写不论）、`foo.localhost`、`[::1]`、`[::ffff:127.0.0.1]`（带不带方括号都认）；不认：`10.0.0.1`、`example.com`、`localhost.example.com`；`is_loopback_url` 照地址的主机判、读不出主机名的当不是 |

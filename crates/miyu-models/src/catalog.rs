@@ -1,5 +1,5 @@
-//! models.dev 的目录（`internal/blueprint/models.md`「怎么走」第二条第 1、2 条，施工 8-7）：安装包带的、缓存里拉的都是原样的
-//! `api.json`，读的时候只读用得上的格，不认识的格不理。
+//! models.dev 的目录（`internal/blueprint/models.md`「怎么走」第二条第 1、2 条，施工 8-7）：安装包带的是原样的 `api.json`，
+//! 读的时候只读用得上的格，不认识的格不理（`parse.rs`）；后台拉的边收边读，缓存里只留整理好的一份（施工 LW-39，`digest.rs`）。
 //!
 //! - 供应商：`id`、`name`、`env`、`npm`、`api`、`doc`、`models`；
 //! - 模型：`id`、`name`、`family`、`tool_call`、`modalities.input`、`limit`（`context`、`input`、`output`）、`cost`、
@@ -19,10 +19,12 @@ mod digest;
 mod index;
 mod inputs;
 mod lookup;
+mod parse;
 mod price;
 mod recall;
 mod table;
 
+pub use digest::VERSION as DIGEST_VERSION;
 pub use inputs::Inputs;
 pub use lookup::{
     CatalogListing, CatalogLookup, ModelSide, ProviderSide, listing_side, model_side, provider_side,
@@ -31,15 +33,14 @@ pub use price::{Price, Rates, Tier, USD};
 pub use recall::{RECALL_VERSION, Recall, Recalled, Recalling};
 pub use table::ModelTable;
 
-use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
 
 use crate::matching::normalize;
 use index::Index;
+use parse::Texts;
 
 /// 目录里共用的一段字：同样的字只存一份，抄一份只是多一个引用（施工 V-2 下）。
 pub type Text = Arc<str>;
@@ -163,130 +164,7 @@ pub struct Read {
     pub skipped: Vec<String>,
 }
 
-/// 一家供应商的原文：模型先不读，一个个读，坏一个不连累别的。
-#[derive(Deserialize)]
-struct RawProvider<'a> {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    env: Vec<String>,
-    #[serde(default)]
-    npm: Option<String>,
-    #[serde(default)]
-    api: Option<String>,
-    #[serde(default)]
-    doc: Option<String>,
-    #[serde(default, borrow)]
-    models: BTreeMap<String, &'a RawValue>,
-}
-
-/// 一个模型的原文里用得上的格：字能借原文的就借，不另分配（施工 V-2 下）。
-#[derive(Deserialize)]
-struct RawModel<'a> {
-    #[serde(default, borrow)]
-    name: Option<Cow<'a, str>>,
-    #[serde(default, borrow)]
-    family: Option<Cow<'a, str>>,
-    #[serde(default)]
-    tool_call: Option<bool>,
-    #[serde(default, borrow)]
-    modalities: Option<Modalities<'a>>,
-    #[serde(default)]
-    limit: Option<Limit>,
-    /// 价格、思考强度先收原文，写得一样的只读一次（[`Shared`]，施工 V-5 中）。
-    #[serde(default, borrow)]
-    cost: Option<&'a RawValue>,
-    #[serde(default, borrow)]
-    reasoning_options: Option<&'a RawValue>,
-    #[serde(default)]
-    temperature: Option<bool>,
-    #[serde(default, borrow)]
-    status: Option<Cow<'a, str>>,
-    #[serde(default, borrow)]
-    release_date: Option<Cow<'a, str>>,
-    #[serde(default, borrow)]
-    provider: Option<ModelProvider<'a>>,
-    /// 写法不一（`true`、`{"field": …}`），原样收下再看，不为它跳过整个模型。
-    #[serde(default)]
-    interleaved: Option<serde_json::Value>,
-}
-
-/// 模型上的 `provider`：只用 `npm`、`api`。
-#[derive(Deserialize)]
-struct ModelProvider<'a> {
-    #[serde(default, borrow)]
-    npm: Option<Cow<'a, str>>,
-    #[serde(default, borrow)]
-    api: Option<Cow<'a, str>>,
-}
-
-#[derive(Deserialize)]
-struct Modalities<'a> {
-    #[serde(default, borrow)]
-    input: Option<Vec<Cow<'a, str>>>,
-}
-
-#[derive(Deserialize)]
-struct Limit {
-    #[serde(default)]
-    context: Option<u64>,
-    #[serde(default)]
-    input: Option<u64>,
-    #[serde(default)]
-    output: Option<u64>,
-}
-
-/// `reasoning_options` 里的一项：`{"type":"toggle"}` 或 `{"type":"effort","values":[…]}`，别的不理。几级里写了 `null` 的
-/// 不算一级（真目录里 sarvam 的两个模型这么写，不为它跳过整个模型）。
-#[derive(Deserialize)]
-struct ReasoningOption {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    values: Vec<Option<String>>,
-}
-
 impl Catalog {
-    /// 读 `api.json` 的原文。
-    ///
-    /// # Errors
-    ///
-    /// 不是 JSON，或者最外层不是一张「编号 → 供应商」的表：原话说是目录。
-    pub fn parse(text: &str) -> Result<Read, String> {
-        let raw: BTreeMap<String, &RawValue> =
-            serde_json::from_str(text).map_err(|error| format!("catalog not readable: {error}"))?;
-        let mut read = Read::default();
-        let mut shared = Shared::default();
-        for (id, provider) in &raw {
-            let Ok(provider) = serde_json::from_str::<RawProvider<'_>>(provider.get()) else {
-                read.skipped.push(id.clone());
-                continue;
-            };
-            let mut models = Vec::with_capacity(provider.models.len());
-            for (name, model) in provider.models {
-                let model = serde_json::from_str::<RawModel<'_>>(model.get())
-                    .ok()
-                    .and_then(|model| CatalogModel::of(model, &mut shared));
-                match model {
-                    Some(model) => models.push((shared.texts.get(&name), model)),
-                    None => read.skipped.push(format!("{id}/{name}")),
-                }
-            }
-            let entry = CatalogProvider {
-                id: id.clone(),
-                name: provider.name,
-                env: provider.env,
-                npm: provider.npm,
-                api: provider.api,
-                doc: provider.doc,
-                models: ModelTable::of(models),
-            };
-            read.catalog.providers.insert(shared.texts.get(id), entry);
-        }
-        read.catalog.index(&mut shared.texts);
-        Ok(read)
-    }
-
     /// 照名字建索引：条目、键都是表里那一份的引用，规整以后的名字照字共用。
     fn index(&mut self, texts: &mut Texts) {
         let count = self.model_count();
@@ -364,126 +242,6 @@ impl Catalog {
     pub fn normalized(&self, normalized: &str) -> &[Entry] {
         self.normalized.get(normalized)
     }
-}
-
-impl CatalogModel {
-    /// 照原文里用得上的格造，字、价格、思考强度照 `shared` 共用。价格、思考强度读不懂的（类型不对、数是负的）没有：
-    /// 这个模型跳过。
-    fn of<'a>(raw: RawModel<'a>, shared: &mut Shared<'a>) -> Option<CatalogModel> {
-        let limit = raw.limit.unwrap_or(Limit {
-            context: None,
-            input: None,
-            output: None,
-        });
-        let window = match (limit.context, limit.input) {
-            (Some(context), Some(input)) => Some(context.min(input)),
-            (context, input) => context.or(input),
-        };
-        let inputs = raw
-            .modalities
-            .and_then(|modalities| modalities.input)
-            .map(|inputs| Inputs::of(inputs.iter().map(|input| &**input)));
-        let price = match raw.cost {
-            Some(cost) => Some(shared.price(cost)?),
-            None => None,
-        };
-        let reasoning = match raw.reasoning_options {
-            Some(options) => shared.reasoning(options)?,
-            None => None,
-        };
-        let provider = raw.provider.unwrap_or(ModelProvider {
-            npm: None,
-            api: None,
-        });
-        let texts = &mut shared.texts;
-        let mut text = |value: Option<Cow<'_, str>>| value.map(|value| texts.get(&value));
-        Some(CatalogModel {
-            name: text(raw.name),
-            family: text(raw.family),
-            tools: raw.tool_call,
-            inputs,
-            window: window.filter(|window| *window > 0),
-            max_output: limit.output.filter(|output| *output > 0),
-            price,
-            reasoning,
-            temperature: raw.temperature,
-            status: text(raw.status),
-            release_date: text(raw.release_date),
-            npm: text(provider.npm),
-            api: text(provider.api),
-            interleaved: text(
-                raw.interleaved
-                    .as_ref()
-                    .and_then(|interleaved| interleaved.get("field")?.as_str())
-                    .map(Cow::Borrowed),
-            ),
-        })
-    }
-}
-
-/// 读一份目录时共用的：同样的字（施工 V-2 下），原文写得一样的价格、思考强度（施工 V-5 中），都只存一份。
-#[derive(Default)]
-struct Shared<'a> {
-    texts: Texts,
-    prices: BTreeMap<&'a str, Arc<Price>>,
-    reasonings: BTreeMap<&'a str, Option<Arc<Reasoning>>>,
-}
-
-impl<'a> Shared<'a> {
-    /// 原文是 `cost` 的价格；读不懂的没有。
-    fn price(&mut self, cost: &'a RawValue) -> Option<Arc<Price>> {
-        if let Some(seen) = self.prices.get(cost.get()) {
-            return Some(Arc::clone(seen));
-        }
-        let price = Arc::new(
-            serde_json::from_str::<price::RawCost>(cost.get())
-                .ok()?
-                .price(),
-        );
-        self.prices.insert(cost.get(), Arc::clone(&price));
-        Some(price)
-    }
-
-    /// 原文是 `options` 的思考强度：外面一层是读没读懂，里面一层是有没有。
-    fn reasoning(&mut self, options: &'a RawValue) -> Option<Option<Arc<Reasoning>>> {
-        if let Some(seen) = self.reasonings.get(options.get()) {
-            return Some(seen.clone());
-        }
-        let parsed = serde_json::from_str::<Option<Vec<ReasoningOption>>>(options.get()).ok()?;
-        let reasoning = parsed.and_then(reasoning).map(Arc::new);
-        self.reasonings.insert(options.get(), reasoning.clone());
-        Some(reasoning)
-    }
-}
-
-/// 读一份目录时同样的字只存一份（施工 V-2 下）。
-#[derive(Default)]
-struct Texts(BTreeSet<Text>);
-
-impl Texts {
-    /// `text` 的那一份：见过的交回原来那一份，没见过的存下来。
-    fn get(&mut self, text: &str) -> Text {
-        if let Some(seen) = self.0.get(text) {
-            return Arc::clone(seen);
-        }
-        let fresh: Text = Arc::from(text);
-        self.0.insert(Arc::clone(&fresh));
-        fresh
-    }
-}
-
-/// 思考强度：第一个不空的 `effort` 的几档（规整过），有没有 `toggle`；两样都没有的（只有 `budget_tokens` 的也是）没有
-/// （施工 8-18）。
-fn reasoning(options: Vec<ReasoningOption>) -> Option<Reasoning> {
-    let levels = options
-        .iter()
-        .filter(|option| option.kind == "effort")
-        .map(|option| option.values.iter().flatten().cloned().collect::<Vec<_>>())
-        .find(|values| !values.is_empty())
-        .map(|values| crate::effort::levels(&values))
-        .unwrap_or_default();
-    let toggle = options.iter().any(|option| option.kind == "toggle");
-    (toggle || !levels.is_empty()).then_some(Reasoning { levels, toggle })
 }
 
 #[cfg(test)]

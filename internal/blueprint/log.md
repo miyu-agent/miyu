@@ -145,6 +145,8 @@
 | `core` | WARN | `wal not checkpointed` | `db`（`sessions`、`usage`、`rates`、`schedules`、`recall`）、`error` | 一个库的写前日志合不了：留着，下一阵写以后再合（施工 V-28） |
 | `core` | WARN | `wal checkpoints not started` | `error` | 起不了合写前日志的线程：库照旧，`-wal` 照 `journal_size_limit` 缩（施工 V-28） |
 | `core` | DEBUG | `catalog entry skipped` | `entry`（`<供应商>/<模型>` 或 `<供应商>`） | 目录里坏了、跳过的一个 |
+| `core` | DEBUG | `catalog leftover not removed` | `error` | 拉到新目录以后，缓存目录里用不着的旧文件删不掉，下次再删（施工 LW-39） |
+| `core` | ERROR | `catalog tidy panicked` | `panic` | 删用不着的旧文件那个阻塞任务 panic 了（施工 LW-39） |
 | `core` | INFO | `catalog refreshed`、`catalog not modified` | `fetched`、`providers`、`models`；304 的没有键 | 后台拉到了新目录、服务器说没变（第二条第 3 条） |
 | `core` | WARN | `catalog refresh failed` | `error` | 拉不到、读不了、写不进缓存，`models.catalog.url` 是环境变量的引用、取不到（施工 8-8，`error` 是 `models.catalog.url has no address`）：一小时后再试 |
 | `core` | WARN | `catalog cache unavailable` | `reason` | 算不出缓存目录：只读快照、不拉 |

@@ -61,7 +61,8 @@ fn one_stop_signal_ends_a_core_still_reading_the_catalog() {
         r#"{"source": "test", "fetched": "2099-01-01T00:00:00.000Z"}"#,
     )
     .expect("写得进");
-    let fifo = models.join("models-dev.json");
+    // 缓存里那一份是整理好的（施工 LW-39）：读它的线程卡在打开命名管道上。
+    let fifo = miyu_core::models::catalog::compact(&models);
     let made = Command::new("mkfifo").arg(&fifo).status().expect("跑得了");
     assert!(made.success(), "建得了命名管道");
     let mut core = home

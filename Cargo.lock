@@ -2019,6 +2019,7 @@ dependencies = [
 name = "miyu-core"
 version = "2026.12.0"
 dependencies = [
+ "flate2",
  "miyu-basesystem",
  "miyu-config",
  "miyu-core",
@@ -2151,6 +2152,7 @@ name = "miyu-http"
 version = "2026.12.0"
 dependencies = [
  "bytes",
+ "flate2",
  "h2",
  "http",
  "http-body",

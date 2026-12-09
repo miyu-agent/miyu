@@ -6,6 +6,8 @@
 mod support;
 
 mod catalog;
+mod catalog_compact;
+mod catalog_measure;
 mod catalog_recall;
 mod closing;
 mod config_words;

@@ -88,6 +88,18 @@ pub async fn get(get: Get<'_>) -> Result<Got, String> {
 ///
 /// 同 [`get`]。
 pub async fn get_full(get: Get<'_>) -> Result<Got, Failed> {
+    let headers = headers_of(&get)?;
+    match timeout(get.timeout, exchange(get, headers)).await {
+        Ok(got) => got,
+        Err(_) => Err(Failed::said(format!(
+            "timed out after {} seconds",
+            get.timeout.as_secs_f64()
+        ))),
+    }
+}
+
+/// 要带的头：另带的照先后，上次的 `ETag` 写成 `If-None-Match`。边收边读的 GET 也照它（`stream.rs`）。
+pub(crate) fn headers_of(get: &Get<'_>) -> Result<HeaderMap, Failed> {
     let mut headers = HeaderMap::new();
     for (name, value) in get.headers {
         let header = HeaderName::from_bytes(name.as_bytes())
@@ -102,13 +114,7 @@ pub async fn get_full(get: Get<'_>) -> Result<Got, Failed> {
     {
         headers.insert(IF_NONE_MATCH, etag);
     }
-    match timeout(get.timeout, exchange(get, headers)).await {
-        Ok(got) => got,
-        Err(_) => Err(Failed::said(format!(
-            "timed out after {} seconds",
-            get.timeout.as_secs_f64()
-        ))),
-    }
+    Ok(headers)
 }
 
 /// 发、读完。

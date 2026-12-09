@@ -1618,6 +1618,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sLW32"><span class="n">LW-32</span>录清单的界面语言定成中文<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW36"><span class="n">LW-36</span>旁听的消息不放回历史<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW37"><span class="n">LW-37</span>旁听的序号记成排好的一块<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sLW39"><span class="n">LW-39</span>模型目录不留原文、压缩下载<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW40"><span class="n">LW-40</span>敲门写不进就不死等<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW41"><span class="n">LW-41</span>会话日志不每轮刷盘<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW42"><span class="n">LW-42</span>macOS 核心省着用分配器<span class="st">…</span></a></li>
@@ -63575,6 +63576,41 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       </ul>
     </div>
   </div>
+</section>
+<section class="sheet" id="sLW39" aria-labelledby="h-sLW39">
+  <div class="sheet-head"><h2 id="h-sLW39"><span class="no">LW-39</span>模型目录：缓存里不留原文、下载请求压缩、边收边读</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">后台更新目录原来不压缩地下载 6.9 MB、整份攒进内存再解，缓存里留着原文和整理好的一份（约 8.6 MB）。照 LiteMiyu2 的做法改成请求压缩、边收边读、只留整理好的一份。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-http/src/stream.rs、miyu-models/src/catalog/parse.rs、miyu-core/src/models/{catalog,refresh,recall}.rs</span><span class="dir-note">LW-39</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>拉目录带 Accept-Encoding: gzip，回 gzip 的边收边解</li>
+              <li>正文一块块交给阻塞线程，一家一家地读，整份原文不进内存</li>
+              <li>缓存里只写整理好的一份（文件名带写法版本），删掉用不着的</li>
+              <li>以前留下的原文读到时改存；没有读得了的一份时马上拉</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">缓存那一份只存整理好的</span><span class="rl">internal/blueprint/models.md「怎么走」第二条第 2、3 条、「文件」</span></div>
+          <div class="tile new"><span class="nm">边收边读的一次 GET</span><span class="rl">internal/blueprint/http.md「对外的样子」get_streamed</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">LW-39</dd></div>
+        <div><dt>名称</dt><dd>模型目录不留原文、压缩下载</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-09</dd></div>
+        <div><dt>提交</dt><dd class="mono">LW-39</dd></div>
+        <div><dt>验收</dt><dd>下载 6.9 → 0.7 MB；缓存里目录 8.6 → 1.9 MB</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
 </section>
 <section class="sheet" id="sLW37" aria-labelledby="h-sLW37">
   <div class="sheet-head"><h2 id="h-sLW37"><span class="no">LW-37</span>账本里旁听的序号记成排好的一块，不用 BTreeSet</h2><span class="pill done">已完成</span></div>

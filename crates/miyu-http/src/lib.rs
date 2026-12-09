@@ -9,7 +9,8 @@
 //! - [`send()`]：发一次请求，读到说完、出错或者被叫停；请求体是驱动编好的片段清单（[`Body`]），图片、PDF 的 base64 发的
 //!   时候才从 blob 一小块一小块地读出来编（[`BlobSource`]，施工 V-38）；
 //! - [`get()`]：一次 GET，整个读完，有总时限、大小上限、`ETag`（施工 8-7：拉目录、拉模型列表），客户端用 [`fetcher()`]；
-//!   [`get_full()`] 出错时另交回状态码、响应头、响应体（施工 8-11）；
+//!   [`get_full()`] 出错时另交回状态码、响应头、响应体（施工 8-11）；[`get_streamed()`] 请求压缩、边收边交给阻塞线程里读的
+//!   一方，正文不攒成一整块（施工 LW-39：拉目录）；
 //! - [`is_loopback_host()`]、[`is_loopback_url()`]：地址是不是回环（施工 8-11 补：回环地址不该被代理挡住）；
 //! - [`tls()`]：整个进程共用的一份 TLS 配置，系统的证书只读一次（施工 V-5 上）；
 //! - [`system_roots`]：系统的根证书可以在子进程里读（施工 LW-43：macOS 上读钥匙串留下的内存不留在核心里）；
@@ -25,6 +26,7 @@ mod post;
 pub mod proxy;
 mod resend;
 mod send;
+mod stream;
 pub mod system_roots;
 #[cfg(feature = "testkit")]
 pub mod testkit;
@@ -43,4 +45,5 @@ pub use reqwest::RequestBuilder;
 /// 它发出去交回的回应：要自己一段段读、限着长度的（`miyu-mcp` 的网址转接，施工 X-32 下）照这个名字拿。
 pub use reqwest::Response;
 pub use send::{Attempt, Outcome, Progress, send};
+pub use stream::{Streamed, get_streamed};
 pub use tls::tls;

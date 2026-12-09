@@ -1,21 +1,47 @@
 //! 读目录（`internal/blueprint/models.md`「怎么走」第二条第 1、2 条，施工 8-7）：安装包带的快照、缓存目录里后台拉的，两份比
 //! `meta` 的 `fetched`，用新的；新的读不了，用另一份；都读不了，目录是空的，照样起来。
 //!
-//! 两份都是原样的 `api.json`，旁边一份 `<名字>.meta.json`：`{"source":<网址>,"fetched":<时刻>}`，缓存的另带 `etag`。
-//! `meta` 没有、读不了的当作最旧。挑中的那一份解过一次的，下次照缓存目录里整理好的一份读（施工 V-5 中，[`super::digest`]）。
+//! 快照是原样的 `api.json`，挑中它解过一次的，下次照缓存目录里整理好的一份读（施工 V-5 中，[`super::digest`]）。缓存里
+//! 后台拉的那一份不留原文，只留整理好的一份（施工 LW-39，[`body`]）：拉的时候边收边读，读完照存法写下来，以后直接读它。
+//! 以前的程序在缓存里留下的原文，第一次读到时照样解一次、改存成整理好的、删掉原文。
+//!
+//! 两份旁边各有一份 `<名字>.meta.json`：`{"source":<网址>,"fetched":<时刻>}`，缓存的另带 `etag`。`meta` 没有、读不了的
+//! 当作最旧。
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
-use miyu_models::catalog::{Catalog, CatalogSource, Loaded};
+use miyu_models::catalog::{Catalog, CatalogSource, DIGEST_VERSION, Loaded};
 
 use super::digest;
 use crate::TARGET;
 
-/// 目录的文件名。
+/// 原文的文件名：快照是它；缓存里以前的程序也留它（施工 LW-39 以后读到就改存、删掉）。
 pub const FILE: &str = "models-dev.json";
+
+/// 缓存里整理好的那一份记的指纹（施工 LW-39）：认不认它只看写法的版本（在文件名里，也在文件里），这一格不变。
+pub(crate) const BODY_OF: &str = "cache";
+
+/// `source` 那一份在 `dir` 里的正文：快照是原文 [`FILE`]；缓存的是整理好的一份（[`compact`]），以前的程序留下的原文还在的
+/// 是那份原文（读到时改存，[`load`]）。版本串照它的大小、改动时间算（`super::recall`）。
+pub fn body(dir: &Path, source: CatalogSource) -> PathBuf {
+    match source {
+        CatalogSource::Snapshot => dir.join(FILE),
+        CatalogSource::Cache if dir.join(FILE).is_file() => dir.join(FILE),
+        CatalogSource::Cache => compact(dir),
+    }
+}
+
+/// 缓存目录 `dir` 里整理好的那一份（施工 LW-39）：文件名带着写法的版本（`models-dev.compact-v<版本>.json`），写法变了的
+/// 程序各读各的，用不着的那一份照「没有」算，到点照样拉。
+pub fn compact(dir: &Path) -> PathBuf {
+    dir.join(format!("{COMPACT_PREFIX}{DIGEST_VERSION}.json"))
+}
+
+/// 缓存里整理好的那一份的文件名前半截，后面接写法的版本。
+pub(crate) const COMPACT_PREFIX: &str = "models-dev.compact-v";
 
 /// 旁边那一份的文件名。
 pub const META: &str = "models-dev.meta.json";
@@ -62,8 +88,8 @@ pub struct Places {
 pub(crate) static SLOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// 读目录：挑新的、坏的退回另一份，读完记 `INFO catalog loaded`，坏了的记 `WARN catalog unreadable`，都读不了再记
-/// `WARN catalog empty`。一个模型坏了的记一行 `DEBUG`。挑中的那一份有整理好的就读它，`catalog loaded` 多一格
-/// `digest=true`；没有的解完另起线程整理一份（施工 V-5 中），核心放锁之前等它写完（施工 TMP-1 补2）。在阻塞线程里调。
+/// `WARN catalog empty`。一个模型坏了的记一行 `DEBUG`。照整理好的一份读的（快照的、缓存的），`catalog loaded` 多一格
+/// `digest=true`；快照没有整理好的，解完另起线程整理一份（施工 V-5 中），核心放锁之前等它写完（施工 TMP-1 补2）。在阻塞线程里调。
 pub fn load(places: &Places) -> Option<Loaded> {
     read(places, true)
 }
@@ -110,35 +136,13 @@ fn read(places: &Places, startup: bool) -> Option<Loaded> {
     for (source, dir, meta) in ranked(places) {
         let started = Instant::now();
         let fetched = meta.map(|meta| meta.fetched).unwrap_or_default();
-        let of = places.cache.as_ref().and_then(|_| {
-            digest::fingerprint(source, &dir.join(FILE), &fetched, places.program.as_deref())
-        });
-        if let (Some(cache), Some(of)) = (&places.cache, &of)
-            && let Some(catalog) = digest::recall(cache, of)
-        {
-            loaded(&catalog, (source, &fetched), started, true, startup);
-            return Some(Loaded {
-                catalog,
-                source,
-                fetched,
-            });
-        }
-        let read = std::fs::read_to_string(dir.join(FILE))
-            .map_err(|error| error.to_string())
-            .and_then(|text| Catalog::parse(&text));
+        let read = match source {
+            CatalogSource::Snapshot => snapshot(places, &dir, &fetched),
+            CatalogSource::Cache => cached(&dir),
+        };
         match read {
-            Ok(read) => {
-                for skipped in &read.skipped {
-                    tracing::debug!(target: TARGET, entry = %skipped, "catalog entry skipped");
-                }
-                let catalog = read.catalog;
-                loaded(&catalog, (source, &fetched), started, false, startup);
-                // 写盘的线程登记下来，核心放锁之前等它写完（施工 TMP-1 补2，`crate::pending`）；核心已经在走的不起（施工 CS-8）。
-                if let (Some(cache), Some(of)) = (&places.cache, of) {
-                    crate::pending::write(|writing| {
-                        digest::keep(cache.clone(), of, catalog.clone(), writing)
-                    });
-                }
+            Ok((catalog, digest)) => {
+                loaded(&catalog, (source, &fetched), started, digest, startup);
                 return Some(Loaded {
                     catalog,
                     source,
@@ -152,6 +156,68 @@ fn read(places: &Places, startup: bool) -> Option<Loaded> {
     }
     tracing::warn!(target: TARGET, "catalog empty");
     None
+}
+
+/// 快照：有整理好的一份就读它（交回的第二格是真）；没有的解原文，另起线程整理一份，核心放锁之前等它写完（施工 TMP-1 补2）。
+fn snapshot(places: &Places, dir: &Path, fetched: &str) -> Result<(Catalog, bool), String> {
+    let file = dir.join(FILE);
+    let of = places.cache.as_ref().and_then(|_| {
+        digest::fingerprint(
+            CatalogSource::Snapshot,
+            &file,
+            fetched,
+            places.program.as_deref(),
+        )
+    });
+    if let (Some(cache), Some(of)) = (&places.cache, &of)
+        && let Some(catalog) = digest::recall(cache, of)
+    {
+        return Ok((catalog, true));
+    }
+    let read = std::fs::read_to_string(&file)
+        .map_err(|error| error.to_string())
+        .and_then(|text| Catalog::parse(&text))?;
+    skipped(&read.skipped);
+    // 写盘的线程登记下来，核心放锁之前等它写完（施工 TMP-1 补2，`crate::pending`）；核心已经在走的不起（施工 CS-8）。
+    if let (Some(cache), Some(of)) = (&places.cache, of) {
+        let catalog = read.catalog.clone();
+        crate::pending::write(|writing| digest::keep(cache.clone(), of, catalog, writing));
+    }
+    Ok((read.catalog, false))
+}
+
+/// 缓存里后台拉的（施工 LW-39）：读整理好的一份（交回的第二格是真）。以前的程序留下了原文的，先照原文解、改存成整理好的、
+/// 删掉原文：原文在就是它比整理好的那一份新（这一版起不再写原文）。
+fn cached(dir: &Path) -> Result<(Catalog, bool), String> {
+    let raw = dir.join(FILE);
+    if raw.is_file() {
+        let read = std::fs::read_to_string(&raw)
+            .map_err(|error| error.to_string())
+            .and_then(|text| Catalog::parse(&text))?;
+        skipped(&read.skipped);
+        // 版本串照整理好的那一份的大小、改动时间算（`super::recall`），所以当场写完再交回。写不进的照原文用，下次再改存。
+        let digested = read.catalog.digest(BODY_OF);
+        match miyu_store::generated::write(&compact(dir), digested.as_bytes())
+            .and_then(|_| std::fs::remove_file(&raw))
+        {
+            Ok(()) => {}
+            Err(error) => {
+                tracing::debug!(target: TARGET, error = %error, "catalog digest not written");
+            }
+        }
+        return Ok((read.catalog, false));
+    }
+    let text = std::fs::read_to_string(compact(dir)).map_err(|error| error.to_string())?;
+    Catalog::from_digest(&text, BODY_OF)
+        .map(|catalog| (catalog, true))
+        .ok_or_else(|| "compact copy not readable".to_string())
+}
+
+/// 坏了跳过的，一个记一行 `DEBUG`。
+fn skipped(skipped: &[String]) {
+    for skipped in skipped {
+        tracing::debug!(target: TARGET, entry = %skipped, "catalog entry skipped");
+    }
 }
 
 /// 记一行 `catalog loaded`（`startup` 为真时 `INFO`，临时读的 `DEBUG`）；照整理好的一份读的多一格 `digest=true`。

@@ -12,7 +12,7 @@ use tokio::sync::watch;
 
 use miyu_config::secret::Reference;
 use miyu_config::{Address, Value, Values};
-use miyu_core::models::catalog::{FILE, META, Meta, Places, load};
+use miyu_core::models::catalog::{FILE, META, Meta, Places, compact, load};
 use miyu_core::models::digest;
 use miyu_core::models::refresh::{RETRY, Refreshed, Refresher, Schedule, next_try};
 use miyu_http::testkit::{Piece, Reply, Server};
@@ -24,10 +24,10 @@ use miyu_models::settings::CatalogSettings;
 use miyu_session::{ModelData, Observed};
 
 /// 用完就删的临时目录。
-struct Dir(PathBuf);
+pub(crate) struct Dir(PathBuf);
 
 impl Dir {
-    fn new() -> Dir {
+    pub(crate) fn new() -> Dir {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
@@ -39,7 +39,7 @@ impl Dir {
         Dir(dir)
     }
 
-    fn at(&self, name: &str) -> PathBuf {
+    pub(crate) fn at(&self, name: &str) -> PathBuf {
         let dir = self.0.join(name);
         std::fs::create_dir_all(&dir).expect("建得了");
         dir
@@ -54,12 +54,12 @@ impl Drop for Dir {
 }
 
 /// 只有一家 `p`、一个模型 `model` 的目录。
-fn catalog(model: &str) -> String {
+pub(crate) fn catalog(model: &str) -> String {
     json!({"p": {"id": "p", "models": {model: {"limit": {"context": 1000}}}}}).to_string()
 }
 
 /// 在 `dir` 写一份目录 `text`，`fetched` 是什么时候拉的（没有的不写 `meta`）。
-fn put(dir: &Path, text: &str, fetched: Option<&str>, etag: Option<&str>) {
+pub(crate) fn put(dir: &Path, text: &str, fetched: Option<&str>, etag: Option<&str>) {
     std::fs::write(dir.join(FILE), text).expect("写得进");
     if let Some(fetched) = fetched {
         let meta = Meta {
@@ -72,13 +72,13 @@ fn put(dir: &Path, text: &str, fetched: Option<&str>, etag: Option<&str>) {
 }
 
 /// 在用的目录里有没有模型 `model`，和它是哪一份。
-fn has(places: &Places, model: &str) -> Option<(bool, CatalogSource)> {
+pub(crate) fn has(places: &Places, model: &str) -> Option<(bool, CatalogSource)> {
     let loaded = load(places)?;
     Some((loaded.catalog.model("p", model).is_some(), loaded.source))
 }
 
-const OLD: &str = "2026-09-01T00:00:00.000Z";
-const NEW: &str = "2026-10-01T00:00:00.000Z";
+pub(crate) const OLD: &str = "2026-09-01T00:00:00.000Z";
+pub(crate) const NEW: &str = "2026-10-01T00:00:00.000Z";
 
 #[test]
 fn the_newer_copy_wins_and_a_broken_one_falls_back() {
@@ -179,13 +179,13 @@ fn the_next_try_waits_for_every_or_an_hour_after_a_failure() {
 }
 
 /// 读完了、没有目录的模型资料。
-fn data() -> Arc<ModelData> {
+pub(crate) fn data() -> Arc<ModelData> {
     let data = ModelData::new(Profiles::default(), Vendors::default(), None);
     data.loaded(None, Observed::default());
     Arc::new(data)
 }
 
-fn refresher(dir: &Dir, data: &Arc<ModelData>) -> Refresher {
+pub(crate) fn refresher(dir: &Dir, data: &Arc<ModelData>) -> Refresher {
     Refresher {
         data: Arc::clone(data),
         client: fetcher(Proxy::Off).expect("造得出客户端"),
@@ -220,11 +220,9 @@ async fn a_refresh_writes_the_cache_and_swaps_the_catalog() {
     let loaded = data.catalog().expect("换上了");
     assert_eq!(loaded.source, CatalogSource::Cache);
     assert!(loaded.catalog.model("p", "fresh").is_some());
-    assert_eq!(
-        std::fs::read_to_string(refresher.cache.join(FILE)).expect("写了"),
-        catalog("fresh"),
-        "原样的字节"
-    );
+    // 不留原文，只留整理好的一份（施工 LW-39）。
+    assert!(!refresher.cache.join(FILE).exists(), "不留原文");
+    let kept = std::fs::read(compact(&refresher.cache)).expect("写了整理好的");
     let meta = Meta::read(&refresher.cache).expect("写了 meta");
     assert_eq!(
         (meta.source.as_str(), meta.etag.as_deref()),
@@ -244,8 +242,8 @@ async fn a_refresh_writes_the_cache_and_swaps_the_catalog() {
     assert_eq!(refresher.once(&url).await, Refreshed::Failed);
     assert_eq!(refresher.once(&url).await, Refreshed::Failed);
     assert_eq!(
-        std::fs::read_to_string(refresher.cache.join(FILE)).expect("还在"),
-        catalog("fresh")
+        std::fs::read(compact(&refresher.cache)).expect("还在"),
+        kept
     );
 }
 

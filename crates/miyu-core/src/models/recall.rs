@@ -16,7 +16,7 @@ use std::time::Instant;
 use miyu_models::catalog::{CatalogSource, Loaded, Recalled};
 use miyu_session::{CatalogReader, RECALL_FILE};
 
-use super::catalog::{self, FILE, Places};
+use super::catalog::{self, Places};
 use super::digest;
 use crate::TARGET;
 
@@ -39,7 +39,8 @@ impl Version {
         })
     }
 
-    /// `source` 那一份目录（原文是 `file`，`meta` 里写的 `fetched`）的版本串；原文、程序的大小和改动时间读不到的没有。
+    /// `source` 那一份目录（正文是 `file`：快照的原文、缓存里整理好的那一份，[`catalog::body`]；`meta` 里写的 `fetched`）
+    /// 的版本串；正文、程序的大小和改动时间读不到的没有。
     pub fn of(&self, source: CatalogSource, file: &Path, fetched: &str) -> Option<String> {
         let print = digest::fingerprint(source, file, fetched, Some(&self.program))?;
         Some(format!("{print} vendors={}", self.vendors))
@@ -74,7 +75,7 @@ pub fn early(places: &Places, version: Option<&Version>, state: Option<&Path>) -
         .next()
         .and_then(|(source, dir, meta)| {
             let fetched = meta.map(|meta| meta.fetched).unwrap_or_default();
-            version.of(source, &dir.join(FILE), &fetched)
+            version.of(source, &catalog::body(&dir, source), &fetched)
         });
     if let (Some(first), Some(recalled)) = (first, read(state))
         && recalled.of() == first
@@ -101,7 +102,11 @@ pub fn early(places: &Places, version: Option<&Version>, state: Option<&Path>) -
 /// 读回来的整份目录的版本串：照它是哪一份、`fetched` 现算。
 fn of_loaded(places: &Places, version: &Version, loaded: &Loaded) -> Option<String> {
     let dir = catalog::dir_of(places, loaded.source)?;
-    version.of(loaded.source, &dir.join(FILE), &loaded.fetched)
+    version.of(
+        loaded.source,
+        &catalog::body(dir, loaded.source),
+        &loaded.fetched,
+    )
 }
 
 /// 读拉到的那一处的 `catalog.json`：没有的没有；读不了、读不懂、写法的版本不对的记一行 `WARN`，当没有（整份重算）。

@@ -1,7 +1,11 @@
 //! 后台更新目录（`internal/blueprint/models.md`「怎么走」第二条第 3 条，施工 8-7）：`models.catalog.update` 开着的，缓存的
-//! `fetched` 旧过 `every` 的，GET `url`，带上次的 `ETag`，连接 10 秒、整个 60 秒、最多 32 MiB。
+//! `fetched` 旧过 `every` 的（缓存里没有能读的一份的当最旧），GET `url`，带上次的 `ETag`，连接 10 秒、整个 60 秒、最多
+//! 32 MiB。
 //!
-//! - 200：先读一遍，至少有一家供应商才算好的；写进缓存目录（临时文件再改名，`meta` 一起），换上新的，记
+//! - 请求压缩（施工 LW-39，`miyu_http::get_streamed`）：回 `gzip` 的边收边解，正文一块块交给阻塞线程边读边抽出用得上的
+//!   格，整份原文不进内存（压缩的、解开的各数 32 MiB 的上限）。
+//! - 200：至少有一家供应商才算好的；缓存目录里只写整理好的一份（[`super::catalog::compact`]，临时文件再改名，`meta` 一起），
+//!   不留原文，以前的程序留下的原文、快照整理好的那一份（缓存这一份新，用不着了）、别的写法版本的一并删掉；换上新的，记
 //!   `INFO catalog refreshed`。目录不常驻的（施工 V-25 下）：照新目录把记下的键全部重算、原子地换上、写盘，新目录随后放掉。304：只改 `meta` 的 `fetched`，记 `INFO catalog not modified`。
 //! - 别的、读不了的、写不进的：记 `WARN catalog refresh failed`，一小时后再试。
 //! - 核心一直开着的，每过 `every` 再查一次；配置改了（当场生效）照新的算。缓存目录算不出来的不拉。
@@ -14,13 +18,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
 
 use miyu_config::Address;
-use miyu_http::{Client, Get, Got, get};
+use miyu_http::{Client, Get, Streamed, get_streamed};
 use miyu_kernel::time::Timestamp;
 use miyu_models::catalog::{Catalog, CatalogSource, Loaded};
 use miyu_models::settings::CatalogSettings;
 use miyu_session::ModelData;
 
-use super::catalog::{FILE, META, Meta};
+use super::catalog::{BODY_OF, COMPACT_PREFIX, FILE, META, Meta, compact};
+use super::digest;
 use super::recall::Version;
 use crate::TARGET;
 
@@ -105,7 +110,10 @@ impl Refresher {
         loop {
             let now = settings.borrow_and_update().clone();
             let wait = now.update.then(|| {
-                let fetched = Meta::read(&self.cache).and_then(|meta| time(&meta.fetched));
+                // 缓存里没有这个程序读得了的一份的（写法换了版本、被删了），`meta` 再新也当没拉过（施工 LW-39）。
+                let fetched = Meta::read(&self.cache)
+                    .filter(|_| self.has_copy())
+                    .and_then(|meta| time(&meta.fetched));
                 next_try(SystemTime::now(), fetched, now.every, failed)
             });
             let due = match wait {
@@ -149,47 +157,54 @@ impl Refresher {
         }
     }
 
+    /// 缓存里有没有一份：整理好的，或者以前的程序留下的原文（读到时改存）。
+    fn has_copy(&self) -> bool {
+        compact(&self.cache).is_file() || self.cache.join(FILE).is_file()
+    }
+
     async fn fetch(&self, url: &str) -> Result<Refreshed, String> {
         let meta = Meta::read(&self.cache);
         // 缓存的目录本体还在才带 `ETag`：不然 304 了手里什么都没有。
         let etag = meta
             .as_ref()
-            .filter(|_| self.cache.join(FILE).is_file())
+            .filter(|_| self.has_copy())
             .and_then(|meta| meta.etag.clone());
-        let got = get(Get {
-            client: &self.client,
-            url,
-            headers: &[],
-            etag: etag.as_deref(),
-            timeout: TIMEOUT,
-            limit: LIMIT,
-        })
+        let got = get_streamed(
+            Get {
+                client: &self.client,
+                url,
+                headers: &[],
+                etag: etag.as_deref(),
+                timeout: TIMEOUT,
+                limit: LIMIT,
+            },
+            take,
+        )
         .await?;
         let fetched = Timestamp::from_unix_millis(now_millis())
             .map(|at| at.to_string())
             .ok_or("the clock is out of range")?;
         match got {
-            Got::NotModified => {
+            Streamed::NotModified => {
                 let mut meta = meta.ok_or("not modified without a cached copy")?;
                 meta.fetched = fetched;
-                write(&self.cache, META, meta.to_json().as_bytes()).await?;
+                write(&self.cache.join(META), meta.to_json().into_bytes()).await?;
                 tracing::info!(target: TARGET, "catalog not modified");
                 Ok(Refreshed::NotModified)
             }
-            Got::Body { bytes, etag } => {
-                let text =
-                    String::from_utf8(bytes).map_err(|_| "catalog is not UTF-8".to_string())?;
-                let catalog = Catalog::parse(&text)?.catalog;
-                if catalog.providers().next().is_none() {
-                    return Err("catalog has no providers".to_string());
-                }
+            Streamed::Read {
+                value: (catalog, digested),
+                etag,
+            } => {
                 let meta = Meta {
                     source: url.to_string(),
                     fetched: fetched.clone(),
                     etag,
                 };
-                write(&self.cache, FILE, text.as_bytes()).await?;
-                write(&self.cache, META, meta.to_json().as_bytes()).await?;
+                let body = compact(&self.cache);
+                write(&body, digested.into_bytes()).await?;
+                write(&self.cache.join(META), meta.to_json().into_bytes()).await?;
+                tidy(self.cache.clone()).await;
                 tracing::info!(
                     target: TARGET,
                     fetched = %fetched,
@@ -197,10 +212,11 @@ impl Refresher {
                     models = catalog.model_count(),
                     "catalog refreshed"
                 );
-                // 版本串照写好的原文算（大小、改动时间是写完以后的）：和以后临时读回来、下次起来时算的对得上。
-                let of = self.version.as_ref().and_then(|version| {
-                    version.of(CatalogSource::Cache, &self.cache.join(FILE), &fetched)
-                });
+                // 版本串照写好的那一份算（大小、改动时间是写完以后的）：和以后临时读回来、下次起来时算的对得上。
+                let of = self
+                    .version
+                    .as_ref()
+                    .and_then(|version| version.of(CatalogSource::Cache, &body, &fetched));
                 let data = Arc::clone(&self.data);
                 let loaded = Loaded {
                     catalog,
@@ -217,9 +233,57 @@ impl Refresher {
     }
 }
 
-/// 在阻塞线程里写 `dir/name`：先写临时文件再改名。
-async fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
-    let (path, bytes) = (dir.join(name), bytes.to_vec());
+/// 在阻塞线程里边收边读正文（施工 LW-39）：一遍抽出用得上的格，至少有一家供应商才算好的，顺手照存法写成整理好的一份。
+fn take(body: &mut dyn std::io::Read) -> Result<(Catalog, String), String> {
+    let read = Catalog::read_from(body)?;
+    for skipped in &read.skipped {
+        tracing::debug!(target: TARGET, entry = %skipped, "catalog entry skipped");
+    }
+    if read.catalog.providers().next().is_none() {
+        return Err("catalog has no providers".to_string());
+    }
+    let digested = read.catalog.digest(BODY_OF);
+    Ok((read.catalog, digested))
+}
+
+/// 拉到新的以后，缓存目录里用不着的删掉（施工 LW-39）：以前的程序留下的原文，快照整理好的那一份（缓存这一份比它新），
+/// 别的写法版本整理好的。删不掉的不管，下次再删。
+async fn tidy(cache: PathBuf) {
+    let current = compact(&cache);
+    let tidied = tokio::task::spawn_blocking(move || {
+        let mut stale = vec![cache.join(FILE), cache.join(digest::FILE)];
+        if let Ok(entries) = std::fs::read_dir(&cache) {
+            stale.extend(entries.flatten().map(|entry| entry.path()).filter(|path| {
+                *path != current
+                    && path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(|name| {
+                            name.starts_with(COMPACT_PREFIX) && name.ends_with(".json")
+                        })
+            }));
+        }
+        for path in stale {
+            if let Err(error) = std::fs::remove_file(&path)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::debug!(target: TARGET, error = %error, "catalog leftover not removed");
+            }
+        }
+    })
+    .await;
+    if let Err(error) = tidied {
+        tracing::error!(target: TARGET, panic = error.is_panic(), "catalog tidy panicked");
+    }
+}
+
+/// 在阻塞线程里写 `path`：先写临时文件再改名。
+async fn write(path: &Path, bytes: Vec<u8>) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let path = path.to_path_buf();
     tokio::task::spawn_blocking(move || miyu_store::generated::write(&path, &bytes))
         .await
         .map_err(|error| error.to_string())?
