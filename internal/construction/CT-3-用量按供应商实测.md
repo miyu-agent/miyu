@@ -45,3 +45,12 @@
 
 - 供应商真报少了（例如只报新增部分）时，用量会长期偏低，压缩被推迟；有被动压缩（供应商报超长）兜底。
 - 压缩代理后面各块大小不再准确，网页的明细只作比例参考。
+
+## 补：换策略快照不再丢锚
+
+2026-12-09 真机（会话 `01a256a2`）：18:44 重装 `billion-context` 包，工具面和 system 变了，`session.policy_changed` 带 `policy`；`anchor()` 从那一行往回 `take_while`，把 18:41 那条实测 63,694 的调用也挡掉，退回整份本地估算 1,079,855（108%）。于是又「每句一压」，请求还被压缩代理判成退化。
+
+- 去掉 `anchor()` 里按策略快照截断的那一段：system、示范对话变了，实测也只差几千；本地整段估算高十倍以上，丢了实测反而更糟。
+- 蓝图 `internal/blueprint/compaction.md` 第一条第 1 款、第十一条跟着改。
+- 测试 `a_swapped_snapshot_keeps_the_anchor` 替换原来的 `…drops_the_anchor_until_the_next_call`。
+- 真机：同一会话 `session.context` 变成 `measured`、锚 63,694、used 65,853；`cargo test -p miyu-kernel --lib` 1390 通过。

@@ -247,9 +247,10 @@ fn a_recap_is_not_an_anchor() {
     assert_eq!(anchor(&history).map(|a| a.seq), Seq::new(3));
 }
 
-/// 换过策略快照以后（施工 P-1 再补）：system、示范对话变了，它以前的不是锚；换了以后说完的又是。只写 `model` 的换模型不算。
+/// 换过策略快照以后（施工 P-1 再补，CT-3 补）：system、示范对话变了，锚照旧；实测只差几千，比本地整段估算可信。
+/// 只写 `model` 的换模型本来就不算。
 #[test]
-fn a_swapped_snapshot_drops_the_anchor_until_the_next_call() {
+fn a_swapped_snapshot_keeps_the_anchor() {
     let swap =
         r#"{"policy":"sha256:5ed1f2a0c3b4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e"}"#;
     let mut events = vec![
@@ -266,7 +267,7 @@ fn a_swapped_snapshot_drops_the_anchor_until_the_next_call() {
     ];
     assert_eq!(anchor(&history(events.clone())).map(|a| a.seq), Seq::new(3));
     events.push(event(5, None, KERNEL, "session.policy_changed", swap));
-    assert_eq!(anchor(&history(events.clone())), None);
+    assert_eq!(anchor(&history(events.clone())).map(|a| a.seq), Seq::new(3));
     events.push(called(6, 2, 3, Some(150), "ok"));
     assert_eq!(anchor(&history(events)).map(|a| a.seq), Seq::new(6));
 }
