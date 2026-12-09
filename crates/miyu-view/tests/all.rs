@@ -29,6 +29,7 @@ mod shapes;
 mod shell;
 mod speed;
 mod status;
+mod status_used;
 mod steps;
 mod turns;
 mod undo;
