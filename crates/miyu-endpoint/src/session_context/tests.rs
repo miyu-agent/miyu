@@ -208,3 +208,46 @@ fn the_parts_are_scaled_to_add_up_to_used() {
         "算不了用量的照原值"
     );
 }
+
+/// 实测远小于本地估的时候（压缩代理挡在前面，施工 CT-3）：有内容的叶子不被摊成 0、跟着不交，`used` 够每块给 1 的，每块都留下，
+/// 加起来照旧正好是 `used`。`used` 取有内容的块数的两倍：内部参与摊的叶子比交出去的多一两块（不交的那几块），够每块给 1；
+/// 又远小于摊之前的和（1 118），照比例摊小块会是 0。
+#[test]
+fn every_leaf_with_content_keeps_at_least_one_when_used_is_tiny() {
+    let leaves = |shaped: &serde_json::Value| -> Vec<u64> {
+        let mut found = Vec::new();
+        for part in shaped["parts"].as_array().unwrap() {
+            match part["children"].as_array() {
+                Some(children) => {
+                    found.extend(
+                        children
+                            .iter()
+                            .map(|child| child["tokens"].as_u64().unwrap()),
+                    );
+                }
+                None => found.push(part["tokens"].as_u64().unwrap()),
+            }
+        }
+        found
+    };
+    let mut whole = context(Some(800));
+    whole.breakdown.used = None;
+    let with_content = leaves(&namer_shape(&whole))
+        .into_iter()
+        .filter(|tokens| *tokens > 0)
+        .count();
+    let mut tiny = context(Some(800));
+    let used = u64::try_from(with_content * 2).unwrap();
+    tiny.breakdown.used = Some(used);
+    let shaped = namer_shape(&tiny);
+    let kept = leaves(&shaped);
+    assert_eq!(kept.len(), with_content, "有内容的每块都留下：{shaped}");
+    assert!(kept.iter().all(|tokens| *tokens >= 1), "{shaped}");
+    let top: u64 = shaped["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|part| part["tokens"].as_u64().unwrap())
+        .sum();
+    assert_eq!(top, used, "加起来照旧正好是 used：{shaped}");
+}

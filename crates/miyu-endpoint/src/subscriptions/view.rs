@@ -333,8 +333,10 @@ async fn relay(
                 }
             }
             touched = view.touched.recv() => {
-                // 有子代理的才重量：子代理新派的孙会话还不在记着的成员里，它动了也算（子代理那一项的 `spawned` 跟着变）。
-                let has_kids = !view.tree.branches.is_empty() || view.tree.kids.is_some();
+                // 有子代理的才重量：子代理新派的孙会话还不在记着的成员里，它动了也算（子代理那一项的 `spawned` 跟着变）。只看还在
+                // 任务表里的：做完的子孙用量不会再变，账本里有子孙（`kids`）不算——不然开着一个派过子代理的会话，别的会话（群里）每说
+                // 一轮都要查一次账本。新派的子代理会先进任务表。
+                let has_kids = !view.tree.branches.is_empty();
                 let moved = match &touched {
                     Ok(touched) => has_kids && touched != session,
                     // 漏了几条：不知道是谁，照动了算。

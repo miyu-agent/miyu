@@ -212,9 +212,10 @@ async fn evicted_subagent_still_counts_in_usage_tree() {
     let after_sub = status_until(&mut client, |status| {
         status["state"] == "idle"
             && requests(status, "usage_tree") > requests(status, "usage")
-            && status["jobs"]
-                .as_array()
-                .is_some_and(|jobs| jobs.iter().any(|j| j["what"] == "agent" && j["state"] == "done"))
+            && status["jobs"].as_array().is_some_and(|jobs| {
+                jobs.iter()
+                    .any(|j| j["what"] == "agent" && j["state"] == "done")
+            })
     })
     .await;
     assert!(
@@ -230,7 +231,9 @@ async fn evicted_subagent_still_counts_in_usage_tree() {
         status["state"] == "idle"
             && status["jobs"].as_array().is_some_and(|jobs| {
                 jobs.len() == miyu_view::FINISHED_KEPT
-                    && jobs.iter().all(|j| j["state"] == "done" && j["what"] == "command")
+                    && jobs
+                        .iter()
+                        .all(|j| j["state"] == "done" && j["what"] == "command")
             })
     })
     .await;
