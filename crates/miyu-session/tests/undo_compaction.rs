@@ -67,7 +67,7 @@ async fn compacted(more: Vec<Play>) -> (Home, Script, Handle, TurnId) {
         Play::Says("嗯。"),
     ];
     plays.extend(more);
-    let script = Script::new(plays).window(32_000);
+    let script = Script::new(plays).silent().window(32_000);
     let opening = Opening {
         permission: Permission {
             level: Level::Full,

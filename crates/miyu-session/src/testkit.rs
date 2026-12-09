@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use miyu_drivers::DriverTexts;
 use miyu_kernel::accumulate::{Delta, Kind};
-use miyu_kernel::event::{CallError, ErrorClass, Purpose, Usage};
+use miyu_kernel::event::{CallError, ErrorClass, Purpose};
 use miyu_kernel::id::{ModelName, ProviderId, Seq};
 use miyu_kernel::origin::Model;
 use miyu_kernel::request::Request;
@@ -22,7 +22,10 @@ use crate::port::{Cancel, ForSession, ModelPort, Models, Reports};
 use crate::route::{Ask, OneShot, Said, Unanswered};
 
 mod persona;
+mod replies;
 pub mod undo_log;
+
+use replies::{block, says, text_block, usage};
 
 pub use persona::{
     SAMPLE_PERSONA, install_sample_persona, sample_persona_dir, sample_persona_texts,
@@ -112,6 +115,8 @@ pub struct Script {
     tariff: Option<Tariff>,
     /// 每次说完了报的命中（施工 6-11 上）：没设的是 40，用量一共 110。
     cached: u64,
+    /// 答完了不报用量（供应商没报、被打断的）；没设的照 [`Script::reports`] 报。
+    silent: bool,
     /// 换快照时交来的驱动的占位（施工 P-1 三补），照先后。
     retexted: Arc<Mutex<Vec<DriverTexts>>>,
     /// 一次性入口照先后答的正文（[`Script::once`]）：没排的没有一次性入口。
@@ -167,6 +172,7 @@ impl Script {
             reference: None,
             tariff: None,
             cached: 40,
+            silent: false,
             once: None,
             asked: Arc::default(),
             aside_limit: None,
@@ -192,6 +198,13 @@ impl Script {
     #[must_use]
     pub fn reports(mut self, total: u64) -> Script {
         self.cached = total.saturating_sub(70);
+        self
+    }
+
+    /// 同一份剧本，答完了不报用量（供应商没报）：用量全按本地估算，没有锚。
+    #[must_use]
+    pub fn silent(mut self) -> Script {
+        self.silent = true;
         self
     }
 
@@ -343,7 +356,11 @@ impl ModelPort for Script {
         }
         let model = self.model.clone();
         let cancelled = Arc::clone(&self.cancelled);
-        let usage = usage(self.cached);
+        let usage = if self.silent {
+            None
+        } else {
+            Some(usage(self.cached))
+        };
         let reports = reports.billed(self.tariff.clone());
         tokio::spawn(async move {
             reports.sent(model, hash);
@@ -361,7 +378,7 @@ impl ModelPort for Script {
                     {
                         reports.delta(delta);
                     }
-                    reports.ended(Some(usage), None, None, None);
+                    reports.ended(usage, None, None, None);
                 }
                 Play::Late { ms, text } => {
                     tokio::time::sleep(Duration::from_millis(ms)).await;
@@ -385,7 +402,7 @@ impl ModelPort for Script {
                     for end in ends {
                         reports.delta(end);
                     }
-                    reports.ended(Some(usage), None, None, None);
+                    reports.ended(usage, None, None, None);
                 }
                 Play::Calls(calls) => {
                     let mut ends = Vec::new();
@@ -400,7 +417,7 @@ impl ModelPort for Script {
                     for end in ends {
                         reports.delta(end);
                     }
-                    reports.ended(Some(usage), None, None, None);
+                    reports.ended(usage, None, None, None);
                 }
                 Play::Fails { class, wait_ms } => reports.ended(
                     None,
@@ -436,46 +453,6 @@ impl ModelPort for Script {
 /// 拿锁：拿着锁的线程 panic 了，照样拿（剧本、记录只是测试的记账）。
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// 说完一句：正文分成 `pieces` 段交出去，报用量：60 没命中、40 命中、10 输出。
-fn says(reports: Reports, text: &str, pieces: usize, usage: Usage) {
-    for delta in text_block(text, pieces) {
-        reports.delta(delta);
-    }
-    reports.ended(Some(usage), None, None, None);
-}
-
-/// 剧本报的用量：60 没命中、`cached` 命中（没设的是 40）、10 输出。
-fn usage(cached: u64) -> Usage {
-    Usage {
-        uncached: 60,
-        cache_read: cached,
-        cache_write: 0,
-        output: 10,
-        reasoning: None,
-        context: None,
-    }
-}
-
-/// 一块正文：开始，全文分成 `pieces` 段（按字切），收全。
-fn text_block(text: &str, pieces: usize) -> Vec<Delta> {
-    block(0, Kind::Text, text, pieces)
-}
-
-/// 第 `index` 块，种类是 `kind`：开始，全文分成 `pieces` 段（按字切），收全。
-fn block(index: usize, kind: Kind, text: &str, pieces: usize) -> Vec<Delta> {
-    let chars: Vec<char> = text.chars().collect();
-    let size = chars.len().div_ceil(pieces.max(1)).max(1);
-    let mut deltas = vec![Delta::Start { index, kind }];
-    for piece in chars.chunks(size) {
-        deltas.push(Delta::Text {
-            index,
-            text: piece.iter().collect(),
-        });
-    }
-    deltas.push(Delta::End { index });
-    deltas
 }
 
 /// 照载入的读法读一个会话、交给内核载入，写成字（施工 V-39 下的对照测试）：分叉读好交过来的底子用上、没用上的比同一份。

@@ -79,12 +79,13 @@ impl Price for WithImages<'_> {
 }
 
 /// 锚：最近一次主请求时供应商报的真实用量，和那次请求的样子。
+///
+/// 不记发给了哪个模型：用量照供应商报的实测起算，换过端点和模型也一样（施工 CT-3）。会话内容没变，变的只是
+/// 分词；走压缩代理（billion-context）时本地的整段估算会高十倍以上，实测更可信。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Anchor {
     /// 那条 `model.called` 的序号。
     pub seq: Seq,
-    /// 发给了哪个端点的哪个模型。
-    pub model: Model,
     /// 那次请求有几条消息。它的回复是之后请求里的第 `messages` 条（从 0 数）。
     pub messages: u64,
     /// 那次调用结束时上下文多大：驱动另报了上下文大小（`usage.context`，施工 ACP-1）的照它，没报的是供应商报的
@@ -92,8 +93,8 @@ pub struct Anchor {
     pub reported: u64,
 }
 
-/// 从有效历史里挑锚：最近一次压缩那一条之后的 `model.called` 中最近的一条，说完了（`ok`）、带着用量、
-/// 知道发给了谁，不是辅助请求（施工 3-8 四补：回顾那一次不算）。
+/// 从有效历史里挑锚：最近一次压缩那一条之后的 `model.called` 中最近的一条，说完了（`ok`）、带着正数用量、
+/// 不是辅助请求（施工 3-8 四补：回顾那一次不算）。
 ///
 /// 压缩那一条之前的不算：摘要请求自己那条、尾巴里压缩以前的请求，报的都是压缩前的大小。撤掉的回合里的
 /// 已经不在有效历史里了。一条都没有的，没有锚。它后面换过策略快照的（施工 P-1 再补）也没有锚：system、示范对话变了，
@@ -117,16 +118,20 @@ pub fn anchor(history: &History) -> Option<Anchor> {
                 return None;
             }
             let usage = called.usage.as_ref()?;
+            // 一次调用里来回请求几次的扩展驱动，四项是几次加起来的，上下文只是最后一次那么大：照它另报的（施工
+            // ACP-1，设计 73 第三节；2026-11-23 Antigravity 加起来报、判满判错，主人的群会话停在 too_large）。
+            let reported = usage
+                .context
+                .filter(|context| *context > 0)
+                .unwrap_or_else(|| usage.total());
+            // 全 0 的不算（有的中转出错时也回 ok、用量全 0）：照它算，压缩线会当成从来没到过。
+            if reported == 0 {
+                return None;
+            }
             Some(Anchor {
                 seq: event.seq,
-                model: Model {
-                    endpoint: called.endpoint.clone()?,
-                    model: called.model.clone()?,
-                },
                 messages: called.messages,
-                // 一次调用里来回请求几次的扩展驱动，四项是几次加起来的，上下文只是最后一次那么大：照它另报的（施工
-                // ACP-1，设计 73 第三节；2026-11-23 Antigravity 加起来报、判满判错，主人的群会话停在 too_large）。
-                reported: usage.context.unwrap_or_else(|| usage.total()),
+                reported,
             })
         })
 }
@@ -137,8 +142,11 @@ pub fn anchor(history: &History) -> Option<Anchor> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scale(u64);
 
-/// 倍数至少多少（千分之几）：一倍。供应商报得比估算少的不往小里收，照估算（宁多勿少，照 dsh，同 [`usage`] 里锚盖住的那一截）：
-/// 往小里收，到线得晚，真超长的就多了。
+/// 倍数至少多少（千分之几）：一倍。新增那一截的估算不往小里收：往小里收，到线得晚，真超长的就多了
+/// （照 dsh 的「宁多勿少」）。
+///
+/// 倍数只乘在锚之后新增的那一截上；锚盖住的一截照供应商报的实测，不再和本地估算取大（施工 CT-3：有压缩代理时
+/// 本地估的是压缩前的历史）。
 pub const SCALE_LEAST: u64 = 1000;
 
 /// 估算至少多大的请求才拿来定倍数（施工 CT-2）：供应商自己加的固定开销（agy 约 7000）在小请求上会把倍数放大到顶，不代表
@@ -212,34 +220,26 @@ pub fn whole(request: &Request, price: &dyn Price) -> u64 {
     head(request, request.messages.len(), price)
 }
 
-/// 这一次请求发给 `model` 时，上下文用了多少 token：锚加上锚以后新增的那几条的估算，估算都乘上 `scale`（施工 CT-2）。
+/// 这一次请求这时，上下文用了多少 token：锚加上锚以后新增的那几条的估算，新增的估算乘上 `scale`（施工 CT-2）。
 ///
 /// - 锚盖住的是工具面、system 和前 `messages + 1` 条（锚那次请求加上它的回复）：请求只追加，它们和锚那一次
-///   一样。本地对它们的估算（乘过倍数）比供应商报的还大的，取估算（照 dsh，宁多勿少）。
-/// - 整份估：没有锚；锚发给的端点、模型和这一次不一样（换过模型，照 dsh）；这一次的消息没比锚多（不该出现，
-///   兜底）。
-pub fn usage(
-    request: &Request,
-    anchor: Option<&Anchor>,
-    model: &Model,
-    price: &dyn Price,
-    scale: Scale,
-) -> u64 {
-    let covered = anchor
-        .filter(|anchor| &anchor.model == model)
-        .and_then(|anchor| {
-            let covered = usize::try_from(anchor.messages).ok()?.checked_add(1)?;
-            (covered <= request.messages.len()).then_some((anchor.reported, covered))
-        });
+///   一样。这一段是供应商报的实测用量，不再和本地估算取大（施工 CT-3）：走压缩代理（billion-context）时，
+///   本地估的是压缩前的整段历史，取大会把用量抬到十倍以上，压缩线被误触发。
+/// - 换了模型（端点或模型名）也照用这个实测：会话内容没变，变的只是供应商和分词；换模型那一刻本地整段估算
+///   会高十倍以上（会话 01a2560e：yuyu 的实测 105,919，本地估 998,675），比实测错得多。
+/// - 整份估：没有锚；这一次的消息没比锚多（不该出现，兜底）。
+pub fn usage(request: &Request, anchor: Option<&Anchor>, price: &dyn Price, scale: Scale) -> u64 {
+    let covered = anchor.and_then(|anchor| {
+        let covered = usize::try_from(anchor.messages).ok()?.checked_add(1)?;
+        (covered <= request.messages.len()).then_some((anchor.reported, covered))
+    });
     let Some((reported, covered)) = covered else {
         return scale.apply(head(request, request.messages.len(), price));
     };
     let added = request.messages[covered..]
         .iter()
         .fold(0u64, |sum, m| sum.saturating_add(message(m, price)));
-    reported
-        .max(scale.apply(head(request, covered, price)))
-        .saturating_add(scale.apply(added))
+    reported.saturating_add(scale.apply(added))
 }
 
 /// 输出预留：min(模型的最大输出, `reserve_cap`)；没报最大输出的，按 `reserve_cap`（`compaction.md` 第二条第 2 条）。

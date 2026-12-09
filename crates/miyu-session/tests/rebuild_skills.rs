@@ -62,6 +62,7 @@ async fn a_used_skill_comes_back_after_the_files_fill_their_slots() {
         Play::Says("<summary>她读了几个文件和一个技能。</summary>"),
         Play::Says("嗯。"),
     ])
+    .silent()
     .window(32_000);
     let opening = Opening {
         permission: Permission {

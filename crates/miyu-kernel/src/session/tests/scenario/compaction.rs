@@ -298,7 +298,6 @@ fn used(stage: &Stage, k: usize) -> u64 {
     crate::estimate::usage(
         request,
         anchor.as_ref(),
-        &crate::testkit::model(),
         &COMPACTION.price,
         crate::estimate::scale(&history, &crate::testkit::model()),
     )

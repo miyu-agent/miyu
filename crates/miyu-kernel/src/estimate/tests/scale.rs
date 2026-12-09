@@ -79,11 +79,11 @@ fn usage_scales_the_estimated_part_only() {
             user("abcdefgh"),
         ],
     );
-    let plain = usage(&now, None, &flash(), &FLAT, Scale::ONE);
-    assert_eq!(usage(&now, None, &flash(), &FLAT, Scale(2000)), plain * 2);
+    let plain = usage(&now, None, &FLAT, Scale::ONE);
+    assert_eq!(usage(&now, None, &FLAT, Scale(2000)), plain * 2);
     // 锚 1000 是真值；锚以后新加的 1 + 2 乘两倍。
     assert_eq!(
-        usage(&now, Some(&anchored(1, 1000)), &flash(), &FLAT, Scale(2000)),
+        usage(&now, Some(&anchored(1, 1000)), &FLAT, Scale(2000)),
         1000 + 6
     );
 }

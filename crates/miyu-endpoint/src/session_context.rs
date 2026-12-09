@@ -211,6 +211,8 @@ fn add(parts: &mut Vec<Part>, id: String, name: Option<String>, tokens: u64) {
 
 /// 照 `used` 摊（施工 CX-1 下，主会话定：一份逻辑，头不各写一遍）：叶子照 `used / 各块的和` 摊，向下取整以后差的那几个
 /// 照小数部分从大到小一个个补（一样大的照先后），加起来正好是 `used`；上一层再照下面的加起来。
+/// 实测比本地估的少得多的时候（压缩代理挡在前面，施工 CT-3），有内容的叶子容易被摊成 0：从最大的叶子让 1 回来，
+/// 省得说过话的会话里人说的、她说的一块都不剩；`used` 比有内容的叶子还少就补不全，只能空着几个。
 fn scale(parts: &mut [Part], used: u64) {
     fn leaves<'a>(parts: &'a mut [Part], into: &mut Vec<&'a mut Part>) {
         for part in parts {
@@ -229,6 +231,7 @@ fn scale(parts: &mut [Part], used: u64) {
     }
     let mut all = Vec::new();
     leaves(parts, &mut all);
+    let nonzero: Vec<bool> = all.iter().map(|part| part.tokens > 0).collect();
     let sum: u128 = all.iter().map(|part| u128::from(part.tokens)).sum();
     if sum == 0 {
         return;
@@ -247,6 +250,21 @@ fn scale(parts: &mut [Part], used: u64) {
     let short = usize::try_from(used.saturating_sub(given)).unwrap_or(usize::MAX);
     for (_, at) in rests.into_iter().take(short) {
         all[at].tokens = all[at].tokens.saturating_add(1);
+    }
+    for at in 0..all.len() {
+        if !nonzero[at] || all[at].tokens > 0 {
+            continue;
+        }
+        let donor = all
+            .iter()
+            .enumerate()
+            .filter(|(other, part)| *other != at && part.tokens > 1)
+            .max_by(|(one, a), (other, b)| a.tokens.cmp(&b.tokens).then(other.cmp(one)))
+            .map(|(other, _)| other);
+        if let Some(donor) = donor {
+            all[donor].tokens -= 1;
+            all[at].tokens = 1;
+        }
     }
     for part in parts {
         total(part);
