@@ -45,9 +45,8 @@ pub(crate) struct Tree {
 }
 
 /// 照这个会话的任务表量一遍。
-pub(crate) async fn measure(core: &Core, rows: &[JobRow]) -> Tree {
+pub(crate) async fn measure(core: &Core, session: &SessionId, rows: &[JobRow]) -> Tree {
     let mut tree = Tree::default();
-    let mut kids: Option<Total> = None;
     let mut running = 0;
     for row in rows {
         if row.state.running() {
@@ -62,12 +61,6 @@ pub(crate) async fn measure(core: &Core, rows: &[JobRow]) -> Tree {
         };
         let (spawned, deep) = walk(core, session, DEPTH).await;
         let total = usage::branch(core, session).await;
-        if let Some(total) = &total {
-            kids = Some(match kids {
-                Some(sum) => usage::plus(sum, total),
-                None => total.clone(),
-            });
-        }
         running += deep;
         tree.branches.insert(
             row.job.clone(),
@@ -80,7 +73,8 @@ pub(crate) async fn measure(core: &Core, rows: &[JobRow]) -> Tree {
         );
     }
     tree.running_deep = running;
-    tree.kids = kids;
+    // 整棵子孙树的用量直接查账本（不受任务表 `FINISHED_KEPT` 裁剪影响），和 `usage.query(tree: true)` 口径一致。
+    tree.kids = usage::kids(core, session).await;
     tree
 }
 

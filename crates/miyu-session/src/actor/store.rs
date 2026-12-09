@@ -43,6 +43,7 @@ impl Actor {
             least_context: self.session.least_context(),
             vision: self.session.vision().map(str::to_string),
             compaction_line: self.session.pinned_line(),
+            context_used: self.session.context_used(),
         }
     }
 

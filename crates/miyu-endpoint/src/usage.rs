@@ -299,6 +299,27 @@ pub(crate) async fn branch(core: &Core, session: &SessionId) -> Option<Total> {
     }
 }
 
+/// 会话 `session` 所有子孙会话（不含自己）的累计用量；没有子孙或账本读不了时是 `None`。
+pub(crate) async fn kids(core: &Core, session: &SessionId) -> Option<Total> {
+    let usage = Arc::clone(&core.usage);
+    let root = session.clone();
+    let found = tokio::task::spawn_blocking(move || {
+        for problem in usage.catch_up()? {
+            tracing::warn!(target: TARGET, session = problem.source.as_str(), error = problem.error.as_str(), "usage not indexed");
+        }
+        usage.descendants(&root)
+    })
+    .await
+    .ok()?;
+    match found {
+        Ok(total) => total,
+        Err(error) => {
+            tracing::warn!(target: TARGET, error = %error, "usage not read");
+            None
+        }
+    }
+}
+
 /// 一行都没有时的总计：全是零。
 fn empty() -> Total {
     Total {

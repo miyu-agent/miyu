@@ -42,7 +42,10 @@ pub(crate) fn whole(
     current: Option<&Current>,
     fixed: &Fixed,
 ) -> Value {
-    let used = projected.used;
+    // 优先用内核这一刻的 `context_used`（同 `session.context`）；收成槽或拿不到 `current` 时回退到投影值。
+    let used = current
+        .and_then(|current| current.context_used)
+        .or(projected.used);
     let mut status = json!(projected);
     if let Some(status) = status.as_object_mut() {
         status.remove("used");

@@ -254,9 +254,11 @@ impl Projector {
         if called.aside() || called.compaction.is_some() {
             return;
         }
-        if let Some(usage) = &called.usage {
-            // 输入加输出（施工 9-8 十四补）：她回的下一次请求要带上。
-            self.tracking.used = Some(usage.input().saturating_add(usage.output));
+        if called.result == CallResult::Ok
+            && let Some(usage) = &called.usage
+        {
+            // 输入加输出（施工 9-8 十四补）；驱动另报了上下文大小的（施工 ACP-1）照它，同内核锚的口径。
+            self.tracking.used = Some(usage.context.unwrap_or_else(|| usage.total()));
         }
         if let Some(speed) = Speed::of(called) {
             self.tracking.speed = Some(speed);

@@ -152,3 +152,102 @@ async fn the_tree_usage_adds_the_children() {
         "父会话两次或三次、子代理一次：{status}"
     );
 }
+
+/// 复现 82.5M vs 82.9M：已结束的子代理被超过 `FINISHED_KEPT` 个后续任务挤出 `status.jobs` 后，
+/// `view.status.usage_tree` 仍必须与 `usage.query(tree: true)` 一致，不能丢掉子代理用量。
+#[tokio::test]
+async fn evicted_subagent_still_counts_in_usage_tree() {
+    let home = Home::new();
+    let tools = Catalog::new(miyu_basesystem::tools(&default_resources()).expect("出厂的工具"))
+        .expect("合写法");
+    let sub_args = json!({"description": "查", "prompt": "Look around."}).to_string();
+    let bg_total = miyu_view::FINISHED_KEPT + 1;
+    let bg_calls: Vec<(String, String)> = (1..=bg_total)
+        .map(|n| {
+            (
+                "shell".to_string(),
+                json!({
+                    "command": format!("echo {n}"),
+                    "description": format!("bg-{n}"),
+                    "run_in_background": true
+                })
+                .to_string(),
+            )
+        })
+        .collect();
+    let bg_refs: Vec<(&str, &str)> = bg_calls
+        .iter()
+        .map(|(name, args)| (name.as_str(), args.as_str()))
+        .collect();
+    // 剧本：1) 父会话派子代理；2..4) 子代理与父会话收尾；
+    // 之后第二轮发 `FINISHED_KEPT + 1` 个后台命令，把已完成子代理挤出 `jobs` 列表。
+    let mut plays = vec![
+        Play::calls(&[("subagent", &sub_args)]),
+        Play::Says("查完了。"),
+        Play::Says("好。"),
+        Play::Says("收到。"),
+        Play::calls(&bg_refs),
+    ];
+    for _ in 0..(bg_total + 4) {
+        plays.push(Play::Says("知道了。"));
+    }
+    let script = Script::new(plays);
+    let mut client = Client::connect(home.core_with_tools(&script, tools, TOKEN));
+    client.hello().await;
+    let work = home.work.to_string_lossy().into_owned();
+    let parent = client.create("c1", &work).await;
+    client
+        .call(
+            "v1",
+            "subscribe",
+            json!({"session": parent, "stream": "view"}),
+        )
+        .await;
+
+    // 第一轮：派发子代理并等到它完成且计入 usage_tree
+    let req1 = json!({"jsonrpc": "2.0", "id": "s1", "method": "session.send",
+        "params": {"session": parent, "text": "派子代理"}});
+    client.line(&req1.to_string()).await;
+    let requests = |status: &Value, of: &str| status[of]["requests"].as_u64().unwrap_or_default();
+    let after_sub = status_until(&mut client, |status| {
+        status["state"] == "idle"
+            && requests(status, "usage_tree") > requests(status, "usage")
+            && status["jobs"]
+                .as_array()
+                .is_some_and(|jobs| jobs.iter().any(|j| j["what"] == "agent" && j["state"] == "done"))
+    })
+    .await;
+    assert!(
+        requests(&after_sub, "usage_tree") > requests(&after_sub, "usage"),
+        "子代理完成后应计入 usage_tree：{after_sub}"
+    );
+
+    // 第二轮：跑 21 个后台命令，把已完成子代理挤出 FINISHED_KEPT=20 的 jobs 列表
+    let req2 = json!({"jsonrpc": "2.0", "id": "s2", "method": "session.send",
+        "params": {"session": parent, "text": "跑一批后台命令"}});
+    client.line(&req2.to_string()).await;
+    let after_evict = status_until(&mut client, |status| {
+        status["state"] == "idle"
+            && status["jobs"].as_array().is_some_and(|jobs| {
+                jobs.len() == miyu_view::FINISHED_KEPT
+                    && jobs.iter().all(|j| j["state"] == "done" && j["what"] == "command")
+            })
+    })
+    .await;
+
+    let queried = client
+        .call(
+            "q1",
+            "usage.query",
+            json!({"session": parent, "tree": true}),
+        )
+        .await;
+    let query_requests = queried["result"]["rows"][0]["requests"]
+        .as_u64()
+        .expect("usage.query 返回了总请求数");
+    let tree_requests = requests(&after_evict, "usage_tree");
+    assert_eq!(
+        tree_requests, query_requests,
+        "子代理被挤出 jobs 后，view.status.usage_tree({tree_requests}) 必须与 usage.query(tree: true)({query_requests}) 一致：{after_evict}"
+    );
+}
