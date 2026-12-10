@@ -322,6 +322,10 @@ impl Ledger {
             {
                 Err("from comes only with permission".to_string())
             }
+            // 前缀变了多少只和换成的快照一起出现（施工 PH-2）。
+            Body::PolicyChanged(changed) if changed.shift.is_some() && changed.policy.is_none() => {
+                Err("shift comes only with policy".to_string())
+            }
             _ => Ok(()),
         }
     }

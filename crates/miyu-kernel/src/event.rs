@@ -56,7 +56,8 @@ pub use peer::{IdleReason, PeerIdle};
 pub use question::{Choice, Question, QuestionAnswered, QuestionAsked, Response, fits};
 pub use session::{
     CommandRan, ContextCap, Dream, Effort, Forked, Level, LinePin, MetaChanged, Permission,
-    PolicyChanged, SessionCreated, SessionRecapped, SessionSealed, TodosCleared, WorkspaceChanged,
+    PolicyChanged, SessionCreated, SessionRecapped, SessionSealed, Shift, TodosCleared,
+    WorkspaceChanged,
 };
 pub use shell::{ShellRan, ShellReason};
 pub use tool::{

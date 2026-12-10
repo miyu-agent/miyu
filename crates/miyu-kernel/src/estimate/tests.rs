@@ -230,6 +230,7 @@ fn the_anchor_is_the_latest_finished_call_with_usage() {
             seq: Seq::new(4).unwrap(),
             messages: 3,
             reported: 200,
+            shift: crate::event::Shift::default(),
         })
     );
 }
@@ -245,31 +246,6 @@ fn a_recap_is_not_an_anchor() {
         event(4, None, KERNEL, "model.called", recap),
     ]);
     assert_eq!(anchor(&history).map(|a| a.seq), Seq::new(3));
-}
-
-/// 换过策略快照以后（施工 P-1 再补，CT-3 补）：system、示范对话变了，锚照旧；实测只差几千，比本地整段估算可信。
-/// 只写 `model` 的换模型本来就不算。
-#[test]
-fn a_swapped_snapshot_keeps_the_anchor() {
-    let swap =
-        r#"{"policy":"sha256:5ed1f2a0c3b4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e"}"#;
-    let mut events = vec![
-        event(1, None, ALICE, "message.user", r#"{"blocks":[]}"#),
-        event(2, Some(2), KERNEL, "turn.started", r#"{"trigger":1}"#),
-        called(3, 2, 1, Some(100), "ok"),
-        event(
-            4,
-            None,
-            ALICE,
-            "session.policy_changed",
-            r#"{"model":"a/m"}"#,
-        ),
-    ];
-    assert_eq!(anchor(&history(events.clone())).map(|a| a.seq), Seq::new(3));
-    events.push(event(5, None, KERNEL, "session.policy_changed", swap));
-    assert_eq!(anchor(&history(events.clone())).map(|a| a.seq), Seq::new(3));
-    events.push(called(6, 2, 3, Some(150), "ok"));
-    assert_eq!(anchor(&history(events)).map(|a| a.seq), Seq::new(6));
 }
 
 #[test]
@@ -334,6 +310,7 @@ fn anchored(messages: u64, reported: u64) -> Anchor {
         seq: Seq::new(3).unwrap(),
         messages,
         reported,
+        shift: crate::event::Shift::default(),
     }
 }
 
@@ -474,4 +451,5 @@ fn reports_count_by_the_text_they_carry() {
 }
 
 mod scale;
+mod shift;
 mod usage;

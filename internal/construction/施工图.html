@@ -1624,6 +1624,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sLW42"><span class="n">LW-42</span>macOS 核心省着用分配器<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW43"><span class="n">LW-43</span>macOS 钥匙串的证书在子进程里读<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
         <li><a class="step review" href="#sBT1"><span class="n">BT-1</span>空白正文不切时间线<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
@@ -63930,6 +63931,49 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/BT-1-空白正文不切时间线.md</code>；蓝图 <code>kernel/session.md</code>、<code>kernel/events.md</code>、<code>kernel/request.md</code>、<code>protocol.md</code>、<code>view.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sPH2" aria-labelledby="h-sPH2">
+  <div class="sheet-head"><h2 id="h-sPH2"><span class="no">PH-2</span>换策略快照以后，锚照旧用、加上新旧前缀的估算差</h2><span class="pill review">待合</span></div>
+  <p class="purpose">PR #87 的另一半让换策略快照不再丢锚，可它当前缀只差几千：换预设、装卸带工具的包会换工具面，一次差上万，照旧锚会少估。换快照时记下新旧前缀的估算差和示范对话的条数差，锚加上它。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-kernel/src/estimate.rs、event/session.rs、ledger.rs、session/policy.rs、session/compaction/weigh.rs</span><span class="dir-note">PH-2</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>换快照那一刻，新旧两份策略照同一段有效历史各组装一份</li>
+              <li>前缀（工具面、system、示范对话）的估算差、示范条数差写进 policy_changed 的 shift</li>
+              <li>找锚时把锚以后每次的差加起来；用量 = 锚 + 差（不低于 0）+ 之后新增的</li>
+              <li>锚盖住的那一截照条数差挪；以前的日志没有 shift 的照旧作废锚</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">锚跨换策略快照，加上前缀差</span><span class="rl">internal/blueprint/compaction.md 第一条第 1 款、kernel/session.md「换策略快照」第 4 条</span></div>
+          <div class="tile new"><span class="nm">session.policy_changed 的 shift</span><span class="rl">internal/blueprint/kernel/events-bodies.md</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">PH-2</dd></div>
+        <div><dt>名称</dt><dd>换策略快照后锚加上前缀差</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-10</dd></div>
+        <div><dt>提交</dt><dd class="mono">PH-2</dd></div>
+        <div><dt>验收</dt><dd>工具面变大变小跟着变；压缩代理不跳回整份估算；重启照日志一样</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/PH-2-换快照的锚.md</code>；蓝图 <code>compaction.md</code>、<code>kernel/session.md</code>、<code>kernel/events-bodies.md</code>。</li>
       </ul>
     </div>
   </div>

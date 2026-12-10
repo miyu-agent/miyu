@@ -199,6 +199,31 @@ pub struct PolicyChanged {
     /// 没有这一格。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox: Option<bool>,
+    /// 换策略快照时请求前缀变了多少（施工 PH-2，`compaction.md` 第一条第 1 款）：内核换快照那一刻照新旧两份策略、同一段有效
+    /// 历史各组装一份，前缀（工具面、system、示范对话）的本地估算差和示范对话的条数差。只和 `policy` 一起出现（账本查）。估用量
+    /// 时锚照旧用，加上锚以后每次换快照的差（`estimate::anchor`）。写在最后一格，以前的日志没有这一格：锚照以前的规矩作废。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shift: Option<Shift>,
+}
+
+/// `session.policy_changed` 的 `shift`（施工 PH-2）：换策略快照时请求前缀变了多少，新的减旧的，可正可负。两格总是写。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shift {
+    /// 前缀（工具面、system、示范对话）本地估算的差，token。
+    pub tokens: i64,
+    /// 示范对话的条数差：锚盖住的那一截在新请求里往后挪几条。
+    pub messages: i64,
+}
+
+impl Shift {
+    /// 两次的差加起来（到头的停在头上）。
+    #[must_use]
+    pub fn plus(self, more: Shift) -> Shift {
+        Shift {
+            tokens: self.tokens.saturating_add(more.tokens),
+            messages: self.messages.saturating_add(more.messages),
+        }
+    }
 }
 
 /// `session.policy_changed` 的 `compaction_line`（施工 CT-1）：会话钉的压缩触发线换成窗口的 `percent`%，`null` 是去掉（跟着配置）。

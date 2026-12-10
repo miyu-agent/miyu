@@ -58,6 +58,7 @@ mod spans;
 mod steps;
 mod stopping;
 mod swap;
+mod swap_anchor;
 mod tail;
 mod title;
 mod truncated;

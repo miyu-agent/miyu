@@ -54,3 +54,7 @@
 - 蓝图 `internal/blueprint/compaction.md` 第一条第 1 款、第十一条跟着改。
 - 测试 `a_swapped_snapshot_keeps_the_anchor` 替换原来的 `…drops_the_anchor_until_the_next_call`。
 - 真机：同一会话 `session.context` 变成 `measured`、锚 63,694、used 65,853；`cargo test -p miyu-kernel --lib` 1390 通过。
+
+## 再补：换快照加上前缀差（施工 PH-2）
+
+上面那一补的前提「实测也只差几千」不成立：策略快照里还有工具面，换预设、装卸带工具的包都会换，一次可能差上万 token，照旧锚会少估。PH-2 改成：换快照时记下新旧前缀的估算差和示范对话的条数差（`session.policy_changed` 的 `shift`），锚照旧用、加上这个差；以前的日志没有差的照旧作废锚。测试 `a_swapped_snapshot_keeps_the_anchor` 换成 `estimate/tests/shift.rs` 里的几条，见施工单 [PH-2](PH-2-换快照的锚.md)。

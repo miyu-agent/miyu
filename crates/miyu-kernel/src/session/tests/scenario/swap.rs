@@ -83,6 +83,8 @@ fn the_turn_after_a_swap_asks_with_the_new_policy() {
         changed.body,
         Body::PolicyChanged(Box::new(PolicyChanged {
             policy: Some(ContentHash::parse(NEW).unwrap()),
+            // system 从 `listing` 换成 `swapped`，一样长；没有示范对话（施工 PH-2）。
+            shift: Some(crate::event::Shift::default()),
             ..PolicyChanged::default()
         }))
     );

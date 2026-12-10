@@ -9,7 +9,7 @@
 
 use crate::assemble::Assembler;
 use crate::block::Block;
-use crate::event::{Body, CallResult, Event};
+use crate::event::{Body, CallResult, Event, ModelCalled, Shift};
 use crate::history::History;
 use crate::id::Seq;
 use crate::origin::Model;
@@ -91,6 +91,9 @@ pub struct Anchor {
     /// 那次调用结束时上下文多大：驱动另报了上下文大小（`usage.context`，施工 ACP-1）的照它，没报的是供应商报的
     /// `uncached + cache_read + cache_write + output`。
     pub reported: u64,
+    /// 锚以后每次换策略快照记下的前缀差加起来（施工 PH-2，`session.policy_changed` 的 `shift`）：用量照锚加上它，锚盖住的
+    /// 那一截照它挪。没换过的是 0。
+    pub shift: Shift,
 }
 
 /// 从有效历史里挑锚：最近一次压缩那一条之后的 `model.called` 中最近的一条，说完了（`ok`）、带着正数用量、
@@ -99,40 +102,55 @@ pub struct Anchor {
 /// 压缩那一条之前的不算：摘要请求自己那条、尾巴里压缩以前的请求，报的都是压缩前的大小。撤掉的回合里的
 /// 已经不在有效历史里了。一条都没有的，没有锚。
 ///
-/// 后面换过策略快照的照用（施工 P-1 再补，CT-3 补）：system、示范对话变了，实测也只差几千；走压缩代理时
-/// 本地整段估算高十倍以上，丢掉实测反而会把压缩线顶穿。
+/// 后面换过策略快照的照用（施工 PH-2）：工具面、system、示范对话变了，换快照那一条记着前缀的估算差（`shift`），锚带着锚以后
+/// 每次的差加起来（[`Anchor::shift`]），用量照它加减（[`usage`]）。走压缩代理时本地整段估算高十倍以上，丢掉实测会把压缩线
+/// 顶穿；不加差，工具面一换就可能差上万，快满时少估、请求被拒。以前的日志里换快照的那一条没有差，算不出，照以前的规矩没有锚
+/// （整份估到下一次说完）。
 pub fn anchor(history: &History) -> Option<Anchor> {
     let after = history.checkpoint().map(|checkpoint| checkpoint.seq);
-    history
+    let mut shift = Shift::default();
+    for event in history
         .events()
         .iter()
         .rev()
         .take_while(|event| after.is_none_or(|after| event.seq > after))
-        .find_map(|event| {
-            let Body::ModelCalled(called) = &event.body else {
-                return None;
-            };
-            // 回顾这类辅助请求报的是它自己那一次的大小，不是主对话的（施工 3-8 四补）。
-            if called.result != CallResult::Ok || called.aside() {
-                return None;
+    {
+        match &event.body {
+            // 以前的日志没有差：算不出，没有锚。
+            Body::PolicyChanged(changed) if changed.policy.is_some() => {
+                shift = shift.plus(changed.shift?);
             }
-            let usage = called.usage.as_ref()?;
-            // 一次调用里来回请求几次的扩展驱动，四项是几次加起来的，上下文只是最后一次那么大：照它另报的（施工
-            // ACP-1，设计 73 第三节；2026-11-23 Antigravity 加起来报、判满判错，主人的群会话停在 too_large）。
-            let reported = usage
-                .context
-                .filter(|context| *context > 0)
-                .unwrap_or_else(|| usage.total());
-            // 全 0 的不算（有的中转出错时也回 ok、用量全 0）：照它算，压缩线会当成从来没到过。
-            if reported == 0 {
-                return None;
+            Body::ModelCalled(called) => {
+                if let Some(reported) = measured(called) {
+                    return Some(Anchor {
+                        seq: event.seq,
+                        messages: called.messages,
+                        reported,
+                        shift,
+                    });
+                }
             }
-            Some(Anchor {
-                seq: event.seq,
-                messages: called.messages,
-                reported,
-            })
-        })
+            _ => {}
+        }
+    }
+    None
+}
+
+/// 一次调用报的上下文大小，能不能当锚：说完了（`ok`）、不是辅助请求、带着正数用量的才有。
+fn measured(called: &ModelCalled) -> Option<u64> {
+    // 回顾这类辅助请求报的是它自己那一次的大小，不是主对话的（施工 3-8 四补）。
+    if called.result != CallResult::Ok || called.aside() {
+        return None;
+    }
+    let usage = called.usage.as_ref()?;
+    // 一次调用里来回请求几次的扩展驱动，四项是几次加起来的，上下文只是最后一次那么大：照它另报的（施工
+    // ACP-1，设计 73 第三节；2026-11-23 Antigravity 加起来报、判满判错，主人的群会话停在 too_large）。
+    let reported = usage
+        .context
+        .filter(|context| *context > 0)
+        .unwrap_or_else(|| usage.total());
+    // 全 0 的不算（有的中转出错时也回 ok、用量全 0）：照它算，压缩线会当成从来没到过。
+    (reported > 0).then_some(reported)
 }
 
 /// 本地估算和供应商真值的倍数（施工 CT-2，`compaction.md` 第一条第 4 款）：千分之几，夹在 [`SCALE_LEAST`] 到 [`SCALE_MOST`]
@@ -213,6 +231,13 @@ pub fn scale(history: &History, model: &Model) -> Scale {
         .unwrap_or(Scale::ONE)
 }
 
+/// 这一份请求的前缀（工具面、system、示范对话）的本地估算，不乘倍数（施工 PH-2）：换策略快照时新旧两份各算一次，差记进
+/// `session.policy_changed` 的 `shift`。
+#[must_use]
+pub fn prefix(request: &Request, price: &dyn Price) -> u64 {
+    head(request, request.stable.min(request.messages.len()), price)
+}
+
 /// 这一份请求整份的本地估算，不带锚、不乘倍数（施工 CT-2）：发主请求时记进 `model.called` 的 `estimate`，和真值配对。
 #[must_use]
 pub fn whole(request: &Request, price: &dyn Price) -> u64 {
@@ -226,11 +251,18 @@ pub fn whole(request: &Request, price: &dyn Price) -> u64 {
 ///   本地估的是压缩前的整段历史，取大会把用量抬到十倍以上，压缩线被误触发。
 /// - 换了模型（端点或模型名）也照用这个实测：会话内容没变，变的只是供应商和分词；换模型那一刻本地整段估算
 ///   会高十倍以上（会话 01a2560e：yuyu 的实测 105,919，本地估 998,675），比实测错得多。
-/// - 整份估：没有锚；这一次的消息没比锚多（不该出现，兜底）。
+/// - 换过策略快照的（施工 PH-2）：锚加上锚以后前缀的估算差（[`Anchor::shift`]，减成负的照 0），锚盖住的那一截照示范对话的
+///   条数差挪。
+/// - 整份估：没有锚；这一次的消息没比锚多、挪到了请求开头以前（不该出现，兜底）。
 pub fn usage(request: &Request, anchor: Option<&Anchor>, price: &dyn Price, scale: Scale) -> u64 {
     let covered = anchor.and_then(|anchor| {
-        let covered = usize::try_from(anchor.messages).ok()?.checked_add(1)?;
-        (covered <= request.messages.len()).then_some((anchor.reported, covered))
+        let covered = i64::try_from(anchor.messages)
+            .ok()?
+            .checked_add(1)?
+            .checked_add(anchor.shift.messages)?;
+        let covered = usize::try_from(covered).ok()?;
+        let reported = anchor.reported.saturating_add_signed(anchor.shift.tokens);
+        (covered <= request.messages.len()).then_some((reported, covered))
     });
     let Some((reported, covered)) = covered else {
         return scale.apply(head(request, request.messages.len(), price));

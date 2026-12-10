@@ -307,8 +307,8 @@ impl Session {
         self.policy.staged = Some(policy);
     }
 
-    /// 回合开始的挂接点跑完了：带着新快照的哈希 `hash`、又有放着的那一份的，换上它，记一条 `session.policy_changed`（只写
-    /// `policy`，`by` 是内核，`cause` 是回合的）。回合开头的事实是照旧的那一份查的：照新的再查一次角色扮演提示，到了轮数
+    /// 回合开始的挂接点跑完了：带着新快照的哈希 `hash`、又有放着的那一份的，换上它，记一条 `session.policy_changed`（写
+    /// `policy` 和换以前算好的前缀差 `shift`，施工 PH-2；`by` 是内核，`cause` 是回合的）。回合开头的事实是照旧的那一份查的：照新的再查一次角色扮演提示，到了轮数
     /// 的跟着记（旧人格没有提示、新的有，这一轮就带上）。缺一样的什么都不记，放着的扔掉。
     pub(super) fn swap_policy(
         &mut self,
@@ -320,6 +320,8 @@ impl Session {
         let (Some(hash), Some(policy)) = (hash, staged) else {
             return Vec::new();
         };
+        // 前缀变了多少照换以前的这一刻算（施工 PH-2）：之后估用量时锚加上它。
+        let shift = self.shift_to(&policy);
         self.policy.current = policy;
         // 这一轮的步数上限照新的那一份重算（施工 AE-1）：换上的就是这一轮开始时的，预设改了的数这一轮生效。只在第一次请求
         // 之前换，`asked` 还是开轮的那一条。
@@ -328,6 +330,7 @@ impl Session {
         }
         let body = Body::PolicyChanged(Box::new(PolicyChanged {
             policy: Some(hash),
+            shift: Some(shift),
             ..PolicyChanged::default()
         }));
         let mut events = vec![self.record(at, By::Kernel, cause.clone(), body)];
