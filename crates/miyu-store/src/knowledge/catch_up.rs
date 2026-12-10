@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::time::UNIX_EPOCH;
 
 use miyu_kernel::time::Timestamp;
@@ -12,7 +13,7 @@ use miyu_recall::chunk;
 
 use super::extract::{self, Kind};
 use super::watch::Progress;
-use super::{Base, Hit, Knowledge, KnowledgeError, Reason, Skipped, skip_stamp};
+use super::{Base, Hit, Knowledge, KnowledgeError, Reason, Shelf, Skipped, skip_stamp};
 
 /// 上次建好的时刻记在索引的哪一格（施工 W-15，`recall/meta.rs`）。
 const INDEXED_AT: &str = "indexed_at";
@@ -39,58 +40,52 @@ pub(super) struct Caught {
     pub(super) documents: Vec<Document>,
 }
 
+/// 扫完一个库、比完指纹，还没重建的（`scanned`）：文档、读不了的子目录、指纹没变照记的原因跳过的、
+/// 要重建的下标、已经不在的来源。列库不等补的（`list_pending`）照它报在建，真补的（`caught_locked`）照它动手。
+pub(super) struct Scanned {
+    pub(super) documents: Vec<Document>,
+    pub(super) folders: Vec<Skipped>,
+    pub(super) skipped: Vec<Skipped>,
+    pub(super) changed: Vec<usize>,
+    pub(super) gone: Vec<String>,
+}
+
+impl Scanned {
+    /// 有没有要补的（重建的、或没了的要拿掉）。
+    pub(super) fn has_work(&self) -> bool {
+        !self.changed.is_empty() || !self.gone.is_empty()
+    }
+}
+
 impl Knowledge {
     /// 照文件补库 `id`，交回它列出来的样子和跳过的文档。
     pub(super) fn catch_up(&self, id: &str) -> Result<(Base, Vec<Skipped>), KnowledgeError> {
         self.caught(id).map(|caught| (caught.base, caught.skipped))
     }
 
-    /// 照文件补库 `id`，交回补完的样子（[`Caught`]）。
+    /// 照文件补库 `id`，交回补完的样子（[`Caught`]）。锁在里面拿：已经有人在补的等他补完，再算一遍（多半什么都不剩）。
     pub(super) fn caught(&self, id: &str) -> Result<Caught, KnowledgeError> {
-        let dir = self.documents(id)?.usable()?;
         let shelf = self.shelf(id);
         let _only_one = shelf
             .catching_up
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut documents = Vec::new();
-        let mut skipped = Vec::new();
-        let read =
-            std::fs::read_dir(&dir).map_err(|error| KnowledgeError::Io(error.to_string()))?;
-        scan(&dir, read, &mut documents, &mut |source, why| {
-            skipped.push(Skipped {
-                kb: id.to_string(),
-                path: source,
-                reason: Reason::Unreadable,
-                why,
-                folder: true,
-            });
-        });
-        let stamps = shelf.index.stamps()?;
-        let stamp_of = |document: &Document| format!("{}:{}", document.size, document.modified);
-        // 要重建的先数出来，好报进度（施工 W-15）：指纹没变的跳过，不算。上次跳过的、文件没变的照记下的原因报跳过，不重读、不
-        // 算（施工 W-15 再补：不记的话每次列库都当它变了，重读一遍、推一遍进度）。
-        let extractor = self.extractor.is_some();
-        let mut changed: Vec<&Document> = Vec::new();
-        for document in &documents {
-            let stamp = stamp_of(document);
-            match stamps.get(&document.source) {
-                Some(recorded) if *recorded == stamp => {}
-                Some(recorded) => match skip_stamp::read(recorded, &stamp, extractor) {
-                    Some((reason, why)) => skipped.push(Skipped {
-                        kb: id.to_string(),
-                        path: document.source.clone(),
-                        reason,
-                        why,
-                        folder: false,
-                    }),
-                    None => changed.push(document),
-                },
-                None => changed.push(document),
-            }
-        }
-        let mut progress = Progress::start(self.watcher.as_ref(), id, changed.len());
-        for document in changed {
+            .unwrap_or_else(PoisonError::into_inner);
+        let scanned = self.scanned(id, &shelf)?;
+        self.caught_scanned(id, &shelf, scanned)
+    }
+
+    /// 拿着补的锁、照这一趟已经扫好比完指纹的 `scanned` 重建，交回补完的样子（[`Caught`]）：只扫一遍，
+    /// 补的活计（`run_running`）和同步这一路（`caught`）都照它，不重复走目录。
+    pub(super) fn caught_scanned(
+        &self,
+        id: &str,
+        shelf: &Shelf,
+        scanned: Scanned,
+    ) -> Result<Caught, KnowledgeError> {
+        let mut skipped = scanned.skipped;
+        let mut progress = Progress::start(self.watcher.as_ref(), id, scanned.changed.len());
+        for &at in &scanned.changed {
+            let document = &scanned.documents[at];
             progress.one();
             let stamp = stamp_of(document);
             if let Some((reason, why)) = self.rebuild(&shelf.index, document, &stamp)? {
@@ -107,11 +102,7 @@ impl Knowledge {
                 });
             }
         }
-        let present: BTreeSet<&str> = documents.iter().map(|doc| doc.source.as_str()).collect();
-        for source in stamps
-            .keys()
-            .filter(|source| !present.contains(source.as_str()))
-        {
+        for source in &scanned.gone {
             shelf.index.drop_source(source)?;
         }
         if progress.rebuilt() {
@@ -119,12 +110,68 @@ impl Knowledge {
         }
         progress.finish();
         let mut base = self.counted(id, None)?;
-        // 补的锁还拿在这一趟手里：补完了，不算在建。
-        base.indexing = false;
+        // 补的锁还拿在这一趟手里（`counted` 的试拿拿不到它）；照排队标志算：后台这一趟自己在跑（`running`）算在建，
+        // 同步这一趟、没排队的算不在建，排了队等后台的算在建。
+        base.indexing = self.is_scheduled(id);
         Ok(Caught {
             base,
-            skipped,
+            skipped: folder_skips(&scanned.folders, skipped),
+            documents: scanned.documents,
+        })
+    }
+
+    /// 只扫库 `id`、比指纹，不重建（列库不等补的那一路）：要重建的、没了的、指纹没变跳过的照记的原因照实交回。
+    /// 不拿补的锁：别处正在补的这一趟多半也扫得出要补的，照实报在建就够，真补的归后台那一趟（同一把补的锁）。
+    pub(super) fn scanned(&self, id: &str, shelf: &Shelf) -> Result<Scanned, KnowledgeError> {
+        let dir = self.documents(id)?.usable()?;
+        let read =
+            std::fs::read_dir(&dir).map_err(|error| KnowledgeError::Io(error.to_string()))?;
+        let mut documents = Vec::new();
+        let mut folders = Vec::new();
+        scan(&dir, read, &mut documents, &mut |source, why| {
+            folders.push(Skipped {
+                kb: id.to_string(),
+                path: source,
+                reason: Reason::Unreadable,
+                why,
+                folder: true,
+            });
+        });
+        let stamps = shelf.index.stamps()?;
+        // 要重建的先数出来，好报进度（施工 W-15）：指纹没变的跳过，不算。上次跳过的、文件没变的照记下的原因报跳过，不重读、不
+        // 算（施工 W-15 再补：不记的话每次列库都当它变了，重读一遍、推一遍进度）。
+        let extractor = self.extractor.is_some();
+        let mut changed = Vec::new();
+        let mut skipped = Vec::new();
+        for (at, document) in documents.iter().enumerate() {
+            let stamp = stamp_of(document);
+            match stamps.get(&document.source) {
+                Some(recorded) if *recorded == stamp => {}
+                Some(recorded) => match skip_stamp::read(recorded, &stamp, extractor) {
+                    Some((reason, why)) => skipped.push(Skipped {
+                        kb: id.to_string(),
+                        path: document.source.clone(),
+                        reason,
+                        why,
+                        folder: false,
+                    }),
+                    None => changed.push(at),
+                },
+                None => changed.push(at),
+            }
+        }
+        let present: BTreeSet<&str> = documents.iter().map(|doc| doc.source.as_str()).collect();
+        let gone: Vec<String> = stamps
+            .keys()
+            .filter(|source| !present.contains(source.as_str()))
+            .cloned()
+            .collect();
+        Ok(Scanned {
             documents,
+            folders,
+            skipped,
+            changed,
+            gone,
         })
     }
 
@@ -190,9 +237,54 @@ impl Knowledge {
             package: place.package().map(str::to_string),
             mount: about.mount,
             indexed_at: shelf.index.meta(INDEXED_AT)?,
-            indexing: shelf.catching_up.try_lock().is_err(),
+            // 排队等后台补的、别处正在补的，都算在建（施工 W-15）。
+            indexing: shelf.catching_up.try_lock().is_err() || self.is_scheduled(id),
         })
     }
+}
+
+/// 一篇文档的指纹：大小、改的时刻。
+fn stamp_of(document: &Document) -> String {
+    format!("{}:{}", document.size, document.modified)
+}
+
+/// 读不了的子目录排在前面（同原来 `scan` 里先报的那一截），接上这一趟跳过的文档。
+pub(super) fn folder_skips(folders: &[Skipped], skipped: Vec<Skipped>) -> Vec<Skipped> {
+    if folders.is_empty() {
+        return skipped;
+    }
+    let mut all: Vec<Skipped> = folders.to_vec();
+    all.extend(skipped);
+    all
+}
+
+/// 后台补一个库、只清这一代（见 `Knowledge::catch_up_one`）：清标志在所有出口上走一遍——
+/// 补完、没活、出错（数据库、目录）都清这一代：不清的话一个坏库「在建」会带到重启。更新的一代留在表里。
+pub(super) fn run_one_gen(
+    knowledge: &Knowledge,
+    id: &str,
+    generation: u64,
+) -> Result<Vec<Skipped>, KnowledgeError> {
+    let done = run_inner(knowledge, id);
+    knowledge.clear_scheduled(id, generation);
+    done
+}
+
+fn run_inner(knowledge: &Knowledge, id: &str) -> Result<Vec<Skipped>, KnowledgeError> {
+    let shelf = knowledge.shelf(id);
+    let _only_one = shelf
+        .catching_up
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let scanned = knowledge.scanned(id, &shelf)?;
+    if !scanned.has_work() {
+        return Ok(folder_skips(&scanned.folders, scanned.skipped));
+    }
+    // 补的这一刻文件又变了（指纹没追上这趟扫的）的不用管：清掉这一代以后，下一次列库扫得出还有活，
+    // 自然再排一趟；本趟里再排也是同一个 id、同一代，`clear_scheduled` 一清就没了（也别在本趟
+    // 锁里转圈）。
+    let caught = knowledge.caught_scanned(id, &shelf, scanned)?;
+    Ok(caught.skipped)
 }
 
 /// 这一刻。系统时钟读不出来的（早于 1970 年）照 1970 年记：只影响「上次建好」显示的时刻。

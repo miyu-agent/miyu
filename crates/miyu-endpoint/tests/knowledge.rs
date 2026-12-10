@@ -43,13 +43,33 @@ async fn list_search_and_read() {
     let home = Home::new();
     shelf(&home);
     let mut client = client(&home).await;
-    let listed = client.call("l1", "kb.list", json!({})).await;
+    // 列库不等补：第一回数是补之前的（0 篇）、带 `indexing`；后台补完下一回就对（施工 W-15 再补）。
+    let mut listed = client.call("l1", "kb.list", json!({})).await;
     let bases = &listed["result"]["bases"];
     assert_eq!(bases[0]["id"], "broken", "{listed}");
     assert!(
         bases[0]["error"].is_string(),
         "kb.toml 写错的带为什么：{listed}"
     );
+    let first = &bases[1];
+    assert_eq!(
+        (
+            first["documents"].as_u64(),
+            first["chunks"].as_u64(),
+            first["indexing"].as_bool()
+        ),
+        (Some(0), Some(0), Some(true)),
+        "头一回是补之前的样子：{listed}"
+    );
+    for n in 0..600 {
+        listed = client.call(&format!("wait{n}"), "kb.list", json!({})).await;
+        let done = &listed["result"]["bases"][1];
+        if done["documents"] == json!(1) && done["indexing"] == json!(false) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let bases = &listed["result"]["bases"];
     // 施工 W-15：建好了的带上次建好的时刻（这一刻的，另查），这时没在建。
     let mut notes = bases[1].clone();
     let indexed_at = notes

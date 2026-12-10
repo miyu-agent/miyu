@@ -1,5 +1,7 @@
 //! 人经协议查知识库（施工 K-1 上，`internal/blueprint/knowledge.md`「对外的样子」，`protocol.md` 的 `kb.*`）：列、搜、读。怎么补
 //! 索引、怎么搜在 `miyu_store::knowledge`，这里只管读参数、在阻塞线程里调、写回应、把跳过的文档记一行运行日志。
+//! 列库走不等补的那一路（`list_pending`/`listing_pending`）：回应先出，过期那几个排后台补（`run_running`，进度照
+//! `IndexWatch` 推 `kb.indexing`/`kb.indexed`，同一刻只有一个活计在跑）。
 //! 不看知识库这个软件包装没装：文件是人的，人随时看得到。
 
 mod manage;
@@ -13,7 +15,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use miyu_recall::associate::Thresholds;
-use miyu_store::knowledge::{Base, Document, Hit, Knowledge, KnowledgeError, Meaning, Skipped};
+use miyu_store::knowledge::{
+    Base, Document, Hit, Knowledge, KnowledgeError, Meaning, PendingList, PendingListing, Skipped,
+};
 use miyu_store::layers::valid;
 use miyu_store::packages::Found;
 use miyu_store::resources::ResourceRoot;
@@ -150,9 +154,12 @@ pub(crate) async fn call(core: &Arc<Core>, method: &str, params: &Value) -> Resu
     let knowledge = Arc::clone(&core.knowledge);
     match method {
         "kb.list" => {
-            let (bases, skipped) = blocking(move || knowledge.list()).await?;
+            let listing_knowledge = Arc::clone(&knowledge);
+            let PendingList(bases, skipped, pending) =
+                blocking(move || listing_knowledge.list_pending()).await?;
             report(&skipped);
             let bases: Vec<Value> = bases.into_iter().map(shown_base).collect();
+            background_ids(&knowledge, &pending);
             Ok(json!({ "bases": bases }))
         }
         "kb.search" => {
@@ -201,8 +208,11 @@ pub(crate) async fn call(core: &Arc<Core>, method: &str, params: &Value) -> Resu
             if !valid(&kb) {
                 return Err(Refusal::BAD_PARAMS);
             }
-            let (listing, skipped) = blocking(move || knowledge.listing(&kb)).await?;
+            let listing_knowledge = Arc::clone(&knowledge);
+            let PendingListing(listing, skipped, pending) =
+                blocking(move || listing_knowledge.listing_pending(&kb)).await?;
             report(&skipped);
+            background_ids(&knowledge, &pending);
             let documents: Vec<Value> = listing.documents.iter().map(shown_document).collect();
             let folders: Vec<Value> = listing
                 .folders
@@ -282,6 +292,28 @@ fn shown(hit: &Hit) -> Value {
         shown["page"] = json!(page);
     }
     shown
+}
+
+/// 回应之后把要补的（这一回扫出来真要补的 id）排后台：只登记（`schedule`），再起一个阻塞线程跑活计——
+/// `run_running` 那把 `running` 锁保证同一刻只有一个活计在跑，后来起的直接退，正在跑的那一趟把新排上来的顺手领走。
+/// 跳过的、补不了的记一行。
+fn background_ids(knowledge: &Arc<Knowledge>, ids: &[String]) {
+    // 没排上新的也照样起一趟：上一趟活计收尾那一刻排进来的还在表里（那一趟的 `take_next` 已经
+    // 看空了），不起就没人领它了。`running` 拿到锁的那一趟把表里的活一起领走，空的当场退。
+    let scheduling = Arc::clone(knowledge);
+    let ids = ids.to_vec();
+    tokio::task::spawn_blocking(move || {
+        scheduling.schedule(&ids);
+        running(&scheduling);
+    });
+}
+
+fn running(knowledge: &Knowledge) {
+    let (skipped, problems) = knowledge.run_running();
+    report(&skipped);
+    for problem in problems {
+        tracing::warn!(target: "miyu::endpoint", error = problem.as_str(), "knowledge background catch-up failed");
+    }
 }
 
 /// 跳过的文档记一行（`knowledge.md`「怎么走」第三条第 4 款）。

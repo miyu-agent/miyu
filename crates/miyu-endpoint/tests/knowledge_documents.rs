@@ -31,9 +31,19 @@ async fn documents_are_listed_with_what_could_not_be_read() {
     std::fs::write(notes.join("sub/b.txt"), [0xff, 0xfe]).expect("写得进");
     std::fs::write(notes.join("c.png"), "not a document").expect("写得进");
     let mut client = client(&home).await;
-    let listed = client
+    // 列文档不等补：第一回块数是补之前的；后台补完下一回就对（同 `kb.list`）。
+    let mut listed = client
         .call("d1", "kb.documents", json!({"kb": "notes"}))
         .await;
+    for n in 0..600 {
+        if listed["result"]["documents"][0]["chunks"] == json!(1) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        listed = client
+            .call(&format!("dwait{n}"), "kb.documents", json!({"kb": "notes"}))
+            .await;
+    }
     let result = &listed["result"];
     assert_eq!(result["folders"], json!([]), "{listed}");
     let documents = result["documents"].as_array().expect("一串");

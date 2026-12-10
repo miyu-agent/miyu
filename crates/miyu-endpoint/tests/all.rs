@@ -124,6 +124,7 @@ mod knowledge;
 mod knowledge_documents;
 mod knowledge_manage;
 mod knowledge_package;
+mod knowledge_pending;
 mod knowledge_progress;
 mod knowledge_remove;
 mod last_spoken;
