@@ -409,7 +409,6 @@ Official packages come from repositories under `miyu-agent`, and from repositori
 | `calculator` | Calculator | Handles arithmetic, powers, trigonometry, logarithms, factorials and combinatorics, and calculates integers exactly; it is a script. |
 | `codec` | Encode and hash | Computes hashes, and encodes and decodes base64, hex, url, html entities and rot13; it is a script. |
 | `crack-search` | Game crack status | Checks whether a PC game has been cracked, with the status, DRM, dates and group; it is a script. |
-| `deepseek-status` | DeepSeek status | Checks whether DeepSeek is down: it reads each service's state and 30-day uptime from the official status page, plus recent incidents; it is a script. |
 | `dice` | Dice | Rolls dice written in dice notation such as 3d6+2 and 2d20kh1; it is a script. |
 | `douyin-dl` | Douyin downloader | Downloads Douyin and TikTok videos and photo posts without the watermark; it is a script. |
 | `exchange-rate` | Exchange rate | Converts amounts between currencies at the latest rate or a past day's rate, and accepts Chinese currency names too; it is a script. |

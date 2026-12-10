@@ -409,7 +409,6 @@ key = "bWl5dS1leGFtcGxlLWtleS1ub3QtcmVhbC0wMDAwMDA="
 | `calculator` | 计算器 | 支持四则运算、乘方、三角函数、对数、阶乘、组合数，整数按精确值计算；它是脚本。 |
 | `codec` | 编解码 | 计算哈希，以及 base64、hex、url、html 实体、rot13 的编码和解码；它是脚本。 |
 | `crack-search` | 游戏破解状态查询 | 查询 PC 游戏有没有被破解，包括状态、DRM、日期、发布组；它是脚本。 |
-| `deepseek-status` | DeepSeek 服务状态 | 查看 DeepSeek 有没有出故障：根据官方状态页查看各项服务的状态、30 天可用率和最近的故障；它是脚本。 |
 | `dice` | 掷骰子 | 按 3d6+2、2d20kh1 这样的写法掷骰子；它是脚本。 |
 | `douyin-dl` | 抖音下载 | 下载抖音、TikTok 的视频和图文，不带水印；它是脚本。 |
 | `exchange-rate` | 汇率查询 | 按最新汇率或某一天的汇率换算金额，也能识别中文的币种名称；它是脚本。 |
