@@ -92,9 +92,9 @@
 
 | 方法 | 类型 | 参数 | 回应 |
 |---|---|---|---|
-| `kb.list` | 查询 | 没有 | `{"bases": [<一个库>…]}`，照编号排；一个库多 `indexing`、建好过的多 `indexed_at`（施工 W-15，下面「建索引的进度」） |
+| `kb.list` | 查询 | 没有 | `{"bases": [<一个库>…]}`，照编号排；一个库多 `indexing`、建好过的多 `indexed_at`（施工 W-15，下面「建索引的进度」）；不等补（K-11）：照索引现有的样子回，要补的带 `indexing: true`，补的活排后台 |
 | `kb.search` | 查询 | `query`（不能是空白）；`kb`（只搜这一个，可以不写）、`limit`（1 到 50，不写 10） | `{"hits": [<一块>…]}`，最相关的在前 |
-| `kb.documents` | 查询 | `kb`（K-10） | `{"documents": [<一篇>…], "folders": [<读不了的子目录>…]}`，照路径排 |
+| `kb.documents` | 查询 | `kb`（K-10） | `{"documents": [<一篇>…], "folders": [<读不了的子目录>…]}`，照路径排；不等补（K-11），同 `kb.list` |
 | `kb.read` | 查询 | `kb`、`path`（文档的相对路径）；`page`（从 1 起，不写 1） | `{"text", "page", "pages"}`：文档原文的那一页；PDF 是它的第几页抽出来的字、网页是换出来的字（K-5） |
 | `kb.create` | 命令 | `kb`；`name`、`description`、`auto`（可以不写）（K-7 上；`auto` K-6 下） | 一个库 |
 | `kb.update` | 命令 | `kb`；`name`、`description`、`auto`（至少写一个，空字符串、`false` 是拿掉；软件包带来的只收 `auto`，K-8） | 一个库 |
@@ -104,7 +104,7 @@
 | `kb.remove` | 命令 | `kb`，`path` 一样或者 `paths` 几样（施工 W-14：一篇文档或者一个文件夹，文件夹整个删） | `path` 的回 `{"trash"}`：在回收站里的位置；`paths` 的回 `{"trash": [...]}`，照先后。先全查一遍，有一样不在就一样都不删；两样都写或都没写、重了、一样在另一样里面的 `bad_params` |
 | `kb.reindex` | 命令 | `kb` | 一个库（删掉照文件重建完的） |
 
-- 一个库：`{"id", "name", "description", "documents", "chunks", "auto"}`（`auto` 是自动想起开着没有，K-6 下；软件包带来的人改过的照改的，K-8），软件包带来的多一格 `package`（包的编号，K-8），挂进来的多一格 `mount`（`kb.toml` 里写的目录，照原样、`~/` 不展开，K-10），读 `kb.toml` 出错的、挂的目录用不了的（K-4）多一格 `error`（英文的一句为什么）。`documents`、`chunks` 是照文件补完以后的数（挂的目录用不了的是索引里现有的）。
+- 一个库：`{"id", "name", "description", "documents", "chunks", "auto"}`（`auto` 是自动想起开着没有，K-6 下；软件包带来的人改过的照改的，K-8），软件包带来的多一格 `package`（包的编号，K-8），挂进来的多一格 `mount`（`kb.toml` 里写的目录，照原样、`~/` 不展开，K-10），读 `kb.toml` 出错的、挂的目录用不了的（K-4）多一格 `error`（英文的一句为什么）。`documents`、`chunks` 是索引里现有的数（挂的目录用不了的是索引里现有的，同下）。K-11 起列库不等补：文件刚改、刚加、刚删的这一次数不上（删了的老块还在），这个库带 `indexing: true`，后台补完下一回就对；`kb.search`、自动想起、重建、挂载和核心自己那一遍列库照旧先补，给的是补完以后的数。
 - 一篇（K-10，网页的知识库页列文档用；2026-10-19 项目主人提出缺知识库的后台页面）：`{"path", "kind", "size", "at", "chunks"}`：库里的相对路径；`markdown`、`text`、`pdf`、`html`；文件的字节数；文件改的时刻；索引里几块。这一回补的时候读不了的多 `reason`、`why`（英文的一句，同运行日志），读不了的以前进过索引的 `chunks` 是留着的旧块。`reason`：`too_large`（文件或抽出来的字超过上限）、`not_utf8`、`no_text`（PDF 里没有字）、`no_extractor`（PDF、网页，没有抽字的小程序）、`extract_failed`（抽字的出错、超时）、`unreadable`（读不了的文件）。读不了的子目录（挂进来的常有）：`{"path", "reason": "unreadable", "why"}`。列的和补的时候看的一样：不是文档的、点开头的、链接、`kb.toml` 不列。不分页（3000 篇的回应几百 KiB，补那一下本来就全扫）。挂的目录用不了的拒 `folder_unavailable`。
 - 一块：`{"kb", "path", "chunk", "heading", "text", "at"}`：哪个库、哪个文档、第几块、标题路径（没有标题的是空的）、这一块的字（不带标题那一行）、文档改的时刻。PDF 的那一块多一格 `page`（第几页，从 1 起，K-5），别的不写这一格。
 - 一页 32 KiB，截在字的边界上；`pages` 是一共几页，空文档是一页空的。PDF 照它自己的页：`pages` 是 PDF 的页数（K-5）。
@@ -158,9 +158,9 @@ Knowledge bases you can search:
 5. PDF（K-5）：交给抽字的小程序 `miyu-extract`（主程序真实位置的旁边，`miyu-extract pdf <文件>`，交回 JSON 的一页一份）：核心不链抽字的两个库（编进核心空闲时多 1.6 MB 上下的常驻，过了设计 23 的预算，K-5 头一回合进去量出来又撤回了）；一份文档拉起一次，等 60 秒还没抽完的杀掉，当抽不出来；核心旁边没有它的（测试里自己造的知识库没交的）PDF、网页都跳过、读不了。小程序里一页一页抽字（`pdf-extract`，抽的库碰到坏文件可能 panic，接住了当抽不出来），每页去掉头尾的空白，部首的码位换回平常的字（中文 PDF 常把「子」映射成 U+2F26 `⼦`、「页」成 U+2EDA `⻚`；照 Unicode 的 `EquivalentUnifiedIdeograph.txt` 换，别的字不动；不用 NFKC：它换不了部首补充那一段，还会把全角标点换成半角）。每页照纯文本切（第 2、3 款），每块的头一行记着第几页（搜到的时候拆出来，不给她看）；一个字都抽不出来的不收。
 6. 网页（K-5）：同样交给 `miyu-extract`（`miyu-extract html <文件>`），换成文字（`html2text` 的 `plain_no_decorate`，不折行）：标题写成 Markdown 的 `#`，脚本、样式不要，粗体这些不加记号，链接、图只留字（`[链接]`）；换出来的照 Markdown 切（第 1、3 款）。只去掉标签，不挑正文：导航、页脚的字照留。
 
-**建索引的进度**（施工 W-15，网页的知识库页要的）：照文件补（下面第三条）的时候，要重建的文档（新的、指纹变了的）先数出来，一篇篇报给核心登记的那一头（`miyu_store::knowledge::IndexWatch`）：开头 0、最后一篇照报，中间同一个库至多 0.1 秒一次；补完报建好了，有重建过的在索引的 `meta` 表记 `indexed_at`。没有要重建的什么都不报。人重建、列出来、搜、挂目录、她用工具，都走这一条。核心写成 `kb.indexing`、`kb.indexed` 推给订阅着 `kb` 流的连接（`knowledge/progress.rs`）。`kb.list` 碰上别处正在补的库不等它，照索引现有的样子列、带 `indexing: true`。向量（照意思找的那一路）在搜过以后后台补，不算在进度里。
+**建索引的进度**（施工 W-15，网页的知识库页要的）：照文件补（下面第三条）的时候，要重建的文档（新的、指纹变了的）先数出来，一篇篇报给核心登记的那一头（`miyu_store::knowledge::IndexWatch`）：开头 0、最后一篇照报，中间同一个库至多 0.1 秒一次；补完报建好了，有重建过的在索引的 `meta` 表记 `indexed_at`。没有要重建的什么都不报。人重建、列出来、搜、挂目录、她用工具，都走这一条。核心写成 `kb.indexing`、`kb.indexed` 推给订阅着 `kb` 流的连接（`knowledge/progress.rs`）。`kb.list` 碰上别处正在补的库不等它，照索引现有的样子列、带 `indexing: true`。K-11 起列库、列文档自己也不等了：`list_pending`、`listing_pending` 只扫目录、比指纹，要补的排后台（`schedule`、`run_running`），回包时这个库带 `indexing: true`；后台一趟由 `running` 锁保证同一刻只有一个在跑，一趟里每个库只补一次，补的进度照这一条原样推。向量（照意思找的那一路）在搜过以后后台补，不算在进度里。
 
-**三、照文件补**（K-1 上）：`kb.list`、`kb.search` 之前先补这个库（在阻塞线程里）：
+**三、照文件补**（K-1 上）：`kb.search`、自动想起、重建、挂载之前先补这个库（在阻塞线程里）；`kb.list`、`kb.documents` 从 K-11 起不等补，只扫指纹、把要补的排后台（第五条、上面「建索引的进度」）：
 
 1. 列出库里的文档，每个算指纹（大小、改的时刻），和 `stamps` 里记着的比。
 2. 新的、变了的：读出来、切块，在一个事务里拿掉它原来的块（连同它们的向量，K-2：下一次搜完照新的补）、放进新的、记下新的指纹（`RecallIndex::replace`）。
@@ -230,6 +230,7 @@ Knowledge bases you can search:
 |---|---|
 | `crates/miyu-store/tests/knowledge_mount.rs`（K-4） | 挂进来的：照挂的目录搜、读，库目录里别的文件、以点开头的目录不算，原处改了下一次搜就照新的；`~/` 照家目录，家目录不知道的带 `error`；挂的目录挪走了列出来带 `error`、数照索引里的、搜的时候跳过（只搜它的也不算出错）、读不到，挪回来照搜；写的不是绝对路径的带 `error`；写的三件拒、什么都没动；里面读不了的子目录跳过、照跳过的交回（Unix） |
 | `crates/miyu-store/tests/knowledge_formats.rs`（K-5，PDF 在 `crates/miyu-extract/tests/fixtures/`，怎么做的写在那里的 README；照 cargo 编出来的 `miyu-extract` 抽） | 第二条第 5、6 款、第三条、第五条、第七条第 3 款：没交抽字的小程序的跳过 PDF、网页、读不了，主程序旁边找得到它；中英文的 PDF 一页一块、搜到的说第几页、没有标题路径、部首换回平常的字（康熙部首、部首补充两段）、照页读、页数、没有的页；一个字都没有的、坏的 PDF 跳过、读坏的照实说、比文字的上限大比 PDF 的上限小的照 PDF 的上限去抽；网页照标题切、脚本样式里的字不算、`.htm` 也认、读的是换出来的字；PDF、网页写不了（新建、追加、改），删照删 |
+| `crates/miyu-store/tests/knowledge_pending.rs`、`crates/miyu-endpoint/tests/knowledge_pending.rs`（K-11） | 列库、列文档不等补：过期时先回补之前的数和 `indexing: true`，后台补完下一回数对上、`indexed_at` 记下；坏库出错也清排队标记、不会一直「在建」；紧循环列库不重复重建（`IndexWatch` 的 `indexed` 只来一次）；一个老在变的库不堵住排在后面的库 |
 | `crates/miyu-store/tests/knowledge_documents.rs`（K-10）、`crates/miyu-endpoint/tests/knowledge_documents.rs` | `kb.documents`：照路径排、几种都认、大小、改的时刻、块数；读不了的哪一种、为什么、留着旧块；没有抽字小程序的 PDF；读不了的子目录另列；不是文档的、点开头的不列；挂进来的带 `mount`、拔掉的拒 `folder_unavailable`；参数写错的、没有的库 |
 | `crates/miyu-extract/src/radicals.rs` 的单元测试、`crates/miyu-extract/tests/extract.rs`（K-5） | 部首的码位换成平常的字、全角的字不动、对照表每一行都读得懂；中英文的 PDF 一页一份、头尾空白去掉、只有画的一页是空的、不是 PDF 的说为什么；网页照标题写 `#`、脚本样式不要；小程序照参数抽、照 JSON 交回，参数少了、多了、种类不对、读不了的退出码 1、说为什么 |
 | `crates/miyu-session/tests/knowledge_formats.rs`（K-5） | 「她的工具」，真会话：搜到 PDF 的那一块头一行说第几页、照那一页读、末尾说第几页；写 PDF 拒、说哪几种能写、文件没动 |
@@ -293,4 +294,5 @@ Knowledge bases you can search:
 | K-7 下 | 命令行 `miyu kb`（`cli/kb.md`）：`list`、`search`、`read`、`new`、`edit`、`add`、`remove`、`mount`、`delete`、`reindex`；补上 K-7 上那五种拒绝给人看的话 |
 | K-8 | 软件包带来的知识库（N6，「对外的样子」那一节、第十条）：包目录里的 `kb/<编号>/`，只读，自动想起人能开关、记在数据根的 `kb.toml`，列出来带 `package`；卸包时索引、开关一起删（2026-10-13 项目主人定） |
 | K-9 | 关键词触发的条目（N9，照 SillyTavern 的 World Info）：标题下一行 `关键词：…`，当别名，和标题名一样触发、同一份预算，那一行不进带上的字；只看这一轮人说的；标题名一起改成不分大小写（2026-10-14 项目主人定） |
+| K-11 | 列库不等补（2026-12-11 项目主人报网页在知识库多时整体无响应）：`kb.list`、`kb.documents` 只扫指纹、照索引现状回包，要补的带 `indexing: true` 排后台（`running` 锁、一趟每库一次、进度照旧推）；排队标记按代清、出错也清；同步那一路（`list`、`search`、自动想起、重建、挂载）不动 |
 | K-10 | 列出库里的文档（2026-10-19 项目主人提出缺知识库的后台页面，定在网页设置里做一页、顶上直接搜、终端用命令）：`kb.documents` 一篇一项带大小、时刻、块数，读不了的带 `reason`、`why`，读不了的子目录另列；`kb.list` 挂进来的带 `mount`；命令行 `miyu kb list <库>` |

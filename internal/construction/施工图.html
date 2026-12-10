@@ -1057,6 +1057,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step done" href="#sK-8"><span class="n">K-8</span>软件包带来的知识库<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sK-9"><span class="n">K-9</span>关键词触发的条目<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sK-10"><span class="n">K-10</span>列出库里的文档<span class="st">✓</span></a></li>
+        <li><a class="step review" href="#sK-11"><span class="n">K-11</span>列库不等补<span class="st">…</span></a></li>
       </ol>
     </li>
     <li>
@@ -36262,6 +36263,58 @@ section class="sheet" id="sR-23" aria-labelledby="h-sR23">
       <h3>图纸</h3>
       <ul>
         <li><code>internal/construction/K-10-列出库里的文档.md</code>；蓝图 <code>knowledge.md</code>「对外的样子」，<code>protocol.md</code>「<code>kb.*</code>」，<code>cli/kb.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sK-11" aria-labelledby="h-sK11">
+  <div class="sheet-head"><h2 id="h-sK11"><span class="no">K-11</span>列库不等补</h2><span class="pill review">待合</span></div>
+  <p class="purpose">网页的知识库在库多了以后整体无响应：列库、列文档先给每个库补一遍索引才回包，端点一条连接串行办请求，网页又只有一条 WebSocket，于是一个请求把界面上别的操作全压住。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-store · knowledge.rs、knowledge/catch_up.rs、knowledge/listing.rs　miyu-endpoint · knowledge.rs</span><span class="dir-note">K-11</span></div>
+            <ol class="pipe" aria-label="列库不等补">
+              <li><code>kb.list</code>、<code>kb.documents</code>：只扫目录、比指纹，照索引现有的样子回包</li>
+              <li>要补的库带 <code>indexing: true</code>；回包之后端点 <code>spawn_blocking</code> 排一趟后台</li>
+              <li>后台一趟：<code>running</code> 锁保证同一刻只有一个在跑，一趟里每个库只补一次，进度照旧推 <code>kb.indexing</code>、<code>kb.indexed</code></li>
+              <li>排队标记按代清，补完、没活、出错都清；同步那一路（<code>list</code>、<code>search</code>、自动想起、重建、挂载）不动</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步加的</p>
+          <div class="tile new"><span class="nm">list_pending</span><span class="rl">列库只扫不补</span></div>
+          <div class="tile new"><span class="nm">listing_pending</span><span class="rl">列文档同上</span></div>
+          <div class="tile new"><span class="nm">run_running</span><span class="rl">后台一趟，一个库只补一次</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">K-11</dd></div>
+        <div><dt>名称</dt><dd>列库不等补</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-11</dd></div>
+        <div><dt>提交</dt><dd class="mono">13781fb86</dd></div>
+        <div><dt>验收</dt><dd>存储层、协议的两组 <code>knowledge_pending</code> 测试 · 自实测过的数字 · 门禁</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>过期时先回补之前的数和 <code>indexing: true</code>，后台补完下一回数对上、<code>indexed_at</code> 记下；坏库出错也清排队标记；紧循环列库不重复重建；一个老在变的库不堵住后面的库</span></li>
+        <li><span class="ok">✓</span><span>实测 40 库 8000 篇：全部 <code>touch</code> 后列库 3.5 秒以上 → 45 到 58 毫秒；同连接上 50 毫秒后发的 <code>human.get</code> 3466 毫秒 → 61 毫秒</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li><code>internal/construction/K-11-列库不等补.md</code>；蓝图 <code>knowledge.md</code>「对外的样子」「建索引的进度」「怎么走」第三条、施工步子。</li>
       </ul>
     </div>
   </div>
