@@ -1626,6 +1626,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sBT1"><span class="n">BT-1</span>空白正文不切时间线<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
@@ -63998,6 +63999,59 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/PH-2-换快照的锚.md</code>；蓝图 <code>compaction.md</code>、<code>kernel/session.md</code>、<code>kernel/events-bodies.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sME2" aria-labelledby="h-sME2">
+  <div class="sheet-head"><h2 id="h-sME2"><span class="no">ME-2</span>Responses 接口回传 assistant 消息的 phase</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">模型在工具调用前说的话带 <code>phase:"commentary"</code>，Miyu 以前回放时丢了它，Muse 把过渡语当成最终答复、多步任务做到一半就停。现在解码时存进正文块的私有数据，回放时原样带回；会思考的模型没配强度也要加密的思考。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-kernel/src/block.rs、accumulate.rs、miyu-drivers/src/openai_responses/{phase,decode,input,wire,effort}.rs、miyu-session/src/route/{base,extension/wire}.rs</span><span class="dir-note">ME-2</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>正文块多一格私有数据，没有的不写，旧日志一字不差；累积器收正文的私有数据</li>
+              <li>解码：message 项的 phase 照原样交成私有数据，added、done 哪里给的都收</li>
+              <li>编码：带 phase 的写成完整的 message 项，同一种才接；调用后面的 commentary 不写 phase；不带的字节不变</li>
+              <li>目录里有思考档位的模型，没配强度也发 include，接在请求最后</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">正文块可以带驱动私有数据</span><span class="rl">internal/blueprint/kernel/blocks.md、kernel/request.md「累积器」</span></div>
+          <div class="tile new"><span class="nm">phase 回传、调用后面的 commentary 去掉</span><span class="rl">internal/blueprint/drivers/openai-responses.md「编码」第 4 条、「解码」</span></div>
+          <div class="tile new"><span class="nm">会思考的模型没配强度也要加密的思考</span><span class="rl">internal/blueprint/drivers/openai-responses.md「思考强度」，models.md 第 13 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">ME-2</dd></div>
+        <div><dt>名称</dt><dd>回传 phase</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-10</dd></div>
+        <div><dt>提交</dt><dd class="mono">ME-2</dd></div>
+        <div><dt>验收</dt><dd>老日志请求逐字节不变；Muse 十步工具任务走完</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>新测试改前红、改后绿</span></li>
+        <li><span class="ok">✓</span><span>请求形状探针、驱动样本重写零差异，只多两份新样本</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+        <li><span class="ok">✓</span><span>muse-ember-1.1-free 经 opencode go 真机跑完十步工具任务</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/ME-2-回传phase.md</code>；蓝图 <code>drivers/openai-responses.md</code>、<code>kernel/blocks.md</code>、<code>kernel/request.md</code>、<code>kernel/session.md</code>、<code>models.md</code>、<code>extensions.md</code></li>
       </ul>
     </div>
   </div>

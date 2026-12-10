@@ -1,5 +1,6 @@
 //! 路由接上 OpenAI 的 Responses 接口（`internal/blueprint/drivers/openai-responses.md`、`models.md`「驱动要守的约定」第 2、11、13
-//! 条，施工 8-13）：驱动照供应商的 `driver` 造，发到 `/responses`，带 `Bearer`；输出上限照旧不替它填；思考强度照这一家的写法；
+//! 条，施工 8-13）：驱动照供应商的 `driver` 造，发到 `/responses`，带 `Bearer`；输出上限照旧不替它填；思考强度照这一家的写法，
+//! 有思考档位的模型没配强度也要加密的思考（施工 ME-2）；
 //! 回来的流照这一家解。
 //!
 //! 假服务器在本机回环上，档案是空的、没有目录：资料全照手写的。
@@ -96,4 +97,28 @@ async fn the_configured_effort_is_written_the_responses_way() {
     );
     assert_eq!(sent["include"], json!(["reasoning.encrypted_content"]));
     assert!(sent.get("reasoning_effort").is_none());
+}
+
+/// 目录（这里是手写的资料）有思考档位的模型，没配强度也要加密的思考（施工 ME-2）：只发 `include`，不发 `reasoning`；没有档位的
+/// 什么都不加。
+#[tokio::test]
+async fn a_thinking_model_asks_for_the_encrypted_thinking_without_an_effort() {
+    let server = Server::start(hellos(2)).await;
+    let models = "[providers.gpt.models.m]\nreasoning = [\"low\", \"high\"]\n\n[providers.gpt.models.plain]\nmax_output = 100\n";
+    let config = frozen(&config(&server.base_url, models), &key());
+    let routes = routes(json!({}), Duration::from_secs(60));
+    let (_scratch, blobs) = blobs();
+    let entry = entry(&routes);
+    let _answered = entry
+        .call(&config, &blobs, asking(None, "platform", "hi"))
+        .await;
+    let sent = body(&server, 0);
+    assert_eq!(sent["include"], json!(["reasoning.encrypted_content"]));
+    assert!(sent.get("reasoning").is_none(), "{sent}");
+    let _answered = entry
+        .call(&config, &blobs, asking(Some("gpt/plain"), "platform", "hi"))
+        .await;
+    let sent = body(&server, 1);
+    assert!(sent.get("include").is_none(), "{sent}");
+    assert!(sent.get("reasoning").is_none(), "{sent}");
 }

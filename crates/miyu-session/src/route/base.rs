@@ -198,6 +198,8 @@ impl Routes {
                 // 温度照这个模型配置的默认（施工 8-22），已经查过这个模型收、不超过它走的驱动的上限。
                 temperature: facts.temperature.value,
                 hosted: Vec::new(),
+                // 有思考档位的会思考（施工 ME-2）：openai-responses 照它没定强度也要加密的思考。
+                thinks: !facts.levels().is_empty(),
             },
             learn: Learn {
                 data: Arc::clone(&self.data),

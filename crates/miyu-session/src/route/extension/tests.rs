@@ -195,6 +195,7 @@ fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
             effort: None,
             temperature: None,
             hosted: Vec::new(),
+            thinks: false,
         },
         idle,
         learn: Learn {

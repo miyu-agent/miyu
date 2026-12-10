@@ -51,5 +51,6 @@ fn call(model: &str, max_output: Option<u32>) -> Call {
         effort: None,
         temperature: None,
         hosted: Vec::new(),
+        thinks: false,
     }
 }

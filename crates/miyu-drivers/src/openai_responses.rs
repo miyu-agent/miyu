@@ -141,7 +141,7 @@ fn rest(body: &mut Builder, call: &Call) {
         body.extend_from_slice(format!(",\"max_output_tokens\":{limit}").as_bytes());
     }
     crate::write_temperature(body, call.temperature);
-    effort::write(body, call.effort.as_deref());
+    effort::write(body, call.effort.as_deref(), call.thinks);
     body.push(b'}');
 }
 

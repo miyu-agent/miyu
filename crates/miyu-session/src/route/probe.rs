@@ -290,6 +290,7 @@ async fn ask(
         effort: None,
         temperature,
         hosted: Vec::new(),
+        thinks: false,
     };
     let encoded = driver
         .fragments(&request, &call, &BTreeMap::new())

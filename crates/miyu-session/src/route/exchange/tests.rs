@@ -14,6 +14,7 @@ fn call(max_output: Option<u32>) -> Call {
         effort: None,
         temperature: None,
         hosted: Vec::new(),
+        thinks: false,
     }
 }
 

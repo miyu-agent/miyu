@@ -116,6 +116,7 @@ pub(in crate::route) fn cases(media: &Media) -> Vec<Setup> {
                 effort: Some(EFFORT_ON.to_string()),
                 temperature: Some(0.7),
                 hosted: Vec::new(),
+                thinks: false,
             },
             chat("openai-chat"),
             placeholders.clone(),
@@ -129,6 +130,7 @@ pub(in crate::route) fn cases(media: &Media) -> Vec<Setup> {
                 effort: None,
                 temperature: None,
                 hosted: Vec::new(),
+                thinks: false,
             },
             chat("openai-chat"),
             Vec::new(),
@@ -145,6 +147,7 @@ pub(in crate::route) fn cases(media: &Media) -> Vec<Setup> {
                 effort: None,
                 temperature: Some(1.0),
                 hosted: Vec::new(),
+                thinks: false,
             },
             request(
                 media,
@@ -167,6 +170,7 @@ pub(in crate::route) fn cases(media: &Media) -> Vec<Setup> {
                 effort: None,
                 temperature: None,
                 hosted: Vec::new(),
+                thinks: false,
             },
             request(
                 media,

@@ -1,5 +1,6 @@
 //! Responses 的思考（`internal/blueprint/drivers/openai-responses.md`「编码」第 4 条、「思考强度」，施工 8-13）：加密的思考回传、
-//! 空摘要写 `[]`、别家的和没有加密内容的不写、和正文、调用的先后；思考强度两种写法接在最后，没写的、`on` 一个字节不加。
+//! 空摘要写 `[]`、别家的和没有加密内容的不写、和正文、调用的先后；思考强度两种写法接在最后，没写的、`on` 一个字节不加；会思考的
+//! 模型（`Call.thinks`，施工 ME-2）没写强度只加 `include`。
 
 use std::collections::BTreeMap;
 
@@ -112,4 +113,26 @@ fn off_is_effort_none() {
     let off = with_effort(Some(EFFORT_OFF));
     responses_sample("effort-off", off.as_bytes());
     assert!(off.ends_with(r#","stream":true,"reasoning":{"effort":"none"}}"#));
+}
+
+fn thinking(effort: Option<&str>) -> String {
+    let mut call = gpt(Inputs::default(), None);
+    call.effort = effort.map(str::to_string);
+    call.thinks = true;
+    String::from_utf8(body(&request(vec![text("好的。")]), &call)).expect("UTF-8")
+}
+
+/// 会思考的模型没定强度也要加密的思考（施工 ME-2）：只加 `include`，不发 `reasoning`；定了档位、`off` 的和以前一样。
+#[test]
+fn a_thinking_model_without_an_effort_asks_only_for_the_encrypted_thinking() {
+    let plain = with_effort(None);
+    let thinking_plain = thinking(None);
+    assert_eq!(
+        thinking_plain,
+        plain.trim_end_matches('}').to_string() + r#","include":["reasoning.encrypted_content"]}"#
+    );
+    assert!(!thinking_plain.contains(r#""reasoning":"#));
+    assert_eq!(thinking(Some(EFFORT_ON)), thinking_plain);
+    assert_eq!(thinking(Some("high")), with_effort(Some("high")));
+    assert_eq!(thinking(Some(EFFORT_OFF)), with_effort(Some(EFFORT_OFF)));
 }

@@ -1,6 +1,6 @@
 ## OpenAI 的 Responses 接口
 
-状态：图纸，2026-10-02 起草，2026-12-10 施工 ME-2 改了正文的 `phase`，2026-10-03 主会话审过（`response.failed` 交给出错分类的是哪一段、拼字的 `join` 挪进 `media.rs` 共用、拍板的那一题照 8-12 定了 A）。施工 8-13 做完了（2026-10-03，项目主人验收通过；真模型在项目主人给的中转站上实测过，加密思考的回传、官方的缓存命中待官方 key，见施工单）：这一页照做好的样子写，施工时定的记在「施工时定的」。
+状态：图纸，2026-10-02 起草，2026-12-10 施工 ME-2 改了正文的 `phase`、没配强度的 `include`，2026-10-03 主会话审过（`response.failed` 交给出错分类的是哪一段、拼字的 `join` 挪进 `media.rs` 共用、拍板的那一题照 8-12 定了 A）。施工 8-13 做完了（2026-10-03，项目主人验收通过；真模型在项目主人给的中转站上实测过，加密思考的回传、官方的缓存命中待官方 key，见施工单）：这一页照做好的样子写，施工时定的记在「施工时定的」。
 
 ### 是什么
 
@@ -46,7 +46,7 @@
 
 `OpenAiResponses::new(DriverTexts)`：没有开关。
 
-**`Call`** 照旧。`max_output` 有才写，路由照旧不替它填。`hosted`（施工 DSR-3）只有这个驱动写，见「编码」第 7 条。
+**`Call`** 照旧。`max_output` 有才写，路由照旧不替它填。`thinks`（施工 ME-2）只有这个驱动认，见「思考强度」第 3 条。`hosted`（施工 DSR-3）只有这个驱动写，见「编码」第 7 条。
 
 常量：`FAMILY` = `openai-responses`，`PATH` = `/responses`。
 
@@ -98,14 +98,15 @@
 
 | `Call.effort` | 写法（接在请求最后） |
 |---|---|
-| 没有 | 什么都不加，照供应商的默认 |
+| 没有，`Call.thinks` 是假的 | 什么都不加，照供应商的默认 |
+| 没有，`Call.thinks` 是真的（施工 ME-2） | 只加 `"include":["reasoning.encrypted_content"]`，不发 `reasoning`，强度照供应商的默认 |
 | 档位（目录里的 `minimal`、`low`、`medium`、`high`、`xhigh`、`max`） | `"reasoning":{"effort":"<档位>","summary":"auto"}`，`"include":["reasoning.encrypted_content"]` |
 | `off`（目录写 `none` 的那一档读成它） | `"reasoning":{"effort":"none"}` |
-| `on` | 不会有：这一家没有开关，目录的 `toggle` 不算。万一来了，什么都不加 |
+| `on` | 不会有：这一家没有开关，目录的 `toggle` 不算。万一来了，照没有算 |
 
 1. **`summary`**：写了档位的要思考的摘要，头上看得到她在想什么。
 2. **加密的思考**：`store` 是假的，服务端不存思考；要回传就得在 `include` 里要加密的那一份，解码时存进私有数据，下一次原样带回去（「编码」第 4 条）。工具循环里回传思考，官方说答得更好。
-3. **为什么只在有档位时写**：没写强度的时候不知道这个模型会不会思考，`reasoning` 发给不会思考的模型（`gpt-4.1` 这类）会报错。所以没写强度的，思考不回传、也看不到摘要（「起草时定的」第 12 条）。
+3. **没写强度的**：`reasoning` 不发，发给不会思考的模型（`gpt-4.1` 这类）会报错，摘要也就看不到。加密的思考照 `Call.thinks` 要（施工 ME-2）：路由照真发的那个模型的资料定，有思考档位的（`Facts::levels` 不空，目录的 `reasoning_options`、手写的 `reasoning`）是真的。只发 `include`、不发 `reasoning`：官方文档说 `store:false` 时要原样回传思考就得要它；ME-1 实测 muse-ember-1.1-free 经 opencode go 不要也给，但这一家的约定是要。没有档位的模型一个字节都不加。原来没写强度的一概不要（「起草时定的」第 12 条），ME-2 改了这一半（2026-12-10 项目主人定）；`Call` 多的这一格 openai-chat、anthropic 不认，字节不变。
 
 ### 怎么走：解码
 
@@ -216,14 +217,14 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 |---|---|
 | `crates/miyu-drivers/tests/openai_responses.rs` | 只有文字；顶层的先后；`instructions` 空的不发；工具面三种情形、`strict:false`；工具调用的编号、参数兜底、没有输出的占位；assistant 的几项照块的先后；每一项的位置 |
 | `crates/miyu-drivers/tests/openai_responses_hosted.rs`（施工 DSR-3） | 供应商工具声明按顺序接在函数工具后面；没有函数工具的也写 `tools`；名字转义；留着历史的编码和整份编码一字不差，前后两次 `hosted` 不一样时各是各的；空的不加字节；openai-chat、anthropic 有没有 `hosted` 都编出同样的字节 |
-| `crates/miyu-drivers/tests/openai_responses_reasoning.rs` | 加密的思考回传、空摘要、别家的和没有加密内容的不写；思考强度两种写法接在最后，没写的一个字节不加 |
+| `crates/miyu-drivers/tests/openai_responses_reasoning.rs` | 加密的思考回传、空摘要、别家的和没有加密内容的不写；思考强度两种写法接在最后，没写的一个字节不加；`thinks` 是真的、没写强度的只加 `include`，有档位、`off` 的和以前一样（施工 ME-2） |
 | `crates/miyu-drivers/tests/openai_responses_media.rs` | 图片、PDF、不能收的占位；工具结果里的图、PDF；文本文件、带名字的图片、替它看的图和 openai-chat 一样；缺 blob 报错 |
 | `crates/miyu-drivers/tests/hosted_tool.rs`（施工 HT-2，三个驱动共用一份） | 供应商侧工具在它原来的位置写成那一段字，和样本 `hosted-tool.json` 一字不差；先后、转义、截在字的边界上、以前造的快照不写它（`drivers/openai-chat.md`「守着它的」） |
 | `crates/miyu-drivers/tests/openai_responses_web_search.rs`（施工 DSR-4） | 真实的流解出来：块的先后、工具名（搜索两块、打开网页四块）、参数是 `action` 原文、结果的字（含失败的那一项）、不带私有数据、思考和正文不变；切开喂一样；编码回去六块都写成那段字、接进上一轮的正文，没有原样带回的项，留着历史的编码和整份编码一字不差；没有 `kind` 的叫 `web_search`，打开网页、在网页里查找的叫 `deepseek_read_url` |
 | `crates/miyu-drivers/tests/openai_responses_phase.rs`（施工 ME-2） | 真实的流里带 `phase` 的正文交私有数据；只在 `output_item.done` 给的也收、值照原样、空的不交；编码写成完整的 `message` 项、同一种接成一项（样本 `phase.json`）；同一条回复里调用后面的 `commentary` 不写 `phase`、`final_answer` 照写；老日志读回来的正文、别家的 `phase` 编出的字节和以前一样 |
 | `crates/miyu-drivers/tests/openai_responses_streams.rs` | 流的样本；从哪里切开喂都一样；解出来的编码回去：`call_id`、加密内容原样；驱动的接口走一遍；`finished()` 在收尾事件以后才说是 |
 | `crates/miyu-assemble/tests/probe.rs`、`random_logs.rs`、`tests/support` | 加 Responses 的脸：每个探针、每段随机日志的每一次请求编码以后是上一次的前缀延伸；主会话（`terminal`）的存档多 `openai-responses/` |
-| `crates/miyu-session/tests/route_responses.rs` | 路由照供应商的 `driver` 造驱动：发到 `/responses`、带 `Bearer`；输出上限不替它填、写了的照它；思考强度照这一家的写法；回来的流照这一家解 |
+| `crates/miyu-session/tests/route_responses.rs` | 路由照供应商的 `driver` 造驱动：发到 `/responses`、带 `Bearer`；输出上限不替它填、写了的照它；思考强度照这一家的写法；有思考档位的模型没配强度只发 `include`、没有档位的不加（施工 ME-2）；回来的流照这一家解 |
 | `crates/miyu-models/src/provider/tests.rs`、`facts/tests.rs` | `openai-responses` 认得了、没有开关，目录有开关的模型也不多 `off` |
 | `crates/miyu-core/src/models/tests.rs` | 出厂的档案有 `[providers.openai]` |
 
@@ -265,7 +266,7 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 | 9 | 出错分类共用一份 | 错误体和 openai-chat 一样 | 另写 |
 | 10 | `prompt_cache_key` 不发 | 一台机器一个人用，按前缀分流就够；它要会话编号，`Call` 里没有 | 照会话编号发：要 `Call` 多一格 |
 | 11 | 一张图算多少 token 照策略的固定数 | 官方公式随模型变，先不做 | 照官方公式 |
-| 12 | 没配思考强度的什么都不加：不要摘要、不要加密内容、不回传（2026-10-03 主会话照 8-12 项目主人定的 A 定，原「要项目主人拍板的」第 1 题） | 和 Anthropic 一个规矩，`models.md` 定的第 12 条；想看思考的在头上选一档 | 会思考的模型没配也要摘要、回传：`Call` 多一格，三个驱动都改 |
+| 12 | 没配思考强度的什么都不加：不要摘要、不要加密内容、不回传（2026-10-03 主会话照 8-12 项目主人定的 A 定，原「要项目主人拍板的」第 1 题）。施工 ME-2 改了一半（2026-12-10 项目主人定，照文档发）：有思考档位的模型没配强度也要加密内容、回传（`Call.thinks`），摘要照旧不要 | 和 Anthropic 一个规矩，`models.md` 定的第 12 条；想看思考的在头上选一档 | 会思考的模型没配也要摘要、回传：`Call` 多一格，三个驱动都改 |
 
 ### 还没有的
 
@@ -288,7 +289,7 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 | 工具调用的参数不照增量交，攒到这一项完了照整段交（`output_item.done` 的 `arguments`，再是 `function_call_arguments.done` 的，再是攒的增量） | 2026-10-03 实测项目主人给的中转站：增量丢了开头的 `{"`，整段是对的，她连调了十几次都参数不对；没收全的调用本来就执行不了，晚一点交不丢东西（样本 `arguments-dropped`） | 照增量交：中转站坏了她就一直调不成 |
 | 中转站给的思考摘要没有加密内容：留着字给人看，不回传 | 没有加密内容，`store` 是假的，这一家认不出这一项 | 写成一块字回传：她会当成自己说过的话 |
 | `phase` 存进正文块的私有数据，值照原样（施工 ME-2，2026-12-10） | 内核不解读私有数据，别的驱动不理它，旧日志没有这一格、字节不变；文档说以后可能有别的值 | 只认 `commentary`；另加一种块 |
-| 同一条回复里调用后面的 `commentary` 不分模型都去掉 `phase`（施工 ME-2，2026-12-10，等项目主人看一眼） | opencode PR #65774 实测 Muse 收到报 400；照模型名认要一份名单；碰得到的只有「调用、说话、再调用」这一种排法，GPT 丢掉的只是这一小段的 `phase` | 照 opencode 只对 Muse（`meta` 供应商、模型名里有 `muse-`）去掉 |
+| 同一条回复里调用后面的 `commentary` 不分模型都去掉 `phase`（施工 ME-2，2026-12-10 项目主人定） | opencode PR #65774 实测 Muse 收到报 400；照模型名认要一份名单；碰得到的只有「调用、说话、再调用」这一种排法，GPT 丢掉的只是这一小段的 `phase` | 照 opencode 只对 Muse（`meta` 供应商、模型名里有 `muse-`）去掉 |
 
 ### 要跟着改的别的页
 

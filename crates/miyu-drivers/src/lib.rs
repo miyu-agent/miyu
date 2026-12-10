@@ -70,6 +70,10 @@ pub struct Call {
     /// 只有 openai-responses 写它：每个名字写成一项 `{"type":<名字>}`，接在函数工具后面；没有函数工具的也照样写 `tools`。
     /// openai-chat、anthropic 不认，有没有都编出同样的字节。空的什么都不加，请求和以前一个字节不差。
     pub hosted: Vec<String>,
+    /// 这个模型会思考（施工 ME-2，`internal/blueprint/drivers/openai-responses.md`「思考强度」第 3 条）：路由照真发的那个模型的
+    /// 资料交，有思考档位的是真的。只有 openai-responses 认它：没定强度时也要加密的思考（`include`），好原样回传；不发
+    /// `reasoning`，发给不会思考的模型会报错。openai-chat、anthropic 不认，有没有都编出同样的字节。
+    pub thinks: bool,
 }
 
 /// 温度写成一个顶层字段 `,"temperature":<数>`（施工 8-22），接在思考强度那几样的前面。数照最短的十进制写（`0.7`、`1`）。
