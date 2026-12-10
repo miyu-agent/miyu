@@ -1,0 +1,8 @@
+# 生成出来的中间文件，不进仓库
+timeline.json
+blips.wav
+bgm.wav
+sound.wav
+video_silent*.mp4
+preview/
+__pycache__/
