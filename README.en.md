@@ -53,7 +53,12 @@ If you only use the TUI and want the most extreme lightweight design, I recommen
 
 Miyu beats mainstream harnesses in interaction speed, CPU usage, memory usage, disk overhead and more. `litemiyu`, distilled from it, takes lightness to the extreme without giving up any of the experience.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/perf-light-use-en-dark.webp">
+  <img alt="Light-use benchmark: memory, CPU and install size of 14 harnesses" src="assets/perf-light-use-en-light.webp" width="860">
+</picture>
 
+See the [LiteMiyu benchmark guide](https://github.com/miyu-agent/litemiyu/blob/main/docs/en/guide/benchmark.md) for how it was measured and the full data.
 
 Lightweight does not mean low quality: in benchmarks, Miyu's pass rate and token consumption match or beat mainstream harnesses.
 
