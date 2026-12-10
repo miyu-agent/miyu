@@ -18,7 +18,7 @@
 | `open_files` | `raise`、`Raised`：常驻的头、扩展起来时把打开文件数的软上限调高（施工 YC-1） | `miyu-ipc` |
 | `open` | `Core`、`Browser`、`SystemBrowser`（Linux `xdg-open`、macOS `open`、Windows `rundll32 url.dll,FileProtocolHandler`，网址整个是一个参数、不经过 shell；施工 AU-014，原来 Windows 是 `cmd /C start ""`，`&` 后面的被当成另一条命令，`open/browser.rs`）、`locale`；连不上、拉不起核心的 `Refused`（`unreachable`）原话照 `locale` 的语言从资源目录取字（施工 EN-2，`open/unreachable.rs`），取不到的照底层的原话 | 本 crate |
 | `places` | `DataRoot`、`ResourceRoot`、`Env`、`Platform`、`locale`、`cache_root`；施工 S-6 上补 `write`（生成的文件，`generated`）、`config_file`（读配置文件那一层）、`Packages`、`Issue`（两层的软件包清单） | `miyu-store` |
-| `texts` | `Human`、`Face`、`clean`；施工 S-6 上补 `HumanError`。`Human::with_dir`（从包文件夹补读一份字）是正式接口，接入通讯平台起来时用它把自己 `data/human/` 的字并进核心的字（施工 FX-7 恢复：施工 AU-P1d 只看了核心仓库，把它放到了 `testkit` 后面）。读字表时不认识的格不管（施工 FX-7，`store/resources.md`「怎么走」第 3 条第 3 款）：头、扩展钉着旧核心，读的是新核心装好的字表 | `miyu-store` 的 `human` |
+| `texts` | `Human`、`Face`、`clean`，`Face::subject` 的类型 `Subject`（施工 PK-H1，`miyu-kernel` 的，`pick` 取第一个有值的参数）；施工 S-6 上补 `HumanError`。`Human::with_dir`（从包文件夹补读一份字）是正式接口，接入通讯平台起来时用它把自己 `data/human/` 的字并进核心的字（施工 FX-7 恢复：施工 AU-P1d 只看了核心仓库，把它放到了 `testkit` 后面）。读字表时不认识的格不管（施工 FX-7，`store/resources.md`「怎么走」第 3 条第 3 款）：头、扩展钉着旧核心，读的是新核心装好的字表 | `miyu-store` 的 `human` |
 | `protocol` | `SessionId`、`Said`、`Template` | `miyu-kernel` |
 | `manifest` | `read`、`Value` | `miyu-config` |
 | `log` | `install`、`LevelFilter` | `miyu-log` |

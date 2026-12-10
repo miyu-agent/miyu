@@ -138,7 +138,7 @@
 | `clicall` | 写 `true` 时，AI 在命令里用 `miyu call` 也能调用它（只有只读、联网、执行类的工具才能调用成功）；不写时不能。有结构化结果的工具把结果写进回应的 `data`，脚本会拿到一行 JSON |
 | `result` | 有结构化结果的工具在这里写出结果的样子，写成一行字，例如 `{"memes":[{"id","tags"}]}`：它告诉 AI 在脚本里能直接取哪几个字段（`miyu call --schema` 也会输出它）。不写时没有 |
 | `display_name` | 给人看的名字：`{"zh": "…", "en": "…"}` |
-| `subject` | 给人看的名字后面跟上哪个参数的值，必须是 `input_schema.properties` 里的一个 |
+| `subject` | 给人看的名字后面跟上哪个参数的值：写一个参数名，或者按先后写几个参数名组成的数组（例如 `["text", "request", "files"]`），此时显示第一个有值的参数。写进去的每个名字都必须是 `input_schema.properties` 里的一个。有值是指参数是不空的字符串，或者第一项是不空的字符串的数组（显示第一项）；所有参数都没有值时，名字后面不显示内容 |
 | `paths` | 哪几个参数是路径：`[{"parameter": "file_path", "write": true}]`。参数必须是 `input_schema.properties` 顶层的一个，类型是字符串或者字符串的数组；不写 `write` 时表示读取，`write` 写成真时，`access` 必须是 `write`。核心根据它判断这次调用要碰的路径（在工作区以外写入时询问人，和内置的 `edit` 一样），`tool.call` 会带上 `checked`，回应里的文件效果也只接受这几个路径。不写（写 `null` 和不写相同）时不报告路径，文件效果一条都不接受 |
 | `background_parameters` | 只在会话有后台时才给出的参数名，例如 `["run_in_background"]`。这些参数必须是 `input_schema.properties` 顶层的、不在 `required` 里的参数。在关闭了后台运行的会话里，AI 看到的参数格式里没有它们。写 `null` 和不写相同 |
 | `runs_commands` | 写 `true` 表示这件工具会运行命令，此时包必须已经批准了能力 `tools.commands`。AI 看到的说明后面会接上讲 `miyu call` 怎样使用的那一段（和内置的 `shell` 一样）；拿到了通道的调用，`tool.call` 会带上 `channel`（见下面「运行命令」）。不写、写 `null` 或者 `false` 时表示不会运行命令 |
@@ -167,7 +167,7 @@
 | `checked` | 只给声明了 `paths` 的工具：权限检查判定过的真实位置，顺序和参数里路径的先后相同（数组的每一项各一条）。写文件只写这几个位置：你自己把参数里的路径换成真实位置以后，不在这个列表里的路径不要碰（检查以后，路径上的链接可能被替换过） |
 | `channel` | 只给声明了 `runs_commands`、并且这次调用打开了通道的工具：`{"sock", "token", "bin"}`，见下面「运行命令」 |
 
-**回应** `{"result": {"blocks": [...], "error"?, "end_turn"?, "sent"?, "detail"?, "data"?, "state"?, "effects"?}}`：
+**回应** `{"result": {"blocks": [...], "error"?, "end_turn"?, "sent"?, "detail"?, "data"?, "state"?, "effects"?, "human"?}}`：
 
 | 名字 | 说明 |
 |---|---|
@@ -179,6 +179,7 @@
 | `data` | 给脚本的结构化结果，可以是任意 JSON：AI 在命令里用 `miyu call` 调用到这件工具时（`clicall`），它会输出成一行 JSON 交给脚本；它不给模型看，也不记进 `tool.result`。`error` 是真时不交付 |
 | `state` | 你这个包在这个会话里的一份状态，写法见下面「`session.set_state`、`session.state`」：核心按会话记录最新的一份，撤回、清空上下文时状态会跟着变化。写坏了时整份丢掉，其余的结果照常处理；`null` 当作没写，要清除就写 `{}`；`error` 是真时不接受 |
 | `effects` | 这次调用读取、修改、删除了哪些文件，以及换上的待办，按照先后顺序排列：写法见下面「效果」。核心检查通过以后才接受，接受以后的效果和内置工具报告的一样：时间线上显示增删的行数、可以查看差异，AI 读过的文件被你修改以后不需要重新读取 |
+| `human` | 时间线上工具标题后面给人看的一句话，写法见下面「给人看的一句话」。它不给模型看；写法不对时，核心丢掉这个字段，其余的结果照常处理 |
 
 **效果**（`effects` 的每一项，用 `kind` 区分）：
 
@@ -193,6 +194,13 @@
 - 如果一条效果是其他种类、写法不对、路径没有经过判定，或者同一种效果对同一个文件报告了第二遍，就只丢掉这一条，其余的结果照常处理，不算出错；运行日志会记录一行 `tool effect dropped`（`why` 是 `not_checked`、`unchanged`、`mismatch`、`too_big`、`kind`、`shape` 之一）。
 - `error` 是真时，文件效果仍然接受：因为修改到一半出错时，已经修改的部分是真实的。
 - 撤回不会把文件改回去（和内置工具一样），只退回 AI 看到过的内容。
+
+**给人看的一句话**（`human`）：`{"key": "software/<你的包的编号>/<名字>", "fields"?: {"<占位>": "<值>"}}`。这句话的模板写在你的包文件夹里的 `human/<语言>.json` 的 `said` 里，每种语言一份，例如 `human/zh.json` 写 `{"said": {"sent": "发给了 {to}"}}`、`human/en.json` 写 `{"said": {"sent": "Sent to {to}"}}`，回应里写 `"human": {"key": "software/im/sent", "fields": {"to": "Alice"}}`。
+
+- 核心把它和内置工具的那一句一样记进 `tool.result` 的 `human`（见 [事件](events.md)），视图流按照每个连接的语言换成文字，写在标题的 `said` 里（见 [视图流](view.md)）；[`human.get`](misc.md#humanget) 的 `said` 也带上装着的扩展的这些模板。某种语言没有这一句时，使用英文那一份。
+- 核心按照你的包的 `human/en.json` 检查：`key` 必须以 `software/<你的包的编号>/` 开头（不能使用其他包或核心的文字），`said` 里必须有这一句，`fields` 的名字必须和模板里的占位完全相同，值都是字符串；没有占位的句子不写 `fields`。所以每一句都要先写进英文那一份。
+- 检查不通过时只丢掉 `human`，其余的结果照常处理，不算出错；运行日志会记录一行 `tool human dropped`（`why` 是 `shape`、`not_own`、`unknown`、`fields` 之一）。`error` 是真时同样接受。
+- 修改 `human/<语言>.json` 以后不需要重启核心：核心每次都重新读取。
 
 **运行命令**（声明了 `runs_commands` 的工具）：会话里有 AI 能在脚本里调用的工具时，这次调用会打开一个只给它用的端点，`tool.call` 带上 `channel`：
 

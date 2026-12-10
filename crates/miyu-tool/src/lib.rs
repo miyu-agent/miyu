@@ -102,7 +102,7 @@ use std::path::Path;
 use miyu_kernel::raw::RawJson;
 /// 范围（施工 XG-2 上）：定义在内核里，和职能放在一起（脚本的注释头在 `miyu-policy` 里读，它不依赖这里），这里照旧导出。
 pub use miyu_kernel::tool::Scope;
-use miyu_kernel::tool::{Access, Role};
+use miyu_kernel::tool::{Access, Role, Subject};
 
 /// 一件工具的规格（05 第六节）：第一批四格（施工 4-1）。显示名、摘要随施工 4-5；默认超时、场所、
 /// 组，用得上时再加。
@@ -182,9 +182,10 @@ pub trait Tool: Send + Sync {
         BTreeMap::new()
     }
 
-    /// 给人看的名字后面跟哪一个参数的值（施工 S-6 上，`protocol.md` 的 `human.get` 第 4 条）：扩展登记时写的，是参数格式里的
-    /// 一个名字；核心照它放进 `human.get` 那件工具的 `subject`。核心自带的照核心的字，不交。默认没有。
-    fn subject(&self) -> Option<String> {
+    /// 给人看的名字后面跟哪个参数的值（施工 S-6 上，`protocol.md` 的 `human.get` 第 4 条）：扩展登记时写的，参数格式里的一个
+    /// 名字，或者照先后的几个、取第一个有值的（施工 PK-H1）；核心照它放进 `human.get` 那件工具的 `subject`。核心自带的照核心的
+    /// 字，不交。默认没有。
+    fn subject(&self) -> Option<Subject> {
         None
     }
 

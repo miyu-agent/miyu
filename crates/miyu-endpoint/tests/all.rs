@@ -28,6 +28,7 @@ mod provide_effects;
 mod provide_end_turn;
 mod provide_exit;
 mod provide_features;
+mod provide_human;
 mod provide_later;
 mod provide_paths;
 mod provide_venue;

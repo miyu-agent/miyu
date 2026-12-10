@@ -1716,6 +1716,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sRL12"><span class="n">RL-12</span>AUR、Homebrew 的模板<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL14"><span class="n">RL-14</span>安装文档、发版手册照三种体验改写<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL15"><span class="n">RL-15</span>桌面安装包真装真卸<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sPKH1"><span class="n">PK-H1</span>软件包的工具在时间线上有给人看的字<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -68788,6 +68789,65 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/RL-15-桌面安装包真装.md</code>；<code>packaging/README.md</code>、<code>internal/发版手册.md</code> 第七步。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sPKH1" aria-labelledby="h-sPKH1">
+  <div class="sheet-head"><h2 id="h-sPKH1"><span class="no">PK-H1</span>软件包的工具在时间线上有给人看的字</h2><span class="pill review">待合</span></div>
+  <p class="purpose">im 提的两件：工具标题后面跟哪个参数能照先后写几个、取第一个有值的；扩展的工具结果能带给人看的那一句，同内置工具的照连接的语言换成字，不给模型。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-kernel/src/tool/subject.rs　crates/miyu-store/src/human.rs、human/phrases.rs　crates/miyu-view/src/title.rs</span><span class="dir-note">subject</span></div>
+            <ol class="pipe" aria-label="subject 怎么走">
+              <li>Subject：一个参数名的字，或者不空的一串；写回去照原样</li>
+              <li>出厂的字、provide 登记、视图投影、miyu ask 都读成它</li>
+              <li>pick：第一个不空的字，或者头一项是不空的字的数组</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-endpoint/src/provide/said.rs、human/extensions.rs、view/project.rs</span><span class="dir-note">human</span></div>
+            <ol class="pipe" aria-label="human 怎么走">
+              <li>tool.call 回应的 human：software/&lt;包&gt;/&lt;名字&gt; 加字段</li>
+              <li>照包文件夹 human/en.json 查：自己包的、有这一句、字段对得上占位</li>
+              <li>合的记进 tool.result 的 human，不进请求；不合的丢掉、记 WARN tool human dropped</li>
+              <li>human.get、视图投影并进装着的扩展的说法，照连接的语言换字</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">subject 能照先后写一串，取第一个有值的</span><span class="rl">internal/blueprint/providers.md「怎么走」第 2 条、view.md「标题那一句」</span></div>
+          <div class="tile new"><span class="nm">扩展回应的 human 只许指自己包的字，照英文那一份查</span><span class="rl">internal/blueprint/providers.md「给人看的那一句」</span></div>
+          <div class="tile new"><span class="nm">包的说法只并 said，同名的照出厂的</span><span class="rl">internal/blueprint/store/resources.md、protocol.md「human.get」第 2 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">PK-H1</dd></div>
+        <div><dt>名称</dt><dd>软件包的工具在时间线上有给人看的字</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-09</dd></div>
+        <div><dt>提交</dt><dd class="mono">PK-H1</dd></div>
+        <div><dt>验收</dt><dd>provide_human：合的两件记进日志并换成中文，三件丢，请求里没有</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>subject：内核、存储、视图、provide 的测试过；pick 只看第一个名字时三处红，provide 只收字时红</span></li>
+        <li><span class="ok">✓</span><span>human：provide_human 过；不收 human 时日志那一步红，不并扩展的字时视图那一步红</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/PK-H1-包工具给人看的字.md</code>；蓝图 <code>providers.md</code>、<code>view.md</code>、<code>protocol.md</code>、<code>store/resources.md</code>、<code>client.md</code>。</li>
       </ul>
     </div>
   </div>

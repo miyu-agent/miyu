@@ -84,8 +84,8 @@ This method returns the text used to draw tools and build hints in the UI, per l
 
 | Name | Notes |
 |---|---|
-| `said` | Maps a message id to its template text (the head fills in fields like `{name}`) |
-| `tools` | Maps a tool name to `{"name", "icon"?, "subject"?}`: the display name, the icon, and which argument's value follows the name |
+| `said` | Maps a message id to its template text (the head fills in fields like `{name}`). It also holds the sentences that installed extensions write in their package folders, with ids starting with `software/<package id>/` (see **A sentence for people** under `tool.call` in [Extensions](extensions.md#toolcall-toolcancel)) |
+| `tools` | Maps a tool name to `{"name", "icon"?, "subject"?}`: the display name, the icon, and which argument's value follows the name. `subject` is one argument name, or an array of several names in order, in which case the first argument that has a value is shown (a non-empty string, or an array whose first item is a non-empty string) |
 | `packages` | Maps a tool name to the package it belongs to |
 
 The core reads these fresh every time, so resource changes during development need no restart. After packages are installed or removed, or MCP servers are switched on or off, heads receive `package.changed`/`mcp.changed` and fetch the text again.

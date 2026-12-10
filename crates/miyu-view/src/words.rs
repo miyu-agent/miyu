@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use miyu_kernel::event::Said;
+use miyu_kernel::tool::Subject;
 
 /// 一种语言的字。
 pub trait Words {
@@ -21,8 +22,8 @@ pub trait Words {
 pub struct Face {
     /// 显示名。
     pub name: String,
-    /// 对象取哪一个参数。
-    pub subject: Option<String>,
+    /// 对象取哪个参数：一个，或者照先后的几个、取第一个有值的（施工 PK-H1）。
+    pub subject: Option<Subject>,
 }
 
 /// 工具算哪一类：收起那一行照它数，标题照它写。
@@ -105,7 +106,7 @@ pub struct Texts {
     pub tools: BTreeMap<String, String>,
     /// 工具目录里这一刻的工具标题后面跟哪个参数（施工 9-8 十一补）：脚本、MCP 的、扩展的工具自己说的 `subject`；核心自带的
     /// 照核心的字，不在里面。
-    pub subjects: BTreeMap<String, String>,
+    pub subjects: BTreeMap<String, Subject>,
     /// 工具目录里这一刻每件工具属于哪个包（施工 X-24）：收起那一行判「只为发一张图」用。
     pub packages: BTreeMap<String, String>,
     /// 连接的语言（施工 9-8 五补）：从记下的显示名里挑一种。

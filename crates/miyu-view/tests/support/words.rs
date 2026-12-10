@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 use miyu_kernel::event::Said;
+use miyu_kernel::tool::Subject;
 use miyu_view::{Face, Kinds, Texts, Words};
 
 /// 仓库的资源目录。
@@ -49,7 +50,7 @@ impl ResourceWords {
                     name.clone(),
                     Face {
                         name: face["name"].as_str().unwrap_or_default().to_string(),
-                        subject: face["subject"].as_str().map(str::to_string),
+                        subject: serde_json::from_value(face["subject"].clone()).ok(),
                     },
                 );
             }
@@ -88,8 +89,15 @@ pub fn texts(language: &str) -> Texts {
         home: Some("/home/alice".to_string()),
         skills: std::collections::BTreeMap::from([("notes".to_string(), "Notes".to_string())]),
         tools: std::collections::BTreeMap::from([("weather".to_string(), "天气".to_string())]),
-        // 施工 9-8 十一补：扩展的工具自己说标题后面跟哪个参数。
-        subjects: std::collections::BTreeMap::from([("weather".to_string(), "city".to_string())]),
+        // 施工 9-8 十一补：扩展的工具自己说标题后面跟哪个参数；施工 PK-H1：照先后写几个的取第一个有值的。
+        subjects: std::collections::BTreeMap::from([
+            ("weather".to_string(), Subject::one("city")),
+            (
+                "send".to_string(),
+                serde_json::from_value(serde_json::json!(["text", "request", "files"]))
+                    .expect("一串参数名读得成"),
+            ),
+        ]),
         // 施工 X-24：测试里拿 `read` 当发图那个包的工具，`shell` 是别的包的。
         packages: std::collections::BTreeMap::from([
             ("read".to_string(), "stickers".to_string()),

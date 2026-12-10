@@ -24,6 +24,7 @@ use miyu_kernel::block::{Block, Text};
 use miyu_kernel::event::{Said, Sent};
 use miyu_kernel::id::ContentHash;
 use miyu_kernel::template::Template;
+use miyu_kernel::tool::Subject;
 use miyu_store::root::DataRoot;
 use miyu_tool::{Call, Done, Progress, Running, Spec, Target, Tool, Venues};
 
@@ -67,8 +68,8 @@ pub(crate) struct RemoteTool {
     venues: Venues,
     /// 登记时写的给人看的名字，照语言（施工 9-8 六补）。
     display_name: BTreeMap<String, String>,
-    /// 登记时写的显示名后面跟哪一个参数（施工 S-6 上）。
-    subject: Option<String>,
+    /// 登记时写的显示名后面跟哪个参数（施工 S-6 上；施工 PK-H1 起可以照先后写几个）。
+    subject: Option<Subject>,
     timeout: Duration,
     package: String,
     /// 是哪个通讯平台专用的（施工 IM-3，[`Tool::platform`]）。
@@ -112,7 +113,13 @@ struct Answer {
     /// 效果（施工 XG-1 上，设计 63 第四节）：原样留着，照这次调用判过的路径查过才收（[`effects::vet`]）。
     #[serde(default)]
     effects: Option<Value>,
+    /// 给人看的那一句（施工 PK-H1）：原样留着，照包自己的字查过才收（[`super::said::vetted`]），不给模型。
+    #[serde(default)]
+    human: Option<Value>,
 }
+
+/// 回应里还没查的两格：效果、给人看的那一句。
+type Unvetted = (Option<Value>, Option<Value>);
 
 /// 一次至多发几张图。
 const MOST_SENT: usize = 4;
@@ -192,8 +199,9 @@ impl RemoteTool {
         }
     }
 
-    /// 照回应交回结果，连同还没查的效果（施工 XG-1 上：要读盘，由 [`effects::vetted`] 在阻塞线程里查）。
-    fn answered(&self, outcome: Result<Result<Value, Value>, Gone>) -> (Done, Option<Value>) {
+    /// 照回应交回结果，连同还没查的效果（施工 XG-1 上：要读盘，由 [`effects::vetted`] 在阻塞线程里查）、还没查的给人看的那一句
+    /// （施工 PK-H1，[`super::said::vetted`]）。
+    fn answered(&self, outcome: Result<Result<Value, Value>, Gone>) -> (Done, Unvetted) {
         match outcome {
             Ok(Ok(result)) => match serde_json::from_value::<Answer>(result.clone()) {
                 Ok(answer) if super::voice::shaped(&answer.sent, MOST_SENT) => (
@@ -225,10 +233,10 @@ impl RemoteTool {
                             .collect(),
                         ..Done::ok("")
                     },
-                    answer.effects,
+                    (answer.effects, answer.human),
                 ),
-                Ok(_) => (failed(result.to_string()), None),
-                Err(_) => (failed(result.to_string()), None),
+                Ok(_) => (failed(result.to_string()), (None, None)),
+                Err(_) => (failed(result.to_string()), (None, None)),
             },
             Ok(Err(error)) => (
                 failed(
@@ -237,9 +245,9 @@ impl RemoteTool {
                         .and_then(Value::as_str)
                         .map_or_else(|| error.to_string(), str::to_string),
                 ),
-                None,
+                (None, None),
             ),
-            Err(Gone) => (self.unavailable(), None),
+            Err(Gone) => (self.unavailable(), (None, None)),
         }
     }
 
@@ -326,7 +334,7 @@ impl Tool for RemoteTool {
         self.display_name.clone()
     }
 
-    fn subject(&self) -> Option<String> {
+    fn subject(&self) -> Option<Subject> {
         self.subject.clone()
     }
 
@@ -425,9 +433,11 @@ impl Tool for RemoteTool {
                 tokio::select! {
                     outcome = &mut answer => {
                         cancel.state = Sending::Done;
-                        let (done, raw) = self.answered(outcome);
+                        let (done, (raw, human)) = self.answered(outcome);
                         let judged = (&call, judged, befores);
                         let done = effects::vetted(&self.spec.name, done, raw, judged).await;
+                        let name = self.spec.name.as_str();
+                        let done = super::said::vetted(&self.stores, &self.package, name, done, human).await;
                         let done = self.handed(done, in_session).await;
                         // 没人开口的一轮里说出来的、没有头开着这个会话的，这台电脑的音箱放（施工 SD-1）。
                         super::voice::fallback(&self.stores.core, &call, &done);

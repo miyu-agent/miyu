@@ -329,6 +329,48 @@ fn an_extension_tool_title_carries_its_own_subject() {
     );
 }
 
+/// 照先后写了几个参数的（施工 PK-H1，im 报的：`qq_send` 写 `["text","request","files"]`，只带了 `request` 的那次标题后面是空的）：
+/// 取第一个有值的；空字符串跳过，数组取头一项；一个都没值的不跟对象。
+#[test]
+fn a_tool_with_several_subjects_shows_the_first_one_with_a_value() {
+    let call = |id: &str, args: &str| {
+        format!(
+            r#"{{"type":"tool_call","call_id":"{id}","name":"send","args":{}}}"#,
+            serde_json::to_string(args).expect("写得出")
+        )
+    };
+    let blocks = [
+        call("call_4_1", r#"{"user":1,"request":"send the photo"}"#),
+        call(
+            "call_4_2",
+            r#"{"text":"","files":["/home/alice/a.png","b.png"]}"#,
+        ),
+        call("call_4_3", r#"{"text":"hi","request":"later"}"#),
+        call("call_4_4", r#"{"user":1,"files":[]}"#),
+    ]
+    .join(",");
+    let asked = format!(
+        r#"{{"seq":4,"at":"2026-09-25T07:00:03.000Z","kind":"message.assistant","turn":3,"by":{{"kind":"model","endpoint":"e","model":"m"}},"cause":"cmd-1","body":{{"blocks":[{blocks}],"seen":3}}}}"#
+    );
+    let mut projector = Projector::new(Arc::new(texts("zh")), None);
+    for line in [CREATED, ASKED, STARTED, &asked] {
+        projector.event(&Event::from_line(line).unwrap_or_else(|e| panic!("{line}: {e}")));
+    }
+    let objects: Vec<serde_json::Value> = of_kind(projector.entries(), "tool")
+        .into_iter()
+        .map(|entry| json(entry)["title"]["object"].clone())
+        .collect();
+    assert_eq!(
+        objects,
+        [
+            serde_json::json!("send the photo"),
+            serde_json::json!("~/a.png"),
+            serde_json::json!("hi"),
+            serde_json::Value::Null,
+        ]
+    );
+}
+
 /// 给人看的文件（施工 D-5）：工具卡带 `shown`，格同结果的 `file.shown`（施工 SW-1 起带 `modified`、没有 `blob`）；别的工具
 /// 没有这一格。以前记的带 `blob`、没有 `modified` 的照样读得进，写出来没有 `blob`。
 #[test]

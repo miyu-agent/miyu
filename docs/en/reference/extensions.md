@@ -138,7 +138,7 @@ Registers every tool this package provides now, replacing the tools it registere
 | `clicall` | When `true`, the AI can also call the tool with `miyu call` inside a command (only read, network and execute tools can be called this way); when unset, it cannot. A tool with a structured result puts it in the response's `data`, and the script gets one line of JSON |
 | `result` | For a tool with a structured result, the shape of that result written on one line, for example `{"memes":[{"id","tags"}]}`: it tells the AI which fields a script can take directly (`miyu call --schema` prints it too). When unset, there is none |
 | `display_name` | The name shown to people: `{"zh": "…", "en": "…"}` |
-| `subject` | Which argument's value is shown after the name; it must be one of `input_schema.properties` |
+| `subject` | Which argument's value is shown after the name: one argument name, or an array of several names in order (for example `["text", "request", "files"]`), in which case the first argument that has a value is shown. Every name you write must be one of `input_schema.properties`. An argument has a value when it is a non-empty string, or an array whose first item is a non-empty string (the first item is shown); when none of them has a value, nothing is shown after the name |
 | `paths` | Which arguments are paths: `[{"parameter": "file_path", "write": true}]`. The argument must be a top-level one in `input_schema.properties` whose type is a string or an array of strings; when `write` is unset it means a read, and when it is true, `access` must be `write`. The core uses it to judge the paths each call touches (writing outside the workspace asks the person, as with the built-in `edit`), `tool.call` carries `checked`, and the file effects in the response are accepted only for these paths. When unset (`null` is the same as unset), no paths are reported and no file effect is accepted |
 | `background_parameters` | Names of arguments that are only given when the session has a background, such as `["run_in_background"]`. Each must be a top-level argument in `input_schema.properties` that isn't in `required`. In sessions with background running turned off, the argument schema the AI sees doesn't have them. `null` is the same as unset |
 | `runs_commands` | `true` means this tool runs commands, and the package must then have the capability `tools.commands` approved. The description the AI sees gets the section on how to use `miyu call` appended (as with the built-in `shell`); calls that get a channel carry `channel` in `tool.call` (see **Running commands** below). Unset, `null` or `false` means the tool doesn't run commands |
@@ -167,7 +167,7 @@ Registers every tool this package provides now, replacing the tools it registere
 | `checked` | Only for tools that declare `paths`: the real locations the permission check approved, in the same order as the paths in the arguments (one per array item). Only write to these locations: after you resolve a path from the arguments to its real location yourself, don't touch it unless it is in this list (a link along the path may have been swapped after the check) |
 | `channel` | Only for tools that declare `runs_commands`, and only when this call opened a channel: `{"sock", "token", "bin"}`, see **Running commands** below |
 
-**Response** `{"result": {"blocks": [...], "error"?, "end_turn"?, "sent"?, "detail"?, "data"?, "state"?, "effects"?}}`:
+**Response** `{"result": {"blocks": [...], "error"?, "end_turn"?, "sent"?, "detail"?, "data"?, "state"?, "effects"?, "human"?}}`:
 
 | Name | Notes |
 |---|---|
@@ -179,6 +179,7 @@ Registers every tool this package provides now, replacing the tools it registere
 | `data` | A structured result for scripts, in any JSON: when the AI calls this tool with `miyu call` inside a command (`clicall`), it is printed as one line of JSON for the script. It isn't shown to the model and isn't kept in `tool.result`. It isn't passed on when `error` is true |
 | `state` | Your package's state in this session, written as described in **`session.set_state`, `session.state`** below: the core keeps the latest one for each session, and the state follows undo and clearing the context. A malformed state is dropped whole and the rest of the result is handled as usual; `null` means not written, and `{}` clears it; it is ignored when `error` is true |
 | `effects` | Which files this call read, changed or trashed, and a new to-do list, in order: see **Effects** below. The core checks them before accepting them; once accepted, they are the same as the effects the built-in tools report: the timeline shows the lines added and removed, the diff can be viewed, and the AI doesn't need to read a file again after you changed it |
+| `human` | A sentence for people, shown after the tool's title on the timeline; see **A sentence for people** below. It isn't shown to the model; if it is malformed, the core drops this field and handles the rest of the result as usual |
 
 **Effects** (each item of `effects`, told apart by `kind`):
 
@@ -193,6 +194,13 @@ Registers every tool this package provides now, replacing the tools it registere
 - Items of other kinds, malformed items, items whose path wasn't checked, and a second item of the same kind for the same file are dropped one by one; the rest of the result is handled as usual, and the call doesn't fail. The core's run log records a line `tool effect dropped` (`why` is one of `not_checked`, `unchanged`, `mismatch`, `too_big`, `kind`, `shape`).
 - File effects are still accepted when `error` is true: when a change fails halfway, the part already changed is real.
 - Undo doesn't put files back (as with the built-in tools); it only rolls back what the AI has seen.
+
+**A sentence for people** (`human`): `{"key": "software/<your package id>/<name>", "fields"?: {"<placeholder>": "<value>"}}`. The template lives in `said` of `human/<language>.json` in your package folder, one file per language; for example `human/en.json` holds `{"said": {"sent": "Sent to {to}"}}` and `human/zh.json` holds `{"said": {"sent": "发给了 {to}"}}`, and the response carries `"human": {"key": "software/im/sent", "fields": {"to": "Alice"}}`.
+
+- The core records it in the `human` of `tool.result`, the same as the sentence of a built-in tool (see [Events](events.md)), and the view stream turns it into text in each connection's language, in the title's `said` (see [The view stream](view.md)); the `said` of [`human.get`](misc.md#humanget) also carries these templates of the installed extensions. A language that lacks the sentence uses the English one.
+- The core checks it against your package's `human/en.json`: `key` must start with `software/<your package id>/` (you can't use the words of another package or of the core), `said` must have the sentence, the names in `fields` must be exactly the placeholders of the template, and every value is a string; a sentence without placeholders has no `fields`. So write every sentence into the English file first.
+- If the check fails, only `human` is dropped; the rest of the result is handled as usual, and the call doesn't fail. The core's run log records a line `tool human dropped` (`why` is one of `shape`, `not_own`, `unknown`, `fields`). It is accepted when `error` is true too.
+- You don't need to restart the core after changing `human/<language>.json`: the core reads it again every time.
 
 **Running commands** (tools that declare `runs_commands`): when the session has tools the AI can call from scripts, the call opens an endpoint just for it, and `tool.call` carries `channel`:
 

@@ -31,6 +31,7 @@ use std::path::Path;
 
 use miyu_kernel::event::Event;
 use miyu_kernel::id::SessionId;
+use miyu_kernel::tool::Subject;
 use miyu_store::blob::Blobs;
 use miyu_store::log::{OpenError, read_events};
 use miyu_store::packages::Found;
@@ -40,6 +41,7 @@ use miyu_view::{Projector, Texts};
 
 use crate::Core;
 use crate::hello::Peer;
+use crate::human::extensions::Extensions;
 use crate::refusal::Refusal;
 
 /// 不写 `turns` 的一页几轮。
@@ -128,17 +130,19 @@ pub(crate) fn newest(slice: &Slice, texts: Texts, blobs: Blobs) -> (Value, Proje
     )
 }
 
-/// 投影要的字：照资源目录读 `language` 一份、英文一份，技能、工具、供应商的给人看的名字照 `titles` 挑（施工 9-8 四补、六补，
-/// HT-3）。读不成的记一行日志、回内部出错。碰磁盘。
+/// 投影要的字：照资源目录读 `language` 一份、英文一份，后面并进装着的扩展自己的说法（施工 PK-H1），技能、工具、供应商的给人看的
+/// 名字照 `titles` 挑（施工 9-8 四补、六补，HT-3）。读不成的记一行日志、回内部出错。碰磁盘。
 pub(crate) fn texts(
     resources: &ResourceRoot,
     language: &str,
     titles: &Titles,
 ) -> Result<Texts, Refusal> {
-    let mut texts = project::texts(resources, language).map_err(|project::Unreadable(why)| {
-        tracing::warn!(target: "miyu::endpoint", why = %why, "view words not read");
-        Refusal::INTERNAL
-    })?;
+    let mut texts = project::texts(resources, language, &titles.extensions).map_err(
+        |project::Unreadable(why)| {
+            tracing::warn!(target: "miyu::endpoint", why = %why, "view words not read");
+            Refusal::INTERNAL
+        },
+    )?;
     texts.skills = titles.skills(language);
     texts.tools = titles.tools(language);
     texts.subjects = titles.subjects.clone();
@@ -157,11 +161,13 @@ pub(crate) struct Titles {
     external: Vec<miyu_store::skills::External>,
     tools: BTreeMap<String, BTreeMap<String, String>>,
     /// 工具目录里这一刻的工具自己说的标题后面跟哪个参数（施工 9-8 十一补，网页报的：扩展登记的 `subject` 没进标题）。
-    subjects: BTreeMap<String, String>,
+    subjects: BTreeMap<String, Subject>,
     /// 每件工具属于哪个包（施工 X-24，收起那一行判「只为发一张图」）。
     packages_of: BTreeMap<String, String>,
     /// 供应商给人看的名字从哪读（施工 HT-3，供应商侧工具的 `via`）。
     providers: providers::Providers,
+    /// 装着的扩展：它们自己的说法从哪读（施工 PK-H1）。
+    extensions: Extensions,
 }
 
 impl Titles {
@@ -194,6 +200,7 @@ impl Titles {
             tools,
             subjects,
             providers: providers::Providers::of(core),
+            extensions: Extensions::of(core),
         }
     }
 

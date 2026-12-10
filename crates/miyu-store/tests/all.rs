@@ -7,6 +7,7 @@ mod support;
 
 mod human;
 mod human_languages;
+mod human_package;
 mod knowledge;
 mod knowledge_documents;
 mod knowledge_floor;

@@ -57,3 +57,31 @@ pub(crate) fn commanded(id: &str, command: &str, argument: &str) -> Option<Strin
         ),
     })
 }
+
+/// 答编号是 `id`、工具是 `tool`（`told` 开头）的那一次 `tool.call`，带给人看的那一句 `human`（施工 PK-H1）：`told` 指自己包的
+/// `sent`、字段对得上；`told_error` 同样的一句、出了错；`told_other` 借别的包的；`told_unknown` 自己的字里没有的；`told_fields`
+/// 字段对不上的。核心收前两种，丢后三种。给模型看的字里不带那一句。
+pub(crate) fn told(id: &str, tool: &str) -> String {
+    let (human, error) = match tool {
+        "told" => (
+            r#"{"key":"software/bridge/sent","fields":{"to":"Alice"}}"#,
+            false,
+        ),
+        "told_error" => (
+            r#"{"key":"software/bridge/sent","fields":{"to":"Bob"}}"#,
+            true,
+        ),
+        "told_other" => (
+            r#"{"key":"software/other/sent","fields":{"to":"Alice"}}"#,
+            false,
+        ),
+        "told_unknown" => (r#"{"key":"software/bridge/nope"}"#, false),
+        _ => (
+            r#"{"key":"software/bridge/sent","fields":{"who":"Alice"}}"#,
+            false,
+        ),
+    };
+    format!(
+        r#"{{"jsonrpc":"2.0","id":"{id}","result":{{"blocks":[{{"type":"text","text":"{tool} done"}}],"error":{error},"human":{human}}}}}"#
+    )
+}

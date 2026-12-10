@@ -451,6 +451,8 @@ fn served(id: &str, tool: &str, sent: &str) -> Option<String> {
         "data_error" => format!(
             r#"{{"jsonrpc":"2.0","id":"{id}","result":{{"blocks":[{{"type":"text","text":"failed"}}],"error":true,"data":{{"items":[]}}}}}}"#
         ),
+        // 给人看的那一句（施工 PK-H1）：`told…` 照 [`answers::told`]。
+        told if told.starts_with("told") => answers::told(id, told),
         _ => format!(
             r#"{{"jsonrpc":"2.0","id":"{id}","result":{{"blocks":[{{"type":"text","text":"served {tool}"}}]}}}}"#
         ),

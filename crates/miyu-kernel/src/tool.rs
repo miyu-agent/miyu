@@ -5,6 +5,7 @@
 //! 一起跑（看访问类别），参数长什么样（修正畸形参数）。
 
 pub mod shape;
+mod subject;
 mod texts;
 
 use serde_json::{Map, Value};
@@ -12,6 +13,7 @@ use serde_json::{Map, Value};
 use crate::raw::RawJson;
 use crate::text_enum::text_enum;
 
+pub use subject::Subject;
 pub use texts::{ToolTextSources, ToolTexts, Worded};
 
 text_enum!(

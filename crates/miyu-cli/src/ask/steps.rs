@@ -14,7 +14,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use miyu_kernel::event::Said;
-use miyu_kernel::tool::shape;
+use miyu_kernel::tool::{Subject, shape};
 use miyu_store::human::{Block, Face, clean};
 
 use super::Plan;
@@ -98,12 +98,11 @@ impl Steps {
             .and_then(|face| face.icon.as_deref())
             .unwrap_or(NO_ICON);
         let outcome = Outcome::of(body, plan);
-        let subject = face.and_then(|face| face.subject.as_deref());
+        let subject = face.and_then(|face| face.subject.as_ref());
         if let Some(Block::Command) = face.and_then(|face| face.block) {
             let command = subject
-                .and_then(|subject| called.args.get(subject))
-                .and_then(Value::as_str)
-                .unwrap_or_default();
+                .and_then(|subject| subject.pick(&called.args))
+                .map_or("", |(_, command)| command);
             // 放到后台的（施工 7-9）：结果里的字是给她看的英文回执，不印；标题后面照说法写「放到后台了：j1」。
             let output = by_tool && !background(body);
             return Some(blocks::command(
@@ -144,7 +143,7 @@ impl Steps {
             Some(face) => face.name.clone(),
             None => cut(&clean(&called.name), NAME_CHARS),
         };
-        let subject = face.and_then(|face| face.subject.as_deref());
+        let subject = face.and_then(|face| face.subject.as_ref());
         let args = shaped(face, &called.args);
         let title =
             match subject.and_then(|subject| value_of(&args, subject, cwd, plan.home.as_deref())) {
@@ -259,16 +258,20 @@ pub(crate) fn elsewhere(plan: &Plan, used: &str) -> Line {
 /// `edits` 写成一个对象的都认，[`shape::standard_value`]）；别的照原样。
 fn shaped<'a>(face: Option<&Face>, args: &'a Value) -> Cow<'a, Value> {
     let mut args = Cow::Borrowed(args);
-    if face.and_then(|face| face.subject.as_deref()) == Some(PATHS[0]) {
+    if face
+        .and_then(|face| face.subject.as_ref())
+        .map(Subject::first)
+        == Some(PATHS[0])
+    {
         shape::standard_value(args.to_mut());
     }
     args
 }
 
-/// 参数 `subject` 的值，写成给人看的：只取第一行，有第二行的加 `…`；路径写短；控制字符换掉；太长的截断，
-/// 路径留后面（文件名在后面），别的留前面。没有这个参数、不是字符串、是空的，都没有。
-fn value_of(args: &Value, subject: &str, cwd: &str, home: Option<&Path>) -> Option<String> {
-    let value = args.get(subject)?.as_str()?;
+/// 对象（`subject` 里第一个有值的参数，施工 PK-H1：[`Subject::pick`]）的值，写成给人看的：只取第一行，有第二行的加 `…`；
+/// 路径写短；控制字符换掉；太长的截断，路径留后面（文件名在后面），别的留前面。一个有值的都没有的，没有。
+fn value_of(args: &Value, subject: &Subject, cwd: &str, home: Option<&Path>) -> Option<String> {
+    let (subject, value) = subject.pick(args)?;
     let mut lines = value.lines();
     let first = lines.next()?;
     let more = lines.next().is_some();

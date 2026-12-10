@@ -25,7 +25,10 @@ use crate::view::{CAP, TURNS, newest_of, paged, project, read::read, size};
 
 /// 投影要的字：英文的那一份，几千份会话共用。
 pub(in crate::view) fn texts() -> Arc<Texts> {
-    Arc::new(project::texts(&ResourceRoot::at(resources()), "en").expect("出厂的字读得成"))
+    Arc::new(
+        project::texts(&ResourceRoot::at(resources()), "en", &Default::default())
+            .expect("出厂的字读得成"),
+    )
 }
 
 /// 照种子 `seed` 造一份会话日志，写进 `dir`。交回造好的行（照序号，不含末尾的半行）。

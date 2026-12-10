@@ -66,6 +66,7 @@ pub mod places {
 
 /// 给人看的字：照语言读出来、画工具的显示名和说法。
 pub mod texts {
+    pub use miyu_kernel::tool::Subject;
     pub use miyu_store::human::{Face, Human, HumanError, clean};
 }
 

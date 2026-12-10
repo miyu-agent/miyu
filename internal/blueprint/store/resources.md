@@ -41,8 +41,9 @@
 | `Human::page`、`Human::group` | 设置页的页、组的名字（施工 8-2，`config.schema`） |
 | `Human` 实现的 `miyu_config::Words` | `item(键)`：配置那一格里这一项的名字、说明、选项名；`sentence(编号, 字段)`：内核那一份 `said` 里的一句，编号前面加 `core/`，例如 `config/facts` 就是说法 `core/config/facts`（施工 8-1，`config.md`「给人看的字」） |
 | `FALLBACK` | `"en"`：找不到别的语言时用的那一种 |
+| `Human::with_phrases(目录, 前缀, 语言)` | 从包文件夹补读一份，只并 `said`（编号前面加前缀，已经有的不盖，补单数），`tools`、`config` 不并：扩展的工具结果里给人看的那一句照它换字、查（施工 PK-H1，`providers.md`「给人看的那一句」） |
 
-`Face` 有四格：`name` 是显示名，例如「读取」；`subject` 是显示名后面跟哪一个参数的值，例如 `file_path`，没有的只写显示名；`icon` 是写在最前面的符号，例如 `→`；`block` 是标题下面还印一块什么：`command` 印执行命令的输出，`edits` 印改动，没有的只印标题（施工 4-11，`cli/ask.md`「每一步」）。
+`Face` 有四格：`name` 是显示名，例如「读取」；`subject` 是显示名后面跟哪个参数的值，例如 `file_path`，也可以照先后写几个，例如 `["text", "request", "files"]`，取第一个有值的（施工 PK-H1，类型是 `miyu-kernel` 的 `tool::Subject`，写回去照读进来的样子：一个的是字、几个的是数组；空的一串、不是字的读不成），没有的只写显示名；`icon` 是写在最前面的符号，例如 `→`；`block` 是标题下面还印一块什么：`command` 印执行命令的输出，`edits` 印改动，没有的只印标题（施工 4-11，`cli/ask.md`「每一步」）。
 
 说法（`Said`）是一个编号 `key` 加几个字段 `fields`，值都是字符串，记在 `tool.result` 的 `human` 里（`kernel/tools.md`）。
 
@@ -211,7 +212,7 @@
 }
 ```
 
-- `tools` 里每件工具认 `name`（必填）、`subject`、`icon`、`block`（都可以不写）；`block` 认 `command`、`edits`，写了别的当没写，头只印标题（施工 FX-7，2026-11-21 主会话定：同不认识的格，新核心加一种不让旧的头整份读不成；出厂的写错了由测试拦）。
+- `tools` 里每件工具认 `name`（必填）、`subject`（一个参数名，或者照先后几个参数名的数组，施工 PK-H1）、`icon`、`block`（都可以不写）；`block` 认 `command`、`edits`，写了别的当没写，头只印标题（施工 FX-7，2026-11-21 主会话定：同不认识的格，新核心加一种不让旧的头整份读不成；出厂的写错了由测试拦）。
 - 这一份在 `software/basesystem/human/zh.json` 里，`read/lines` 就是说法 `software/basesystem/read/lines`：字段 `count` 是 `37` 时，换成「37 行」。
 - 中文不挑单复数，这一份不用写 `read/lines/one`；`software/basesystem/human/en.json` 里那一句是 `"{count} lines"`，另写了一句 `"read/lines/one": "{count} line"`（上面「怎么走」第 3 条第 7 款）。
 - 每件工具的显示名、结果那一句，见 `tools/*.md` 和 `cli/ask.md`。

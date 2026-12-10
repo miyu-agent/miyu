@@ -183,8 +183,8 @@ fn tools_have_a_name_and_the_argument_that_follows_it() {
     let zh = load("zh");
     let read = zh.tool("read").expect("有 read");
     assert_eq!(
-        (read.name.as_str(), read.subject.as_deref()),
-        ("读取", Some("file_path"))
+        (read.name.as_str(), read.subject.as_ref().map(|s| s.names())),
+        ("读取", Some(&["file_path".to_string()][..]))
     );
     assert_eq!(
         zh.tool("grep").map(|face| face.name.as_str()),

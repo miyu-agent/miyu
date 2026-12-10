@@ -3,7 +3,7 @@
 //! 内核和每个软件包各有一份 `human/<语言>.json`：内核的在 `core/human/`，软件包的在 `software/<软件包>/human/`。
 //! 每份里三样：
 //!
-//! - `tools`：每件工具给人看的显示名 `name`，显示名后面跟哪一个参数的值 `subject`，写在最前面的符号 `icon`，标题
+//! - `tools`：每件工具给人看的显示名 `name`，显示名后面跟哪个参数的值 `subject`（一个参数名，或者照先后的几个），写在最前面的符号 `icon`，标题
 //!   下面还印一块什么 `block`（施工 4-11）；
 //! - `said`：每一种说法的字，模板照 `{字段}` 写，编号照这一份所在的地方往下写，例如内核那一份里的
 //!   `tool-results/unattended` 就是说法 `core/tool-results/unattended`；
@@ -36,9 +36,11 @@ use miyu_config::phrases::Phrases;
 use miyu_config::{ConfigWords, ItemWords, Words};
 use miyu_kernel::event::Said;
 use miyu_kernel::template::Template;
+use miyu_kernel::tool::Subject;
 
 use crate::resources::ResourceRoot;
 
+mod phrases;
 mod shelf;
 #[cfg(test)]
 mod tests;
@@ -84,9 +86,10 @@ struct Phrase {
 pub struct Face {
     /// 显示名，例如「读取」。
     pub name: String,
-    /// 显示名后面跟哪一个参数的值，例如 `file_path`。没有的只写显示名。
+    /// 显示名后面跟哪个参数的值，例如 `file_path`；写成数组的照先后取第一个有值的（施工 PK-H1，[`Subject::pick`]）。没有的
+    /// 只写显示名。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub subject: Option<String>,
+    pub subject: Option<Subject>,
     /// 写在最前面的符号，例如 `→`（施工 4-11）。没有的由头定。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
@@ -215,27 +218,10 @@ impl Human {
 
     /// 读 `dir` 下 `human/` 里 `language` 那一份，没有就读英文那一份；说法的编号前面加上 `prefix`。
     fn add(&mut self, dir: &Path, prefix: &str, language: &str) -> Result<(), HumanError> {
-        let found = [language, FALLBACK].iter().find_map(|language| {
-            let file = dir.join("human").join(format!("{language}.json"));
-            std::fs::read_to_string(&file).ok().map(|text| (file, text))
-        });
-        let Some((file, text)) = found else {
+        let Some((file, parsed)) = read_file(dir, language)? else {
             return Ok(());
         };
-        let bad = |why: String| HumanError {
-            file: file.clone(),
-            why,
-        };
-        let parsed: File = serde_json::from_str(&text).map_err(|error| bad(error.to_string()))?;
-        let mut said = Vec::with_capacity(parsed.said.len());
-        for (key, source) in parsed.said {
-            let template =
-                Template::parse(&source).map_err(|error| bad(format!("{key}: {error}")))?;
-            said.push((
-                format!("{prefix}/{key}"),
-                Arc::new(Phrase { source, template }),
-            ));
-        }
+        let said = said_of(&file, parsed.said, prefix)?;
         Arc::make_mut(&mut self.said).extend(said);
         Arc::make_mut(&mut self.tools).extend(parsed.tools);
         // 后读的盖掉先并进来的同名项、同名组，同原来都放在一处时一样。
@@ -392,6 +378,44 @@ impl Words for Human {
             });
         self.say(&said)
     }
+}
+
+/// 读 `dir` 下 `human/` 里 `language` 那一份，没有就读英文那一份，交回是哪一份、读成的样子；都没有的是 `None`。
+fn read_file(dir: &Path, language: &str) -> Result<Option<(PathBuf, File)>, HumanError> {
+    let found = [language, FALLBACK].iter().find_map(|language| {
+        let file = dir.join("human").join(format!("{language}.json"));
+        std::fs::read_to_string(&file).ok().map(|text| (file, text))
+    });
+    let Some((file, text)) = found else {
+        return Ok(None);
+    };
+    match serde_json::from_str(&text) {
+        Ok(parsed) => Ok(Some((file, parsed))),
+        Err(error) => Err(HumanError {
+            file,
+            why: error.to_string(),
+        }),
+    }
+}
+
+/// `file` 那一份的说法解成模板，编号前面加上 `prefix`。
+fn said_of(
+    file: &Path,
+    said: BTreeMap<String, String>,
+    prefix: &str,
+) -> Result<Vec<(String, Arc<Phrase>)>, HumanError> {
+    said.into_iter()
+        .map(|(key, source)| {
+            let template = Template::parse(&source).map_err(|error| HumanError {
+                file: file.to_path_buf(),
+                why: format!("{key}: {error}"),
+            })?;
+            Ok((
+                format!("{prefix}/{key}"),
+                Arc::new(Phrase { source, template }),
+            ))
+        })
+        .collect()
 }
 
 /// 资源目录里有给人看的字的几处、说法编号的前缀，照读的先后：内核的，再照名字的先后每个出厂包（链接不算）。`software/`

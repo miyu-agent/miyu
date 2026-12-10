@@ -10,6 +10,7 @@ use miyu_store::resources::ResourceRoot;
 use miyu_view::{Face, Kinds, Lines, Projector, Texts, Words};
 
 use crate::diffs;
+use crate::human::extensions::Extensions;
 
 /// 工具的分类：资源目录里的 `core/view.json`。
 const KINDS: &str = "core/view.json";
@@ -48,11 +49,16 @@ impl Lines for BlobLines {
     }
 }
 
-/// 照资源目录 `resources` 读投影要的字：`language` 一份、英文一份，工具的分类，这台机器的家目录。
-pub(super) fn texts(resources: &ResourceRoot, language: &str) -> Result<Texts, Unreadable> {
+/// 照资源目录 `resources` 读投影要的字：`language` 一份、英文一份（后面都并进 `extensions` 自己的说法，施工 PK-H1），工具的
+/// 分类，这台机器的家目录。
+pub(super) fn texts(
+    resources: &ResourceRoot,
+    language: &str,
+    extensions: &Extensions,
+) -> Result<Texts, Unreadable> {
     let load = |language: &str| {
         Human::load(resources, language)
-            .map(HumanWords)
+            .map(|human| HumanWords(extensions.add_to(human, language)))
             .map_err(|error| Unreadable(error.to_string()))
     };
     let path = resources.path().join(KINDS);

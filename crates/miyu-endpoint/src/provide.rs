@@ -7,6 +7,7 @@ mod commands;
 mod declared;
 mod effects;
 mod remote;
+pub(crate) mod said;
 mod voice;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -18,7 +19,7 @@ use serde_json::{Value, json};
 
 use miyu_config::package::Capability;
 use miyu_kernel::raw::RawJson;
-use miyu_kernel::tool::{Access, Role};
+use miyu_kernel::tool::{Access, Role, Subject};
 use miyu_tool::{Problem, Scope, Spec, Tool, Venues};
 
 use crate::Core;
@@ -114,10 +115,10 @@ struct ToolParams {
     /// 给人看的名字，照语言（`zh`、`en`……；施工 9-8 六补）：头在时间线上写它，不写的照工具名。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     display_name: BTreeMap<String, String>,
-    /// 给人看的名字后面跟哪一个参数的值（施工 S-6 上）：`input_schema` 的 `properties` 里的一个名字，别的写法 `bad_tool`，
-    /// `problem` 是 `subject`。头在时间线上照它在名字后面写那个参数。
+    /// 给人看的名字后面跟哪个参数的值（施工 S-6 上）：`input_schema` 的 `properties` 里的一个名字，或者照先后的几个、取第一个
+    /// 有值的（施工 PK-H1，[`Subject`]）；别的写法 `bad_tool`，`problem` 是 `subject`。头在时间线上照它在名字后面写那个参数。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    subject: Option<String>,
+    subject: Option<Value>,
     /// 脚本里能调（施工 M-2，`39-脚本调工具.md` 第三节）：`true` 的开，不写、写 `false` 的关；别的写法 `bad_tool`，`problem` 是
     /// `clicall`。访问类别不是读、联网、执行的，写了也调不成。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -166,7 +167,7 @@ struct Checked {
     venues: Venues,
     timeout: Duration,
     display_name: BTreeMap<String, String>,
-    subject: Option<String>,
+    subject: Option<Subject>,
     paths: Vec<declared::PathParameter>,
     background: Vec<String>,
     runs_commands: bool,
@@ -338,15 +339,23 @@ fn checked(tool: ToolParams) -> Result<Checked, Refusal> {
     {
         return Err(bad_tool(&tool.name, "display_name"));
     }
-    // 跟在名字后面的参数：要是参数格式里有的那一个。
-    if let Some(subject) = &tool.subject {
-        let declared = tool.input_schema["properties"]
-            .as_object()
-            .is_some_and(|properties| properties.contains_key(subject));
-        if !declared {
-            return Err(bad_tool(&tool.name, "subject"));
+    // 跟在名字后面的参数：一个名字或者不空的一串，每个都要是参数格式里有的。
+    let subject = match &tool.subject {
+        None => None,
+        Some(value) => {
+            let subject = serde_json::from_value::<Subject>(value.clone())
+                .map_err(|_| bad_tool(&tool.name, "subject"))?;
+            let properties = tool.input_schema["properties"].as_object();
+            let declared = subject
+                .names()
+                .iter()
+                .all(|name| properties.is_some_and(|properties| properties.contains_key(name)));
+            if !declared {
+                return Err(bad_tool(&tool.name, "subject"));
+            }
+            Some(subject)
         }
-    }
+    };
     let clicall = match &tool.clicall {
         None => false,
         Some(Value::Bool(on)) => *on,
@@ -400,7 +409,7 @@ fn checked(tool: ToolParams) -> Result<Checked, Refusal> {
         venues,
         timeout: Duration::from_millis(timeout),
         display_name: tool.display_name,
-        subject: tool.subject,
+        subject,
         paths,
         background,
         runs_commands,

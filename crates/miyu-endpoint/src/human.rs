@@ -3,7 +3,8 @@
 //!
 //! 每次现读资源目录（`web-module.md`「起草时定的」第 32 条）：一个连接只要一次，读几份 JSON 很快；开发时改了资源，
 //! 下一次调就是新的，不用重启核心。在阻塞线程里读。工具目录里这一刻写了显示名的脚本、MCP 的、扩展的工具也并进 `tools`（施工
-//! 9-8 七补）。每件工具属于哪个包另给一张表 `packages`（施工 X-24 补）。
+//! 9-8 七补）。每件工具属于哪个包另给一张表 `packages`（施工 X-24 补）。装着的扩展自己的说法并进 `said`（施工 PK-H1，
+//! [`extensions`]）：扩展的工具结果带的 `human` 头照它换成字。
 
 use std::collections::BTreeMap;
 
@@ -15,6 +16,10 @@ use miyu_store::human::Human;
 use crate::Core;
 use crate::hello::Peer;
 use crate::refusal::Refusal;
+
+pub(crate) mod extensions;
+
+use extensions::Extensions;
 
 const TARGET: &str = "miyu::endpoint";
 
@@ -35,7 +40,11 @@ pub(crate) async fn get(core: &Core, peer: Peer, params: Params) -> Result<Value
     }
     let resources = core.resources.clone();
     let wanted = language.clone();
-    let loaded = tokio::task::spawn_blocking(move || Human::load(&resources, &wanted)).await;
+    let extensions = Extensions::of(core);
+    let loaded = tokio::task::spawn_blocking(move || {
+        Human::load(&resources, &wanted).map(|human| extensions.add_to(human, &wanted))
+    })
+    .await;
     let human = match loaded {
         Ok(Ok(human)) => human,
         Ok(Err(error)) => {
