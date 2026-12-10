@@ -67,7 +67,7 @@ Transient events are not recorded and have no `seq`. They are only pushed to the
 
 | `kind` | Meaning |
 |---|---|
-| `model.delta` | A piece of model output. It has `seen`, `index` (which block), plus one of `start` (the block kind: `text`, `reasoning`, `tool_call`, `hosted_tool`; the last two carry `name`), `text`, `outcome` (a hosted tool's result `{"text", "failed"?, "cut"?}`, the same one that lands in `message.assistant`), `end`. |
+| `model.delta` | A piece of model output. It has `seen`, `index` (which block), plus one of `start` (the block kind: `text`, `reasoning`, `tool_call`, `hosted_tool`; the last two carry `name`), `text`, `outcome` (a hosted tool's result `{"text", "failed"?, "cut"?}`, the same one that lands in `message.assistant`), `end`. A text block's `start` is pushed only when its first non-whitespace character arrives, and the whitespace held back until then is pushed together with that character as one `text`; a text block that is whitespace from start to end is never pushed and is not written into `message.assistant`, so `index` may skip numbers. |
 | `tool.progress` | A piece of a running tool's output, with `call_id` and `text`. |
 | `tool.nested_started` | A `miyu call` from a script passed the checks and is running, with `id` and `name`; when it ends is decided by `tool.nested`. |
 | `status` | A request is retrying, or switched provider. |

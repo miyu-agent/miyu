@@ -15,18 +15,21 @@ fn a_whole_turn_from_the_message_to_the_end() {
     let mut pushed = Vec::new();
     for piece in words(0, "你好") {
         let actions = session.handle(delta(5, 41, piece));
-        let [Action::PushTransient(transient)] = actions.as_slice() else {
-            panic!("每段增量推一条瞬时事件：{actions:?}");
-        };
-        assert_eq!(transient.at, at(41));
-        assert_eq!(transient.turn, Some(turn3()));
-        assert_eq!(transient.by, By::Model(deepseek()));
-        assert_eq!(transient.cause, Some(id(1)));
-        let TransientBody::ModelDelta(body) = &transient.body else {
-            panic!("应该是 model.delta：{transient:?}");
-        };
-        assert_eq!((body.seen, body.index), (seq(5), 0));
-        pushed.push(body.piece.clone());
+        // 正文的开始扣着，和第一段字一起推（施工 BT-1）：别的动作没有。
+        for action in &actions {
+            let Action::PushTransient(transient) = action else {
+                panic!("增量只推瞬时事件：{actions:?}");
+            };
+            assert_eq!(transient.at, at(41));
+            assert_eq!(transient.turn, Some(turn3()));
+            assert_eq!(transient.by, By::Model(deepseek()));
+            assert_eq!(transient.cause, Some(id(1)));
+            let TransientBody::ModelDelta(body) = &transient.body else {
+                panic!("应该是 model.delta：{transient:?}");
+            };
+            assert_eq!((body.seen, body.index), (seq(5), 0));
+            pushed.push(body.piece.clone());
+        }
     }
     assert_eq!(
         pushed,

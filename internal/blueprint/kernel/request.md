@@ -117,7 +117,7 @@
 
 **模板** `Template`：`parse(原文)`、`render(字段)`、`fill(字段, 清理)`、`fields()`；另有 `escape(值)`。字段用 `BTreeMap<&str, &str>` 交进来。
 
-**累积器** `Accumulator`：`apply(增量)`、`finish(回复的序号)`、`cut_off(回复的序号)`。增量 `Delta` 六种，除了 `Truncated` 都带 `index`（第几块）：
+**累积器** `Accumulator`：`apply(增量)`、`finish(回复的序号)`、`cut_off(回复的序号)`；`held(第几块)` 交回还没出过字的正文攒下的空白（施工 BT-1，会话照它扣着这一块不推给头），`blank(字)` 是「只有空白」的那一个判法。增量 `Delta` 六种，除了 `Truncated` 都带 `index`（第几块）：
 
 | 增量 | 另外带着 |
 |---|---|

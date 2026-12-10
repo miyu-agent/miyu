@@ -29,6 +29,14 @@ pub fn cut_outcome(mut text: String, failed: bool) -> Outcome {
     Outcome { text, failed, cut }
 }
 
+/// 一段正文还没出过字（施工 BT-1）：一个字都没有，或者只有空白（照 Unicode 的空白算，同 `str::trim`）。有的中转站在两次工具
+/// 调用之间交一段只有空行的正文，主请求里这样的正文当它不存在：不推给头、不落盘、不算模型说了话（`kernel/session.md`
+/// 「收回复」）。累积器收尾照旧留着它，摘要请求、回顾、起标题、一次性入口各照各的规矩取正文。
+#[must_use]
+pub fn blank(text: &str) -> bool {
+    text.trim().is_empty()
+}
+
 /// 模型响应的一段增量：驱动解码出来的统一写法（`05-内核接口.md` 第七节）。
 ///
 /// 块照开始的先后编号，从 0 数起，一块接一块；几块的字可以交错着来。
@@ -120,6 +128,15 @@ impl Accumulator {
     /// 第 `index` 块是哪一种；还没开始的没有（施工 ACP-8：驱动问的确认要画在已经开始的供应商侧工具上）。
     pub fn kind(&self, index: usize) -> Option<&Kind> {
         self.blocks.get(index).map(|block| &block.kind)
+    }
+
+    /// 第 `index` 块是还没出过字的正文（施工 BT-1，[`blank`]）：交回到现在收到的那些空白；不是正文的、出过字的、还没开始的
+    /// 没有。会话照它扣着这一块不推给头，等第一个不是空白的字来了，连同攒下的一起推（`session/call/shown.rs`）。
+    pub fn held(&self, index: usize) -> Option<&str> {
+        self.blocks
+            .get(index)
+            .filter(|block| block.kind == Kind::Text && blank(&block.text))
+            .map(|block| block.text.as_str())
     }
 
     /// 收下一段增量。

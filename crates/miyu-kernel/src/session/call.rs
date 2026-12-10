@@ -3,10 +3,11 @@
 //!
 //! 三种回报都带着这次请求的 `seen`，对不上的是过时的，不理。每次请求都记一条
 //! `model.called`，出错的也记（`03-事件模型.md` 第三节「模型调用怎么写」）。结局怎么写在 [`settle`]；回答后面模型编的下一轮
-//! 怎么截在 [`forged`]（施工 FT-1）。
+//! 怎么截在 [`forged`]（施工 FT-1）；推给头的那几段怎么算在 [`mod@shown`]（施工 BT-1：只有空白的正文不推）。
 
 mod forged;
 mod settle;
+mod shown;
 
 use super::Session;
 use super::action::Action;
@@ -15,7 +16,7 @@ use super::compaction::Compacting;
 use super::input::Input;
 use super::spans::{Mark, Spans};
 use super::turn::Stage;
-use crate::accumulate::{Accumulator, Delta, cut_outcome};
+use crate::accumulate::{Accumulator, Delta, Kind, blank};
 use crate::event::{
     CallError, CompactionProgress, Cost, EndReason, ErrorClass, ModelDelta, Piece, Transient,
     TransientBody, Usage,
@@ -27,6 +28,7 @@ use crate::request::Difference;
 use crate::time::Timestamp;
 use settle::Ending;
 pub(super) use settle::Truncation;
+use shown::shown;
 
 /// 在路上的一次请求。
 #[derive(Debug)]
@@ -107,8 +109,8 @@ impl Call {
         self
     }
 
-    /// 收一段增量，返回要推给头的那一段：私有数据不推；摘要请求推进度，正文以外的不推。还没发出去就来了增量、
-    /// 增量对不上，都是出错。
+    /// 收一段增量，返回要推给头的：主请求的照 [`shown()`] 算，可以是零段到两段；摘要请求推进度，正文以外的不推。还没发出去就来了
+    /// 增量、增量对不上，都是出错。
     fn take(&mut self, at: Timestamp, delta: Delta) -> Result<Option<Pushed>, CallError> {
         let Some(model) = self.sent.as_ref().map(|sent| sent.model.clone()) else {
             return Err(bad_stream("请求还没发出去就来了增量"));
@@ -116,10 +118,9 @@ impl Call {
         self.first_token.get_or_insert(at);
         let pushed = match self.compaction.as_mut() {
             Some(compacting) => compacting.take(&delta).map(Pushed::Progress),
-            None => piece(&delta).map(|(index, piece)| Pushed::Delta {
+            None => Some(Pushed::Deltas {
                 by: By::Model(model),
-                index,
-                piece,
+                pieces: shown(&self.accumulator, &delta),
             }),
         };
         let mark = Mark::of(&delta);
@@ -133,12 +134,15 @@ impl Call {
 
 impl Call {
     /// 到目前为止推过的增量，拼好了重推一遍（施工 9-8 八补）：每块先 `start`，有字的再一段拼好的字，供应商侧工具收到了
-    /// 结果的再一条结果（施工 HT-1），收全了的再 `end`。
+    /// 结果的再一条结果（施工 HT-1），收全了的再 `end`。还没出过字的正文扣着没推过，这里也不带（施工 BT-1，[`shown()`]）。
     /// 还没发出去的、摘要请求（推的是进度）没有。
     fn so_far(&self) -> Option<(By, Vec<(usize, Piece)>)> {
         let sent = self.sent.as_ref().filter(|_| self.compaction.is_none())?;
         let mut pieces = Vec::new();
         for (index, (kind, text, ended, outcome)) in self.accumulator.so_far().enumerate() {
+            if *kind == Kind::Text && blank(text) {
+                continue;
+            }
             pieces.push((index, Piece::Start(kind.clone())));
             if !text.is_empty() {
                 pieces.push((index, Piece::Text(text.to_string())));
@@ -154,9 +158,9 @@ impl Call {
     }
 }
 
-/// 要推给头的：主请求的一段增量，和它的 `by`，那个模型；摘要请求的进度。
+/// 要推给头的：主请求的几段增量（第几块、哪一段），和它们的 `by`，那个模型；摘要请求的进度。
 enum Pushed {
-    Delta { by: By, index: usize, piece: Piece },
+    Deltas { by: By, pieces: Vec<(usize, Piece)> },
     Progress(CompactionProgress),
 }
 
@@ -223,15 +227,18 @@ impl Session {
         }
         match call.take(at, delta) {
             Ok(None) => Vec::new(),
-            Ok(Some(Pushed::Delta { by, index, piece })) => {
-                vec![Action::PushTransient(Transient {
-                    at,
-                    turn: Some(id),
-                    by,
-                    cause,
-                    body: TransientBody::ModelDelta(ModelDelta { seen, index, piece }),
-                })]
-            }
+            Ok(Some(Pushed::Deltas { by, pieces })) => pieces
+                .into_iter()
+                .map(|(index, piece)| {
+                    Action::PushTransient(Transient {
+                        at,
+                        turn: Some(id),
+                        by: by.clone(),
+                        cause: cause.clone(),
+                        body: TransientBody::ModelDelta(ModelDelta { seen, index, piece }),
+                    })
+                })
+                .collect(),
             Ok(Some(Pushed::Progress(progress))) => vec![Action::PushTransient(Session::progress(
                 at,
                 Some(id),
@@ -397,20 +404,5 @@ impl Session {
             Stage::Asking(call) => Some((call, turn.cause.clone())),
             _ => None,
         }
-    }
-}
-
-/// 主请求推给头的那一段：私有数据不推。供应商侧工具的结果照累积器的截法截（[`cut_outcome`]），推的就是会落进块里的那一份。
-fn piece(delta: &Delta) -> Option<(usize, Piece)> {
-    match delta {
-        Delta::Start { index, kind } => Some((*index, Piece::Start(kind.clone()))),
-        Delta::Text { index, text } => Some((*index, Piece::Text(text.clone()))),
-        Delta::Outcome {
-            index,
-            text,
-            failed,
-        } => Some((*index, Piece::Outcome(cut_outcome(text.clone(), *failed)))),
-        Delta::Private { .. } | Delta::Truncated => None,
-        Delta::End { index } => Some((*index, Piece::End)),
     }
 }

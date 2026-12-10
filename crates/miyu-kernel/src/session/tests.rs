@@ -7,6 +7,7 @@
 
 mod again;
 mod approval;
+mod blank_text;
 mod channel;
 mod clear;
 mod compact;

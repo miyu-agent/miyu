@@ -2,6 +2,7 @@
 
 mod support;
 
+mod blank_text;
 mod deadline;
 mod denied;
 mod doing;

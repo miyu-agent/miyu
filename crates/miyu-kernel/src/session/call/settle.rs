@@ -2,7 +2,7 @@
 //! 出错的由 `call.rs` 收，被打断的由 `interrupt.rs` 收，撤掉重发的由 `supersede.rs` 收。
 
 use super::Call;
-use crate::accumulate::renumber_hosted;
+use crate::accumulate::{blank, renumber_hosted};
 use crate::block::{Block, ToolCall};
 use crate::event::{
     Body, CallError, CallResult, Cost, ErrorClass, Event, FirstDifference, MessageAssistant,
@@ -152,6 +152,10 @@ impl Session {
                 // 前半。
                 let short = limited && !cut && !failed;
                 let mut numbered = accumulator.numbered(seq, !cut && !failed);
+                // 只有空白的正文当它不存在（施工 BT-1）：不落盘、不算说了话，整条回复只剩它的照空回复算。推给头时已经扣着没推
+                // （`shown.rs`）。
+                numbered
+                    .retain(|(_, block)| !matches!(block, Block::Text(text) if blank(&text.text)));
                 // 回答后面模型编的下一轮截掉，整块都是编的不留（施工 FT-1，`forged.rs`）：下面照截过的算。
                 forged = self.cut_forged(&shells, &mut numbered);
                 let calling = numbered

@@ -2474,6 +2474,7 @@ dependencies = [
 name = "miyu-view"
 version = "2026.12.0"
 dependencies = [
+ "miyu-drivers",
  "miyu-kernel",
  "serde",
  "serde_json",

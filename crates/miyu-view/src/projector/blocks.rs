@@ -1,10 +1,11 @@
 //! 回复的一块块（终端蓝图 `tui.md`「时间线」第 1、9、10 条）：正文另起一条、收起前面那一段；思考、调工具记进在进行的
-//! 那一段。正文、思考出了字才有条目（空块不进落了盘的回复，流式时也不画）；调工具开始就有，落了盘的回复里没有它的
+//! 那一段。正文、思考出了字才有条目（空块不进落了盘的回复，流式时也不画；只有空白的正文内核不推、不落盘，施工 BT-1 以前
+//! 落了盘的翻页时也不画，不然它把前后两段工具切开）；调工具开始就有，落了盘的回复里没有它的
 //! （打断时丢掉的半截）拿掉。一块什么时候算完：它的 `end`，或者同一次请求里下一块开始了，先到的算。回复记下的
 //! 每一块的起止（`model.called` 的 `blocks`）定下每一块的开始时刻和思考、供应商侧工具用了多久，流式的、翻页的最后一样。
 //! 供应商侧工具（施工 HT-3）的那一步在 `hosted.rs`。
 
-use miyu_kernel::accumulate::Kind;
+use miyu_kernel::accumulate::{Kind, blank};
 use miyu_kernel::block::Block as Content;
 use miyu_kernel::event::{Event, MessageAssistant, ModelCalled, ModelDelta, Piece};
 use miyu_kernel::origin::By;
@@ -184,6 +185,13 @@ impl Projector {
         let at = event.at;
         let exists = self.at.contains_key(&id);
         match block {
+            // 旧会话里落了盘的空白正文（施工 BT-1 以前的内核写的）：不画，同导出 Markdown 跳过空白的回答。
+            Content::Text(text) if blank(&text.text) => {
+                if exists {
+                    self.drop_step(&id);
+                }
+                None
+            }
             Content::Text(text) => {
                 if exists {
                     let full = text.text.clone();

@@ -18,6 +18,8 @@ similar = { version = "2", default-features = false, features = ["text"] }
 [dev-dependencies]
 # 测试照真会话跑出日志和推送：执行器替身在内核的 testkit 开关后面。
 miyu-kernel = { path = "../miyu-kernel", features = ["testkit"] }
+# 三家的流照真驱动解出增量再交给替身（施工 BT-1：中转站回包里只有空白的正文）。
+miyu-drivers = { path = "../miyu-drivers" }
 
 [lints]
 workspace = true

@@ -74,7 +74,8 @@ fn a_carried_word_is_withdrawn_and_the_request_sent_again_without_it() {
 fn once_she_has_started_answering_it_is_already_heard() {
     let mut session = carried();
     allowing(&mut session, sent(9));
-    assert!(!session.handle(first_word(9)).is_empty());
+    // 正文的开始扣着不推（施工 BT-1），可增量已经到了：算回了字。
+    session.handle(first_word(9));
     assert_eq!(
         session.handle(withdraw(3, Some(8))),
         vec![rejected_reply(3, Reason::AlreadyHeard)]
