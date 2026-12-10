@@ -192,6 +192,23 @@ fn every_kind_of_block_is_counted() {
     assert_eq!(message(&media, &Pixels), 1 + 500 + 7);
 }
 
+/// 正文块的私有数据（施工 ME-2，Responses 接口的 `phase`）同别的块一起算：字 8 字节，私有数据 22 字节；没有的只算字。
+#[test]
+fn a_text_s_private_data_is_counted() {
+    let said = |private: Option<Private>| Message::Assistant {
+        blocks: vec![Block::Text(Text {
+            text: "abcdefgh".to_string(),
+            private,
+        })],
+    };
+    let phase = Private {
+        driver: DriverFamily::parse("openai-responses").unwrap(),
+        data: raw(r#"{"phase":"commentary"}"#),
+    };
+    assert_eq!(message(&said(Some(phase)), &FLAT), (8 + 22u64).div_ceil(4));
+    assert_eq!(message(&said(None), &FLAT), 2);
+}
+
 /// 一边超过 2000 的图照执行器换上的那一份的尺寸算（施工 IMG-1）：4000×1000 算成 2000×500，不超的照原样。
 #[test]
 fn a_big_image_counts_at_the_size_it_is_sent() {

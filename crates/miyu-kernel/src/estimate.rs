@@ -340,7 +340,13 @@ fn blocks_of(blocks: &[Block], price: &dyn Price) -> u64 {
     let mut media = 0u64;
     for block in blocks {
         match block {
-            Block::Text(text) => bytes = bytes.saturating_add(text.text.len()),
+            // 正文的私有数据（施工 ME-2，Responses 接口的 `phase`）同别的块，原样的 JSON 字节算进去。
+            Block::Text(text) => {
+                bytes = bytes.saturating_add(text.text.len());
+                if let Some(private) = &text.private {
+                    bytes = bytes.saturating_add(private.data.get().len());
+                }
+            }
             Block::Reasoning(reasoning) => {
                 bytes = bytes.saturating_add(reasoning.text.len());
                 if let Some(private) = &reasoning.private {

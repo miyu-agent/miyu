@@ -24,12 +24,12 @@ OpenAI Responses 驱动照 Meta 和 OpenAI 的官方文档，把模型在工具�
 
 - 老会话不推断 `phase`（2026-12-10 项目主人定）：以前的日志里正文没有私有数据，编出来的请求一个字节不变。
 - 别的驱动（openai-chat、anthropic）不认正文的私有数据，字节不变；`Call.thinks` 只有 openai-responses 认。
-- 本地估算（`estimate.rs`）不算正文的私有数据：一块多二十来个字节，另一个会话在改那个文件，等它合了再补。
 - 不把 `thinks` 交给扩展驱动。
 
 ## 验收
 
 - 新测试先在不修的代码上跑过，红；修了以后绿（只退源码不退测试）：内核 `accumulate::tests::text_private` 三条，驱动 `openai_responses_phase` 四条（老日志那一条两边都绿）、`openai_responses_streams::every_stream_matches_its_sample`、`openai_responses_web_search::decoded_searches_are_written_back_as_text`，`miyu-session` 的 `a_text_s_foreign_private_data_is_stripped`；`include` 那两条（驱动 `a_thinking_model_without_an_effort_asks_only_for_the_encrypted_thinking`、路由 `a_thinking_model_asks_for_the_encrypted_thinking_without_an_effort`）。
+- 本地估算（`estimate.rs`，`compaction.md` 第二条第 2 条）把正文块的私有数据照原样的 JSON 字节算进去：`estimate::tests::a_text_s_private_data_is_counted` 改前红、改后绿，单独一个提交。
 - 请求形状探针、驱动样本：设上 `MIYU_PROBE_WRITE=1` 重写一遍，原有的存档一个字节不变，只多 `phase.json`、`streams/phase.sse`、`streams/phase.txt` 三份新样本。
 - 门禁全过。
 - 真机（2026-12-10，muse-ember-1.1-free 经 opencode go，请求体用这一步的驱动编、回复用这一步的驱动解，假工具照 ME-1）：两轮 10 步的工具任务都走完、最后一次给出原因；对照把正文的私有数据拿掉、不发 `include`，第 3 步只说「步骤3：读取 bilibili-live/SKILL.md。」就结束。「调用 → commentary → 调用」的历史照这一步编出来回 200，照原样带着 `phase` 回 400。一共 27 次请求。
