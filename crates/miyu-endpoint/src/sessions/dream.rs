@@ -65,6 +65,7 @@ impl Sessions {
             plugins: core.plugins.clone(),
             memory: None,
             configs: core.configs_of(),
+            reread: Some(crate::config::handout::reread(core)),
             confined: false,
             permission: Permission {
                 level: Level::Full,

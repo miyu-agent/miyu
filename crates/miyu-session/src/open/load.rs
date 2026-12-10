@@ -86,6 +86,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         index,
         usage,
         configs,
+        reread,
         knowledge,
         vectors,
         installed,
@@ -194,7 +195,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         }
     };
     let offset = environment.offset;
-    let config = Turning::start(configs, environment.cwd.clone()).await;
+    let config = Turning::start(configs, reread, environment.cwd.clone()).await;
     let (turns, calls) = wired;
     let attended = snapshot.attended;
     let preset_id = created.preset.clone();

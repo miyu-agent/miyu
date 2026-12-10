@@ -35,7 +35,7 @@
 | `crates/miyu-store/src/journal.rs` | 日志 `journal.jsonl`：每追加一条都重新打开、截半行、读最后一行接着数 `seq`、追加；配置、密钥、信任的同步（`append`），用量记账的不同步（`append_unsynced`，施工 IO-1）；Unix 上新建的是 0600，已经在的不动（施工 AUD-5） | 8-3 |
 | `crates/miyu-store/src/watch.rs`、`watch/hub.rs` | 监视几份文件所在的目录（`notify`），照真实的位置和文件名认，只读的动静不理，一份 200 毫秒没有新的变动了才交出去；系统的监视起不来的退回轮询，交回原因。往下递归看的（`watch_tree`，OV-1 下）交变了的那个文件；新建、挪进来的目录交里面已经有的每一个文件（OV-1 补：系统的递归监视报了新目录才去看它，在那之前写进去的报不出来）。`watch/hub.rs` 是整个进程共用的监视中心（LW-11，「怎么走」第七条第 6 条） | 8-4、OV-1、LW-11 |
 | `crates/miyu-store/src/secrets.rs` | 密钥文件（8-5）：照配置文件的规矩读，另看组、别人读不读得到（`Stored::open`）；照配置文件的规矩写，Unix 上一律 0600，临时文件建的时候就是（`config_file::write_with` 的 `Mode::Private`、`durable::create_temp_with`） | 8-5 |
-| `crates/miyu-endpoint/src/config.rs`、`config/` | 配置服务：手里的几份文件、当前的最终值（8-2）；改、重读（8-3）；推送、推送的订阅（8-4）。它住在核心家底的一把锁里（`Core::config`）。`config/observe.rs` 监视看到手改、`config.set` 写之前的重读（8-4），`config/hub.rs` 换上新的一份交给会话、核心，推给订阅着的连接（8-4），`config/push.rs` 的 `config.changed`（8-4），`config/file.rs` 一份文件读好的样子（8-3 起连同字和 BOM），`config/project.rs` 往上找项目配置，`config/effort.rs` 模型的 `effort` 不在档位里的（8-18），`config/methods.rs` 三个查询，`config/set.rs` 的 `config.set`（8-3），`config/journal.rs` 留痕（8-3），`config/wire.rs` 协议上的写法 | 8-2 起 |
+| `crates/miyu-endpoint/src/config.rs`、`config/` | 配置服务：手里的几份文件、当前的最终值（8-2）；改、重读（8-3）；推送、推送的订阅（8-4）。它住在核心家底的一把锁里（`Core::config`）。`config/observe.rs` 监视看到手改、`config.set` 写之前的重读（8-4）、取配置之前对一次盘（`Core::reread_config`，CR-1），`config/handout.rs` 交给会话的对盘口子（CR-1），`config/hub.rs` 换上新的一份交给会话、核心，推给订阅着的连接（8-4），`config/push.rs` 的 `config.changed`（8-4），`config/file.rs` 一份文件读好的样子（8-3 起连同字和 BOM），`config/project.rs` 往上找项目配置，`config/effort.rs` 模型的 `effort` 不在档位里的（8-18），`config/methods.rs` 三个查询，`config/set.rs` 的 `config.set`（8-3），`config/journal.rs` 留痕（8-3），`config/wire.rs` 协议上的写法 | 8-2 起 |
 | `crates/miyu-endpoint/src/settings.rs` | 端点自己的几项：`ui.language`（8-1 声明，`language_for` 照它和系统的语言算出用哪种语言）、`permission.start_read_only`（8-2）、`persona.default`（P-1 上，`personas.md`）、`preset.default`（P-2 上，`presets.md`） | 8-1、8-2、P-1 上、P-2 上 |
 | `crates/miyu-endpoint/src/config/trust.rs`、`config/trusting.rs` | 项目配置的信任：读 `trust.toml`、照仓库和版本认信不信任（8-2），在字上记一个回答（`recorded`，8-3）；`trusting.rs` 是 `config.trust`（8-3） | 8-2、8-3 |
 | `crates/miyu-endpoint/src/secrets.rs`、`secrets/file.rs` | `secret.set`、`secret.delete`、`secret.list`，手改密钥文件被看到的（`observe`），留痕 `secret.changed`（8-5）。`secrets/file.rs` 是手里的那一份密钥文件（`SecretsFile`，住在配置服务里：`Config::secrets`），`Debug` 不印字 | 8-5 |
@@ -43,7 +43,7 @@
 | `crates/miyu-store/src/env.rs` 的 `locale` | 系统的语言：`ui.language` 是 `auto` 时照它（第二条第 8 条）。先看 `LC_ALL`、`LC_MESSAGES`、`LANG`，都没设的用 `sys-locale` 看系统设置（`system_locale`，8-2） | 8-1、8-2 |
 | `crates/miyu-log/src/settings.rs`、`lib.rs` | `log.level`（8-1）。换级别的把手 `Guard::set_level`：读完配置换一次（8-2）；`Guard::levels` 交出同一个把手，运行中换（8-4） | 8-1、8-2、8-4 |
 | `crates/miyu-core/src/settings.rs` | 登记各模块的清单（`items`）；8-3 到 8-28 替终端界面声明过 `tui.startup`（`TuiSettings`），8-28 改成各个头共用的 `ui.startup`，挪进端点的 `UiSettings`。起来时读配置（`read`，8-2；连同密钥文件，环境照进程的 `Environment::process`，8-5）、照 `log.level` 换运行日志的级别（`log_level`，8-2）、写 Schema 和参考文件（`generate`，8-1）；运行中跟着配置换（`follow`，8-4）；开始监视由核心的 `lib.rs` 调端点的 `Core::watch_config`（8-4） | 8-1 起 |
-| `crates/miyu-session/src/config.rs`、`actor/` | 会话从哪取配置（`ConfigSource`、`Configs`），回合开始时取一份快照（`TurnConfig`），这一轮的每一次请求都交给端口（`ModelPort::call` 多一格） | 8-4 |
+| `crates/miyu-session/src/config.rs`、`actor/` | 会话从哪取配置（`ConfigSource`、`Configs`），取之前先对盘的口子（`ConfigReread`，CR-1），回合开始时取一份快照（`TurnConfig`），这一轮的每一次请求都交给端口（`ModelPort::call` 多一格） | 8-4 |
 | `crates/miyu-endpoint/src/subscriptions/config.rs` | 配置的订阅：一个连接至多一个转发任务，照连接这一刻的语言写 `config.changed`，掉队推 `resync`；`config.set` 的回应经它，排在推送后面 | 8-4 |
 | `crates/miyu-core/src/serve.rs` | `core.idle_exit`（`CoreSettings`，分钟，`0` 是不退，当场生效：空闲的那一圈每次看都读这一刻的配置）；`core.workers`（运行时开几个工作线程，`0` 到 `64`，`0` 照 CPU 核数、写 1 的照 2，重启核心生效） | Z-1 上、CPU-1 |
 | `crates/miyu-core/src/workers.rs` | 建运行时以前同步读一次系统配置里的 `core.workers`（只认这一项：读不到、写坏了、超范围的照核数、不报，后面正式读配置时照旧报），和核数一起定工作线程数，夹到 2 到 64 | CPU-1 |
@@ -757,7 +757,7 @@ miyu_config::settings! {
 1. 核心读完配置以后开始监视，用 `notify`：Linux 上是 inotify，macOS 上是 FSEvents，Windows 上是 ReadDirectoryChangesW。
 2. 看的是目录，不是文件，不递归：数据根本身。配置文件、信任的记录、密钥文件是链接的，另外看它本体所在的目录（开始监视那一刻是链接的才认：之后才换成链接的，要等核心重启）。很多编辑器存盘是先写新文件再改名，看文件会跟丢（`14-配置.md` 第五节）。
    - 路径都先换成真实的位置再比：macOS 的 FSEvents 报的是真实的路径，`/var` 这类是链接，照原样比会认不出来。
-3. 一个目录里有变动，看是不是 `config.toml`、`trust.toml`、`secrets.toml`（8-5）这几个名字，别的不理；只读的动静（打开、读完关上）也不理，核心重读一遍也是这样的动静。一份 200 毫秒里没有新的变动了，再重读那一份，在交出去的那条短命线程上（第 6 条）。监视报错、事件太多丢了的，当这几份都变了，都重读一遍。开始监视以后先把几份都看一遍：读配置和开始监视之间的手改也认得。
+3. 一个目录里有变动，看是不是 `config.toml`、`trust.toml`、`secrets.toml`（8-5）这几个名字，别的不理；只读的动静（打开、读完关上）也不理，核心重读一遍也是这样的动静。一份 200 毫秒里没有新的变动了，再重读那一份，在交出去的那条短命线程上（第 6 条）。监视报错、事件太多丢了的，当这几份都变了，都重读一遍。开始监视以后先把几份都看一遍：读配置和开始监视之间的手改也认得。取配置之前另对一次盘（第八条第 3 条，CR-1），和这里走同一条路。
    - 字节和上一次读的一样：什么都不做。核心自己写的也走这里，认得出来。
    - 不一样：照第二条读、解析、合并，读不进来的照上一次读好的项用（`last_good`）。这一层变了的项、问题有了变化的，推 `config.changed`（`via` 是 `file`，不带 `by`），记日志（第六条第 4 条）、记 `INFO config changed`；都换上新的最终值（第八条）。只动了注释、空行的，换上（版本跟着换），不推、不记。
    - 文件被删了：这一层变成空的，照样推、记。
@@ -778,7 +778,10 @@ miyu_config::settings! {
    - `next_turn`：第 3 条。
    - `restart`（CPU-1 加）：核心不跟着换，推送里写着 `restart`，界面上写「重启核心后生效」，等核心重启才用上。核心空闲时自己重启另起一步（「还没有的」）。
 2. 正在进行的回合不受影响。
-3. 回合开始时冻结一份快照：会话 actor 在记下 `turn.started` 以后、跑回合开始的挂接点那一刻（`RunTurnStartHooks`），从 `watch` 取当前的一份，照会话这时的目录（`Session::cwd`）读一次项目配置、合上（在阻塞线程里），得到这一轮的配置，这一轮的每一次请求（出错再来、压缩的摘要请求也算）都照它，经 `ModelPort::call` 交给端口。回合之间改的，下一轮才用上。不开回合的请求（手动压缩、清空单开的那一轮、回顾、起标题）照上一轮的；造会话、载入时先取一份。M8 里用它的是供应商、模型那一块（8-6 起，`models.md`）：8-4 的端口还用不上它。
+3. 回合开始时冻结一份快照：会话 actor 在记下 `turn.started` 以后、跑回合开始的挂接点那一刻（`RunTurnStartHooks`），先让配置服务对一次盘（施工 CR-1），再从 `watch` 取当前的一份，照会话这时的目录（`Session::cwd`）读一次项目配置、合上（都在阻塞线程里），得到这一轮的配置，这一轮的每一次请求（出错再来、压缩的摘要请求也算）都照它，经 `ModelPort::call` 交给端口。回合之间改的（`config.set` 改的、手改的），下一轮就用上，不等监视交出去。不开回合的请求（手动压缩、清空单开的那一轮、回顾、起标题）照上一轮的；造会话、载入时先取一份，同样先对盘。
+   - 对盘：照第七条第 3 条把配置文件、信任的记录、密钥文件各重读一遍（`Core::reread_config`，拿一次配置服务的锁），字节和上一次读的一样的什么都不做，不一样的当手改换上、推送、记日志。监视要等一份文件 200 毫秒没有新的变动了才交出去，存盘以后紧接着开的回合原来照旧的；`config.set` 写之前先重读（第五条第 3 条），堵的是同一个空档。监视照旧留着：推给头、换运行日志的级别这些不开回合的也要跟上。
+   - 口子：会话在端点下面一层，不引用它。端点造会话、载入时在 `Create`、`Load` 里交一个对盘的口子（`miyu_session::ConfigReread`，拿着核心的弱引用，核心没了的什么都不做），会话取配置的那一处（`config.rs` 的 `take`，回合开始、造会话、载入、预演下一个回合都经它）在阻塞线程里先调它。没交的（测试里自己造的会话）不对盘，照 `watch` 里现成的。
+   - 别的取配置的地方也先对盘：造会话时端点照会话的目录读开局的级别、「关于你」（`sessions/setup.rs`），一次性调用（`model.call`，`models/call.rs`）取这一刻的配置。M8 里用它的是供应商、模型那一块（8-6 起，`models.md`）：8-4 的端口还用不上它。
 4. 进策略快照的项（例如以后压缩的几个数）变了：下一个回合开始时换一份快照，记 `session.policy_changed`（`02-内核.md` K3）。M8 没有这样的项，这条路随第一项进快照的配置做（「还没有的」）。
 
 **九、密钥**（8-5，G9）
@@ -1869,6 +1872,7 @@ Options:
 | `crates/miyu-endpoint/tests/config_secret_got.rs` | 出厂的密钥项 `providers.<id>.key` 写明文：`config.set` 照 `value`、`input`（120 个字的）写，写成数组、对象，配置文件里手写的、拼错了键的、一组键写成值的经 `config.get`、`check`、`config.check` 报出来，整条回应里都没有那串字，`got` 和话里说几个字符的字、几项的列表、一张表；不是密钥的项照旧照抄。`package_records.rs` 另查列表里的密钥字段 | SEC-1 |
 | `crates/miyu-store/src/watch/tests.rs` | 先写新文件再改名的存法认得出、删掉的认得出。合并：连着的几下交一次、静够了才交，隔开的另一次。别的文件名、别的目录里同名的、只读的动静不理，事件丢了的每一份都交一次。链接指向的目录也看，经链接给的目录交的是给的那个路径。照真实的位置比（macOS 的临时目录在 `/var` 下）。系统的监视起不来退回轮询（Linux 上拿还没有的目录让 inotify 拒绝），轮询也看得到。往下递归看的：哪一层的文件都交、点开头的不算、还在的目录变了不算；新建、挪进来的目录交里面已经有的文件（OV-1 补）。几份订阅同时存在的情况（LW-11，`watch/tests/shared.rs`）：一份卡在交的时候别的照样收到、同一份不同时交两个；丢掉的不再收到、别的照旧；同一个目录两份、一份看目录一份看里面的文件（连同递归的树），哪一份先走另一份都照样收到；退回轮询的不连累别的；删了重建的目录新订的看得到；交的时候 panic 的停下、别的照旧；一个文件连着改三百次合成几次、最后一次以后交过；六份同时被几百个文件写、订上退掉一百次时都照样收到。`tests/watch_threads.rs`（自己一个程序，Linux）：照核心订六份只有一条 `miyu-watch`、一条 `notify` 的线程，都退订再订还是这一组 | 8-4、OV-1、LW-11 |
 | `crates/miyu-endpoint/tests/config_watch.rs` | 手改推 `config.changed`（`via: file`，不带 `by`，样子逐格比）、记日志（`by` 是内核、没有 `cause`）、换上。`config.set` 先见推送、后见回应，推的和回应的一样，核心自己写的不重推、不重记。改坏了推问题（`using` 是 `last_good`，项照上一次的）、改好了推空的。只动注释的不推（换上），字节一样的什么都不做（不换），删了这一层变空（`version` 是 `null`）。订阅不带会话、`after`，别的流、`events` 不带会话的 `bad_params`；取消订阅以后不推，再订阅照推。掉队推 `resync`、之后不推、回应一条不丢。改了 `ui.language`，连接下一句的拒绝、`config.schema` 照新的语言。手改 `trust.toml` 记 `trust.changed`（`via: file`）、`config.get` 照新的信任、不推。每一轮照那一刻的配置：项目配置改了内容不算、回合之间 `config.set` 的下一轮用上 | 8-4 |
+| `crates/miyu-endpoint/tests/config_on_disk.rs`（CR-1） | 不开监视：回合之间手改系统配置、密钥文件、信任的记录，下一轮照新的；手改以后紧接着造的会话开局级别照新的；手改了供应商的地址，紧接着的 `model.call` 发到新的地址 | CR-1 |
 | `crates/miyu-endpoint/tests/config_watch_log.rs` | 运行日志：手改被看到的记 `INFO config changed layer=… via=file keys=…`；监视起不来记 `WARN config watch unavailable`、退回轮询照样推（Linux） | 8-4 |
 | `crates/miyu-endpoint/tests/packages_config.rs`、`crates/miyu/tests/packages_live.rs`、`crates/miyu-core/src/settings/tests.rs` | 装上声明了配置项的包：早写着的它的键当场认得、推 `config.changed`（`via: package`，不带 `by`）、`config.get`、`config.schema` 有它；只有问题变了的那一层照样推；认得的没变的不推；卸掉又报不认识。真核心生成的参考文件照新的清单重写、卸掉又没了；配置清单变了、语言没变也重写 | F-5 补 |
 | `crates/miyu-endpoint/tests/package_setting_refs.rs` | 引用依赖包的设置：`config.schema` 里被引用的键在两组各一行，引用的那一行只差 `package`、`group`、`declared_by`（组里的引用另带那一组的 `section`），排在清单里前一项后面；写了 `keys` 的只交一行；改那一个键、两边读到的一样，不新建键；找不到的不画、不报错 | PK-11 |
@@ -2195,6 +2199,15 @@ R-5 补施工时照推荐定的配置这一半（2026-10-09 核心的主会话�
 | 列出的字查重、不能带 `/`、至少一个（`list::check`） | 带 `/` 的字会和模型的写法撞上，读不出写的是哪一种 | 不查：撞上的那一项读出来不对，不报 |
 | `dangling` 只查模型那一种，照「模型」查供应商在不在 | 列出的字不指别的东西 | 字也当供应商查：`local` 会被报成没配的供应商 |
 | 说法、JSON Schema、参考文件照「选项」和「模型」两种拼：说法是那几个字再接上模型的那一句（`config/or-values` 连，照网址接 `{ env = … }` 的样子），Schema 是 `anyOf` | 不多加给人看的字；编辑器两种写法都补全得出 | 新写一句「或者一个模型」：多一句要三种语言 |
+
+CR-1 施工时照推荐定的（2026-12-10 项目主人定「回合开始对盘」，技术细节施工员定，写进了第八条第 3 条；施工单 `CR-1-回合开始对盘.md`）：
+
+| 定了什么 | 为什么 | 别的选法 |
+|---|---|---|
+| 对盘走监视的那一条路（`observe`、`secrets::observe`、`observe_trust`），三份一次拿一把锁 | 字节一样的什么都不做、变了的推送记日志，和监视、`config.set` 写之前的重读一个样子，不另写一套 | 另写一条只换值、不推不记的：手改就有两种留痕 |
+| 口子是 `Create`、`Load` 里的一格 `reread`（闭包，同 `SwitchedOff`），会话在 `take` 的阻塞线程里先调它 | 会话不能引用端点（端口的规矩）；`take` 是会话取配置的唯一一处，回合开始、造会话、载入、预演都经它 | 把口子塞进 `Configs`：`Configs` 是 `watch::Receiver`，测试里几十处直接 `borrow()`，换成结构体牵连太多 |
+| 配置文件先读字节、算版本，和上一次一样的不再解析（`observe`） | 每个回合开始都对盘，解析整份配置占了对盘的大半：release 构建量过，回合开始取配置的用时中位数从约 70 微秒到约 500 微秒，先比字节以后约 115 微秒。同样的字照同样的清单解析出来一样，结论不变 | 照旧每次都解析：一个回合多 0.4 毫秒 |
+| 监视照旧留着，`QUIET` 不改 | 推送给头、换运行日志的级别这些不开回合，只靠对盘跟不上 | 拿掉监视、只靠对盘：头看不到手改 |
 
 ### 要跟着改的别的页
 

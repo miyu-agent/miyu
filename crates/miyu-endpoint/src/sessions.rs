@@ -229,6 +229,7 @@ impl Sessions {
             plugins: core.plugins.clone(),
             memory: Some(Arc::clone(&core.memory)),
             configs: core.configs_of(),
+            reread: Some(crate::config::handout::reread(core)),
             permission: child.permission,
             attended: child.attended,
             oneshot: false,

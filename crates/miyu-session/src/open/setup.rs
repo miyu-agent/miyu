@@ -21,7 +21,7 @@ use miyu_store::root::DataRoot;
 use miyu_store::usage::UsageIndex;
 use miyu_tool::Shelf;
 
-use crate::config::Configs;
+use crate::config::{ConfigReread, Configs};
 use crate::jobs::Jobs;
 use crate::port::Models;
 use crate::spawn::{Lineage, SessionPort};
@@ -197,6 +197,9 @@ pub struct Create<'a> {
     pub usage: Option<Arc<UsageIndex>>,
     /// 从哪取配置（施工 8-4）：回合开始时照它冻结这一轮的配置。没有配置服务的（测试里）给 [`crate::fixed`] 的一份。
     pub configs: Configs,
+    /// 取配置之前先对一次盘（施工 CR-1，[`ConfigReread`]）：端点交进来，造会话、每个回合开始取配置前调。没有的（测试里自己造的）
+    /// 不对盘，照 `configs` 里现成的。
+    pub reread: Option<ConfigReread>,
     /// 核心一份的知识库（施工 K-1 下，`knowledge.md`「怎么走」第六条）：照人格查；没交的（测试里造的）查不了，
     /// 工具面上没有两件。
     pub knowledge: Option<Arc<miyu_store::knowledge::Knowledge>>,
@@ -299,6 +302,8 @@ pub struct Load<'a> {
     pub usage: Option<Arc<UsageIndex>>,
     /// 同 [`Create::configs`]。
     pub configs: Configs,
+    /// 同 [`Create::reread`]：载入、每个回合开始取配置前调。
+    pub reread: Option<ConfigReread>,
     /// 同 [`Create::knowledge`]。
     pub knowledge: Option<Arc<miyu_store::knowledge::Knowledge>>,
     /// 同 [`Create::vectors`]。

@@ -167,7 +167,12 @@ pub async fn preview_parts(setup: Create<'_>) -> Result<Context, CreateError> {
 
 /// [`preview_context`]、[`preview_parts`] 的身子：`modeled` 是接不接模型。
 async fn previewed(setup: Create<'_>, modeled: bool) -> Result<Context, CreateError> {
-    let config = Turning::start(setup.configs.clone(), setup.environment.cwd.clone()).await;
+    let config = Turning::start(
+        setup.configs.clone(),
+        setup.reread.clone(),
+        setup.environment.cwd.clone(),
+    )
+    .await;
     let values = config.current().resolved.values();
     let mut opened = face::open(&setup, &values).await;
     let taken = (

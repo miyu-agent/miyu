@@ -150,7 +150,8 @@ pub(crate) async fn call(
     let Some(one_shot) = core.models.one_shot() else {
         return Err(Refusal::no_model(NOT_CONFIGURED.to_string()));
     };
-    // 照这个连接的人那一份配置（施工 Y-2 下下中下）。
+    // 照这一刻的配置（施工 Y-2 下下中下），取之前先对盘（施工 CR-1）：刚手改、监视还没交出去的也照新的。
+    core.reread_config();
     let config = core.hub.current().borrow().clone();
     let resolved = config.resolved().clone();
     let model = match params.uses {

@@ -192,7 +192,7 @@ async fn a_write_that_fails_stops_the_session() {
         guard,
         mailbox,
         clock,
-        crate::config::Turning::start(crate::fixed(Default::default()), String::new()).await,
+        crate::config::Turning::start(crate::fixed(Default::default()), None, String::new()).await,
     );
     let (reply, created) = oneshot::channel();
     actor.wait_for(id("cmd-0"), reply);

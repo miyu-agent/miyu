@@ -121,7 +121,12 @@ pub(super) async fn open(setup: &Create<'_>, values: &Values) -> Opened {
 
 /// 照 `setup` 造出来的会话第一次请求会发的工具（施工 S-T，`session.tools` 不写会话的）：只拼不造，什么都不写。
 pub async fn preview(setup: Create<'_>) -> Vec<String> {
-    let config = Turning::start(setup.configs.clone(), setup.environment.cwd.clone()).await;
+    let config = Turning::start(
+        setup.configs.clone(),
+        setup.reread.clone(),
+        setup.environment.cwd.clone(),
+    )
+    .await;
     let values = config.current().resolved.values();
     let opened = open(&setup, &values).await;
     miyu_policy::sent_names(&opened.face)

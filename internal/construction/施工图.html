@@ -1627,6 +1627,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
         <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
@@ -64052,6 +64053,57 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/ME-2-回传phase.md</code>；蓝图 <code>drivers/openai-responses.md</code>、<code>kernel/blocks.md</code>、<code>kernel/request.md</code>、<code>kernel/session.md</code>、<code>models.md</code>、<code>extensions.md</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sCR1" aria-labelledby="h-sCR1">
+  <div class="sheet-head"><h2 id="h-sCR1"><span class="no">CR-1</span>手改配置以后紧接着开的回合照新的</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">监视要等一份文件 200 毫秒没有新的变动了才交出去重读，回合开始只取现成的那一份，存盘以后紧接着开的回合、造的会话照旧的。现在取配置之前先对一次盘，手改了、监视还没交出去的当场换上。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-endpoint/src/config/{observe,handout}.rs、sessions/setup.rs、models/call.rs、miyu-session/src/config.rs、open/setup.rs</span><span class="dir-note">CR-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>端点的 Core::reread_config 把配置文件、信任的记录、密钥文件照监视那一条路各重读一遍，字节一样的什么都不做</li>
+              <li>造会话、载入时在 Create、Load 里交一个对盘的口子 ConfigReread，拿着核心的弱引用</li>
+              <li>会话取配置的那一处在阻塞线程里先调它，再从 watch 取：回合开始、造会话、载入、预演都经过</li>
+              <li>造会话读开局级别、model.call 取配置之前也对盘；监视和 200 毫秒的去抖不动</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">取配置之前先对盘</span><span class="rl">internal/blueprint/config.md「怎么走」第八条第 3 条</span></div>
+          <div class="tile new"><span class="nm">对盘的口子由端点交给会话</span><span class="rl">internal/blueprint/config.md「施工时定的」CR-1</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">CR-1</dd></div>
+        <div><dt>名称</dt><dd>回合开始对盘</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-10</dd></div>
+        <div><dt>提交</dt><dd class="mono">CR-1</dd></div>
+        <div><dt>验收</dt><dd>不开监视，手改以后紧接着的回合、会话、一次性调用照新的</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>新测试 config_on_disk 五条改前红、改后绿，只退源码再红</span></li>
+        <li><span class="ok">✓</span><span>沙箱真核心：改了地址紧接着说一句，改前六轮发到旧地址，改后发到新地址</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/CR-1-回合开始对盘.md</code>；蓝图 <code>config.md</code>。</li>
       </ul>
     </div>
   </div>

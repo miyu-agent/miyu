@@ -76,6 +76,7 @@ impl Open {
             memory: Some(Arc::clone(&core.memory)),
             presets: Some(crate::presets::places(core)),
             configs: core.configs_of(),
+            reread: Some(crate::config::handout::reread(core)),
             forked,
         }))
         .await;

@@ -8,7 +8,8 @@
 //! 4. 信任的记录变了的：每个变了的仓库记一条 `trust.changed`（`via` 是 `file`），换上；不推（项目配置不推）。读不懂的
 //!    照上一次读好的用，记一条 `WARN trust not read`。
 //!
-//! `config.set` 写之前的重读也走 [`observe`]：那一瞬间之前的手改，先当手改推、记，再改。
+//! `config.set` 写之前的重读也走 [`observe`]：那一瞬间之前的手改，先当手改推、记，再改。会话取配置之前对盘
+//! （[`Core::reread_config`]，施工 CR-1）也走这一条路。
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -49,10 +50,19 @@ impl Core {
         if let Some(error) = watching.unavailable() {
             tracing::warn!(target: TARGET, error = %error, "config watch unavailable");
         }
-        for file in &files {
-            self.config_file_changed(file);
-        }
+        self.reread_config();
         Some(watching)
+    }
+
+    /// 把监视的几份（系统配置、信任的记录、密钥文件）都对一遍盘（施工 CR-1，`config.md`「怎么走」第八条第 3 条）：照
+    /// 第七条第 3 条，字节一样的什么都不做，变了的当手改换上、记日志、推送。会话取配置之前（经交给它的口子）、造会话读开局的
+    /// 级别之前、一次性调用取配置之前调：监视要等一份文件 200 毫秒没有新的变动了才交出去，这几处不等它。拿一次配置服务的锁、
+    /// 读三份小文件。
+    pub fn reread_config(&self) {
+        let mut config = self.config();
+        observe(self, &mut config, Layer::System);
+        observe_trust(self, &mut config);
+        crate::secrets::observe(self, &mut config);
     }
 
     /// 监视看到 `path` 这一份变了（合并过的）：重读，变了的记日志、推送（第七条第 3 条）。不是配置服务手里的文件的，不理。
@@ -83,6 +93,13 @@ impl Config {
 /// 这一层变了的项、问题有了变化的，记日志、推送。
 pub(super) fn observe(core: &Core, config: &mut Config, layer: Layer) {
     let old = config.file();
+    // 字节一样的不再解析（施工 CR-1：每个回合开始都对盘，解析整份配置占了对盘的大半）。和解析完再比结论一样：同样的字照
+    // 同样的清单解析出来的问题也一样；上一次读不了的没有版本，照旧往下走。
+    if let Ok(Some(text)) = miyu_store::config_file::read(&old.path)
+        && old.version.as_deref() == Some(text.version.as_str())
+    {
+        return;
+    }
     let fresh =
         File::read(config.reading(), layer, old.path.clone(), old.shown.clone()).keeping(old);
     if fresh.same_as(old) {

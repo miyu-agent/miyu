@@ -6,6 +6,9 @@
 //! [`ConfigSource`]，会话从里面取。不开回合的请求（手动压缩、清空单开的那一轮、回顾、起标题）照上一轮的；造会话、载入时
 //! 先取一份。
 //!
+//! 取之前先对一次盘（施工 CR-1，[`ConfigReread`]）：端点交进来的口子让配置服务把几份文件重读一遍，手改了、监视还没交出去的
+//! 当场换上，再从 `watch` 里取。
+//!
 //! 这一轮的配置连同取密钥的办法一起冻结（[`Turn`]，施工 8-6）：路由照它挑供应商、照 `{ secret }`、`{ env }` 取 key，回合
 //! 之间换了的 key 下一轮才用上（`config.md` 第九条第 8 条）。
 
@@ -47,6 +50,18 @@ pub trait ConfigSource: Send + Sync + std::fmt::Debug {
 
 /// 当前的配置：配置服务换一次，这里就是新的一份。
 pub type Configs = watch::Receiver<Arc<dyn ConfigSource>>;
+
+/// 取配置之前先对一次盘的口子（施工 CR-1，`internal/blueprint/config.md`「怎么走」第八条第 3 条）：端点造会话、载入时交进来，
+/// 调它就是让配置服务把配置文件、信任的记录、密钥文件各重读一遍，变了的换上、交进 [`Configs`]。监视要等一份文件 200 毫秒
+/// 没有新的变动了才交出去，存盘以后紧接着开的回合靠它照新的。要读磁盘、拿配置服务的锁：只在阻塞线程里调。
+#[derive(Clone)]
+pub struct ConfigReread(pub Arc<dyn Fn() + Send + Sync>);
+
+impl std::fmt::Debug for ConfigReread {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ConfigReread")
+    }
+}
 
 /// 一轮的配置：回合开始时冻结的那一份。
 pub type TurnConfig = Arc<Turn>;
@@ -139,17 +154,26 @@ impl ConfigSource for Fixed {
     }
 }
 
-/// 一个会话手里的配置：从哪取，和这一轮的那一份。
+/// 一个会话手里的配置：从哪取、取之前怎么对盘（没交的不对），和这一轮的那一份。
 pub(crate) struct Turning {
     configs: Configs,
+    reread: Option<ConfigReread>,
     current: TurnConfig,
 }
 
 impl Turning {
     /// 造会话、载入时先照目录 `dir` 取一份：回合开始以前的请求（手动压缩、回顾）也有配置用。
-    pub(crate) async fn start(configs: Configs, dir: String) -> Turning {
-        let current = take(&configs, dir).await;
-        Turning { configs, current }
+    pub(crate) async fn start(
+        configs: Configs,
+        reread: Option<ConfigReread>,
+        dir: String,
+    ) -> Turning {
+        let current = take(&configs, reread.as_ref(), dir).await;
+        Turning {
+            configs,
+            reread,
+            current,
+        }
     }
 
     /// 这一轮的配置。
@@ -159,20 +183,25 @@ impl Turning {
 
     /// 照会话这时的目录 `dir` 取一份这一刻的，不换这一轮的（施工 MC-1：换了模型还没开回合的，照它预演给头看）。
     pub(crate) async fn peek(&self, dir: String) -> TurnConfig {
-        take(&self.configs, dir).await
+        take(&self.configs, self.reread.as_ref(), dir).await
     }
 
     /// 回合开始了：照会话这时的目录 `dir` 换一份新的。
     pub(crate) async fn turn(&mut self, dir: String) {
-        self.current = take(&self.configs, dir).await;
+        self.current = take(&self.configs, self.reread.as_ref(), dir).await;
     }
 }
 
-/// 从 `configs` 取当前的一份，照目录 `dir` 带上项目配置：读磁盘的那一步在阻塞线程里做。
-async fn take(configs: &Configs, dir: String) -> TurnConfig {
-    let source = Arc::clone(&*configs.borrow());
-    let live = Some(configs.clone());
+/// 先照 `reread` 对一次盘，再从 `configs` 取当前的一份，照目录 `dir` 带上项目配置：读磁盘的几步都在阻塞线程里做。对盘换上的
+/// 那一份在它返回时已经在 `configs` 里了（配置服务换上时当场放进去），所以对完盘再取。
+async fn take(configs: &Configs, reread: Option<&ConfigReread>, dir: String) -> TurnConfig {
+    let (configs, reread) = (configs.clone(), reread.cloned());
     blocking(move || {
+        if let Some(reread) = reread {
+            (reread.0)();
+        }
+        let source = Arc::clone(&*configs.borrow());
+        let live = Some(configs);
         let resolved = source.with_project(&dir);
         Arc::new(Turn {
             resolved,

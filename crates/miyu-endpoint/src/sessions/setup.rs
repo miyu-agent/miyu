@@ -44,6 +44,8 @@ impl Setup {
         (workspace, dirs): (String, Vec<String>),
         who: Opening,
     ) -> Result<Setup, Refusal> {
+        // 先对盘（施工 CR-1）：刚手改、监视还没交出去的，开局的级别、「关于你」也照新的。
+        core.reread_config();
         let (resolved, _) = core.config().with_project(&workspace);
         let permission = PermissionSettings::from(&resolved.values());
         let profile = profile_for(
@@ -115,6 +117,7 @@ impl Setup {
             plugins: core.plugins.clone(),
             memory: Some(Arc::clone(&core.memory)),
             configs: core.configs_of(),
+            reread: Some(crate::config::handout::reread(core)),
             model: who.model.clone(),
             preset: self.preset.take().map(|found| presets::chosen(core, found)),
             no_tools: who.preset.as_deref() == Some(""),

@@ -82,7 +82,12 @@ pub async fn create(setup: Create<'_>) -> Result<Handle, CreateError> {
 /// [`create`] 干活的那一段。`stop` 是核心要停了（施工 CS-9，[`create_until`]）：开始写盘以前不写，写好目录还没写造会话
 /// 那一条的删掉目录不造，写那一条的写完。
 async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
-    let config = Turning::start(setup.configs.clone(), setup.environment.cwd.clone()).await;
+    let config = Turning::start(
+        setup.configs.clone(),
+        setup.reread.clone(),
+        setup.environment.cwd.clone(),
+    )
+    .await;
     let values = config.current().resolved.values();
     let mut opened = face::open(&setup, &values).await;
     // 别的目录里的技能照这时的配置（施工 PT-2 外）：关着的不碰。
@@ -137,6 +142,7 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
         index,
         usage,
         configs: _,
+        reread: _,
         model,
         knowledge: _,
         vectors: _,

@@ -75,6 +75,7 @@ mod compactable;
 mod config;
 mod config_inherited;
 mod config_lines;
+mod config_on_disk;
 mod config_one_layer;
 mod config_option_state;
 mod config_secret_got;
