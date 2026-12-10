@@ -1,11 +1,11 @@
-//! 额度的纯逻辑（施工 QU-1）：档案的写法、配置盖地址、读 opencode Go 的回应；DeepSeek 的余额（施工 QU-2）在
-//! `tests/deepseek.rs`。
+//! 额度的纯逻辑（施工 QU-1）：档案的写法、配置盖地址、只在官方主机上查（施工 QK-1）、读 opencode Go 的回应；DeepSeek 的余额
+//! （施工 QU-2）在 `tests/deepseek.rs`。
 
 use miyu_config::Value as ConfigValue;
 use serde_json::json;
 
 use super::*;
-use crate::profile::Profiles;
+use crate::profile::{Profile, Profiles};
 
 /// 2026-11-14 实测的回应。
 const REPLY: &str = r#"{"usage":{"rolling":{"status":"ok","percent":4,"resetsAt":"2026-11-14T08:31:28.000Z"},"weekly":{"status":"ok","percent":12.5,"resetsAt":"2026-11-17T00:00:00.000Z"},"monthly":{"status":"ok","percent":30,"resetsAt":"2026-12-01T00:00:00.000Z"}}}"#;
@@ -34,25 +34,75 @@ fn the_profile_takes_a_quota_with_its_format() {
     }
 }
 
+/// opencode Go 的档案：没写地址（照目录），查额度照 [`go`]；`quota` 是 `None` 的什么都没写。
+fn go_profile(quota: Option<Quota>) -> Profile {
+    Profile {
+        quota,
+        ..Profile::default()
+    }
+}
+
+/// 目录给 opencode Go 的地址（出厂快照里的那一个）。
+const GO_BASE: &str = "https://opencode.ai/zen/go/v1";
+
+fn literal(url: &str) -> Address {
+    Address::Literal(url.to_string())
+}
+
 #[test]
 fn the_config_moves_the_address_but_needs_the_profile() {
     let mut values = Values::default();
-    assert_eq!(
-        settled(Some(&go()), &values, "opencode-go", "opencode-go"),
-        Some(go())
-    );
+    let at = |values: &Values, profile: &Profile| {
+        settled(profile, values, "opencode-go", &literal(GO_BASE))
+    };
+    assert_eq!(at(&values, &go_profile(Some(go()))), Some(go()));
     values.set(
         "providers.opencode-go.quota.url",
         ConfigValue::Text("https://moved.invalid/usage".into()),
     );
-    let moved = settled(Some(&go()), &values, "opencode-go", "opencode-go").expect("档案有");
+    let moved = at(&values, &go_profile(Some(go()))).expect("档案有");
     assert_eq!(moved.url, "https://moved.invalid/usage");
     assert_eq!(moved.format, QuotaFormat::OpencodeGo);
-    assert_eq!(
-        settled(None, &values, "opencode-go", "opencode-go"),
-        None,
-        "格式只有档案知道"
+    assert_eq!(at(&values, &go_profile(None)), None, "格式只有档案知道");
+}
+
+/// 施工 QK-1：档案没写地址的一家，官方主机照 `quota` 地址的；说话的地址在别的主机上的不查，改了查的地址也不查。
+#[test]
+fn the_quota_is_asked_only_where_the_provider_talks_to_the_official_host() {
+    let profile = go_profile(Some(go()));
+    let mut moved = Values::default();
+    moved.set(
+        "providers.opencode-go.quota.url",
+        ConfigValue::Text("https://relay.example.invalid/usage".into()),
     );
+    for values in [Values::default(), moved] {
+        let at = |base_url: Address| settled(&profile, &values, "opencode-go", &base_url);
+        for official in [
+            GO_BASE,
+            "https://opencode.ai/inference/go/openai/v1",
+            "https://OPENCODE.ai:443/inference/go/anthropic/v1",
+        ] {
+            assert!(at(literal(official)).is_some(), "{official}");
+        }
+        for elsewhere in [
+            "https://relay.example.invalid/v1",
+            "https://relay.example.invalid/opencode.ai/v1",
+            "https://opencode.ai@relay.example.invalid/v1",
+            "https://opencode.ai.relay.example.invalid/v1",
+            "",
+        ] {
+            assert_eq!(
+                at(literal(elsewhere)),
+                None,
+                "地址不是官方的不查：{elsewhere}"
+            );
+        }
+        assert_eq!(
+            at(Address::Env("GO_URL".to_string())),
+            None,
+            "环境变量的不查"
+        );
+    }
 }
 
 #[test]

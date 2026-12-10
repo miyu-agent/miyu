@@ -1628,6 +1628,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
         <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sQK1"><span class="n">QK-1</span>额度只查官方地址<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
@@ -64104,6 +64105,54 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/CR-1-回合开始对盘.md</code>；蓝图 <code>config.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sQK1" aria-labelledby="h-sQK1">
+  <div class="sheet-head"><h2 id="h-sQK1"><span class="no">QK-1</span>查额度只在官方地址上，不把中转站的 key 发给官方</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">opencode Go 的档案写死了查额度的地址，原来只有 DeepSeek 管说话的地址是不是官方的。把 opencode Go 指向中转站、填了中转站 key 的，查额度时 key 照样发给 opencode.ai。现在每一家都照实际说话的地址判，不在官方主机上的不查。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-models/src/quota.rs、provider.rs、provider_key.rs</span><span class="dir-note">QK-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>官方主机照档案推：写了 base_url 的照它，没写的照 quota 地址</li>
+              <li>实际说话的地址的主机和它一样才查，只比主机，环境变量的地址不查</li>
+              <li>配置改了查的地址也照这一条；带 quota 的两份档案都套它</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">只在官方地址上查额度</span><span class="rl">internal/blueprint/models.md「怎么走」第十七条第 2 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">QK-1</dd></div>
+        <div><dt>名称</dt><dd>额度只查官方地址</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-10</dd></div>
+        <div><dt>提交</dt><dd class="mono">QK-1</dd></div>
+        <div><dt>验收</dt><dd>说话的地址指中转站、环境变量的，查额度一次都不发</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>新测试改前红、改后绿，只退源码再红；官方地址的原有测试照旧绿</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/QK-1-额度只查官方地址.md</code>；蓝图 <code>models.md</code>。</li>
       </ul>
     </div>
   </div>

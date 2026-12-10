@@ -76,7 +76,7 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 | `resources/models/profiles.toml` | 驱动怎么认（`[npm]`：包名 → 驱动，8-7），认得出的供应商的档案：开关、另配的头、占位工具、找 key 的环境变量、本机服务探哪里。现在有 `[npm]`、`[providers.deepseek]`：驱动、地址、开关（8-18 多开关思考的 `toggle`）、一张图怎么算（「能收哪些输入」8-7 拿掉，照模型资料）、官方 Responses 接口自带的联网搜索（DSR-3，档案多一格 `search`，见「样子」档案那一段后面的说明）；`[providers.ollama]`：名字、驱动、地址，只为「找现成的」（8-11，档案多一格 `name`）；`anthropic`、`openai` 两段（8-12、8-13）；`[providers.opencode-go]`：另配的头（8-14，档案多一格 `headers`）、查额度的接口（QU-1，档案多一格 `quota`）；`[providers.opencode]`：另配的头（`User-Agent` 也在里头）+ `placeholder_tools`（8-14 补，第八条） | 8-6 起 |
 | `crates/miyu-models/src/headers.rs` | 另配的头的模板：认 `{session_digest}`、`{secret:<名字>}`、`{env:<变量>}`，读档案、读配置时查（报错不带值），发之前照种子换、照 key 的取法取密钥（8-14、PH-1） | 8-14、PH-1 |
 | `crates/miyu-models/src/header_refs.rs` | 手写的头模板里引用的密钥、环境变量：谁在用（`secret.list` 的 `used_by`）、取不到的报警告，端点并进 `secret::used`、`secret::missing` 的结果（PH-1 补） | PH-1 |
-| `crates/miyu-models/src/quota.rs` | 供应商的额度（QU-1，「怎么走」第十七条）：档案的 `quota` 一格（地址、格式 `QuotaFormat`），配置的 `[providers.<id>.quota]` 盖地址（`settled`；认得出官方地址的一家，供应商地址不是官方的没有，QU-2），读回应成几个窗口或者余额（`read`，交 `Reading`） | QU-1、QU-2 |
+| `crates/miyu-models/src/quota.rs` | 供应商的额度（QU-1，「怎么走」第十七条）：档案的 `quota` 一格（地址、格式 `QuotaFormat`），配置的 `[providers.<id>.quota]` 盖地址（`settled`；这一家说话的地址不在档案认的官方主机上的没有，QU-2、QK-1），读回应成几个窗口或者余额（`read`，交 `Reading`） | QU-1、QU-2 |
 | `crates/miyu-models/src/quota/balance.rs` | DeepSeek 官方的余额（QU-2，「怎么走」第十七条第 8 条）：读 `is_available`、`balance_infos`，金额、币种照原样 | QU-2 |
 | `resources/models/vendors.toml` | 认原厂：家族的第一段 → 原厂在目录里的编号 | 8-7 |
 | `resources/core/models/probe.txt` | `provider.test` 发的那一句：核心每试一次照 `ResourceRoot::probe` 读一次，去掉行尾的空白 | 8-11 |
@@ -991,6 +991,10 @@ opencode 有两个端点：Zen（按量付费）和 Console Go（订阅）。两
 
 1. **档案的一格** `quota = { url, format }`（`miyu_models::quota`）：`url` 是完整的地址，GET 它；`format` 是回应的格式，现在只有 `opencode-go` 一种（`QuotaFormat`，以后别家有额度接口的多一种、`read` 多一支）。出厂只有 `[providers.opencode-go]` 写了：`https://opencode.ai/inference/go/v1/usage`（2026-11-14 实测 200，官方文档没写；旧地址 `/zen/go/v1/usage` 也还能用）。代码里不写地址。
 2. **配置盖地址**：`[providers.<id>.quota] url = "…"`（`QuotaSettings`，设置页不画），同 `base_url` 盖档案的地址。格式只有档案知道：档案没写 `quota` 的一家，配置写了地址也不查。没开 `format` 的配置项：选项至少两个，等有第二种格式时再加。
+   - **只在官方地址上查**（施工 QK-1，2026-12-10 项目主人定）：这一家实际说话的地址（`Provider::base_url`：配置写的，没写的照档案、目录推的）的主机和档案认的官方主机一样，才有 `quota` 这一格（`quota::settled`）；不一样的不查、不发 key，额度当没有（`session.quota` 回 `{}`）。档案认的官方主机：档案写了 `base_url` 的照它的主机（DeepSeek 是 `api.deepseek.com`），没写的（地址照目录，opencode Go）照档案 `quota` 地址的主机（`opencode.ai`）。地址是环境变量的引用（查不出来）不算。
+   - 只比主机，不比路径：主机照交 key 给扩展的同一个比法（`provider_key::host_is`，PK-1 补：去掉协议、用户名、端口，不分大小写，路径、查询、用户名里出现的不算）。opencode Go 说话的路径（`/zen/go/v1`、`/inference/go/openai/v1`）和查额度的路径（`/inference/go/v1/usage`）本来就不一样，比路径前缀会把官方的也挡掉。
+   - 配置改了查的地址也照这一条，比的还是档案认的官方主机：不然中转站的 key 会照改的地址发出去，官方的 key 也会被引去别处。
+   - 为什么：原来只有 `provider_key::OFFICIAL` 里认得出官方地址的 DeepSeek 这样管（QU-2），opencode Go 不管地址。把这一家的地址指向中转站、填了中转站的 key 的，查额度时这个 key 照样发给 opencode.ai（QK-1 排查时沙箱里的假 key 发过去，回 401）。
 3. **头**：`Authorization: Bearer <这一家的 key>`（不照驱动的认证头：Go 的 Claude、MiniMax 走 `anthropic`，认证头是 `x-api-key`），档案另配的头照固定的种子 `quota` 换（额度不属于哪个会话，同一次性调用照用途），`User-Agent` 是客户端的 `miyu/<版本>`（Cloudflare 挡默认库的）。地址落在本机的不走代理，同拉列表。没有 key 的不查。
 4. **读**：`opencode-go` 的回应 `{"usage": {"rolling", "weekly", "monthly"}}`，每个窗口 `{"status", "percent", "resetsAt"}`；照 rolling、weekly、monthly 的先后交，没有的窗口不交；`percent` 原样（不是数的算写错），`status` 原样，`resetsAt` 照 RFC 3339 读（带不带小数秒、`Z` 还是时区偏移都认，`quota/instant.rs`），换成 UTC、交出去照时刻的写法 `2026-11-14T08:31:28.000Z`（读不出的算写错）。一个窗口都没有、有一个写错，整份当没有。
 5. **什么时候查**（`miyu-session` 的 `route/quota.rs`）：会话每轮结束（`turn.ended` 落了盘）路由在后台查一次上一次解析出来的那一家，不挡回合；协议的 `session.quota` 照会话接下来请求的那一家查：`subscribe` 的 `model.endpoint`（`Handle::next`），刚换了模型、还没开回合的已经是照会话记着的引用预演的（第六条第 3 条第 5 款，施工 MC-1；施工 QU-2修 原来在协议那一头另算一份，收进了它），钉住的池照钉着的成员，换成了池的下一个回合开始钉了成员才有。同一家 60 秒内照上一次的（查不到的也算一次），同一时刻只有一个在查、后到的等它照它答；只在内存里，核心重启就清零。一次最多等 10 秒，响应体最多 64 KiB。
@@ -998,7 +1002,7 @@ opencode 有两个端点：Zen（按量付费）和 Console Go（订阅）。两
 7. **协议** `session.quota {"session"}`（`protocol.md`「`session.quota`」）：`{"windows": [{id, label, percent, status, resets_at}…]}`，没有的 `{}`。名字照连接的语言（`core/human/<语言>.json` 的 `quota/window/<编号>`：5 小时、每周、每月）。
 8. **DeepSeek 的余额**（施工 QU-2；2026-11-16 项目主人定：用 DeepSeek 官方供应商时用量面板里显示余额，头画一行「余额 ¥12.34」，有赠送的后面暗字「含赠送 ¥2.00」，不可用时整行变红，不画条）：
    1. 档案 `[providers.deepseek]` 的 `quota = { url = "https://api.deepseek.com/user/balance", format = "deepseek-balance" }`（官方文档 <https://api-docs.deepseek.com/api/get-user-balance>）。头、节奏、查不到照上面第 3、5、6 条，同一份代码。
-   2. **只认官方地址**：目录里认得出官方地址的那一家（`provider_key::OFFICIAL`，现在只有 DeepSeek），配置里这一家供应商的地址还得是官方的才有 `quota` 这一格（`quota::settled`）：没写地址（照档案就是官方的），或者字面地址的主机就是 `api.deepseek.com`。经中转站跑 DeepSeek 模型的（`catalog = "deepseek"`、地址指中转站）、地址是环境变量引用的（查不出来）一律不查：那把 key 不是 DeepSeek 官方的，发过去是把中转站的 key 交给 DeepSeek。配置 `[providers.<id>.quota] url` 改了查的地址也照这一条（不然官方的 key 会发去别处）。判法和交 key 给扩展（PK-1 补）同一处：`provider_key::official_address`，只看主机，路径、查询、用户名里出现的不算。认不出官方地址的一家（opencode Go）不管地址，照 QU-1。
+   2. **只认官方地址**：照上面第 2 条（QK-1 起每一家都照它，原来照 `provider_key::OFFICIAL`）。DeepSeek 的官方主机是档案 `base_url` 的 `api.deepseek.com`：没写地址（照档案就是官方的），或者字面地址的主机就是它。经中转站跑 DeepSeek 模型的（`catalog = "deepseek"`、地址指中转站）、地址是环境变量引用的（查不出来）一律不查：那把 key 不是 DeepSeek 官方的，发过去是把中转站的 key 交给 DeepSeek。配置 `[providers.<id>.quota] url` 改了查的地址也一样。
    3. **读**：`{"is_available": bool, "balance_infos": [{"currency", "total_balance", "granted_balance", "topped_up_balance"}…]}`（`quota/balance.rs`）。金额是字符串，照原样交，不换成数（头照原样画）；币种照官方写的，不认死 `CNY`、`USD`。多出来的格不管；缺格、金额不是字符串的整份当没有。一种币都没有的照样交（`items` 空着）。
    4. **协议**：`session.quota` 多一格 `balance`：`{"available": bool, "items": [{"currency", "total", "granted", "topped_up"}…]}`，照官方的先后；没查到的不带这一格。`windows`、`balance` 各是各的，一家的格式只交其中一样，没有的那一格不带。
 
@@ -1339,10 +1343,10 @@ mimo = ["xiaomi"]
 | `crates/miyu-kernel/src/session/tests/vision_pin.rs`、`event/session/tests.rs` 的 `vision`（VM-1） | 内核：钉了记一条只写 `vision`、一样的不记、去掉记成空的、换模型不清它、撤掉的回合里的也算、载入照日志算回来；事件读写一字不差 | VM-1 |
 | `crates/miyu-policy/src/snapshot/tests/vision.rs`、`crates/miyu-store/src/resources/tests.rs`（8-17） | 快照带着两份字和三句标签、老快照没有的不转述；资源目录读得出五份 | 8-17 |
 | `crates/miyu-endpoint/tests/model_call.rs`、`model_call_log.rs` | `model.call` 的回应形状；参数校验（`purpose` 的写法、`messages` 的样子、`max_tokens`、`model` 是空字）、blob 不在存处里的 `unknown_attachment`、不是图的 `bad_params`、`unknown_model`；出错的 `data`；不造会话、不进会话日志；测试的端口没有一次性入口的答 `no_model`；运行日志成了、没成各一行，不带 key（`model_call_log.rs`） | 8-20 |
-| `crates/miyu-models/src/quota/tests.rs`（QU-1） | 档案的 `quota` 读得进、写错的格式读不进；配置盖地址、档案没写的配置写了也没有；opencode Go 的回应读成三个窗口照先后、没有的窗口不交、写错一格整份当没有；重置时刻照 RFC 3339 的各种写法读成 UTC | QU-1 |
-| `crates/miyu-session/tests/route_quota.rs`（QU-1） | GET 档案写的地址、key 在 `Authorization`、另配的头照种子 `quota`、`User-Agent` 是 `miyu/`；60 秒内不再发；档案没写的不发；配置改地址；404、500、乱码、写错的当没有、查不到的也不再发；会话一轮结束在后台查一次 | QU-1 |
+| `crates/miyu-models/src/quota/tests.rs`（QU-1、QK-1） | 档案的 `quota` 读得进、写错的格式读不进；配置盖地址、档案没写的配置写了也没有；opencode Go 照目录的官方地址查，说话的地址指中转站、路径里藏官方主机、环境变量的不查，改了查的地址也不查（QK-1）；opencode Go 的回应读成三个窗口照先后、没有的窗口不交、写错一格整份当没有；重置时刻照 RFC 3339 的各种写法读成 UTC | QU-1 |
+| `crates/miyu-session/tests/route_quota.rs`（QU-1） | GET 档案写的地址、key 在 `Authorization`、另配的头照种子 `quota`、`User-Agent` 是 `miyu/`；60 秒内不再发；档案没写的不发；配置改地址；404、500、乱码、写错的当没有、查不到的也不再发；会话一轮结束在后台查一次；说话的地址指中转站、环境变量的一次都不发，配置改了查的地址也不发（QK-1） | QU-1、QK-1 |
 | `crates/miyu-endpoint/tests/session_quota.rs`（QU-1） | 真核心、真路由：说完一轮后台查过，`session.quota` 交三格、名字照连接的语言、不再发；档案没写的、查不到的回 `{}`；找会话、参数写错的拒；先用别的一家开会话、换到 opencode Go，还没开回合就交窗口（QU-2修） | QU-1、QU-2修 |
-| `crates/miyu-models/src/quota/tests/deepseek.rs`（QU-2） | 档案读得进 `deepseek-balance`；没写地址、字面官方地址（大小写、带路径）的查，中转站、路径里藏官方地址、环境变量地址的不查，改了查的地址也只在官方地址时查；认不出官方地址的一家照旧；回应读成余额、金额原样、多的格不管、一种币都没有的照交；缺格、类型不对、不是这种格式的整份不要 | QU-2 |
+| `crates/miyu-models/src/quota/tests/deepseek.rs`（QU-2） | 档案读得进 `deepseek-balance`；没写地址、字面官方地址（大小写、带路径）的查，中转站、路径里藏官方地址、环境变量地址的不查，改了查的地址也只在官方地址时查；回应读成余额、金额原样、多的格不管、一种币都没有的照交；缺格、类型不对、不是这种格式的整份不要 | QU-2 |
 | `crates/miyu-session/tests/route_balance.rs`（QU-2） | 官方地址的 GET 档案写的地址、key 在 `Authorization: Bearer`、读成余额、60 秒内不再发；字面官方地址加配置改查的地址照查；中转站、写了 catalog 指中转站、环境变量地址的不发，配置改了地址也不发；401、500、乱码、缺格的当没有、查不到的也不再发 | QU-2 |
 | `crates/miyu-endpoint/tests/session_balance.rs`（QU-2） | 真核心、真路由：官方 DeepSeek 的会话 `session.quota` 交 `balance`（不带 `windows`），金额、币种照原样，key 在 `Authorization`；经中转站跑 DeepSeek 的会话回 `{}`、配置改了查的地址也不发请求；先用中转站开会话、换到官方的，还没开回合就交 `balance`，换回去回 `{}`、不再发（QU-2修） | QU-2、QU-2修 |
 
@@ -1768,6 +1772,14 @@ SM-1 施工时照推荐定的技术细节（2026-10-30 施工时定，写进了�
 | key 的名字 `secret:<名字>`、`env:<变量>` 留着，挪到 `miyu_models::provider::key_name` | `model.list` 的 `ref` 还要它 | 一起删（头认不出是哪个引用） |
 | `miyu setup` 给不要 key 的本机服务写 `local = true` 当「配好了」；第一次接入试的候选也照这样写 | 它本来就是本机的；`catalog` 写成编号会让认目录的方式从 `id` 变成 `config` | 写 `catalog = <编号>`（试过：改了 `how`）；写一个空表（`config.set` 写不出空表） |
 | 测试里原来只为「算配好了」写的 `keys = []`：这一家的表里还有别的格的删掉，只有它的换成 `local = <照地址推的那个值>` | 和不写一样，不改任何推出来的东西 | 换成 `catalog`、`price_multiplier`（都会改来源或认法） |
+
+QK-1 施工时照推荐定的（2026-12-10 项目主人定「额度只查官方地址」，比法施工员定，写进了正文「怎么走」第十七条第 2 条；施工单 `QK-1-额度只查官方地址.md`）：
+
+| 定了什么 | 为什么 | 别的选法 |
+|---|---|---|
+| 官方主机照档案推：写了 `base_url` 的照它的主机，没写的照 `quota` 地址的主机 | 名单是数据：带 `quota` 的两份档案都认得出来，以后新加一家不用再改代码；DeepSeek 推出来的和原来 `OFFICIAL` 里的一样 | 把 opencode Go 加进 `provider_key::OFFICIAL`：交 key 给扩展那一处跟着变，新档案还得记得加；一律照 `quota` 地址的主机：测试里查额度的假服务器和说话的地址都在本机，分不出中转站 |
+| 比实际说话的地址（`Provider::base_url`），不是配置写的那一格 | 没写的照档案、目录推，推出来的就是官方的；opencode Go 的档案没写地址 | 只看配置写的：没写的一律算官方，目录改成别的主机也照查 |
+| 只比主机 | key 交给谁看主机；opencode Go 说话的路径和查额度的路径本来不一样 | 主机加路径前缀：官方的也会被挡掉 |
 
 ### 要跟着改的别的页
 

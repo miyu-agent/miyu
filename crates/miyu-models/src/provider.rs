@@ -165,8 +165,8 @@ pub struct Provider {
     pub headers: BTreeMap<String, String>,
     /// 档案点名的占位工具（施工 8-14 补）：工具面里缺这几件时补同名的占位声明（`models.md`「八、opencode Zen」第 2 条）。
     pub placeholders: Vec<String>,
-    /// 查额度的接口（施工 QU-1）：档案写了的，地址照配置的 `[providers.<id>.quota]` 盖；认得出官方地址的那一家，供应商的地址
-    /// 不是官方的没有（施工 QU-2，[`crate::quota::settled`]）。
+    /// 查额度的接口（施工 QU-1）：档案写了的，地址照配置的 `[providers.<id>.quota]` 盖；说话的地址不在档案认的官方主机上的
+    /// 没有（施工 QU-2、QK-1，[`crate::quota::settled`]）。
     pub quota: Option<Quota>,
     /// 档案写的供应商自带的联网搜索（施工 DSR-3）：这一次能不能用照 [`crate::provider_search::offered`]。
     pub search: Option<ProviderSearch>,
@@ -403,7 +403,7 @@ pub fn provider(values: &Values, knowledge: &Knowledge<'_>, id: &str) -> Result<
         .as_ref()
         .map(|compat| compat.compat())
         .unwrap_or_default();
-    let quota = crate::quota::settled(profile.quota.as_ref(), values, id, &catalog);
+    let quota = crate::quota::settled(&profile, values, id, &base_url);
     Ok(Provider {
         id: id.to_string(),
         driver: driver_kind,

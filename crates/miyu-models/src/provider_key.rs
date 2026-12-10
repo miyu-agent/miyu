@@ -62,8 +62,8 @@ pub fn official_host(catalog: &str) -> Option<&'static str> {
 }
 
 /// 配置里一家供应商写的地址 `written` 算不算 `catalog` 那一家官方的：没写的算（照档案就是官方的），字面地址的主机是
-/// [`OFFICIAL`] 里那一个的算；环境变量的引用（查不出来）、别的地址不算。交 key（[`serving`]）、查余额（施工 QU-2，
-/// [`crate::quota::settled`]）都照它。
+/// [`OFFICIAL`] 里那一个的算；环境变量的引用（查不出来）、别的地址不算。交 key（[`serving`]）照它；查额度 QK-1 起照档案认的
+/// 官方主机（[`crate::quota::settled`]），主机的比法同一个（`host`）。
 pub fn official_address(written: Option<&Address>, catalog: &str) -> bool {
     match written {
         None => true,
@@ -76,13 +76,18 @@ pub fn official_address(written: Option<&Address>, catalog: &str) -> bool {
 
 /// 地址 `url` 的主机是不是 `host`：去掉协议、用户名、端口、路径以后整段相同（不分大小写）；路径、查询里出现 `host` 的不算。
 fn host_is(url: &str, host: &str) -> bool {
+    self::host(url).eq_ignore_ascii_case(host)
+}
+
+/// 地址 `url` 的主机：去掉协议、用户名、端口、路径、查询，照原样（不改大小写）。查额度认官方地址也照它（施工 QK-1，
+/// [`crate::quota::settled`]）。
+pub(crate) fn host(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
     let authority = authority
         .rsplit_once('@')
         .map_or(authority, |(_, after)| after);
-    let name = authority.split(':').next().unwrap_or_default();
-    name.eq_ignore_ascii_case(host)
+    authority.split(':').next().unwrap_or_default()
 }
 
 #[cfg(test)]

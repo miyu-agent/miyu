@@ -11,17 +11,19 @@
 //!   （`quota/instant.rs`）。
 //! - `deepseek-balance`（施工 QU-2）：DeepSeek 官方的余额，读法在 `quota/balance.rs`。
 //!
-//! 目录里认得出官方地址的那一家（[`crate::provider_key::OFFICIAL`]，现在是 DeepSeek），供应商的地址还得是官方的才查：经中转站
-//! 跑的、地址是环境变量引用的，key 不是这一家官方的，发过去是把别人的 key 交给它（同 PK-1 补）。配置改了查的地址也照这一条。
+//! 这一家说话的地址还得在档案认的官方主机上才查（施工 QK-1，原来只有 DeepSeek 这样管，QU-2）：经中转站跑的、地址是环境变量
+//! 引用的，key 不是这一家官方的，发过去是把别人的 key 交给它（同 PK-1 补）。配置改了查的地址也照这一条。官方主机照档案推：写了
+//! `base_url` 的照它，没写的（地址照目录，opencode Go）照 `quota` 地址；只比主机，不比路径（[`settled`]）。
 //! 以后别的供应商有额度接口，[`QuotaFormat`] 多一种、[`read`] 多一支。
 
-use miyu_config::Values;
+use miyu_config::{Address, Values};
 use miyu_kernel::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{Number, Value};
 
-use crate::provider_key::{official_address, official_host};
-use crate::settings::{ProviderSettings, QuotaSettings};
+use crate::profile::Profile;
+use crate::provider_key::host;
+use crate::settings::QuotaSettings;
 
 pub use balance::{Balance, BalanceItem};
 
@@ -95,13 +97,20 @@ impl WindowId {
     }
 }
 
-/// 编号 `id` 这一家（照目录里 `catalog` 那一家的档案 `profile`）查额度照哪个：档案写了才有（格式只有档案知道），配置写了
-/// `url` 的盖过档案的地址。认得出官方地址的那一家，配置里写的供应商地址不是官方的不查（[`official_address`]），改了查的
-/// 地址也一样。
-pub fn settled(profile: Option<&Quota>, values: &Values, id: &str, catalog: &str) -> Option<Quota> {
-    let mut quota = profile?.clone();
-    let written = ProviderSettings::at(values, &[id]).base_url;
-    if official_host(catalog).is_some() && !official_address(written.as_ref(), catalog) {
+/// 编号 `id` 这一家（照的档案是 `profile`）查额度照哪个：档案写了 `quota` 才有（格式只有档案知道），配置写了 `url` 的盖过档案
+/// 的地址。这一家实际说话的地址 `base_url`（配置写的，没写的照档案、目录推的）的主机和档案认的官方主机（`official_host`）
+/// 一样才有，配置改了查的地址也一样（施工 QK-1）：不然 key 不是这一家官方的。地址是环境变量引用的（查不出来）没有。
+///
+/// 只比主机，不比路径：opencode Go 说话的路径（`/zen/go/v1`、`/inference/go/openai/v1`）和查额度的（`/inference/go/v1/usage`）
+/// 本来就不一样。主机的比法同交 key 给扩展（`provider_key::host`：去掉协议、用户名、端口，不分大小写）。
+pub fn settled(profile: &Profile, values: &Values, id: &str, base_url: &Address) -> Option<Quota> {
+    let mut quota = profile.quota.clone()?;
+    let official = official_host(profile)?;
+    let talking = match base_url {
+        Address::Literal(url) => host(url),
+        Address::Env(_) => return None,
+    };
+    if !talking.eq_ignore_ascii_case(official) {
         return None;
     }
     if let Some(url) = QuotaSettings::at(values, &[id])
@@ -111,6 +120,17 @@ pub fn settled(profile: Option<&Quota>, values: &Values, id: &str, catalog: &str
         quota.url = url;
     }
     Some(quota)
+}
+
+/// 档案 `profile` 认的官方主机（施工 QK-1）：写了 `base_url` 的照它的主机，没写的（地址照目录）照 `quota` 地址的主机。都没写、
+/// 主机是空的没有。
+fn official_host(profile: &Profile) -> Option<&str> {
+    let url = match (&profile.base_url, &profile.quota) {
+        (Some(base_url), _) => base_url.as_str(),
+        (None, Some(quota)) => quota.url.as_str(),
+        (None, None) => return None,
+    };
+    Some(host(url)).filter(|host| !host.is_empty())
 }
 
 /// 照格式 `format` 读回应 `bytes`。窗口照 [`WindowId::ALL`] 的先后，回应里没有的窗口不交。

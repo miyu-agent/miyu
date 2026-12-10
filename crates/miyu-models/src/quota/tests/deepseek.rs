@@ -1,11 +1,12 @@
 //! DeepSeek 官方的余额（施工 QU-2）：档案的写法、只在供应商的地址是官方的时候查（改了查的地址也一样）、读官方的回应。
 
 use miyu_config::secret::Reference;
-use miyu_config::{Value as ConfigValue, Values};
+use miyu_config::{Address, Value as ConfigValue, Values};
 use serde_json::json;
 
 use super::super::*;
-use crate::profile::Profiles;
+use crate::profile::{Profile, Profiles};
+use crate::settings::ProviderSettings;
 
 /// 官方文档的样子，多一格没见过的。
 const REPLY: &str = r#"{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"12.34","granted_balance":"2.00","topped_up_balance":"10.34"},{"currency":"USD","total_balance":"0.50","granted_balance":"0.00","topped_up_balance":"0.50","later":1}],"more":"x"}"#;
@@ -39,9 +40,25 @@ fn the_profile_takes_the_deepseek_balance_format() {
     assert_eq!(profiles.providers["deepseek"].quota, Some(deepseek()));
 }
 
+/// 出厂的 DeepSeek 档案：官方地址，查余额照 [`deepseek`]。
+fn profile() -> Profile {
+    Profile {
+        base_url: Some("https://api.deepseek.com".to_string()),
+        quota: Some(deepseek()),
+        ..Profile::default()
+    }
+}
+
+/// 照配置 `values` 推出来的说话的地址（同 `provider.rs`：没写的照档案）问一次。
+fn at(values: &Values) -> Option<Quota> {
+    let base_url = ProviderSettings::at(values, &["deepseek"])
+        .base_url
+        .unwrap_or_else(|| Address::Literal("https://api.deepseek.com".to_string()));
+    settled(&profile(), values, "deepseek", &base_url)
+}
+
 #[test]
 fn the_balance_is_asked_only_where_the_provider_talks_to_the_official_address() {
-    let at = |values: &Values| settled(Some(&deepseek()), values, "deepseek", "deepseek");
     for official in [
         values(&[]),
         values(&[("base_url", text("https://api.deepseek.com"))]),
@@ -82,11 +99,6 @@ fn the_balance_is_asked_only_where_the_provider_talks_to_the_official_address() 
         moved("https://relay.example.invalid/v1"),
         None,
         "改了查的地址也只在供应商的地址是官方的时候查"
-    );
-    let relay = values(&[("base_url", text("https://relay.example.invalid/v1"))]);
-    assert!(
-        settled(Some(&deepseek()), &relay, "deepseek", "opencode-go").is_some(),
-        "认不出官方地址的一家不管地址（QU-1 照旧）"
     );
 }
 

@@ -39,10 +39,14 @@ fn data(quota: Option<&str>) -> Arc<ModelData> {
     Arc::new(data)
 }
 
-/// 说话的地址是 `base_url`，key 是 `{ env = "GO_KEY" }`，`models.chat` 指着它；另写 `more`。
+/// 说话的地址是 `base_url`（环境变量的引用 `{ env = … }` 照原样写），key 是 `{ env = "GO_KEY" }`，`models.chat` 指着它；另写 `more`。
 fn source(base_url: &str, more: &str) -> String {
+    let base_url = match base_url.starts_with('{') {
+        true => base_url.to_string(),
+        false => format!("\"{base_url}\""),
+    };
     format!(
-        "[providers.opencode-go]\ndriver = \"openai-chat\"\nbase_url = \"{base_url}\"\nkey = {{ env = \"GO_KEY\" }}\n{more}\n[models]\nchat = \"opencode-go/m\"\n"
+        "[providers.opencode-go]\ndriver = \"openai-chat\"\nbase_url = {base_url}\nkey = {{ env = \"GO_KEY\" }}\n{more}\n[models]\nchat = \"opencode-go/m\"\n"
     )
 }
 
@@ -66,9 +70,18 @@ async fn settle(done: impl Fn() -> bool) {
     panic!("10 秒没等到");
 }
 
-/// 问一次 `opencode-go` 的额度，写成 `[[编号, 百分比]…]`；没有的是 `None`。
+/// 问一次 `opencode-go` 的额度，写成 `[[编号, 百分比]…]`；没有的是 `None`。说话的地址和查额度的假服务器在同一台主机上。
 async fn ask(data: &ModelData, more: &str) -> Option<Vec<(String, Value)>> {
-    let values = resolved(&source("http://127.0.0.1:9/v1", more)).values();
+    ask_talking_to(data, "http://127.0.0.1:9/v1", more).await
+}
+
+/// 同 [`ask`]，说话的地址是 `base_url`（写法同配置的 `base_url`，字面的要带引号）。
+async fn ask_talking_to(
+    data: &ModelData,
+    base_url: &str,
+    more: &str,
+) -> Option<Vec<(String, Value)>> {
+    let values = resolved(&source(base_url, more)).values();
     let windows = quota(data, &values, &secret, "opencode-go").await?.windows;
     Some(
         windows
@@ -166,4 +179,35 @@ async fn a_turn_ending_asks_once_in_the_background() {
     // 后台查过的留着：这时再问照它答，不再发。
     assert!(ask(&data, "").await.is_some());
     assert_eq!(usage.received().len(), 1);
+}
+
+/// 说话的地址指中转站、环境变量的（施工 QK-1）：key 不是这一家官方的，不发去档案的地址查额度，配置改了查的地址也不发。
+#[tokio::test]
+async fn a_relay_s_key_is_never_sent_to_the_official_quota_address() {
+    let server = Server::start(vec![json_reply(200, USAGE)]).await;
+    let data = data(Some(&format!("{}/usage", server.base_url)));
+    let moved = format!(
+        "[providers.opencode-go.quota]\nurl = \"{}/moved\"\n",
+        server.base_url
+    );
+    for base_url in [
+        "https://relay.example.invalid/v1",
+        "https://relay.example.invalid/127.0.0.1/v1",
+        "{ env = \"GO_URL\" }",
+    ] {
+        assert_eq!(
+            ask_talking_to(&data, base_url, "").await,
+            None,
+            "{base_url}"
+        );
+        assert_eq!(
+            ask_talking_to(&data, base_url, &moved).await,
+            None,
+            "{base_url}：改了查的地址"
+        );
+    }
+    assert!(
+        server.received().is_empty(),
+        "地址不是官方的，key 不发去查额度"
+    );
 }
