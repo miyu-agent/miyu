@@ -136,8 +136,9 @@ async fn run(
         provider,
         base_url,
         key,
+        headers: written,
     } = data
-        .with_once(|knowledge| reach(probe.values, knowledge, probe.id, probe.secret))
+        .with_once(|knowledge| reach(probe.values, knowledge, probe.id, PROBE_SEED, probe.secret))
         .map_err(|Unreached { why, missing }| Probed::Failed {
             stage: Stage::Config,
             error: said(ErrorClass::NoModel, why.0),
@@ -233,8 +234,9 @@ async fn run(
         provider,
         base_url,
         key,
+        headers: written,
     }
-    .endpoint(PROBE_SEED);
+    .endpoint();
     let placeholders = speaking.placeholder_specs(data.placeholder_tool());
     let first_token_ms = ask(
         &client,

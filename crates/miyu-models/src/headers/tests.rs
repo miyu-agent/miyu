@@ -1,6 +1,8 @@
 //! 另配的头的模板（施工 8-14、8-14 补）：摘要怎么算、同一个种子同一个值，只认 `{session_digest}`。
 
 use super::*;
+use crate::test_support::lookup;
+use miyu_config::secret::Reference;
 
 /// 摘要是 26 位：前 12 位是时间照 opencode 的倒序编法，后 14 位是 SHA-256 的十六进制前 14 位。不是 UUIDv7 的种子照
 /// 2026-01-01 编（对照 `python3 -c "import hashlib; print(format(~(1767225600000*4096) & (1<<48)-1, '012x') +
@@ -52,15 +54,16 @@ fn the_time_part_is_opencode_descending_id() {
 
 #[test]
 fn filling_replaces_every_digest_and_leaves_plain_values_alone() {
+    let none = lookup(&[]);
     assert_eq!(
-        fill("ses_{session_digest}", "ses-1"),
-        "ses_4892557fffff09df36791e54c5"
+        fill("ses_{session_digest}", "ses-1", &none),
+        Ok("ses_4892557fffff09df36791e54c5".to_string())
     );
     assert_eq!(
-        fill("{session_digest}/{session_digest}", "ses-1"),
-        "4892557fffff09df36791e54c5/4892557fffff09df36791e54c5"
+        fill("{session_digest}/{session_digest}", "ses-1", &none),
+        Ok("4892557fffff09df36791e54c5/4892557fffff09df36791e54c5".to_string())
     );
-    assert_eq!(fill("cli", "ses-1"), "cli");
+    assert_eq!(fill("cli", "ses-1", &none), Ok("cli".to_string()));
 }
 
 #[test]
@@ -77,4 +80,67 @@ fn only_the_session_digest_can_be_written_in_braces() {
         let error = check(bad).expect_err(bad);
         assert!(error.contains("{session_digest}"), "{error}");
     }
+}
+
+/// 施工 PH-1：密钥、环境变量照 `key` 的引用写进模板，`{secret:<名字>}` 的名字照密钥的写法，`{env:<变量>}` 照环境变量的。
+#[test]
+fn secrets_and_env_can_be_written_in_braces() {
+    for good in [
+        "Bearer {secret:relay-key}",
+        "{env:RELAY_TOKEN}",
+        "{secret:a}/{env:B}/{session_digest}",
+    ] {
+        assert_eq!(check(good), Ok(()), "{good}");
+    }
+    for bad in [
+        "{secret:}",
+        "{secret:Relay}",
+        "{secret:relay key}",
+        "{env:}",
+        "{env:A=B}",
+        "{password:x}",
+        "{secret:{env:A}}",
+    ] {
+        assert!(check(bad).is_err(), "{bad}");
+    }
+}
+
+/// 施工 PH-1：发之前才照引用取真值，和 `key` 走同一个取法；取不到的交回引用本身，不交半截的值。
+#[test]
+fn filling_takes_secrets_and_env_from_the_lookup() {
+    let found = lookup(&[
+        (Reference::Secret("relay".to_string()), "tok-1"),
+        (Reference::Env("TRACE".to_string()), "t-9"),
+    ]);
+    assert_eq!(
+        fill("Bearer {secret:relay} {env:TRACE}", "ses-1", &found),
+        Ok("Bearer tok-1 t-9".to_string())
+    );
+    assert_eq!(
+        fill("Bearer {secret:other}", "ses-1", &found),
+        Err(Reference::Secret("other".to_string()))
+    );
+    assert_eq!(
+        fill("{env:GONE}", "ses-1", &found),
+        Err(Reference::Env("GONE".to_string()))
+    );
+}
+
+/// 施工 PH-1：值里可能就是令牌，报错只说第几个占位认不出、括号没配对，不带值的任何一段。
+#[test]
+fn errors_never_carry_the_value() {
+    let token = "sk-live-0123456789abcdef";
+    for bad in [
+        format!("Bearer {token} {{version}}"),
+        format!("Bearer {{{token}}}"),
+        format!("Bearer {token}{{"),
+        format!("Bearer {token}}}"),
+        format!("{{secret:{token}X}}"),
+    ] {
+        let error = check(&bad).expect_err(&bad);
+        assert!(!error.contains(token), "{error}");
+        assert!(!error.contains("sk-live"), "{error}");
+    }
+    let error = check("a {session_digest} b {version}").expect_err("第二个认不出");
+    assert!(error.contains('2'), "{error}");
 }

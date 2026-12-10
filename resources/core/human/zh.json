@@ -243,7 +243,7 @@
       },
       "providers.<id>.headers": {
         "name": "请求头",
-        "description": "另外加在请求上的头，只写在配置文件里（设置页不显示），每一条写成「名字: 值」。值里可以写 {session_digest}，照会话编号换。同名的（不分大小写）覆盖档案里的同名头。"
+        "description": "另外加在请求上的头，只写在配置文件里（设置页不显示），每一条写成「名字: 值」。值里可以写 {session_digest}，照会话编号换。令牌请写成 {secret:密钥名} 或 {env:环境变量}，发请求时才换成真值，配置文件里不留令牌。同名的（不分大小写）覆盖档案里的同名头。Host、Content-Type、Accept 等几个头不能写。"
       },
       "providers.<id>.models.<model>.window": {
         "name": "上下文窗口",

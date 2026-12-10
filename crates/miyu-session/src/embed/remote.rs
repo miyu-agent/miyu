@@ -81,7 +81,7 @@ impl Remote {
         let secret = |reference: &Reference| self.config.secret(reference);
         let reached = self
             .data
-            .with(|knowledge| reach(&values, knowledge, &self.provider, &secret))
+            .with(|knowledge| reach(&values, knowledge, &self.provider, PURPOSE, &secret))
             .map_err(|unreached| Unavailable::Off(unreached.why.0))?;
         let client = self
             .data
@@ -97,7 +97,7 @@ impl Remote {
             .as_ref()
             .map(|key| driver.auth(key.expose()))
             .unwrap_or_default();
-        headers.extend(reached.provider.headers(PURPOSE));
+        headers.extend(reached.headers.iter().cloned());
         let url = format!("{}/embeddings", reached.base_url.trim_end_matches('/'));
         let body = serde_json::json!({ "model": self.model, "input": text }).to_string();
         let bytes = miyu_http::post(miyu_http::Post {

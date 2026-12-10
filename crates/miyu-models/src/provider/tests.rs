@@ -472,14 +472,25 @@ fn headers_come_from_the_profile_and_fill_with_the_seed() {
         values("[providers.opencode-go]\nlocal = false\n\n[providers.deepseek]\nlocal = false\n");
     let go = provider(&values, &held.knowledge(), "opencode-go").expect("目录推得出");
     assert_eq!(
-        go.headers("ses-1"),
+        go.headers("ses-1", &|_| None).expect("没有引用"),
         [(
             "x-opencode-session".to_string(),
             "ses_4892557fffff09df36791e54c5".to_string()
         )]
     );
-    assert_eq!(go.headers("ses-1"), go.headers("ses-1"));
-    assert_ne!(go.headers("ses-1"), go.headers("ses-2"));
+    assert_eq!(
+        go.headers("ses-1", &|_| None).expect("没有引用"),
+        go.headers("ses-1", &|_| None).expect("没有引用")
+    );
+    assert_ne!(
+        go.headers("ses-1", &|_| None).expect("没有引用"),
+        go.headers("ses-2", &|_| None).expect("没有引用")
+    );
     let deepseek = provider(&values, &held.knowledge(), "deepseek").expect("目录推得出");
-    assert!(deepseek.headers("ses-1").is_empty());
+    assert!(
+        deepseek
+            .headers("ses-1", &|_| None)
+            .expect("没有引用")
+            .is_empty()
+    );
 }

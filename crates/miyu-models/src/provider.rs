@@ -31,7 +31,6 @@ use miyu_drivers::openai_chat::{Compat, ReasoningField, ReasoningReplay};
 use miyu_drivers::{Anthropic, DriverTexts, OpenAiChat, OpenAiResponses};
 
 use crate::facts::Wire;
-use crate::headers;
 use crate::knowledge::Knowledge;
 use crate::matching::Recognized;
 use crate::profile::ImageTokens;
@@ -256,15 +255,6 @@ impl Provider {
             .map_or_else(|_| self.driver.clone(), |speaking| speaking.driver)
     }
 
-    /// 另配的头，照种子 `seed` 换好模板（施工 8-14，[`crate::headers`]）：会话的是会话编号，一次性的是用途，`provider.test`
-    /// 是 [`headers::PROBE_SEED`]。照名字排。
-    pub fn headers(&self, seed: &str) -> Vec<(String, String)> {
-        self.headers
-            .iter()
-            .map(|(name, template)| (name.clone(), headers::fill(template, seed)))
-            .collect()
-    }
-
     /// 占位工具（施工 8-14 补）：档案点名的名字，说明 `text` 是资源目录里那一句（`resources/core/drivers/placeholder-tool.txt`）。
     /// 说明是空的（测试、老数据根）不补；造请求的一方（`route/placeholder.rs`）照它填。
     pub fn placeholder_specs(&self, text: &str) -> Vec<(String, String)> {
@@ -486,6 +476,7 @@ pub(crate) fn on_this_machine(base_url: &str) -> bool {
 mod driver_from;
 mod written;
 pub use driver_from::DriverFrom;
+pub use written::Unfilled;
 
 #[cfg(test)]
 mod tests;

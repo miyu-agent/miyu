@@ -51,10 +51,11 @@ miyu_config::settings! {
             applies: next_turn,
             ui: { page: "models", group: "providers", control: text },
         },
-        /// 另配的请求头：每一条写成 `名字: 值`，名字照 HTTP 头的写法，值是模板、只认 `{session_digest}`
-        /// （[`crate::headers`]），照会话编号换好再发。同名的（不分大小写）盖过档案里那一份。只在配置文件里写，设置页不画。
+        /// 另配的请求头：每一条写成 `名字: 值`，名字照 HTTP 头的写法，值是模板（[`crate::headers`]）：`{session_digest}`
+        /// 照会话编号换，令牌写成 `{secret:…}`、`{env:…}`、发的时候才取（施工 PH-1）。同名的（不分大小写）盖过档案里那一份。
+        /// 一条最多 8192 个字符，放得下 JWT。只在配置文件里写，设置页不画。
         headers: Option<Vec<String>> = none {
-            kind: texts [200],
+            kind: texts [8192],
             layers: [System],
             applies: next_turn,
             ui: { page: "models", group: "providers", control: list, hidden: true },

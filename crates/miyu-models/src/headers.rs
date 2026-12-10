@@ -1,14 +1,18 @@
-//! 档案里另配的头（`internal/blueprint/models.md`「怎么走」第一条第 4 条、第八条第 1 条，施工 8-14）：值是模板，只认
-//! `{session_digest}` 一个字段——26 位小写十六进制，照 opencode 的会话编号的样子：前 12 位是种子的时间照 opencode 的倒序编法，
+//! 档案里另配的头（`internal/blueprint/models.md`「怎么走」第一条第 4 条、第八条第 1 条，施工 8-14）：值是模板，会话那一格是
+//! `{session_digest}`——26 位小写十六进制，照 opencode 的会话编号的样子：前 12 位是种子的时间照 opencode 的倒序编法，
 //! 后 14 位是种子的 SHA-256 的十六进制前 14 位（施工 8-14 补：Zen 的免费档查前 12 位，乱码的一律 403）。种子是会话编号（同一个
 //! 会话重启以后还是它，UUIDv7 里带着造它的时间），一次性调用是用途，`provider.test` 是固定的 `provider.test`；不是 UUIDv7 的
-//! 照一个固定的时间。别的 `{…}` 读档案时就报错。
+//! 照一个固定的时间。
+//!
+//! 施工 PH-1 起还认 `{secret:<名字>}`、`{env:<变量>}`：令牌照 `key` 的写法放进密钥文件、环境变量，配置里、`config.changed` 的
+//! 留痕里、`config.get` 交给头的只有占位，发请求的那一刻才换成真值。别的 `{…}` 读配置、读档案时就报错，报错不带值。
 //!
 //! 换好的头由路由挂到端点上（`miyu-session` 的 `route/choice.rs`、`route/probe.rs`），HTTP 执行器照端点另配的头发。
 
+use miyu_config::secret::{Reference, Secret};
 use sha2::{Digest, Sha256};
 
-/// 模板里认得的那一个字段。
+/// 模板里照种子换的那一个字段。
 pub const SESSION_DIGEST: &str = "{session_digest}";
 
 /// `provider.test` 用的种子：不属于哪个会话，固定一个。
@@ -44,26 +48,101 @@ fn uuid_v7_ms(seed: &str) -> Option<u64> {
     }
 }
 
-/// 模板 `template` 写得对不对：去掉认得的字段以后不能再有 `{`、`}`。不对的交回原话（不带值以外的东西）。
+/// 模板里能写的几种占位，报错时照它说（不带值）。
+const KNOWN: &str = "{session_digest}, {secret:<name>}, {env:<name>}";
+
+/// 不许手写的头（施工 PH-1，不分大小写）：HTTP 执行器、驱动自己写的，盖了请求就发不对。
+pub const RESERVED: [&str; 6] = [
+    "host",
+    "content-length",
+    "transfer-encoding",
+    "connection",
+    "content-type",
+    "accept",
+];
+
+/// 模板里的一段：照写的字，或者一个占位。
+enum Piece<'a> {
+    /// 照写的字。
+    Text(&'a str),
+    /// `{session_digest}`。
+    Digest,
+    /// `{secret:<名字>}`、`{env:<变量>}`（施工 PH-1）：发之前照 `key` 的取法换成真值。
+    Reference(Reference),
+}
+
+/// 把模板 `template` 切成段。认不出的占位、没配对的括号交回原话：只说第几个占位、哪一种毛病，不带模板里的任何一段（值里可能
+/// 就是令牌，施工 PH-1）。
+fn pieces(template: &str) -> Result<Vec<Piece<'_>>, String> {
+    let mut pieces = Vec::new();
+    let mut rest = template;
+    let mut nth = 0;
+    let unpaired = || format!("a brace is not paired (only {KNOWN} go in braces)");
+    while let Some(open) = rest.find(['{', '}']) {
+        if rest[open..].starts_with('}') {
+            return Err(unpaired());
+        }
+        let inside = &rest[open + 1..];
+        let close = inside.find(['{', '}']).ok_or_else(unpaired)?;
+        if inside[close..].starts_with('{') {
+            return Err(unpaired());
+        }
+        nth += 1;
+        let field = &inside[..close];
+        let piece = match field.split_once(':') {
+            None if field == "session_digest" => Some(Piece::Digest),
+            None => None,
+            Some((kind, name)) => Reference::of(kind, name).map(Piece::Reference),
+        }
+        .ok_or_else(|| format!("placeholder {nth} is not one of {KNOWN}"))?;
+        if open > 0 {
+            pieces.push(Piece::Text(&rest[..open]));
+        }
+        pieces.push(piece);
+        rest = &inside[close + 1..];
+    }
+    if !rest.is_empty() {
+        pieces.push(Piece::Text(rest));
+    }
+    Ok(pieces)
+}
+
+/// 模板 `template` 写得对不对：括号配对，括号里只有 `{session_digest}`、`{secret:<名字>}`（名字照
+/// [`miyu_config::secret::valid_name`]）、`{env:<变量>}`。不对的交回原话，原话不带模板里的任何一段（施工 PH-1）。
 ///
 /// # Errors
 ///
-/// 写了别的字段、括号没配对。
+/// 写了别的占位、括号没配对。
 pub fn check(template: &str) -> Result<(), String> {
-    match template.replace(SESSION_DIGEST, "").contains(['{', '}']) {
-        true => Err(format!(
-            "only {SESSION_DIGEST} can be filled in, found {template:?}"
-        )),
-        false => Ok(()),
-    }
+    pieces(template).map(|_| ())
 }
 
-/// 照种子 `seed` 换好模板 `template`。
-pub fn fill(template: &str, seed: &str) -> String {
-    match template.contains(SESSION_DIGEST) {
-        true => template.replace(SESSION_DIGEST, &digest(seed)),
-        false => template.to_string(),
+/// 照种子 `seed` 换好模板 `template`：`{session_digest}` 照种子算，`{secret:…}`、`{env:…}` 照 `secret` 取（和 `key` 同一个取法，
+/// 施工 PH-1）。模板读配置、读档案时已经查过（[`check`]）；查不过的不该走到这里，照原样交回。
+///
+/// # Errors
+///
+/// 引用的密钥、环境变量取不到：交回那个引用，不交半截的值。
+pub fn fill(
+    template: &str,
+    seed: &str,
+    secret: &dyn Fn(&Reference) -> Option<Secret>,
+) -> Result<String, Reference> {
+    let Ok(pieces) = pieces(template) else {
+        return Ok(template.to_string());
+    };
+    let mut filled = String::with_capacity(template.len());
+    for piece in pieces {
+        match piece {
+            Piece::Text(text) => filled.push_str(text),
+            Piece::Digest => filled.push_str(&digest(seed)),
+            Piece::Reference(reference) => match secret(&reference) {
+                Some(value) => filled.push_str(value.expose()),
+                None => return Err(reference),
+            },
+        }
     }
+    Ok(filled)
 }
 
 #[cfg(test)]

@@ -77,8 +77,10 @@ impl Routes {
             return self.extension_choices(config, target, member, driver);
         }
         let base_url = provider::resolve_base_url(provider, &|reference| config.secret(reference))?;
-        // 档案另配的头照谁在挑的种子换（施工 8-14）：会话是会话编号，一次性的是用途。
-        let headers = provider.headers(seat.seed);
+        // 另配的头照谁在挑的种子换（施工 8-14）：会话是会话编号，一次性的是用途；引用的密钥、环境变量和 key 同一个取法（施工 PH-1）。
+        let headers = provider
+            .headers(seat.seed, &|reference| config.secret(reference))
+            .map_err(NoModel::from)?;
         let endpoint = match &provider.key {
             None => Endpoint::keyless(&base_url),
             Some(reference) => {

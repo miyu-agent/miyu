@@ -111,3 +111,19 @@ pub(crate) fn resolved(source: &str) -> Resolved {
     };
     merge(&items(), &layers, &|_| None)
 }
+
+/// 照一张表取密钥、环境变量的取法（施工 PH-1，另配的头的 `{secret:…}`、`{env:…}`）：表里没有的取不到。
+pub(crate) fn lookup(
+    table: &[(miyu_config::secret::Reference, &str)],
+) -> impl Fn(&miyu_config::secret::Reference) -> Option<miyu_config::secret::Secret> + use<> {
+    let table: Vec<_> = table
+        .iter()
+        .map(|(reference, value)| (reference.clone(), value.to_string()))
+        .collect();
+    move |wanted| {
+        table
+            .iter()
+            .find(|(reference, _)| reference == wanted)
+            .and_then(|(_, value)| miyu_config::secret::Secret::new(value).ok())
+    }
+}

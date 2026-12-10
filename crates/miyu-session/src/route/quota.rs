@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use miyu_config::Values;
 use miyu_config::secret::{Reference, Secret};
 use miyu_http::{Get, Got, get_full};
-use miyu_models::provider::{self, Provider};
+use miyu_models::provider::{self, NoModel, Provider};
 use miyu_models::quota::{self, Reading, SEED};
 
 use crate::TARGET;
@@ -104,7 +104,9 @@ async fn fetch(
 ) -> Result<Reading, String> {
     let reference = provider.key.as_ref().ok_or("no key")?;
     let key = secret(reference).ok_or("no usable key")?;
-    let mut headers = provider.headers(SEED);
+    let mut headers = provider
+        .headers(SEED, secret)
+        .map_err(|unfilled| NoModel::from(unfilled).0)?;
     headers.push((
         "Authorization".to_string(),
         format!("Bearer {}", key.expose()),

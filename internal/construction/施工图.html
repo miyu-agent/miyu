@@ -1623,6 +1623,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sLW41"><span class="n">LW-41</span>会话日志不每轮刷盘<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW42"><span class="n">LW-42</span>macOS 核心省着用分配器<span class="st">…</span></a></li>
         <li><a class="step review" href="#sLW43"><span class="n">LW-43</span>macOS 钥匙串的证书在子进程里读<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sBT1"><span class="n">BT-1</span>空白正文不切时间线<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
@@ -63863,6 +63864,9 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
     </div>
   </div>
 </section>
+<section class="sheet" id="sPH1" aria-labelledby="h-sPH1">
+  <div class="sheet-head"><h2 id="h-sPH1"><span class="no">PH-1</span>接手外部 PR #87：供应商请求头的令牌写成引用</h2><span class="pill review">待合</span></div>
+  <p class="purpose">PR #87 让自定义供应商另配请求头，可值是明文，令牌会进 config.changed 的留痕和 config.get；坏占位的报错带出整个值。PR 里换快照的锚那一半拆到 PH-2。</p>
 <section class="sheet" id="sBT1" aria-labelledby="h-sBT1">
   <div class="sheet-head"><h2 id="h-sBT1"><span class="no">BT-1</span>中转站回包里只有空白的正文不再切碎时间线</h2><span class="pill review">待验收</span></div>
   <p class="purpose">有的中转站在两次工具调用之间交一段只有空行的正文，或者开了一块正文一个字都不写就收了。内核在一处扣住它：不推给头、不落盘；视图投影兜底旧日志。一轮回答的工具调用收在同一段里。</p>
@@ -63871,6 +63875,12 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <div class="d01">
         <div class="d01-left">
           <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-models/src/headers.rs、provider/written.rs、settings.rs　crates/miyu-session/src/route/{choice,endpoint,probe,quota}.rs、embed/remote.rs</span><span class="dir-note">PH-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>模板认 {secret:名字}、{env:变量}，发请求时照 key 的取法换成真值</li>
+              <li>取不到的这一家 no_model，原话带供应商、头名、占位，不带值</li>
+              <li>坏占位、括号没配对的报错只说第几个占位，不带值</li>
+              <li>值去前后空白；Host、Content-Type 等六个头不许写；一条最多 8192 个字符</li>
             <div class="dir-label"><span class="path">crates/miyu-kernel/src/session/call/shown.rs、call.rs、call/settle.rs、accumulate.rs、miyu-view/src/projector/blocks.rs</span><span class="dir-note">BT-1</span></div>
             <ol class="pipe" aria-label="做了什么">
               <li>推给头的那几段挪进 shown.rs：正文块扣到第一个不是空白的字，连同攒下的空白一起推</li>
@@ -63882,6 +63892,7 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
         </div>
         <div class="rules">
           <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">头的令牌写成引用，配置里只有占位</span><span class="rl">internal/blueprint/models.md 供应商那张表的 headers、「怎么走」第一条第 4 条</span></div>
           <div class="tile new"><span class="nm">只有空白的正文当它不存在（主请求）</span><span class="rl">internal/blueprint/kernel/session.md「收回复」第 2 条、第 3 条第 3 款</span></div>
           <div class="tile new"><span class="nm">model.delta 的 index 可以空着几号</span><span class="rl">internal/blueprint/kernel/events.md 第 15 条，docs/*/reference/events.md</span></div>
           <div class="tile new"><span class="nm">旧日志里的空白正文翻页不画</span><span class="rl">internal/blueprint/view.md「种类」的 reply</span></div>
@@ -63890,6 +63901,11 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
     </div>
     <figcaption class="titleblock">
       <dl>
+        <div><dt>图号</dt><dd class="mono">PH-1</dd></div>
+        <div><dt>名称</dt><dd>供应商请求头的令牌写成引用</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-10</dd></div>
+        <div><dt>提交</dt><dd class="mono">PH-1</dd></div>
+        <div><dt>验收</dt><dd>退回修复时新测试都红；一次性调用带出换好的头</dd></div>
         <div><dt>图号</dt><dd class="mono">BT-1</dd></div>
         <div><dt>名称</dt><dd>空白正文不切时间线</dd></div>
         <div><dt>日期</dt><dd class="mono">2026-12-10</dd></div>
@@ -63900,6 +63916,9 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
   </figure>
   <div class="notes">
     <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/PH-1-供应商请求头.md</code>；蓝图 <code>models.md</code>、<code>config.md</code>。</li>
       <h3>验收</h3>
       <ul class="checks">
         <li><span class="ok">✓</span><span>新测试改前红、改后绿（内核 3 条、视图 4 条）</span></li>

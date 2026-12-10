@@ -74,7 +74,8 @@ impl Reference {
     }
 
     /// 照一种、一个名字造：`secret` 的名字要合写法；`env` 的名字不能是空的、不能有 `=` 和 NUL（系统的环境变量放不下）。
-    fn of(kind: &str, name: &str) -> Option<Reference> {
+    /// 另配的头的模板里的 `{secret:…}`、`{env:…}` 也照它认（施工 PH-1，`miyu-models` 的 `headers.rs`）。
+    pub fn of(kind: &str, name: &str) -> Option<Reference> {
         match kind {
             "secret" if valid_name(name) => Some(Reference::Secret(name.to_string())),
             "env" if !name.is_empty() && !name.contains(['=', '\0']) => {
