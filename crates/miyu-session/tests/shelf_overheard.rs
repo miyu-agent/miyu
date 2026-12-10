@@ -103,9 +103,7 @@ fn member() -> By {
 /// 群里小林说的第 `k` 句，桥照旁听交进来（`venue.ambient`）：交回它的序号。
 async fn hear(handle: &Handle, k: usize) -> Seq {
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: format!("群里的第 {k} 句"),
-        })],
+        blocks: vec![Block::Text(Text::new(format!("群里的第 {k} 句")))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: format!("88{k:02}"),

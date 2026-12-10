@@ -133,7 +133,7 @@ pub fn results(home: &Home, session: &str) -> Vec<(String, String, bool, usize)>
                     .blocks
                     .iter()
                     .map(|block| match block {
-                        Block::Text(Text { text }) => text.clone(),
+                        Block::Text(Text { text, .. }) => text.clone(),
                         _ => String::new(),
                     })
                     .collect();

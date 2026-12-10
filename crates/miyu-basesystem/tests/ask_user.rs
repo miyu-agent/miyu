@@ -16,7 +16,7 @@ use crate::support::{Site, check, human, readable, said, tool};
 /// 交回的那一段字。
 fn text(done: &Done) -> &str {
     match done.blocks.as_slice() {
-        [Block::Text(Text { text })] => text,
+        [Block::Text(Text { text, .. })] => text,
         other => panic!("只有一段字：{other:?}"),
     }
 }
@@ -185,7 +185,7 @@ async fn attached_pictures_follow_the_answers() {
         response(&[], None, None),
     ]));
     let done = site_done(port).await;
-    let Some(Block::Text(Text { text: words })) = done.blocks.first() else {
+    let Some(Block::Text(Text { text: words, .. })) = done.blocks.first() else {
         panic!("先是一段字：{:?}", done.blocks);
     };
     assert_eq!(

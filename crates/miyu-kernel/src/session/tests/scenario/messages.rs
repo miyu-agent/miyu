@@ -328,7 +328,7 @@ fn a_message_from_a_session_she_did_not_start_is_from_another_session() {
     );
     assert!(
         matches!(&message.body, Body::MessageUser(user) if user.blocks
-        == [Block::Text(crate::block::Text { text: "我是谁？".to_string() })])
+        == [Block::Text(crate::block::Text::new("我是谁？".to_string()))])
     );
 }
 

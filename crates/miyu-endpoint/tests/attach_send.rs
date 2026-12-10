@@ -81,9 +81,7 @@ async fn attachments_follow_the_text_as_measured_by_the_core() {
     assert_eq!(shot_bytes, picture);
     assert_eq!(notes_bytes, "# 待办\n".as_bytes());
     let expected = vec![
-        Block::Text(Text {
-            text: "看看".to_string(),
-        }),
+        Block::Text(Text::new("看看".to_string())),
         Block::Image(Image {
             blob: ContentHash::of(&picture),
             name: Some(FileName::parse("shot.png").unwrap()),

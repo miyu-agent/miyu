@@ -79,12 +79,10 @@ pub(super) fn done(called: Called, texts: &Texts) -> Done {
     let data = called.structured.filter(|_| !called.is_error);
     let pieces = cut(pieces, texts);
     let blocks = match (pieces.is_empty(), images.is_empty()) {
-        (true, true) => vec![Block::Text(Text {
-            text: String::new(),
-        })],
+        (true, true) => vec![Block::Text(Text::new(String::new()))],
         _ => pieces
             .into_iter()
-            .map(|text| Block::Text(Text { text }))
+            .map(|text| Block::Text(Text::new(text)))
             .collect(),
     };
     Done {

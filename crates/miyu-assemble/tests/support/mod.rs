@@ -244,7 +244,7 @@ pub fn is_summary(request: &Request) -> bool {
     matches!(
         request.messages.last(),
         Some(Message::User { blocks })
-            if matches!(blocks.last(), Some(Block::Text(Text { text })) if text == SUMMARIZE)
+            if matches!(blocks.last(), Some(Block::Text(Text { text, .. })) if text == SUMMARIZE)
     )
 }
 

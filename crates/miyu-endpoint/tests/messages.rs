@@ -41,7 +41,7 @@ fn said(request: &Request) -> Vec<&str> {
             _ => &[],
         })
         .filter_map(|block| match block {
-            Block::Text(Text { text }) => Some(text.as_str()),
+            Block::Text(Text { text, .. }) => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -51,7 +51,7 @@ fn said(request: &Request) -> Vec<&str> {
 fn last_result(request: &Request) -> Option<&str> {
     match request.messages.last() {
         Some(Message::Tool { blocks, .. }) => blocks.iter().find_map(|block| match block {
-            Block::Text(Text { text }) => Some(text.as_str()),
+            Block::Text(Text { text, .. }) => Some(text.as_str()),
             _ => None,
         }),
         _ => None,
@@ -169,7 +169,7 @@ fn messages_from<'a>(log: &'a [Event], from: &SessionId) -> Vec<(&'a Event, &'a 
         .filter(|event| event.by == by)
         .filter_map(|event| match &event.body {
             Body::MessageUser(user) => match user.blocks.as_slice() {
-                [Block::Text(Text { text })] => Some((event, text.as_str())),
+                [Block::Text(Text { text, .. })] => Some((event, text.as_str())),
                 other => panic!("留言是一块字：{other:?}"),
             },
             _ => None,

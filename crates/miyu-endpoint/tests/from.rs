@@ -35,9 +35,7 @@ fn person() -> By {
 
 /// 一块字。
 fn words(text: &str) -> Vec<Block> {
-    vec![Block::Text(Text {
-        text: text.to_string(),
-    })]
+    vec![Block::Text(Text::new(text.to_string()))]
 }
 
 /// 带 `from` 说一句。
@@ -88,10 +86,9 @@ async fn a_message_from_another_harness_is_its_own() {
     };
     assert_eq!(
         blocks.last(),
-        Some(&Block::Text(Text {
-            text: "<agent-message from=\"claude-code\">\nCI 修好了。\n</agent-message>\n"
-                .to_string()
-        })),
+        Some(&Block::Text(Text::new(
+            "<agent-message from=\"claude-code\">\nCI 修好了。\n</agent-message>\n".to_string()
+        ))),
         "她收到的是带标签的那一块"
     );
 }

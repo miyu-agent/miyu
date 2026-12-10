@@ -191,7 +191,7 @@ pub(super) fn run<'a>(
             .await
             .ok_or(Refusal::INTERNAL)?;
         if let Some(tail) = tail {
-            blocks.push(Block::Text(Text { text: tail }));
+            blocks.push(Block::Text(Text::new(tail)));
         }
         let blobs = Blobs::new(core.root.blobs());
         let images = tokio::task::spawn_blocking(move || stored(&blobs, pictures))

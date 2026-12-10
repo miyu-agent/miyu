@@ -24,9 +24,7 @@ fn wrote(call_id: CallId, written: TodoWritten) -> Input {
         at: at(50),
         call_id,
         error: false,
-        blocks: vec![Block::Text(Text {
-            text: "updated".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("updated".to_string()))],
         duration_ms: Some(1),
         human: None,
         effects: vec![Effect::TodoWritten(written)],

@@ -125,9 +125,7 @@ fn a_half_reply_is_kept_and_she_is_told_it_was_cut() {
                 text: "用户要看目录".to_string(),
                 private: None,
             }),
-            Block::Text(Text {
-                text: "我先看一下".to_string(),
-            }),
+            Block::Text(Text::new("我先看一下".to_string())),
         ],
         "思考和正文照收到的留下"
     );
@@ -161,9 +159,7 @@ fn a_half_written_call_is_dropped() {
     };
     assert_eq!(
         half.blocks,
-        [Block::Text(Text {
-            text: "我读一下。".to_string(),
-        })],
+        [Block::Text(Text::new("我读一下。".to_string()))],
         "没收全的调用不留"
     );
     assert!(stage.ran().is_empty(), "也不派");

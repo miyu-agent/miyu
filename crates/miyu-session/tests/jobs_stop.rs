@@ -387,9 +387,9 @@ async fn stopping_and_ending_on_its_own_only_the_first_counts() {
 
 /// 一段字的内容块。
 fn text_blocks(text: &str) -> Vec<miyu_kernel::block::Block> {
-    vec![miyu_kernel::block::Block::Text(miyu_kernel::block::Text {
-        text: text.to_string(),
-    })]
+    vec![miyu_kernel::block::Block::Text(
+        miyu_kernel::block::Text::new(text.to_string()),
+    )]
 }
 
 #[tokio::test]

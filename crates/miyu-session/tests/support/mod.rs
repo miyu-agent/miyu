@@ -483,9 +483,7 @@ pub fn id(text: &str) -> CommandId {
 /// 说一句。
 pub fn say(words: &str) -> Command {
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     }

@@ -152,7 +152,7 @@ fn said(request: &Request) -> Vec<String> {
             _ => Vec::new(),
         })
         .filter_map(|block| match block {
-            Block::Text(Text { text }) => Some(text),
+            Block::Text(Text { text, .. }) => Some(text),
             _ => None,
         })
         .collect()
@@ -233,9 +233,7 @@ fn member() -> By {
 /// 小林在群里说 `words`（平台的编号 `msg`）；`ambient` 的是旁听，不开回合。
 fn heard(words: &str, msg: &str, ambient: bool) -> Command {
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: msg.to_string(),

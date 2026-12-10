@@ -46,7 +46,7 @@ impl Session {
         if text.trim().is_empty() {
             return vec![rejected(id, Reason::EmptyMessage)];
         }
-        let blocks = vec![Block::Text(crate::block::Text { text })];
+        let blocks = vec![Block::Text(crate::block::Text::new(text))];
         self.send_as(id, by, at, (blocks, None, None, true), urgent)
     }
 

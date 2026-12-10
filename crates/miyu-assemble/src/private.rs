@@ -27,9 +27,11 @@ pub(crate) fn line(venue: &VenueMessage, texts: &PrivateMedia) -> Option<Block> 
         .map(|(mark, _)| mark)
         .collect();
     (!marks.is_empty()).then(|| {
-        Block::Text(Text {
-            text: format!("[msg={}] {}", escape(&venue.msg), marks.join(" ")),
-        })
+        Block::Text(Text::new(format!(
+            "[msg={}] {}",
+            escape(&venue.msg),
+            marks.join(" ")
+        )))
     })
 }
 
@@ -43,7 +45,7 @@ pub(crate) fn poked(
 ) -> Vec<Block> {
     let sentence = media.and_then(|media| media.poke.as_ref());
     if let Some(text) = crate::poke::said(by, venue, sentence) {
-        blocks.insert(0, Block::Text(Text { text }));
+        blocks.insert(0, Block::Text(Text::new(text)));
     }
     blocks
 }
@@ -59,7 +61,7 @@ pub(crate) fn tail(
     reply
         .into_iter()
         .chain(forwards)
-        .map(|text| Block::Text(Text { text }))
+        .map(|text| Block::Text(Text::new(text)))
 }
 
 #[cfg(test)]

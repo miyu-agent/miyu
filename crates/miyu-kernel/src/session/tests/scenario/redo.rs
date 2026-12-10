@@ -13,9 +13,7 @@ use crate::id::{ContentHash, MediaType};
 
 /// 一段话写成的一块文字。
 fn text(words: &str) -> Block {
-    Block::Text(Text {
-        text: words.to_string(),
-    })
+    Block::Text(Text::new(words.to_string()))
 }
 
 /// 一张图。

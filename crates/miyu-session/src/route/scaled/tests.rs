@@ -88,9 +88,7 @@ async fn a_request_without_big_images_is_passed_through_untouched() {
     let store = Store::new("small");
     let small = ContentHash::of(b"never stored");
     let asked = request(vec![
-        Block::Text(Text {
-            text: "看".to_string(),
-        }),
+        Block::Text(Text::new("看".to_string())),
         image(&small, (2000, 1500)),
     ]);
     let sent = scaled(Cow::Borrowed(&asked), &store.blobs).await;

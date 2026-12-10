@@ -86,9 +86,7 @@ pub fn sent(stage: &Stage) -> Vec<Sent> {
                     Body::ContextInjected(fact)
                         if event.by == By::Kernel && fact.kind.as_str() == REMINDER =>
                     {
-                        Some(Block::Text(Text {
-                            text: fact.text.clone(),
-                        }))
+                        Some(Block::Text(Text::new(fact.text.clone())))
                     }
                     _ => None,
                 })

@@ -54,7 +54,7 @@ pub(crate) fn line(
         (texts, forward),
         ("", ""),
     );
-    let mut out = vec![Block::Text(Text { text: line })];
+    let mut out = vec![Block::Text(Text::new(line))];
     out.extend(rest);
     out
 }
@@ -215,11 +215,7 @@ pub(crate) fn marker(item: &Media, number: Option<usize>) -> String {
 /// 不标第几个、语音不接那一句，只多大小：这是 O-35 以前造的私聊会话的写法，O-35 起造的照 `private.rs` 写。
 pub(crate) fn bare(venue: &VenueMessage) -> Option<Block> {
     let markers = markers(&venue.media, None);
-    (!markers.is_empty()).then(|| {
-        Block::Text(Text {
-            text: markers.join(" "),
-        })
-    })
+    (!markers.is_empty()).then(|| Block::Text(Text::new(markers.join(" "))))
 }
 
 /// 缩进的 @ 那一行的内容：`@all`（@ 了全体成员）、`[you]`（@ 了她），看得到身份的再列 @ 了的人的平台身份；都没有的没有。

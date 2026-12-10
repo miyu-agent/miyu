@@ -239,7 +239,7 @@ fn a_blank_reply_already_on_disk_does_not_split_the_steps() {
         .map(|mut event| {
             if let EventBody::MessageAssistant(reply) = &mut event.body {
                 for block in &mut reply.blocks {
-                    if let Block::Text(Text { text }) = block
+                    if let Block::Text(Text { text, .. }) = block
                         && text == "BLANK"
                     {
                         *text = "\n\n".to_string();
@@ -252,7 +252,7 @@ fn a_blank_reply_already_on_disk_does_not_split_the_steps() {
     let blanks = replies_of(&old)
         .iter()
         .flat_map(|reply| &reply.blocks)
-        .filter(|block| matches!(block, Block::Text(Text { text }) if text == "\n\n"))
+        .filter(|block| matches!(block, Block::Text(Text { text, .. }) if text == "\n\n"))
         .count();
     assert_eq!(blanks, 2, "日志里确实有两段空白正文");
     let mut projector = Projector::new(Arc::new(texts("en")), None);

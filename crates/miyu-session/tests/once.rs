@@ -88,9 +88,7 @@ async fn the_messages_go_in_order_without_tools_and_with_the_output_limit() {
         messages: vec![
             user("q1"),
             Message::Assistant {
-                blocks: vec![Block::Text(Text {
-                    text: "a1".to_string(),
-                })],
+                blocks: vec![Block::Text(Text::new("a1".to_string()))],
             },
             user("q2"),
         ],
@@ -131,9 +129,7 @@ async fn an_image_goes_out_as_its_bytes_and_a_model_without_images_is_not_sent()
     let looking = |model: &str| Ask {
         messages: vec![Message::User {
             blocks: vec![
-                Block::Text(Text {
-                    text: "What is this?".to_string(),
-                }),
+                Block::Text(Text::new("What is this?".to_string())),
                 Block::Image(Image {
                     blob: blob.clone(),
                     name: None,

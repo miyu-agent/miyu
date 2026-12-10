@@ -34,9 +34,7 @@ fn catalog(home: &Home) -> Catalog {
 /// 说 `words`，等到结束了 `turns` 轮，交回日志。
 async fn chat(home: &Home, handle: &Handle, turns: usize, words: &str) -> Vec<Event> {
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     };

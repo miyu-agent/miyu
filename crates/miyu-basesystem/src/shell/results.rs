@@ -164,7 +164,7 @@ fn append(done: &mut Done, hint: String) {
         _ => None,
     }) {
         Some(text) => text.text.push_str(&hint),
-        None => done.blocks.push(Block::Text(Text { text: hint })),
+        None => done.blocks.push(Block::Text(Text::new(hint))),
     }
 }
 

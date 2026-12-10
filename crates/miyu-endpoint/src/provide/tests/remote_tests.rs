@@ -48,7 +48,7 @@ async fn next(lines: &mut mpsc::Receiver<String>) -> Value {
 
 fn text(done: &miyu_tool::Done) -> String {
     match done.blocks.as_slice() {
-        [Block::Text(Text { text })] => text.clone(),
+        [Block::Text(Text { text, .. })] => text.clone(),
         other => panic!("{other:?}"),
     }
 }

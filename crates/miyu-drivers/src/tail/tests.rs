@@ -7,9 +7,7 @@ use miyu_kernel::request::{Message, Request};
 use super::tailed;
 
 fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 fn request(messages: Vec<Message>, tail: Option<&str>) -> Request {

@@ -117,9 +117,7 @@ pub fn deepseek() -> Compat {
 }
 
 pub fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 pub fn thought(text: &str) -> Block {

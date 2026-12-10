@@ -107,9 +107,7 @@ impl Tagging {
             purpose: PURPOSE.to_string(),
             system: String::new(),
             messages: vec![Message::User {
-                blocks: vec![Block::Text(Text {
-                    text: redact(&text, &secrets, shapes),
-                })],
+                blocks: vec![Block::Text(Text::new(redact(&text, &secrets, shapes)))],
             }],
             max_tokens: None,
             venue: None,

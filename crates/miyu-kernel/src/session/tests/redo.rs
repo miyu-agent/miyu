@@ -13,11 +13,7 @@ fn redo(n: u64, words: Option<&str>) -> Input {
         by: person(),
         at: at(56),
         command: Command::Redo {
-            text: words.map(|words| {
-                vec![Block::Text(Text {
-                    text: words.to_string(),
-                })]
-            }),
+            text: words.map(|words| vec![Block::Text(Text::new(words.to_string()))]),
             attachments: None,
         },
     })
@@ -54,9 +50,7 @@ fn a_redo_is_one_batch_and_replies_when_it_is_stored() {
     assert_eq!(
         events[1].body,
         Body::MessageUser(Box::new(MessageUser {
-            blocks: vec![Block::Text(Text {
-                text: "换个说法".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("换个说法".to_string()))],
             venue: None,
             command: None,
             shell: false,

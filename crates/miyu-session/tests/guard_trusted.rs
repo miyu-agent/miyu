@@ -137,9 +137,7 @@ async fn command(handle: &Handle, id_text: &str, by: By, command: Command) -> Ve
 /// 一句旁听，交回它的序号。
 async fn overheard(handle: &Handle, id_text: &str, by: By) -> Seq {
     let heard = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "跑一下".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("跑一下".to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: id_text.to_string(),

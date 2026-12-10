@@ -17,7 +17,7 @@ use miyu_kernel::request::{Message, Request};
 use serde_json::{Value, json};
 
 /// 流的样本，一份一种情形。
-const STREAMS: [&str; 15] = [
+const STREAMS: [&str; 16] = [
     "text",
     "reasoning-summary",
     "reasoning-encrypted-only",
@@ -33,6 +33,7 @@ const STREAMS: [&str; 15] = [
     "bad-json",
     "no-completed",
     "arguments-dropped",
+    "phase",
 ];
 
 fn stream(name: &str) -> Vec<u8> {

@@ -81,9 +81,10 @@ impl Talk {
                 let len = self.request.messages.len();
                 let cut = self.rng.below(len + 1);
                 let summary = Message::User {
-                    blocks: vec![Block::Text(Text {
-                        text: format!("checkpoint {}", self.words(2)),
-                    })],
+                    blocks: vec![Block::Text(Text::new(format!(
+                        "checkpoint {}",
+                        self.words(2)
+                    )))],
                 };
                 self.request.messages.splice(..cut, [summary]);
             }

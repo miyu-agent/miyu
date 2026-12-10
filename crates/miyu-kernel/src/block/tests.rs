@@ -23,6 +23,24 @@ fn every_block_from_the_drawing_round_trips() {
     }
 }
 
+/// 正文块的私有数据（施工 ME-2）：带着的读写一字不差；以前的日志里没有这一格，读成没有、写出去也没有；`Text::new` 造的没有。
+#[test]
+fn a_text_carries_private_data_only_when_it_has_some() {
+    round_trip::<Block>(
+        r#"{"type":"text","text":"我先看一下目录。","private":{"driver":"openai-responses","data":{"phase":"commentary"}}}"#,
+    );
+    let old = r#"{"type":"text","text":"我先看一下目录。"}"#;
+    let Block::Text(text) = serde_json::from_str(old).unwrap() else {
+        panic!("是正文块");
+    };
+    assert_eq!(text.private, None);
+    assert_eq!(text, Text::new("我先看一下目录。"));
+    assert_eq!(
+        serde_json::to_string(&Block::Text(Text::new("我先看一下目录。"))).unwrap(),
+        old
+    );
+}
+
 /// 驱动私有数据里的空格、数字的写法（1.50）都原样留着。
 #[test]
 fn private_data_is_kept_byte_for_byte() {

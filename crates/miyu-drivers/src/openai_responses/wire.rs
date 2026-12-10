@@ -33,6 +33,15 @@ pub(super) struct RoleMessage {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(super) enum Typed {
+    /// 带 `phase` 的 assistant 正文（施工 ME-2，[`super::phase`]）：写成完整的一项，`phase` 原样。
+    Message {
+        /// 总是 `assistant`。
+        role: &'static str,
+        /// 解码时存下的原样。
+        phase: String,
+        /// 只有一段字。
+        content: [OutputText; 1],
+    },
     /// 回传的思考：`id`、摘要、加密的内容。
     Reasoning {
         /// 这一项的编号。
@@ -64,6 +73,16 @@ pub(super) enum Typed {
 #[derive(Debug, Serialize)]
 pub(super) struct Summary {
     /// 总是 `summary_text`。
+    #[serde(rename = "type")]
+    pub(super) kind: &'static str,
+    /// 字。
+    pub(super) text: String,
+}
+
+/// assistant 说的一段字：`{"type":"output_text","text":…}`。
+#[derive(Debug, Serialize)]
+pub(super) struct OutputText {
+    /// 总是 `output_text`。
     #[serde(rename = "type")]
     pub(super) kind: &'static str,
     /// 字。

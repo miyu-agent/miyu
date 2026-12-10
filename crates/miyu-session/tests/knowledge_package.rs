@@ -22,9 +22,7 @@ fn catalog(home: &Home) -> Catalog {
 /// 说 `words`，等到结束了 `turn` 轮，交回日志。
 async fn chat(home: &Home, handle: &Handle, turn: usize, words: &str) -> Vec<Event> {
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     };
@@ -54,7 +52,7 @@ fn last_result(log: &[Event]) -> String {
         })
         .expect("有一次调用");
     match result.blocks.as_slice() {
-        [Block::Text(Text { text })] => text.clone(),
+        [Block::Text(Text { text, .. })] => text.clone(),
         other => panic!("一段字：{other:?}"),
     }
 }

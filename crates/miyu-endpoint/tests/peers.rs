@@ -64,7 +64,7 @@ fn said(request: &Request) -> Vec<&str> {
             _ => &[],
         })
         .filter_map(|block| match block {
-            Block::Text(Text { text }) => Some(text.as_str()),
+            Block::Text(Text { text, .. }) => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -74,7 +74,7 @@ fn said(request: &Request) -> Vec<&str> {
 fn last_result(request: &Request) -> Option<&str> {
     match request.messages.last() {
         Some(Message::Tool { blocks, .. }) => blocks.iter().find_map(|block| match block {
-            Block::Text(Text { text }) => Some(text.as_str()),
+            Block::Text(Text { text, .. }) => Some(text.as_str()),
             _ => None,
         }),
         _ => None,
@@ -143,10 +143,9 @@ static IDS: std::sync::OnceLock<(SessionId, SessionId)> = std::sync::OnceLock::n
 fn count_results(log: &[Event], text: &str) -> usize {
     log.iter()
         .filter(|event| match &event.body {
-            Body::ToolResult(result) => result
-                .blocks
-                .iter()
-                .any(|block| matches!(block, Block::Text(Text { text: t }) if t.contains(text))),
+            Body::ToolResult(result) => result.blocks.iter().any(
+                |block| matches!(block, Block::Text(Text { text: t, .. }) if t.contains(text)),
+            ),
             _ => false,
         })
         .count()

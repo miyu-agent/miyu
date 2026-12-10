@@ -44,9 +44,7 @@ fn member() -> By {
 /// 小林说 `words`，平台的编号是 `msg`。
 fn heard(words: &str, msg: &str) -> Command {
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: msg.to_string(),
@@ -88,7 +86,7 @@ fn said(request: &Request) -> Vec<String> {
         })
         .flatten()
         .filter_map(|block| match block {
-            Block::Text(Text { text }) => Some(text.clone()),
+            Block::Text(Text { text, .. }) => Some(text.clone()),
             _ => None,
         })
         .collect()

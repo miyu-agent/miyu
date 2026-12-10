@@ -91,7 +91,7 @@ fn plain_again(request: &Request) -> (Request, usize) {
             continue;
         };
         for block in blocks {
-            let Block::Text(Text { text }) = block else {
+            let Block::Text(Text { text, .. }) = block else {
                 continue;
             };
             let level = LEVELS.into_iter().find(|level| {
@@ -133,19 +133,15 @@ fn the_permission_session_keeps_the_properties() {
     assert_eq!(
         blocks.as_slice(),
         [
-            Block::Text(Text {
-                text: changed("full", "read_only")
-            }),
-            Block::Text(Text {
-                text: "现在呢".to_string()
-            }),
+            Block::Text(Text::new(changed("full", "read_only"))),
+            Block::Text(Text::new("现在呢".to_string())),
         ]
     );
     // 第四轮的第二次请求：切换那一块单独一条 user，排在工具结果后面。
     let last = &requests[6].1;
     assert!(
         matches!(last.messages.last(), Some(Message::User { blocks })
-            if blocks.as_slice() == [Block::Text(Text { text: changed("read_only", "full") })]),
+            if blocks.as_slice() == [Block::Text(Text::new(changed("read_only", "full")))]),
         "{:?}",
         last.messages.last()
     );

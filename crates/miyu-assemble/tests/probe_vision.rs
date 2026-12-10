@@ -37,9 +37,7 @@ fn picture(content: &[u8], name: Option<&str>) -> Block {
 }
 
 fn text(words: &str) -> Block {
-    Block::Text(Text {
-        text: words.to_string(),
-    })
+    Block::Text(Text::new(words.to_string()))
 }
 
 /// 剧本。

@@ -38,9 +38,7 @@ fn member() -> By {
 /// 小林在群里说 `words`（平台的编号 `msg`）、@ 了她，这时群叫 `place`（没有的不带）；`ambient` 的是旁听，不开回合。
 fn heard(words: &str, msg: &str, place: Option<&str>, ambient: bool) -> Command {
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: msg.to_string(),

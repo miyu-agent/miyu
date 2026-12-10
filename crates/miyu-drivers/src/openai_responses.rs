@@ -11,6 +11,7 @@ mod effort;
 mod hosted;
 mod input;
 mod kept;
+mod phase;
 mod usage;
 mod wire;
 
@@ -19,7 +20,9 @@ pub(crate) use kept::Kept;
 
 use std::collections::BTreeSet;
 
-use miyu_kernel::id::ContentHash;
+use miyu_kernel::block::Private;
+use miyu_kernel::id::{ContentHash, DriverFamily};
+use miyu_kernel::raw::RawJson;
 use miyu_kernel::request::Request;
 
 pub use crate::{EncodeError, Encoded};
@@ -140,6 +143,15 @@ fn rest(body: &mut Builder, call: &Call) {
     crate::write_temperature(body, call.temperature);
     effort::write(body, call.effort.as_deref());
     body.push(b'}');
+}
+
+/// 这个驱动的私有数据：编码时照它原样回传。解码交的几种（调用编号、加密的思考、正文的 `phase`）都照它造。
+fn private(data: &impl serde::Serialize) -> Private {
+    let data = serde_json::to_string(data).expect("几个字符串写得成 JSON");
+    Private {
+        driver: DriverFamily::parse(FAMILY).expect("驱动家族合写法"),
+        data: serde_json::from_str::<RawJson>(&data).expect("刚写出来的是 JSON"),
+    }
 }
 
 /// 这份请求编码时要用哪些 blob：同 openai-chat（`media.rs`）。

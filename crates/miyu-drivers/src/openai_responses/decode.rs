@@ -14,15 +14,13 @@ use std::collections::BTreeMap;
 use std::mem;
 
 use miyu_kernel::accumulate::{Delta, Kind};
-use miyu_kernel::block::Private;
 use miyu_kernel::event::{CallError, ErrorClass, Usage};
-use miyu_kernel::id::DriverFamily;
-use miyu_kernel::raw::RawJson;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::FAMILY;
 use super::hosted;
+use super::phase;
+use super::private;
 use super::usage::usage;
 use crate::Ending;
 use crate::classify::{Failure, classify};
@@ -72,6 +70,8 @@ struct Opened {
     settled: bool,
     /// 项的 `id`（施工 FX-20）：同一个 `output_index` 来了 `id` 不一样的一项，是新的一项。
     id: Option<String>,
+    /// 正文的 `phase` 交过了（施工 ME-2）：一块只交一次。
+    phased: bool,
 }
 
 /// 认得的项。
@@ -350,7 +350,9 @@ impl Decoder {
                 arguments: String::new(),
                 settled: false,
                 id: Some(field("id").to_string()).filter(|id| !id.is_empty()),
+                phased: false,
             };
+            phased(out, &mut opened, item);
             if kind == ItemKind::Hosted {
                 push(
                     out,
@@ -370,6 +372,7 @@ impl Decoder {
         let Some(opened) = self.opened(value, data, out) else {
             return;
         };
+        phased(out, opened, &item);
         if opened.item == ItemKind::Hosted {
             let index = opened.index;
             let raw = hosted::item_text(data).unwrap_or("null");
@@ -440,6 +443,20 @@ fn settle(out: &mut Vec<Delta>, opened: &mut Opened, whole: Option<&str>) {
     push(out, opened, &arguments);
 }
 
+/// 正文项 `item` 带的 `phase` 交成这一块的私有数据（施工 ME-2，[`phase::private`]）：开块时、项完了时都看，一块只交一次。
+fn phased(out: &mut Vec<Delta>, opened: &mut Opened, item: &Value) {
+    if opened.item == ItemKind::Message
+        && !opened.phased
+        && let Some(private) = phase::private(item)
+    {
+        opened.phased = true;
+        out.push(Delta::Private {
+            index: opened.index,
+            private,
+        });
+    }
+}
+
 /// 交一段字：空的不交。
 fn push(out: &mut Vec<Delta>, opened: &mut Opened, text: &str) {
     if !text.is_empty() {
@@ -462,15 +479,6 @@ struct CallIdOnly<'a> {
 struct Encrypted<'a> {
     id: &'a str,
     encrypted_content: &'a str,
-}
-
-/// 这个驱动的私有数据：编码时照它原样回传。
-fn private(data: &impl Serialize) -> Private {
-    let data = serde_json::to_string(data).expect("几个字符串写得成 JSON");
-    Private {
-        driver: DriverFamily::parse(FAMILY).expect("驱动家族合写法"),
-        data: serde_json::from_str::<RawJson>(&data).expect("刚写出来的是 JSON"),
-    }
 }
 
 /// 报错里带上的原文，最长 200 个字。

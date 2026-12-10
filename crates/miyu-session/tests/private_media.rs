@@ -59,9 +59,7 @@ fn said(
 ) -> Command {
     let mut blocks = Vec::new();
     if !words.is_empty() {
-        blocks.push(Block::Text(Text {
-            text: words.to_string(),
-        }));
+        blocks.push(Block::Text(Text::new(words.to_string())));
     }
     blocks.extend(pictures);
     Command::Send {

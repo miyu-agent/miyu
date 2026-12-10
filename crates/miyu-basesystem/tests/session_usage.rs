@@ -65,7 +65,7 @@ fn context(used: u64, window: Option<u64>, line: Option<u64>) -> Option<ContextU
 /// 交回的那一段字。
 fn text(done: &Done) -> &str {
     match done.blocks.as_slice() {
-        [Block::Text(Text { text })] => text,
+        [Block::Text(Text { text, .. })] => text,
         other => panic!("只有一段字：{other:?}"),
     }
 }

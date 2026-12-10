@@ -156,9 +156,7 @@ async fn heard_then_answered(home: &Home, handing: bool) -> miyu_kernel::id::Ses
         .create_full(&script, &tools, Opening::default(), lines)
         .await;
     let heard = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "团子吃什么".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("团子吃什么".to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: "8800".to_string(),

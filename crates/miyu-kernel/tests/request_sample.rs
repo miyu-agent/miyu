@@ -18,9 +18,7 @@ const ENV: &str =
 const PERMISSION: &str = "<permission level=\"full\"/>\n";
 
 fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 /// 样本会话里，47 号工具结果回来以后的那一次请求。

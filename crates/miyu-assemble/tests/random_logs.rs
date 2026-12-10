@@ -75,7 +75,7 @@ impl Writer {
         }
         match picked {
             Some(k) => {
-                s.send(vec![Block::Text(Text { text: words }), picture(k)]);
+                s.send(vec![Block::Text(Text::new(words)), picture(k)]);
             }
             None => {
                 s.say(&words);

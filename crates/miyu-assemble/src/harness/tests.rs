@@ -43,9 +43,7 @@ fn from(name: &str) -> String {
 
 /// 一块字。
 fn words(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 /// 一块字的 `message.user`。

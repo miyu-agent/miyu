@@ -72,11 +72,7 @@ pub struct Demo {
 impl Demo {
     /// 进请求的两条消息（施工 P-1 上）：人说的一条 user，她答的一条 assistant，各是一块文字。
     pub fn messages(&self) -> [Message; 2] {
-        let text = |text: &str| {
-            vec![Block::Text(Text {
-                text: text.to_string(),
-            })]
-        };
+        let text = |text: &str| vec![Block::Text(Text::new(text.to_string()))];
         [
             Message::User {
                 blocks: text(&self.user),

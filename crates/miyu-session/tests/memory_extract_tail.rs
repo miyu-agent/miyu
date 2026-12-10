@@ -52,9 +52,7 @@ fn break_line(home: &Home, session: &SessionId, words: &str) {
 async fn say_on(handle: &Handle, n: usize, words: &str) {
     let mut pushes = watch(handle).await;
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     };

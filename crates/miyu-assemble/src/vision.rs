@@ -25,7 +25,7 @@ pub(crate) fn request(image: &Image, said: Option<&str>, vision: &Vision) -> Req
         tools: Vec::new(),
         system: String::new(),
         messages: vec![Message::User {
-            blocks: vec![Block::Text(Text { text }), Block::Image(picture)],
+            blocks: vec![Block::Text(Text::new(text)), Block::Image(picture)],
         }],
         stable: 0,
         continuation: false,

@@ -74,12 +74,7 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
         panic!("第 2 条应该是交代：{:?}", log[1].body);
     };
     assert_eq!(log[1].by, from_parent);
-    assert_eq!(
-        message.blocks,
-        [Block::Text(Text {
-            text: PROMPT.to_string()
-        })]
-    );
+    assert_eq!(message.blocks, [Block::Text(Text::new(PROMPT.to_string()))]);
     let Body::TurnStarted(turn) = &log[2].body else {
         panic!("第 3 条应该是开这一轮");
     };
@@ -119,9 +114,7 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
     let Some(Message::User { blocks, .. }) = asked.messages.last() else {
         panic!("最后一条是人这边的");
     };
-    assert!(blocks.contains(&Block::Text(Text {
-        text: PROMPT.to_string()
-    })));
+    assert!(blocks.contains(&Block::Text(Text::new(PROMPT.to_string()))));
 
     // 会话列表：子会话写着父会话，主会话写 `null`。
     let listed = client.call("c3", "session.list", json!({})).await;

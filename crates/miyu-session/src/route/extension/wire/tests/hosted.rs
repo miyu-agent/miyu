@@ -60,9 +60,7 @@ pub(crate) fn hosted(call: &str, driver: Option<&str>) -> Block {
 }
 
 fn said(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 fn request(blocks: Vec<Block>) -> Request {

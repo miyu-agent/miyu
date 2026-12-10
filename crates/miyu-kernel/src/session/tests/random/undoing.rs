@@ -56,9 +56,7 @@ pub(super) fn some_redo(rng: &mut Rng, watch: &Watch, next_id: &mut u64) -> Opti
     }
     let text = match rng.below(20) {
         0 => Some(Vec::new()),
-        k if k % 2 == 0 => Some(vec![Block::Text(Text {
-            text: "again".to_string(),
-        })]),
+        k if k % 2 == 0 => Some(vec![Block::Text(Text::new("again".to_string()))]),
         _ => None,
     };
     // 五回里一回说不要附件：随机的话都没有附件，换过的只剩字。

@@ -22,9 +22,9 @@ impl Assembler for Tagged {
             tools: Vec::new(),
             system: String::new(),
             messages: vec![Message::User {
-                blocks: vec![Block::Text(Text {
-                    text: "<note>from the bridge</note>".to_string(),
-                })],
+                blocks: vec![Block::Text(Text::new(
+                    "<note>from the bridge</note>".to_string(),
+                ))],
             }],
             stable: 0,
             continuation: false,

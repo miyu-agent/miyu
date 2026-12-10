@@ -49,12 +49,7 @@ fn a_whole_turn_from_the_message_to_the_end() {
     };
     assert_eq!(reply.seen, seq(5));
     assert!(!reply.interrupted);
-    assert_eq!(
-        reply.blocks,
-        [Block::Text(Text {
-            text: "你好".to_string()
-        })]
-    );
+    assert_eq!(reply.blocks, [Block::Text(Text::new("你好".to_string()))]);
     assert_eq!(events[0].by, By::Model(deepseek()));
     assert_eq!(
         (events[1].by.clone(), events[2].by.clone()),
@@ -142,9 +137,7 @@ fn the_next_turns_inject_only_what_changed() {
         by: person(),
         at: Timestamp::parse("2026-09-25T08:00:01.000Z").unwrap(),
         command: Command::Send {
-            blocks: vec![Block::Text(Text {
-                text: "一小时以后".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("一小时以后".to_string()))],
             urgent: false,
             venue: None,
         },

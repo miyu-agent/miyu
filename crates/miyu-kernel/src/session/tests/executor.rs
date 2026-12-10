@@ -215,9 +215,7 @@ pub(super) fn done(call_id: CallId, text: &str) -> Input {
         at: at(50),
         call_id,
         error: false,
-        blocks: vec![Block::Text(Text {
-            text: text.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(text.to_string()))],
         duration_ms: Some(12),
         human: None,
         effects: Vec::new(),

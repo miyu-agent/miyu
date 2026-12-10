@@ -92,12 +92,7 @@ async fn without_attachments_only_the_words_and_no_disk() {
     std::fs::write(scratch.0.join("file"), b"").unwrap();
     let blobs = Blobs::new(scratch.0.join("file").join("blobs"));
     let blocks = blocks(&blobs, "Hi.", Vec::new()).await.unwrap();
-    assert_eq!(
-        blocks,
-        [Block::Text(Text {
-            text: "Hi.".to_string()
-        })]
-    );
+    assert_eq!(blocks, [Block::Text(Text::new("Hi.".to_string()))]);
     let note = attached(
         "note.txt",
         b"hello",

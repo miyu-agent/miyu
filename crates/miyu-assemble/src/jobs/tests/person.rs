@@ -13,9 +13,7 @@ use super::*;
 const PARENT: &str = "01a19a00-0000-7000-8000-000000000001";
 
 fn block(text: &str) -> Vec<Block> {
-    vec![Block::Text(Text {
-        text: text.to_string(),
-    })]
+    vec![Block::Text(Text::new(text.to_string()))]
 }
 
 fn person() -> By {

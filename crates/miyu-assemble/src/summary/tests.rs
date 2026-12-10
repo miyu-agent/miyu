@@ -6,9 +6,7 @@ use miyu_kernel::request::Message;
 use super::*;
 
 fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 fn thinking(text: &str) -> Block {

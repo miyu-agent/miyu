@@ -241,9 +241,7 @@ fn images_and_files_are_listed_once_each_as_declared() {
                 blocks: vec![
                     image("a"),
                     file("c"),
-                    Block::Text(Text {
-                        text: "x".to_string(),
-                    }),
+                    Block::Text(Text::new("x".to_string())),
                 ],
             },
             Message::User {
@@ -309,4 +307,39 @@ fn a_hosted_tool_s_foreign_private_data_is_stripped() {
         panic!("块还在");
     };
     assert_eq!(stripped.private, None);
+}
+
+/// 正文块带的私有数据（施工 ME-2，Responses 接口的 `phase`）同别的块：别家的认得出、拿掉，字留着；自己家的留着。
+#[test]
+fn a_text_s_foreign_private_data_is_stripped() {
+    let said = |driver: &str| {
+        Block::Text(Text {
+            text: "我看一下。".to_string(),
+            private: Some(Private {
+                driver: DriverFamily::parse(driver).expect("家族"),
+                data: RawJson::of(&json!({"phase": "commentary"})).expect("JSON"),
+            }),
+        })
+    };
+    let request = |driver: &str| Request {
+        tools: Vec::new(),
+        system: String::new(),
+        messages: vec![Message::Assistant {
+            blocks: vec![said(driver)],
+        }],
+        stable: 0,
+        continuation: false,
+        described: BTreeMap::new(),
+        output_cap: None,
+        used: None,
+        tail: None,
+    };
+    assert!(!foreign(&request("pi/ag"), &family()));
+    let mut theirs = request("openai-responses");
+    assert!(foreign(&theirs, &family()));
+    strip(&mut theirs, &family());
+    let Message::Assistant { blocks } = &theirs.messages[0] else {
+        panic!("助手消息");
+    };
+    assert_eq!(blocks, &[Block::Text(Text::new("我看一下。"))]);
 }

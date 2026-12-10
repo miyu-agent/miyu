@@ -40,7 +40,7 @@ pub(crate) fn request(history: &History, texts: &Texts) -> Option<(Request, Seq)
         tools: Vec::new(),
         system: String::new(),
         messages: vec![Message::User {
-            blocks: vec![Block::Text(Text { text })],
+            blocks: vec![Block::Text(Text::new(text))],
         }],
         stable: 0,
         continuation: false,

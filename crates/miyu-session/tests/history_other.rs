@@ -107,9 +107,7 @@ fn basesystem(home: &Home) -> Catalog {
 async fn one_turn(home: &Home, handle: &Handle, turns: usize) -> Vec<Event> {
     let command = format!("cmd-{turns}");
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "看看".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("看看".to_string()))],
         urgent: false,
         venue: None,
     };
@@ -136,7 +134,7 @@ fn last_result(log: &[Event]) -> String {
         })
         .expect("有一次调用");
     match result.blocks.as_slice() {
-        [Block::Text(Text { text })] => text.clone(),
+        [Block::Text(Text { text, .. })] => text.clone(),
         other => panic!("一段字：{other:?}"),
     }
 }

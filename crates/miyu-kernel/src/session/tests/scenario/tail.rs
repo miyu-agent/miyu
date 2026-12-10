@@ -299,7 +299,7 @@ impl Assembler for Headed {
         let Body::MessageUser(message) = &event.body else {
             return None;
         };
-        let mut blocks = vec![Block::Text(Text { text: words(30) })];
+        let mut blocks = vec![Block::Text(Text::new(words(30)))];
         blocks.extend(message.blocks.iter().cloned());
         Some(blocks)
     }

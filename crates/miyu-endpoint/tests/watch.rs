@@ -110,7 +110,7 @@ fn latest(request: &Request) -> &str {
         .rev()
         .find_map(|message| match message {
             Message::User { blocks } => blocks.iter().rev().find_map(|block| match block {
-                Block::Text(Text { text }) => Some(text.as_str()),
+                Block::Text(Text { text, .. }) => Some(text.as_str()),
                 _ => None,
             }),
             _ => None,

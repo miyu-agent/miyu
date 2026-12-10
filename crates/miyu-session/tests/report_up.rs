@@ -279,7 +279,7 @@ async fn a_loaded_parent_wakes_its_unreported_children() {
         .into_iter()
         .filter(|(_, _, _, command)| {
             matches!(command, Command::Send { blocks, .. }
-                if blocks == &[Block::Text(Text { text: "去查".to_string() })])
+                if blocks == &[Block::Text(Text::new("去查".to_string()))])
         })
         .count();
     assert_eq!(prompts, 1);

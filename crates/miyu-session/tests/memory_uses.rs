@@ -23,9 +23,7 @@ fn catalog(home: &Home) -> Catalog {
 /// 说一句，等这一轮结束；再停下：日志先落盘、回合库后写，停下要等手上那一批写完。交回日志。
 async fn chat_and_stop(home: &Home, handle: &Handle, words: &str) -> Vec<Event> {
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     };

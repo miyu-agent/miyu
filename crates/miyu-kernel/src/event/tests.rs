@@ -53,9 +53,7 @@ fn fields_are_written_in_the_drawing_order() {
         by: By::Person(Person::default()),
         cause: Some(CommandId::parse("cmd-7f3a").unwrap()),
         body: Body::MessageUser(Box::new(MessageUser {
-            blocks: vec![Block::Text(Text {
-                text: "看看 src 目录".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("看看 src 目录".to_string()))],
             venue: None,
             command: None,
             shell: false,

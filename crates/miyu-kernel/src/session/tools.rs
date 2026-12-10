@@ -375,7 +375,7 @@ impl Session {
         let result = ToolResult {
             call_id,
             status,
-            blocks: vec![Block::Text(Text { text: worded.text })],
+            blocks: vec![Block::Text(Text::new(worded.text))],
             duration_ms: None,
             human: worded.said,
             effects: Vec::new(),

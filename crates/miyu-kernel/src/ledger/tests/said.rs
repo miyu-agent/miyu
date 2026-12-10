@@ -118,11 +118,7 @@ fn only_peer_messages_are_recorded_by_their_moment() {
             .unix_millis()
     };
     let said: Vec<&ContentHash> = ledger.peer_said(&id(C), moment(8)).collect();
-    let blocks = |text: &str| {
-        vec![Block::Text(crate::block::Text {
-            text: text.to_string(),
-        })]
-    };
+    let blocks = |text: &str| vec![Block::Text(crate::block::Text::new(text.to_string()))];
     assert_eq!(
         said,
         [&digest(&blocks("一")), &digest(&blocks("二"))],

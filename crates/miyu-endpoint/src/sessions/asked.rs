@@ -36,7 +36,7 @@ pub(super) async fn ask(
     // 先订阅：这一句的事件一定先于发话的回应到（`04-核心协议.md` 第六节第 2 条）。
     let mut pushes = handle.subscribe().await.map_err(|_| gone())?;
     let send = Command::Send {
-        blocks: vec![Block::Text(Text { text })],
+        blocks: vec![Block::Text(Text::new(text))],
         urgent: false,
         venue: None,
     };

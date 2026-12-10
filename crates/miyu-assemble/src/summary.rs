@@ -13,9 +13,7 @@ const SUMMARY: (&str, &str) = ("<summary>", "</summary>");
 /// 摘要指令接在最后：最后一条是 user 的，并进这一条，做它的最后一块；不是的，另起一条 user。人这一边挨着的块本来
 /// 就合成一条，不出连着的两条 user。
 pub(crate) fn instruct(messages: &mut Vec<Message>, instruction: &str) {
-    let block = Block::Text(Text {
-        text: instruction.to_string(),
-    });
+    let block = Block::Text(Text::new(instruction.to_string()));
     match messages.last_mut() {
         Some(Message::User { blocks }) => blocks.push(block),
         _ => messages.push(Message::User {
@@ -31,9 +29,7 @@ pub(crate) fn mark_truncated(messages: &mut Vec<Message>, stable: usize, truncat
         messages.insert(
             stable,
             Message::User {
-                blocks: vec![Block::Text(Text {
-                    text: truncated.to_string(),
-                })],
+                blocks: vec![Block::Text(Text::new(truncated.to_string()))],
             },
         );
     }

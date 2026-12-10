@@ -489,8 +489,6 @@ pub(super) fn command_id(n: u64) -> CommandId {
 pub(super) fn text(words: &str) -> Vec<Block> {
     match words.is_empty() {
         true => Vec::new(),
-        false => vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        false => vec![Block::Text(Text::new(words.to_string()))],
     }
 }

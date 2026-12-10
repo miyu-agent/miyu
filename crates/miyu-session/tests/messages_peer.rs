@@ -163,7 +163,7 @@ fn last_result(log: &[miyu_kernel::event::Event]) -> &str {
             _ => None,
         })
         .map(|result| match result.blocks.as_slice() {
-            [Block::Text(Text { text })] => text.as_str(),
+            [Block::Text(Text { text, .. })] => text.as_str(),
             other => panic!("一段字：{other:?}"),
         })
         .expect("有一次调用")

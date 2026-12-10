@@ -62,9 +62,7 @@ impl ModelPort for Holding {
 /// 说一句 `text`。
 fn say(text: &str) -> Command {
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: text.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(text.to_string()))],
         urgent: false,
         venue: None,
     }

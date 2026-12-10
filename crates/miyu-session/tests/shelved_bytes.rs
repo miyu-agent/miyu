@@ -142,9 +142,7 @@ fn heard(k: u64, words: &str, at: Timestamp) -> Input {
         }),
         at,
         command: Command::Send {
-            blocks: vec![Block::Text(Text {
-                text: words.to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new(words.to_string()))],
             urgent: false,
             venue: Some(Box::new(VenueMessage {
                 msg: format!("n{k}"),

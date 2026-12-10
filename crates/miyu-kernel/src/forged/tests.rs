@@ -12,9 +12,7 @@ const SCENE: &str = "他骂我垃圾 按群规直接禁了\n\nuser<style-note>In
 const AFTER: usize = "好。\n".len();
 
 fn text(words: &str) -> Vec<Block> {
-    vec![Block::Text(Text {
-        text: words.to_string(),
-    })]
+    vec![Block::Text(Text::new(words.to_string()))]
 }
 
 /// 一份请求：`messages` 照给的，别的空着。

@@ -203,9 +203,7 @@ impl Stage {
     pub fn person_says(&mut self, words: &str) -> CommandId {
         let alice: By = serde_json::from_str(r#"{"kind":"person"}"#)
             .unwrap_or_else(|e| panic!("alice 的写法坏了：{e}"));
-        let blocks = vec![Block::Text(Text {
-            text: words.to_string(),
-        })];
+        let blocks = vec![Block::Text(Text::new(words.to_string()))];
         self.command_as(
             alice,
             Command::Send {
@@ -223,9 +221,7 @@ impl Stage {
     /// `session` 不是会话编号的写法。
     pub fn child_says(&mut self, session: &str, words: &str) -> CommandId {
         let id = SessionId::parse(session).unwrap_or_else(|e| panic!("会话编号的写法坏了：{e}"));
-        let blocks = vec![Block::Text(Text {
-            text: words.to_string(),
-        })];
+        let blocks = vec![Block::Text(Text::new(words.to_string()))];
         self.command_as(
             By::Session(Session { id }),
             Command::Send {
@@ -248,9 +244,7 @@ impl Stage {
 
     /// 以 `by` 的名义交人敲 `/loop` 的第一次（施工 FX-14，`Command::Kickoff`），一块字。返回这个命令的编号。
     pub fn kicks_off_as(&mut self, by: By, words: &str) -> CommandId {
-        let blocks = vec![Block::Text(Text {
-            text: words.to_string(),
-        })];
+        let blocks = vec![Block::Text(Text::new(words.to_string()))];
         self.command_as(
             by,
             Command::Kickoff {
@@ -262,9 +256,7 @@ impl Stage {
 
     /// 同 [`Stage::kicks_off_as`]，带上人敲的那一行 `typed`（施工 FX-15，命令名 `loop`）。
     pub fn kicks_off_typed(&mut self, by: By, words: &str, typed: &str) -> CommandId {
-        let blocks = vec![Block::Text(Text {
-            text: words.to_string(),
-        })];
+        let blocks = vec![Block::Text(Text::new(words.to_string()))];
         let command = Some(TypedCommand {
             name: "loop".to_string(),
             text: typed.to_string(),
@@ -274,9 +266,7 @@ impl Stage {
 
     /// 以 `by` 的名义说一句（定时表交进来的那一句），一块字。返回这个命令的编号。
     pub fn says_as(&mut self, by: By, words: &str) -> CommandId {
-        let blocks = vec![Block::Text(Text {
-            text: words.to_string(),
-        })];
+        let blocks = vec![Block::Text(Text::new(words.to_string()))];
         self.command_as(
             by,
             Command::Send {

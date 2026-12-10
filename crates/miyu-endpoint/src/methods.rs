@@ -465,7 +465,7 @@ async fn outcome(
 fn said(text: String) -> Vec<Block> {
     match text.is_empty() {
         true => Vec::new(),
-        false => vec![Block::Text(Text { text })],
+        false => vec![Block::Text(Text::new(text))],
     }
 }
 

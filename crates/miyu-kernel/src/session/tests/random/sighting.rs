@@ -41,9 +41,7 @@ pub(super) fn some_sight(rng: &mut Rng, watch: &Watch, ids: &mut u64) -> Option<
                 at: at(31),
                 command: Command::Send {
                     blocks: vec![
-                        Block::Text(Text {
-                            text: "看看这张图".to_string(),
-                        }),
+                        Block::Text(Text::new("看看这张图".to_string())),
                         Block::Image(picture(rng.below(3))),
                     ],
                     urgent: false,

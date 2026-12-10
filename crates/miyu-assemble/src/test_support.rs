@@ -204,9 +204,7 @@ fn job_texts() -> JobTexts {
 
 /// 一个文本块。
 pub(crate) fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 /// 一段字写成 JSON 字符串。

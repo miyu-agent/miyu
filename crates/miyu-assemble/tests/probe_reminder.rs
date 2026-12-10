@@ -27,9 +27,7 @@ fn script(mut s: Stage) -> Stage {
 
 /// 一块字。
 fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 /// 去掉风格锁和提示那几块，交回去掉了几块。

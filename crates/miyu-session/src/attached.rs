@@ -20,9 +20,7 @@ pub(crate) async fn blocks(
     text: &str,
     attached: Vec<Attached>,
 ) -> Result<Vec<Block>, String> {
-    let said = Block::Text(Text {
-        text: text.to_string(),
-    });
+    let said = Block::Text(Text::new(text.to_string()));
     if attached.is_empty() {
         return Ok(vec![said]);
     }

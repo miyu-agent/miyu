@@ -98,7 +98,7 @@ fn summaries(request: &Request) -> Vec<String> {
             _ => Vec::new(),
         })
         .filter_map(|block| match block {
-            Block::Text(Text { text }) if text.starts_with("<memories>") => Some(text),
+            Block::Text(Text { text, .. }) if text.starts_with("<memories>") => Some(text),
             _ => None,
         })
         .collect()

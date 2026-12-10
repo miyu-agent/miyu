@@ -27,9 +27,7 @@ fn said(n: u64, by: By) -> Input {
         by,
         at: at(n % 60),
         command: Command::Send {
-            blocks: vec![Block::Text(Text {
-                text: "go on".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("go on".to_string()))],
             urgent: false,
             venue: None,
         },

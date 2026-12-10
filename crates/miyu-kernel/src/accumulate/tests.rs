@@ -1,9 +1,11 @@
 //! 累积器的测试：三种块各自拼对；调用编号；空块；交错的字；被打断；对不上的增量；
-//! 随机切片：同一份回复随机切成增量、随机交错着送进去，拼出来都一样。供应商侧工具的在 `tests/hosted.rs`（施工 HT-1）。
+//! 随机切片：同一份回复随机切成增量、随机交错着送进去，拼出来都一样。供应商侧工具的在 `tests/hosted.rs`（施工 HT-1），正文的私有数据在
+//! `tests/text_private.rs`（施工 ME-2）。
 
 use super::*;
 
 mod hosted;
+mod text_private;
 
 fn private(json: &str) -> Private {
     serde_json::from_str(json).unwrap()
@@ -82,9 +84,7 @@ fn each_kind_of_block_is_put_together() {
     assert_eq!(
         blocks,
         [
-            Block::Text(Text {
-                text: "我先看一下目录。".to_string()
-            }),
+            Block::Text(Text::new("我先看一下目录。".to_string())),
             Block::Reasoning(Reasoning {
                 text: "用户想看 src。".to_string(),
                 private: Some(signature()),
@@ -148,9 +148,7 @@ fn empty_blocks_are_dropped_but_a_signed_empty_reasoning_stays() {
                 text: String::new(),
                 private: Some(signature()),
             }),
-            Block::Text(Text {
-                text: "好。".to_string()
-            }),
+            Block::Text(Text::new("好。".to_string())),
         ]
     );
 }
@@ -193,9 +191,7 @@ fn a_cut_off_reply_keeps_what_came_and_only_the_calls_that_ended() {
     assert_eq!(
         blocks,
         [
-            Block::Text(Text {
-                text: "我先改".to_string()
-            }),
+            Block::Text(Text::new("我先改".to_string())),
             Block::ToolCall(ToolCall {
                 call_id: call(1),
                 name: "read".to_string(),
@@ -252,14 +248,6 @@ fn mismatched_deltas_are_driver_errors() {
             "已经收全了",
         ),
         (vec![start(0, Kind::Text), end(0)], end(0), "已经收全了"),
-        (
-            vec![start(0, Kind::Text)],
-            Delta::Private {
-                index: 0,
-                private: signature(),
-            },
-            "正文块没有私有数据",
-        ),
         (
             vec![
                 start(0, Kind::Reasoning),

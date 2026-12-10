@@ -272,9 +272,7 @@ async fn ask(
         tools: Vec::new(),
         system: String::new(),
         messages: vec![Message::User {
-            blocks: vec![Block::Text(Text {
-                text: text.to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new(text.to_string()))],
         }],
         stable: 0,
         continuation: false,

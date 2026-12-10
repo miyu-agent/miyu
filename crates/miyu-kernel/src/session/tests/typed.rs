@@ -7,9 +7,7 @@ use crate::event::{MessageUser, TypedCommand};
 
 /// 展开成 `expanded` 的那段。
 fn text(expanded: &str) -> Vec<Block> {
-    vec![Block::Text(Text {
-        text: expanded.to_string(),
-    })]
+    vec![Block::Text(Text::new(expanded.to_string()))]
 }
 
 /// `/review a.rs`。

@@ -64,9 +64,7 @@ pub(super) fn some_overheard(next_id: &mut u64) -> Input {
         by: person(),
         at: at(33),
         command: Command::Send {
-            blocks: vec![Block::Text(Text {
-                text: "今天谁值班".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("今天谁值班".to_string()))],
             urgent: false,
             venue: Some(Box::new(VenueMessage {
                 msg: "8810".to_string(),

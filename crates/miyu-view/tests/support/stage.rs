@@ -42,9 +42,7 @@ impl Assembler for Nothing {
     fn summarize(&self, history: &History, _: Seq, _: Option<Seq>, _: Option<&str>) -> Request {
         let mut request = self.assemble(history);
         request.messages.push(Message::User {
-            blocks: vec![Block::Text(Text {
-                text: SUMMARIZE.to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new(SUMMARIZE.to_string()))],
         });
         request
     }

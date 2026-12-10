@@ -25,9 +25,11 @@ impl Assembler for Lines {
             .events()
             .iter()
             .map(|event| Message::User {
-                blocks: vec![Block::Text(Text {
-                    text: format!("{} {}", event.seq, event.body.kind()),
-                })],
+                blocks: vec![Block::Text(Text::new(format!(
+                    "{} {}",
+                    event.seq,
+                    event.body.kind()
+                )))],
             })
             .collect();
         Request {
@@ -46,9 +48,7 @@ impl Assembler for Lines {
     fn summarize(&self, history: &History, upto: Seq, _: Option<Seq>, _: Option<&str>) -> Request {
         let mut request = self.assemble(&history.until(upto));
         request.messages.push(Message::User {
-            blocks: vec![Block::Text(Text {
-                text: "summarize".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("summarize".to_string()))],
         });
         request
     }

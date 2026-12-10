@@ -30,7 +30,7 @@ fn words(done: &Done) -> Vec<&str> {
     done.blocks
         .iter()
         .map(|block| match block {
-            Block::Text(Text { text }) => text.as_str(),
+            Block::Text(Text { text, .. }) => text.as_str(),
             other => panic!("不是字：{other:?}"),
         })
         .collect()

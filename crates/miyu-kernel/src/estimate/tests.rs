@@ -56,9 +56,7 @@ fn flash() -> Model {
 }
 
 fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 fn user(text_: &str) -> Message {

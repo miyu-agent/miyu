@@ -49,6 +49,22 @@ pub fn words(blocks: &[Block]) -> String {
 pub struct Text {
     /// 文字。
     pub text: String,
+    /// 驱动私有数据（施工 ME-2）：模型说的话供应商要原样带回的标记，例如 Responses 接口 assistant 消息的
+    /// `{"phase":"commentary"}`（`internal/blueprint/drivers/openai-responses.md`「怎么走：解码」）。人说的话、工具结果、
+    /// 核心自己写的字都没有。以前的日志里没有这一格，读成没有；没有的不写，旧日志读进来再写出去一字不差。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub private: Option<Private>,
+}
+
+impl Text {
+    /// 一块没有私有数据的文本：人说的话、工具结果、核心自己写的字都这样造。
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Text {
+        Text {
+            text: text.into(),
+            private: None,
+        }
+    }
 }
 
 /// 模型的思考。投影保留全部思考块，发哪些由驱动按供应商的要求决定（`08-上下文投影.md` 第四节）。

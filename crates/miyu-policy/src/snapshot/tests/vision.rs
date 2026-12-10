@@ -47,9 +47,7 @@ fn written(snapshot: &Snapshot) -> String {
         system: String::new(),
         messages: vec![Message::User {
             blocks: vec![
-                Block::Text(Text {
-                    text: "看".to_string(),
-                }),
+                Block::Text(Text::new("看".to_string())),
                 Block::Image(picture()),
             ],
         }],

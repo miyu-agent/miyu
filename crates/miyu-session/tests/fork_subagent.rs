@@ -202,7 +202,7 @@ fn results(log: &[Event]) -> Vec<&ToolResult> {
 
 fn text(result: &ToolResult) -> &str {
     match result.blocks.as_slice() {
-        [Block::Text(Text { text })] => text,
+        [Block::Text(Text { text, .. })] => text,
         other => panic!("一段字：{other:?}"),
     }
 }
@@ -263,12 +263,9 @@ async fn a_fork_goes_on_from_the_step_that_made_it_with_the_parents_snapshot() {
     assert_eq!(id.as_str(), format!("{}/j1/prompt", parent.id().as_str()));
     let directive = format!("{}\n\nList what src/lib.rs exports.", SHELL.trim_end());
     match command {
-        Command::Send { blocks, .. } => assert_eq!(
-            blocks,
-            &vec![Block::Text(Text {
-                text: directive.clone()
-            })]
-        ),
+        Command::Send { blocks, .. } => {
+            assert_eq!(blocks, &vec![Block::Text(Text::new(directive.clone()))])
+        }
         other => panic!("发一条消息：{other:?}"),
     }
     // 子会话载入，收到交代说一轮：快照就是父会话那一份，回合开始不换；请求前缀照父会话的接着往下。

@@ -82,9 +82,11 @@ async fn without_a_live_connection_a_provided_tool_is_unavailable() {
         assert!(done.error);
         assert_eq!(
             done.blocks,
-            [miyu_kernel::block::Block::Text(miyu_kernel::block::Text {
-                text: "The tool \"send_group\" is not available right now.\n".to_string()
-            })]
+            [miyu_kernel::block::Block::Text(
+                miyu_kernel::block::Text::new(
+                    "The tool \"send_group\" is not available right now.\n".to_string()
+                )
+            )]
         );
         assert_eq!(
             done.human,

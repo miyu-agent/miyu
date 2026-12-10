@@ -59,9 +59,9 @@ impl Router {
     pub fn script(&self, request: &Request) -> &Script {
         let said = |key: &str| {
             request.messages.iter().any(|message| match message {
-                Message::User { blocks, .. } => blocks.contains(&Block::Text(Text {
-                    text: key.to_string(),
-                })),
+                Message::User { blocks, .. } => {
+                    blocks.contains(&Block::Text(Text::new(key.to_string())))
+                }
                 _ => false,
             })
         };

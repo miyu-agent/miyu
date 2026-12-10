@@ -40,9 +40,7 @@ fn stored(home: &Home) -> ContentHash {
 async fn show(handle: &Handle, command: &str, words: &str, blob: &ContentHash) {
     let mut pushes = watch(handle).await;
     let blocks = vec![
-        Block::Text(Text {
-            text: words.to_string(),
-        }),
+        Block::Text(Text::new(words.to_string())),
         Block::Image(Image {
             blob: blob.clone(),
             name: None,

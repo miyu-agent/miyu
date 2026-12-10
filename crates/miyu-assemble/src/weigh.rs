@@ -36,7 +36,7 @@ pub(crate) fn rendered(history: &History, event: &Event, texts: &Texts) -> Optio
 /// 群聊近况里的一行，加上行尾的换行；不进近况的（快照里没有近况的字、睡着时收到的、这条线自己发的）是空的。
 fn overheard(history: &History, event: &Event, texts: &Texts) -> Vec<Block> {
     group::overheard(history, event, texts)
-        .map(|line| vec![Block::Text(Text { text: line + "\n" })])
+        .map(|line| vec![Block::Text(Text::new(line + "\n"))])
         .unwrap_or_default()
 }
 

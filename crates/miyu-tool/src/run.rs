@@ -244,7 +244,7 @@ impl Done {
     pub fn ok(text: impl Into<String>) -> Done {
         Done {
             error: false,
-            blocks: vec![Block::Text(Text { text: text.into() })],
+            blocks: vec![Block::Text(Text::new(text))],
             human: None,
             effects: Vec::new(),
             stopped: false,
@@ -276,7 +276,7 @@ impl Done {
     pub fn error(text: impl Into<String>) -> Done {
         Done {
             error: true,
-            blocks: vec![Block::Text(Text { text: text.into() })],
+            blocks: vec![Block::Text(Text::new(text))],
             human: None,
             effects: Vec::new(),
             stopped: false,

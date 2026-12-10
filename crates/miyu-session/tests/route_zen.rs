@@ -156,9 +156,7 @@ async fn interleaved_thinking_is_replayed_for_go_deepseek() {
     ask.messages = vec![
         user("hi"),
         Message::Assistant {
-            blocks: vec![Block::Text(Text {
-                text: "hello".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("hello".to_string()))],
         },
         user("again"),
     ];

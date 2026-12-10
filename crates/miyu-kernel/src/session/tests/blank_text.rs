@@ -71,9 +71,7 @@ fn blank_text_is_held_until_its_first_visible_character() {
     };
     assert_eq!(
         reply.blocks,
-        [Block::Text(Text {
-            text: "\n\n 你好\n".to_string()
-        })],
+        [Block::Text(Text::new("\n\n 你好\n".to_string()))],
         "落盘的就是推过的字接起来"
     );
 }

@@ -202,7 +202,7 @@ fn last_result(log: &[Event]) -> (&ToolResult, &str) {
         })
         .expect("有一次调用");
     match result.blocks.as_slice() {
-        [Block::Text(Text { text })] => (result, text),
+        [Block::Text(Text { text, .. })] => (result, text),
         other => panic!("一段字：{other:?}"),
     }
 }

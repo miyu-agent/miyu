@@ -28,9 +28,7 @@ async fn results(home: &Home, script: &Script) -> Vec<String> {
         .create_full(script, &catalog(home), Opening::default(), Lines::default())
         .await;
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "看看说明书".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("看看说明书".to_string()))],
         urgent: false,
         venue: None,
     };
@@ -45,7 +43,7 @@ async fn results(home: &Home, script: &Script) -> Vec<String> {
     log.iter()
         .filter_map(|event| match &event.body {
             Body::ToolResult(result) => match result.blocks.as_slice() {
-                [Block::Text(Text { text })] => Some(text.clone()),
+                [Block::Text(Text { text, .. })] => Some(text.clone()),
                 _ => None,
             },
             _ => None,

@@ -32,9 +32,7 @@ fn finished(call_id: CallId, state: PackageState) -> Input {
         at: at(50),
         call_id,
         error: false,
-        blocks: vec![Block::Text(Text {
-            text: "updated".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("updated".to_string()))],
         duration_ms: Some(1),
         human: None,
         effects: vec![Effect::PackageState(state)],

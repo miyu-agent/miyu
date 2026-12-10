@@ -74,9 +74,7 @@ fn forwarded(words: &str, msg: &str) -> Command {
         more: Some(12),
     };
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: msg.to_string(),

@@ -193,9 +193,7 @@ impl Talk {
     }
 
     pub(super) fn text(&mut self) -> Block {
-        Block::Text(Text {
-            text: self.words(5),
-        })
+        Block::Text(Text::new(self.words(5)))
     }
 
     /// 一个 blob：存起来，交回哈希。

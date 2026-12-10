@@ -10,9 +10,7 @@ use crate::id::{FileName, SourcePath};
 
 /// 一段话写成的一块文字。
 fn text(words: &str) -> Block {
-    Block::Text(Text {
-        text: words.to_string(),
-    })
+    Block::Text(Text::new(words.to_string()))
 }
 
 /// 一个只有路径的附件；`size` 是头写的大小。

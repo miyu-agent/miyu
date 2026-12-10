@@ -33,9 +33,7 @@ async fn session(home: &Home, turns: usize, lines: Lines) -> Handle {
 /// 说 `words`，等到结束了 `turn` 轮，交回日志。
 async fn chat(home: &Home, handle: &Handle, turn: usize, words: &str) -> Vec<Event> {
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     };

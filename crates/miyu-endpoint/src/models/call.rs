@@ -138,7 +138,7 @@ pub(crate) async fn call(
     for line in lines {
         let mut blocks = Vec::new();
         if !line.text.is_empty() {
-            blocks.push(Block::Text(Text { text: line.text }));
+            blocks.push(Block::Text(Text::new(line.text)));
         }
         blocks.extend(attach::images(core, line.images).await?);
         // system 已经单拿出来了，后面只有 user、assistant。

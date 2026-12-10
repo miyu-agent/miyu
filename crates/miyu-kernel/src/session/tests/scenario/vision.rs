@@ -29,9 +29,7 @@ fn picture(k: u8) -> Image {
 fn with_picture(words: &str, k: u8) -> Vec<Block> {
     let mut blocks = Vec::new();
     if !words.is_empty() {
-        blocks.push(Block::Text(Text {
-            text: words.to_string(),
-        }));
+        blocks.push(Block::Text(Text::new(words.to_string())));
     }
     blocks.push(Block::Image(picture(k)));
     blocks

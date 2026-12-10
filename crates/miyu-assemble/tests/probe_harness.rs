@@ -59,7 +59,7 @@ fn untagged(request: &Request) -> Request {
             continue;
         };
         for block in blocks {
-            if let Block::Text(Text { text }) = block
+            if let Block::Text(Text { text, .. }) = block
                 && let Some(inside) = text
                     .strip_prefix(OPEN)
                     .and_then(|rest| rest.strip_suffix(CLOSE))
@@ -108,7 +108,7 @@ fn the_harness_session_keeps_the_properties() {
     let busy = &requests[3].1;
     assert!(
         matches!(busy.messages.last(), Some(Message::User { blocks })
-            if matches!(blocks.as_slice(), [Block::Text(Text { text })] if text.starts_with(OPEN))),
+            if matches!(blocks.as_slice(), [Block::Text(Text { text, .. })] if text.starts_with(OPEN))),
         "回合中途到的，单独一条 user 排在工具结果后面：{:?}",
         busy.messages.last()
     );

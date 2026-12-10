@@ -277,10 +277,12 @@ fn decoded_searches_are_written_back_as_text() {
     let request = request(reply(&stream));
     let body = whole(&request);
     let items = input_items(&body);
-    // 用户的一句、上一轮的回答（六段字和正文合成一项）、这一轮用户的一句。
+    // 用户的一句、上一轮的回答（六段字和正文合成一项）、这一轮用户的一句。DeepSeek 的回答带 `phase:"final_answer"`，照原样写成完整的
+    // `message` 项（施工 ME-2），六段字跟着它。
     assert_eq!(items.len(), 3);
     let said: Value = serde_json::from_str(&items[1]).expect("是 JSON");
-    let content = said["content"].as_str().expect("是字");
+    assert_eq!(said["phase"], "final_answer");
+    let content = said["content"][0]["text"].as_str().expect("是字");
     let told = |name: &str| {
         content
             .matches(&format!("<hosted-tool name=\"{name}\">"))

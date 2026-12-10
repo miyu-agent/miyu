@@ -474,7 +474,7 @@ pub(crate) fn continues(ordered: &[&Event]) -> bool {
 
 /// 一个文本块。
 fn text_block(text: String) -> Block {
-    Block::Text(Text { text })
+    Block::Text(Text::new(text))
 }
 
 /// 认识的内容块，照先后。不认识的块原样存在日志里，投影跳过它（`03-事件模型.md` 第八节）。供应商侧工具（施工 HT-2）照

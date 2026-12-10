@@ -37,7 +37,7 @@ fn last_result(log: &[Event]) -> String {
         })
         .expect("有一次调用");
     match result.blocks.as_slice() {
-        [Block::Text(Text { text })] => text.clone(),
+        [Block::Text(Text { text, .. })] => text.clone(),
         other => panic!("一段字：{other:?}"),
     }
 }

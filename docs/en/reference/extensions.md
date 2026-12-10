@@ -384,7 +384,7 @@ The model driver you provide takes one whole model call (core → extension, wit
 |---|---|
 | `{"start": {"index", "kind"}}` | Block `index` starts; `kind` is `"text"`, `"reasoning"`, `{"tool_call": {"name"}}` or `{"hosted_tool": {"name"}}` (a tool the provider ran on its own side, with `name` being the provider's own tool name as is; Miyu doesn't run it). Blocks are numbered from 0 and start one after another |
 | `{"text": {"index", "text"}}` | A piece of that block's text: the reply, reasoning, or a piece of the raw arguments of a tool call or a provider-run tool |
-| `{"private": {"index", "data"}}` | Private data for a reasoning, tool call or provider-run tool block (a signature, the provider's own call id or step id), in any JSON, at most one per block. Later requests hand it back to you as is, and never to another driver |
+| `{"private": {"index", "data"}}` | Private data for a text, reasoning, tool call or provider-run tool block (a phase marker on text, a signature, the provider's own call id or step id), in any JSON, at most one per block. Later requests hand it back to you as is, and never to another driver |
 | `{"outcome": {"index", "text", "failed"?}}` | A provider-run tool's result: text that both the model and a person can read (titles, URLs, excerpts, the text of the page read), cut by the core at 64 KiB; `failed` is `true` when the provider says the run failed, and counts as `false` when left out. Only for a provider-run tool block, at most once per block, and before the block is complete; leave it out when the run was interrupted and has no result |
 | `{"end": {"index"}}` | That block is complete |
 | `"truncated"` | The output limit was reached before the reply was finished |

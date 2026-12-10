@@ -31,9 +31,7 @@ fn event(seq: u64, turn: u64, by: By, body: Body) -> Event {
 /// 人说的一句。
 fn said(seq: u64, turn: u64, text: &str) -> Event {
     let body = Body::MessageUser(Box::new(MessageUser {
-        blocks: vec![Block::Text(Text {
-            text: text.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(text.to_string()))],
         venue: None,
         command: None,
         shell: false,

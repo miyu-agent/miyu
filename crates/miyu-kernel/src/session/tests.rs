@@ -143,9 +143,7 @@ fn message(n: u64, words: &str, urgent: bool) -> Input {
     let blocks = if words.is_empty() {
         Vec::new()
     } else {
-        vec![Block::Text(Text {
-            text: words.to_string(),
-        })]
+        vec![Block::Text(Text::new(words.to_string()))]
     };
     Input::Command(Received {
         id: id(n),

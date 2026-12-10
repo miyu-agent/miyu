@@ -82,9 +82,7 @@ async fn session(home: &Home, script: &Script) -> Handle {
 async fn heard(handle: &Handle, cmd: &str, by: By, words: &str) {
     let mut pushes = watch(handle).await;
     let send = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: cmd.to_string(),
@@ -107,7 +105,7 @@ fn texts(request: &Request) -> Vec<String> {
             _ => Vec::new(),
         })
         .filter_map(|block| match block {
-            Block::Text(Text { text }) => Some(text),
+            Block::Text(Text { text, .. }) => Some(text),
             _ => None,
         })
         .collect()

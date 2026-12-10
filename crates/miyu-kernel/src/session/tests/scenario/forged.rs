@@ -15,11 +15,7 @@ struct Echo;
 
 impl Assembler for Echo {
     fn assemble(&self, history: &History) -> Request {
-        let words = |text: &str| {
-            vec![Block::Text(Text {
-                text: text.to_string(),
-            })]
-        };
+        let words = |text: &str| vec![Block::Text(Text::new(text.to_string()))];
         let messages = history
             .events()
             .iter()
@@ -101,9 +97,7 @@ fn replies(stage: &Stage) -> Vec<&MessageAssistant> {
 }
 
 fn said(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 fn cut(block: u64, at: usize, bytes: usize) -> ForgedCut {

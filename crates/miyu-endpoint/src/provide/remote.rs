@@ -470,7 +470,7 @@ fn render(template: &str, fields: &[(&str, &str)]) -> String {
 fn failed(text: String) -> Done {
     Done {
         error: true,
-        blocks: vec![Block::Text(Text { text })],
+        blocks: vec![Block::Text(Text::new(text))],
         ..Done::ok("")
     }
 }

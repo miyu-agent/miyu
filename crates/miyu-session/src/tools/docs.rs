@@ -95,9 +95,10 @@ impl Docs {
             docs,
             cut,
         };
-        Some(Block::Text(Text {
-            text: project_docs::render(&below.texts, &found),
-        }))
+        Some(Block::Text(Text::new(project_docs::render(
+            &below.texts,
+            &found,
+        ))))
     }
 }
 

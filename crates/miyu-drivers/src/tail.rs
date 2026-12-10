@@ -25,7 +25,7 @@ pub(crate) fn tailed(request: &Request, skip: bool) -> (Cow<'_, Request>, bool) 
     };
     let mut owned = request.clone();
     owned.tail = None;
-    let block = Block::Text(Text { text: tail.clone() });
+    let block = Block::Text(Text::new(tail.clone()));
     match owned.messages.last_mut() {
         Some(Message::User { blocks }) => blocks.push(block),
         _ => owned.messages.push(Message::User {

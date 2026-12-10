@@ -50,7 +50,7 @@ async fn the_first_turn_carries_the_session_id_and_loading_does_not_send_it_agai
     let texts: Vec<String> = blocks
         .into_iter()
         .map(|block| match block {
-            Block::Text(Text { text }) => text,
+            Block::Text(Text { text, .. }) => text,
             other => panic!("都是字：{other:?}"),
         })
         .collect();

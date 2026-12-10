@@ -48,9 +48,9 @@ fn she_asks_and_the_tool_gets_the_answer() {
     };
     assert_eq!(
         result.blocks,
-        [Block::Text(Text {
-            text: "The user answered: 保留".to_string()
-        })]
+        [Block::Text(Text::new(
+            "The user answered: 保留".to_string()
+        ))]
     );
 }
 

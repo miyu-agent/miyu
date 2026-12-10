@@ -476,7 +476,7 @@ impl Drop for Tools {
 
 /// 一段字的内容块。
 fn text(text: String) -> Vec<Block> {
-    vec![Block::Text(Text { text })]
+    vec![Block::Text(Text::new(text))]
 }
 
 /// 送回 actor。会话停了就送不进去，丢掉。

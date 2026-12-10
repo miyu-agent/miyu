@@ -56,8 +56,8 @@ pub enum Delta {
         /// 这一段字。
         text: String,
     },
-    /// 这一块的私有数据：思考块的签名、供应商自己的调用编号（03 第九节）。
-    /// 思考、工具调用、供应商侧工具有，正文没有；一块最多一份。
+    /// 这一块的私有数据：思考块的签名、供应商自己的调用编号（03 第九节），正文的 `phase`（施工 ME-2，Responses 接口）。
+    /// 哪一种块都可以有，一块最多一份。
     Private {
         /// 第几块。
         index: usize,
@@ -144,7 +144,7 @@ impl Accumulator {
     /// # Errors
     ///
     /// 增量对不上，是驱动的错，返回 [`DeltaError`]，写明是哪一块、哪里对不上：跳过的编号、
-    /// 又开始一次的块、还没开始的块、收全以后又来的、给正文块的私有数据、来了两次的私有数据、
+    /// 又开始一次的块、还没开始的块、收全以后又来的、来了两次的私有数据、
     /// 给供应商侧工具以外的块的结果、来了两次的结果。
     pub fn apply(&mut self, delta: Delta) -> Result<(), DeltaError> {
         match delta {
@@ -168,9 +168,6 @@ impl Accumulator {
             Delta::Text { index, text } => self.open(index)?.text.push_str(&text),
             Delta::Private { index, private } => {
                 let block = self.open(index)?;
-                if block.kind == Kind::Text {
-                    return Err(DeltaError::new(index, "正文块没有私有数据"));
-                }
                 if block.private.is_some() {
                     return Err(DeltaError::new(index, "私有数据来了两次"));
                 }
@@ -260,7 +257,10 @@ impl Accumulator {
         let mut hosted = k;
         for (index, block) in self.blocks.into_iter().enumerate() {
             let built = match block.kind {
-                Kind::Text if !block.text.is_empty() => Block::Text(Text { text: block.text }),
+                Kind::Text if !block.text.is_empty() => Block::Text(Text {
+                    text: block.text,
+                    private: block.private,
+                }),
                 Kind::Text => continue,
                 Kind::Reasoning if block.text.is_empty() && block.private.is_none() => continue,
                 Kind::Reasoning => Block::Reasoning(Reasoning {

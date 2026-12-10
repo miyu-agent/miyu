@@ -22,9 +22,7 @@ use crate::test_support::{resources, temp_root};
 /// 一句话。
 fn say(words: &str) -> Command {
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     }

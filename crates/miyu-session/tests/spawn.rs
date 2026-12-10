@@ -250,7 +250,7 @@ fn results(log: &[miyu_kernel::event::Event]) -> Vec<&ToolResult> {
 /// 结果里的那一段字。
 fn text(result: &ToolResult) -> &str {
     match result.blocks.as_slice() {
-        [Block::Text(Text { text })] => text,
+        [Block::Text(Text { text, .. })] => text,
         other => panic!("一段字：{other:?}"),
     }
 }

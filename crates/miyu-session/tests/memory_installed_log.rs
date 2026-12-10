@@ -43,9 +43,7 @@ async fn an_alarm_set_before_uninstalling_does_not_extract() {
     let before = count(&logs, "memory extraction alarm set");
     // 第二句不等回应：它要等这一批同步完。
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "二".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("二".to_string()))],
         urgent: false,
         venue: None,
     };

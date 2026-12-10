@@ -283,9 +283,9 @@ async fn a_command_she_runs_is_logged_with_its_exit_code() {
     assert_eq!(results[0].status, ToolStatus::Error);
     assert_eq!(
         results[0].blocks,
-        [miyu_kernel::block::Block::Text(miyu_kernel::block::Text {
-            text: "hi\nExit code 5\n".into(),
-        })]
+        [miyu_kernel::block::Block::Text(
+            miyu_kernel::block::Text::new("hi\nExit code 5\n")
+        )]
     );
     assert_eq!(
         results[0].human,

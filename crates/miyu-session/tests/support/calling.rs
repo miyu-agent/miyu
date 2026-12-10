@@ -28,9 +28,7 @@ pub fn entry(routes: &Routes) -> OneShot {
 /// 一句 user 的话。
 pub fn user(text: &str) -> Message {
     Message::User {
-        blocks: vec![Block::Text(Text {
-            text: text.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(text.to_string()))],
     }
 }
 

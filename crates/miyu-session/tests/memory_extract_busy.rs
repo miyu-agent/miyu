@@ -121,9 +121,7 @@ async fn a_busy_session_is_extracted_once_the_earliest_turn_has_waited_enough() 
     tokio::time::sleep(Duration::from_millis(600)).await;
     assert!(extractions(&server).is_empty(), "没有新的一批不看");
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "第二句".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("第二句".to_string()))],
         urgent: false,
         venue: None,
     };
@@ -156,9 +154,7 @@ async fn the_running_turn_is_left_for_next_time_and_a_new_turn_does_not_void_it(
     chat(&home, &handle, 1, "第一句").await;
     chat(&home, &handle, 2, "第二句").await;
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "还在说的第三句".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("还在说的第三句".to_string()))],
         urgent: false,
         venue: None,
     };
@@ -221,9 +217,7 @@ async fn a_session_that_never_goes_idle_is_still_extracted() {
     chat(&home, &handle, 1, "第一句").await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "一直在说的第二句".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("一直在说的第二句".to_string()))],
         urgent: false,
         venue: None,
     };
@@ -270,9 +264,7 @@ async fn a_running_turn_that_already_said_something_is_left_for_next_time() {
     chat(&home, &handle, 1, "第一句").await;
     chat(&home, &handle, 2, "第二句").await;
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: "第三句".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("第三句".to_string()))],
         urgent: false,
         venue: None,
     };

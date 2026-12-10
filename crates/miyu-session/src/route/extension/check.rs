@@ -200,9 +200,7 @@ fn base() -> Request {
 }
 
 fn text(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 /// 照真发的写法写参数：编号固定（扩展不该把它编进去），模型、输出上限固定，不交 key、地址、图。

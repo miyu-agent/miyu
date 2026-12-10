@@ -25,9 +25,7 @@ fn words(text: &str) -> String {
 
 /// 一块字。
 fn block(text: &str) -> Vec<Block> {
-    vec![Block::Text(Text {
-        text: text.to_string(),
-    })]
+    vec![Block::Text(Text::new(text.to_string()))]
 }
 
 /// 渲染的那一条在日志里排得比造会话那一条后面。

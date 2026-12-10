@@ -65,7 +65,7 @@ fn results(log: &[Event]) -> Vec<(ToolStatus, String)> {
                     .blocks
                     .iter()
                     .filter_map(|block| match block {
-                        Block::Text(Text { text }) => Some(text.as_str()),
+                        Block::Text(Text { text, .. }) => Some(text.as_str()),
                         _ => None,
                     })
                     .collect(),
@@ -130,7 +130,7 @@ fn said_in(request: &Request) -> Vec<String> {
             blocks
                 .iter()
                 .filter_map(|block| match block {
-                    Block::Text(Text { text }) => Some(text.as_str()),
+                    Block::Text(Text { text, .. }) => Some(text.as_str()),
                     _ => None,
                 })
                 .collect()
@@ -204,9 +204,7 @@ async fn the_question_goes_to_a_bare_flagship_session_and_the_answer_comes_back(
     assert_eq!(log[1].by, from_parent);
     assert_eq!(
         message.blocks,
-        [Block::Text(Text {
-            text: question.to_string()
-        })]
+        [Block::Text(Text::new(question.to_string()))]
     );
 }
 

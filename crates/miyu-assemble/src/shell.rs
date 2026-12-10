@@ -32,7 +32,7 @@ pub(crate) fn spoken(message: &MessageUser, ran: Option<&ShellRan>, texts: &Text
         .as_ref()
         .and_then(|jobs| block(&message.text(), ran, jobs));
     match block {
-        Some(text) => vec![Block::Text(Text { text })],
+        Some(text) => vec![Block::Text(Text::new(text))],
         None => message.blocks.clone(),
     }
 }

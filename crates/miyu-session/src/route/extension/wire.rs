@@ -163,7 +163,7 @@ pub(super) fn retell(request: &mut Request, family: &DriverFamily, texts: &Drive
             .filter_map(|block| match block {
                 Block::HostedTool(hosted) if !own(&hosted, family) => texts
                     .hosted_tool(&hosted)
-                    .map(|text| Block::Text(Text { text })),
+                    .map(|text| Block::Text(Text::new(text))),
                 block => Some(block),
             });
         *blocks = told.collect();
@@ -180,6 +180,7 @@ pub(super) fn strip(request: &mut Request, family: &DriverFamily) {
         };
         for block in blocks {
             let slot = match block {
+                Block::Text(text) => &mut text.private,
                 Block::Reasoning(reasoning) => &mut reasoning.private,
                 Block::ToolCall(call) => &mut call.private,
                 Block::HostedTool(hosted) => &mut hosted.private,
@@ -221,6 +222,7 @@ fn blocks(message: &Message) -> &[Block] {
 
 fn private(block: &Block) -> Option<&Private> {
     match block {
+        Block::Text(text) => text.private.as_ref(),
         Block::Reasoning(reasoning) => reasoning.private.as_ref(),
         Block::ToolCall(call) => call.private.as_ref(),
         Block::HostedTool(hosted) => hosted.private.as_ref(),

@@ -2,7 +2,8 @@
 //!
 //! - user：`{"role":"user","content":…}`，全是文字的拼成一个字符串（照 openai-chat 的拼法，[`crate::media::join`]），有能发
 //!   的图片、文件的分成几段；发不了的照 [`crate::media`] 换成字。
-//! - assistant：照块的先后写成几项，连着的正文接成一项；自己家带加密内容的思考一块一项；工具调用一次一项，不写 `id`。
+//! - assistant：照块的先后写成几项，连着的正文接成一项，带 `phase` 的写成完整的 `message` 项、`phase` 不一样的不接（施工 ME-2，
+//!   [`super::phase`]）；自己家带加密内容的思考一块一项；工具调用一次一项，不写 `id`。
 //!   供应商侧工具写成一段字（施工 HT-2，[`crate::DriverTexts::hosted_tool`]），前后各自另起一行接进连着的正文。
 //! - tool：`function_call_output`，内容照 user 的写法，图、PDF 放在里面；一个字都没有的写「没有输出」那一句。出错的标记
 //!   不发：这一家的结果没有这一格。
@@ -16,8 +17,8 @@ use miyu_kernel::request::{Message, Request};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use super::FAMILY;
-use super::wire::{Content, Item, Part, RoleMessage, Summary, Typed};
+use super::wire::{Content, Item, OutputText, Part, RoleMessage, Summary, Typed};
+use super::{FAMILY, phase};
 use crate::fragments::Inline;
 use crate::media::{Media, is_pdf, join, join_hosted};
 use crate::{BlobBytes, Call, DriverTexts, EncodeError};
@@ -116,12 +117,21 @@ impl Writer<'_> {
         Ok(pieces.content())
     }
 
-    /// assistant 消息：照块的先后写成几项，连着的正文接成一项。
+    /// assistant 消息：照块的先后写成几项，连着的、`phase` 一样的正文接成一项（施工 ME-2，[`phase::replayed`]）。
     fn assistant(&self, blocks: &[Block], items: &mut Vec<Item>) {
         let mut text = String::new();
+        // 攒着的那一项的 `phase`。外层没有：这一项还没有正文块，只有供应商侧工具那段字，跟着后面的正文走。
+        let mut pending: Option<Option<String>> = None;
+        // 前面有没有工具调用。
+        let mut called = false;
         for block in blocks {
             let item = match block {
                 Block::Text(said) => {
+                    let wanted = phase::replayed(said, called);
+                    if pending.as_ref().is_some_and(|phase| *phase != wanted) {
+                        flush(&mut text, pending.take().flatten(), items);
+                    }
+                    pending = Some(wanted);
                     text.push_str(&said.text);
                     continue;
                 }
@@ -136,17 +146,20 @@ impl Writer<'_> {
                     Some(item) => item,
                     None => continue,
                 },
-                Block::ToolCall(call) => Typed::FunctionCall {
-                    call_id: self.id(&call.call_id),
-                    name: call.name.clone(),
-                    arguments: arguments(&call.args),
-                },
+                Block::ToolCall(call) => {
+                    called = true;
+                    Typed::FunctionCall {
+                        call_id: self.id(&call.call_id),
+                        name: call.name.clone(),
+                        arguments: arguments(&call.args),
+                    }
+                }
                 Block::Image(_) | Block::File(_) | Block::Path(_) | Block::Unknown(_) => continue,
             };
-            flush(&mut text, items);
+            flush(&mut text, pending.take().flatten(), items);
             items.push(Item::Typed(item));
         }
-        flush(&mut text, items);
+        flush(&mut text, pending.flatten(), items);
     }
 
     /// 能看图时的一张图：data URL；带名字的前后各一段标签，标签照字拼。
@@ -187,14 +200,27 @@ impl Writer<'_> {
     }
 }
 
-/// 攒着的正文写成一项 `{"role":"assistant","content":<字>}`；空的不写。
-fn flush(text: &mut String, items: &mut Vec<Item>) {
-    if !text.is_empty() {
-        items.push(Item::Role(RoleMessage {
-            role: "assistant",
-            content: Content::Text(mem::take(text)),
-        }));
+/// 攒着的正文写成一项：没有 `phase` 的 `{"role":"assistant","content":<字>}`，和以前一个字节不差；有的写成完整的 `message` 项
+/// （施工 ME-2）。空的不写。
+fn flush(text: &mut String, phase: Option<String>, items: &mut Vec<Item>) {
+    if text.is_empty() {
+        return;
     }
+    let text = mem::take(text);
+    items.push(match phase {
+        None => Item::Role(RoleMessage {
+            role: "assistant",
+            content: Content::Text(text),
+        }),
+        Some(phase) => Item::Typed(Typed::Message {
+            role: "assistant",
+            phase,
+            content: [OutputText {
+                kind: "output_text",
+                text,
+            }],
+        }),
+    });
 }
 
 /// 拼内容：文字先攒着，碰到图片、文件才收成一段。

@@ -51,9 +51,7 @@ async fn an_old_big_image_goes_out_scaled_and_the_same_every_time() {
     let mut pushes = watch(&handle).await;
     // 不经 `blob.put`：照 IMG-1 以前收下、记进日志的样子，宽高照原图。
     let blocks = vec![
-        Block::Text(Text {
-            text: "看这张图".to_string(),
-        }),
+        Block::Text(Text::new("看这张图".to_string())),
         Block::Image(Image {
             blob: blob.clone(),
             name: None,

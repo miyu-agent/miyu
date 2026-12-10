@@ -29,9 +29,7 @@ impl Assembler for Padded {
     fn assemble(&self, history: &History) -> Request {
         let mut request = Listing.assemble(history);
         request.system.clone_from(&self.system);
-        let demo = vec![Block::Text(Text {
-            text: "d".repeat(400),
-        })];
+        let demo = vec![Block::Text(Text::new("d".repeat(400)))];
         let demos = (0..self.demos).map(|n| match n % 2 {
             0 => Message::User {
                 blocks: demo.clone(),

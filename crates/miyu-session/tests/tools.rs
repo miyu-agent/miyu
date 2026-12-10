@@ -232,9 +232,7 @@ async fn a_picture_from_a_tool_becomes_an_image_block_with_its_blob_stored() {
     assert_eq!(results.len(), 1);
     let hash = ContentHash::of(b"fake png bytes");
     let expected = vec![
-        Block::Text(Text {
-            text: "shown".to_string(),
-        }),
+        Block::Text(Text::new("shown".to_string())),
         Block::Image(Image {
             blob: hash.clone(),
             name: None,

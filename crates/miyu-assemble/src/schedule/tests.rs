@@ -8,9 +8,7 @@ use super::*;
 use crate::test_support::texts;
 
 fn words(text: &str) -> Block {
-    Block::Text(Text {
-        text: text.to_string(),
-    })
+    Block::Text(Text::new(text.to_string()))
 }
 
 fn task(looping: Option<ScheduleLoop>) -> Schedule {

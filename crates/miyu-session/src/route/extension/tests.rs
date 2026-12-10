@@ -147,9 +147,7 @@ fn request(private: Option<&str>) -> Request {
         });
     }
     messages.push(Message::User {
-        blocks: vec![Block::Text(Text {
-            text: "hi".to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new("hi".to_string()))],
     });
     Request {
         tools: Vec::new(),

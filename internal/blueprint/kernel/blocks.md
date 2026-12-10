@@ -18,7 +18,7 @@
 
 | `type` | 格 | 例子 |
 |---|---|---|
-| `text` | `text`：文字 | `{"type":"text","text":"我先看一下目录。"}` |
+| `text` | `text`：文字；`private`：驱动私有数据，可以没有（施工 ME-2：模型说的话才可能有，例如 Responses 接口 assistant 消息的 `phase`；人说的话、工具结果、核心自己写的字都没有，造这些用 `Text::new`） | `{"type":"text","text":"我先看一下目录。"}`、`{"type":"text","text":"我先看一下目录。","private":{"driver":"openai-responses","data":{"phase":"commentary"}}}` |
 | `reasoning` | `text`：思考的文字；`private`：驱动私有数据，可以没有 | `{"type":"reasoning","text":"先看目录","private":{"driver":"anthropic","data":{"signature":"sig"}}}` |
 | `image` | `blob`：图片存成的 blob 的内容哈希；`name`：文件名，只是名字，不带路径，可以没有（施工 3-9 四补）；`media_type`：媒体类型；`width`、`height`：宽、高，像素；`path`：原来在本机的哪儿，可以没有（施工 3-9 五补，`SourcePath`）；剪贴板贴的、远程传的，核心落成会话附件目录里的文件后记那个路径（施工 3-9 六补） | `{"type":"image","blob":"sha256:…","name":"晚霞.png","media_type":"image/png","width":800,"height":600}` |
 | `file` | `blob`：文件存成的 blob 的内容哈希；`name`：文件名，只是名字，不带路径；`media_type`：媒体类型；`path`：原来在本机的哪儿，可以没有（施工 3-9 五补）；同图片，贴的落成文件后记那个路径（施工 3-9 六补） | `{"type":"file","blob":"sha256:…","name":"报告.pdf","media_type":"application/pdf"}` |
@@ -29,7 +29,7 @@
 - 除了标着「可以没有」的，每一格都必有。
 - 写法照 `kernel/ids.md`：`blob` 是内容哈希，`media_type` 是媒体类型，`name`（`image`、`file`、`path` 的）是文件名，`path` 是附件的路径，`size` 是 0 到 18446744073709551615 的整数（`u64`），`call_id` 是调用编号。`width`、`height` 是 0 到 4294967295 的整数（`u32`）。`text`、`args`、`tool_call` 和 `hosted_tool` 的 `name`、`outcome` 的 `text` 是任意字符串；`failed`、`cut` 是 `true`、`false`。
 
-**驱动私有数据** `Private`：供应商要原样传回的东西，例如思考块的签名、供应商自己的调用编号。
+**驱动私有数据** `Private`：供应商要原样传回的东西，例如思考块的签名、供应商自己的调用编号、正文的 `phase`（施工 ME-2）。
 
 | 格 | 是什么 |
 |---|---|
@@ -86,7 +86,7 @@
 **写一块**：
 
 8. `type` 在最前，其余几格照上表的先后。
-9. `private`、图片块的 `name`、图片块和文件块的 `path`（施工 3-9 五补，排在最后）、`path` 块的 `size`、`hosted_tool` 的 `outcome` 没有就不写这一格；`outcome` 里的 `failed`、`cut` 是假的不写，读时缺了当假。
+9. `private`（正文块的这一格施工 ME-2 才有，以前的日志里没有，读成没有，写出去一字不差）、图片块的 `name`、图片块和文件块的 `path`（施工 3-9 五补，排在最后）、`path` 块的 `size`、`hosted_tool` 的 `outcome` 没有就不写这一格；`outcome` 里的 `failed`、`cut` 是假的不写，读时缺了当假。
 10. 不认识的块照原文写。
 
 **块里的规矩**：
@@ -124,7 +124,7 @@
 
 | 测试 | 守哪几条 |
 |---|---|
-| `crates/miyu-kernel/src/block/tests.rs` | 供应商侧工具带不带 `outcome`、`private`、`failed`、`cut` 都读写一字不差、认得出种类，缺了的 `failed`、`cut` 读成假，不算正文，缺格的报错（`a_hosted_tool_round_trips_with_or_without_outcome`，施工 HT-1）；只有路径的附件读写一字不差、认得出种类、没写大小的不写、坏的报错（`a_path_only_attachment_is_known_and_round_trips`，施工 AT-1）；五种读写一字不差、认得出种类，图片块带名字、不带名字的都一字不差（`every_block_from_the_drawing_round_trips`）；驱动私有数据一字不差（`private_data_is_kept_byte_for_byte`）；第 11、12 条工具名和参数照原文（`tool_call_keeps_name_and_args_as_the_model_wrote_them`）；第 7 条（`unknown_block_is_kept_byte_for_byte`）；第 3、5 条的坏写法，图片块的名字带路径的也算（`broken_blocks_are_errors`）；第 14 条发出去的尺寸：长边缩到 2000、照比例、向下取整、每边至少 1，不超的原样（`an_image_is_sent_with_its_long_side_at_most_two_thousand`，施工 IMG-1） |
+| `crates/miyu-kernel/src/block/tests.rs` | 供应商侧工具带不带 `outcome`、`private`、`failed`、`cut` 都读写一字不差、认得出种类，缺了的 `failed`、`cut` 读成假，不算正文，缺格的报错（`a_hosted_tool_round_trips_with_or_without_outcome`，施工 HT-1）；只有路径的附件读写一字不差、认得出种类、没写大小的不写、坏的报错（`a_path_only_attachment_is_known_and_round_trips`，施工 AT-1）；五种读写一字不差、认得出种类，图片块带名字、不带名字的都一字不差（`every_block_from_the_drawing_round_trips`）；驱动私有数据一字不差（`private_data_is_kept_byte_for_byte`）；正文块带私有数据的读写一字不差、以前的日志里没有的读成没有、写出去也没有、`Text::new` 造的没有（`a_text_carries_private_data_only_when_it_has_some`，施工 ME-2）；第 11、12 条工具名和参数照原文（`tool_call_keeps_name_and_args_as_the_model_wrote_them`）；第 7 条（`unknown_block_is_kept_byte_for_byte`）；第 3、5 条的坏写法，图片块的名字带路径的也算（`broken_blocks_are_errors`）；第 14 条发出去的尺寸：长边缩到 2000、照比例、向下取整、每边至少 1，不超的原样（`an_image_is_sent_with_its_long_side_at_most_two_thousand`，施工 IMG-1） |
 | `crates/miyu-kernel/src/text_enum/tests.rs` | 第 17、18 条：认识的读成对应的一种、不认识的原样留着、只收字符串 |
 | `crates/miyu-kernel/src/event/*/tests.rs`、`crates/miyu-kernel/src/tool/tests.rs` | `Level`、`EndReason`、`ToolStatus`、`Decision`、`ErrorClass`、`Access` 每个认识的值读成自己那一种，不认识的原样留着（`each_…_reads_into_its_own_variant`、`an_unknown_…_is_kept_as_it_is`、`access_is_written_as_text_and_unknown_kinds_are_kept`）；`Part`、`MessageRole`、`CallResult` 只查了几个值的写法，没有不认识的值的测试 |
 | `crates/miyu-kernel/src/tool/tests.rs` 的 `writing_files_and_unknown_kinds_count_as_writing`；`crates/miyu-kernel/src/session/tests/permission.rs` 的 `an_unknown_level_is_rejected`；`crates/miyu-kernel/src/facts/tests.rs` 的 `the_permission_block_names_the_level_in_effect`；`crates/miyu-session/src/guard/tests.rs`；`crates/miyu-kernel/src/session/tests/approval.rs` 的 `answers_that_do_not_fit_are_rejected` | 第 19 条表里的 `Access`、`Level`、`Decision` 几行 |

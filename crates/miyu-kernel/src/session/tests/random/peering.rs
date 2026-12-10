@@ -44,9 +44,7 @@ pub(super) fn some_peer(rng: &mut Rng, watch: &Watch, next_id: &mut u64) -> Opti
         }),
         at: at(rng.below(60)),
         command: Command::Send {
-            blocks: vec![Block::Text(Text {
-                text: words.to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new(words.to_string()))],
             urgent: rng.below(4) == 0,
             venue: None,
         },

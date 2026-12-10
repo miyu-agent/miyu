@@ -56,9 +56,7 @@ fn cut_tool_calls_are_not_run_and_she_is_told_to_split() {
     assert!(cut.interrupted);
     assert_eq!(
         cut.blocks,
-        [Block::Text(Text {
-            text: "我来写".to_string()
-        })],
+        [Block::Text(Text::new("我来写".to_string()))],
         "调用一个都不留"
     );
     let Body::ModelCalled(called) = &stage.log()[6].body else {

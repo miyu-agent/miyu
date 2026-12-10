@@ -32,9 +32,7 @@ fn overheard(n: u64) -> Input {
         by: person(),
         at: at(n % 60),
         command: Command::Send {
-            blocks: vec![Block::Text(Text {
-                text: format!("第 {n} 句"),
-            })],
+            blocks: vec![Block::Text(Text::new(format!("第 {n} 句")))],
             urgent: false,
             venue: Some(Box::new(VenueMessage {
                 msg: format!("88{n:02}"),

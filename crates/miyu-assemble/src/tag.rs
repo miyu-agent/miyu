@@ -28,7 +28,7 @@ pub(crate) fn tagged(open: String, blocks: Vec<Block>, close: &str) -> Vec<Block
         text.push('\n');
     }
     text.push_str(close);
-    let mut tagged = vec![Block::Text(Text { text })];
+    let mut tagged = vec![Block::Text(Text::new(text))];
     tagged.extend(rest);
     tagged
 }

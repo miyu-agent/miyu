@@ -65,9 +65,7 @@ fn replied(log: &[Event]) -> Vec<Block> {
 }
 
 fn hello() -> Vec<Block> {
-    vec![Block::Text(Text {
-        text: "你好！".to_string(),
-    })]
+    vec![Block::Text(Text::new("你好！".to_string()))]
 }
 
 #[tokio::test]
@@ -225,9 +223,7 @@ async fn a_missing_blob_fails_without_sending() {
     // 一张图，它的 blob 从没存过。
     let missing = ContentHash::of(b"never stored");
     let blocks = vec![
-        Block::Text(Text {
-            text: "看这张图".to_string(),
-        }),
+        Block::Text(Text::new("看这张图".to_string())),
         Block::Image(Image {
             blob: missing.clone(),
             name: None,

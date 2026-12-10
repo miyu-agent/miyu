@@ -112,7 +112,7 @@ async fn with_background_off_the_shell_has_no_background_and_refuses_it() {
             .blocks
             .iter()
             .map(|block| match block {
-                Block::Text(Text { text }) => text.clone(),
+                Block::Text(Text { text, .. }) => text.clone(),
                 _ => String::new(),
             })
             .collect();

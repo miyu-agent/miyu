@@ -168,7 +168,7 @@ pub(super) fn run<'a>(
         let expanded = expand(&template.template.body, rest);
         let blocks = match expanded.is_empty() {
             true => Vec::new(),
-            false => vec![Block::Text(Text { text: expanded })],
+            false => vec![Block::Text(Text::new(expanded))],
         };
         let typed = TypedCommand {
             name: template.name.clone(),

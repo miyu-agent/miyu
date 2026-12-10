@@ -146,9 +146,7 @@ pub(super) async fn deliver(core: &Arc<Core>, schedule: &Schedule, due: Timestam
         (Target::Session { .. } | Target::Package { .. }, _) => None,
     };
     let busy = found.handle.busy();
-    let blocks = vec![Block::Text(Text {
-        text: schedule.prompt.clone(),
-    })];
+    let blocks = vec![Block::Text(Text::new(schedule.prompt.clone()))];
     let send = match kickoff(schedule) {
         // 人敲的那一行一起交（施工 FX-15）：头照它显示「/loop …」。
         true => Command::Kickoff {

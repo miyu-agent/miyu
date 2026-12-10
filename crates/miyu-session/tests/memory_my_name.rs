@@ -44,9 +44,7 @@ fn member() -> By {
 /// 小林在群里说 `words`、@ 了她，这时她在群里叫 `my_name`。
 fn heard(words: &str, msg: &str, my_name: &str) -> Command {
     Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: Some(Box::new(VenueMessage {
             msg: msg.to_string(),

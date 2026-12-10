@@ -54,9 +54,7 @@ impl Session {
             let result = ToolResult {
                 call_id,
                 status: ToolStatus::Ok,
-                blocks: vec![Block::Text(Text {
-                    text: placeholder.to_string(),
-                })],
+                blocks: vec![Block::Text(Text::new(placeholder.to_string()))],
                 duration_ms: None,
                 human: Some(Said::new(SAID)),
                 effects: Vec::new(),

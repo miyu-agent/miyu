@@ -97,7 +97,7 @@ pub(crate) async fn mentioned(
             .map_err(|_| Refusal::INTERNAL)?
             .map_err(|_| Refusal::INTERNAL)?;
         let text = wrapped(core, &skill, body(&text))?;
-        blocks.push(Block::Text(Text { text }));
+        blocks.push(Block::Text(Text::new(text)));
     }
     let name = names
         .iter()

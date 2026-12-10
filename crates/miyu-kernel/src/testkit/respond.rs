@@ -313,9 +313,7 @@ impl Stage {
             at: self.tick(),
             call_id,
             error,
-            blocks: vec![Block::Text(Text {
-                text: text.to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new(text.to_string()))],
             duration_ms: Some(5),
             human: None,
             effects: Vec::new(),

@@ -102,7 +102,7 @@ fn texts(request: &Request) -> Vec<String> {
             _ => Vec::new(),
         })
         .filter_map(|block| match block {
-            Block::Text(Text { text }) => Some(text),
+            Block::Text(Text { text, .. }) => Some(text),
             _ => None,
         })
         .collect()

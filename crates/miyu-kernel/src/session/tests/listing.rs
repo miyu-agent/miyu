@@ -13,9 +13,11 @@ impl Assembler for Listing {
             .events()
             .iter()
             .map(|event| {
-                let mut blocks = vec![Block::Text(Text {
-                    text: format!("{} {}", event.seq, event.body.kind()),
-                })];
+                let mut blocks = vec![Block::Text(Text::new(format!(
+                    "{} {}",
+                    event.seq,
+                    event.body.kind()
+                )))];
                 if let Body::MessageUser(message) = &event.body {
                     blocks.extend(
                         message
@@ -61,23 +63,19 @@ impl Assembler for Listing {
             request.messages.insert(
                 0,
                 Message::User {
-                    blocks: vec![Block::Text(Text {
-                        text: format!("truncated after {cut}"),
-                    })],
+                    blocks: vec![Block::Text(Text::new(format!("truncated after {cut}")))],
                 },
             );
         }
         if let Some(instructions) = instructions {
             request.messages.push(Message::User {
-                blocks: vec![Block::Text(Text {
-                    text: format!("instructions: {instructions}"),
-                })],
+                blocks: vec![Block::Text(Text::new(format!(
+                    "instructions: {instructions}"
+                )))],
             });
         }
         request.messages.push(Message::User {
-            blocks: vec![Block::Text(Text {
-                text: "summarize".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("summarize".to_string()))],
         });
         request
     }
@@ -114,15 +112,15 @@ impl Assembler for Listing {
         let mut messages: Vec<Message> = said
             .iter()
             .map(|event| Message::User {
-                blocks: vec![Block::Text(Text {
-                    text: format!("{} {}", event.seq, event.body.kind()),
-                })],
+                blocks: vec![Block::Text(Text::new(format!(
+                    "{} {}",
+                    event.seq,
+                    event.body.kind()
+                )))],
             })
             .collect();
         messages.push(Message::User {
-            blocks: vec![Block::Text(Text {
-                text: "recap".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("recap".to_string()))],
         });
         let request = Request {
             tools: Vec::new(),
@@ -156,15 +154,15 @@ impl Assembler for Listing {
                 event.seq == events[answer].seq || matches!(event.body, Body::MessageUser(_))
             })
             .map(|event| Message::User {
-                blocks: vec![Block::Text(Text {
-                    text: format!("{} {}", event.seq, event.body.kind()),
-                })],
+                blocks: vec![Block::Text(Text::new(format!(
+                    "{} {}",
+                    event.seq,
+                    event.body.kind()
+                )))],
             })
             .collect();
         messages.push(Message::User {
-            blocks: vec![Block::Text(Text {
-                text: "title".to_string(),
-            })],
+            blocks: vec![Block::Text(Text::new("title".to_string()))],
         });
         let request = Request {
             tools: Vec::new(),
@@ -202,7 +200,7 @@ impl Assembler for Listing {
         let request = Request {
             messages: lines
                 .map(|text| Message::User {
-                    blocks: vec![Block::Text(Text { text })],
+                    blocks: vec![Block::Text(Text::new(text))],
                 })
                 .collect(),
             ..self.title(history)?.0
@@ -217,7 +215,7 @@ impl Assembler for Listing {
             tools: Vec::new(),
             system: String::new(),
             messages: vec![Message::User {
-                blocks: vec![Block::Text(Text { text }), Block::Image(image.clone())],
+                blocks: vec![Block::Text(Text::new(text)), Block::Image(image.clone())],
             }],
             stable: 0,
             continuation: false,

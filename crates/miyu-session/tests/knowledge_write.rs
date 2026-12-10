@@ -42,9 +42,7 @@ async fn session(home: &Home, script: &Script) -> Handle {
 /// 说 `words`，等到结束了 `turns` 轮，交回日志。
 async fn chat(home: &Home, handle: &Handle, turns: usize, words: &str) -> Vec<Event> {
     let said = Command::Send {
-        blocks: vec![Block::Text(Text {
-            text: words.to_string(),
-        })],
+        blocks: vec![Block::Text(Text::new(words.to_string()))],
         urgent: false,
         venue: None,
     };
@@ -74,7 +72,7 @@ fn last_result(log: &[Event]) -> String {
         })
         .expect("有一次调用");
     match result.blocks.as_slice() {
-        [Block::Text(Text { text })] => text.clone(),
+        [Block::Text(Text { text, .. })] => text.clone(),
         other => panic!("一段字：{other:?}"),
     }
 }
@@ -135,7 +133,7 @@ async fn with_no_base_only_save_is_given_and_saving_makes_the_first() {
         .iter()
         .filter_map(|event| match &event.body {
             Body::ToolResult(result) => match result.blocks.as_slice() {
-                [Block::Text(Text { text })] => Some(text.clone()),
+                [Block::Text(Text { text, .. })] => Some(text.clone()),
                 _ => None,
             },
             _ => None,
@@ -362,7 +360,7 @@ async fn a_mounted_folder_is_searched_and_read_but_never_written() {
         .iter()
         .filter_map(|event| match &event.body {
             Body::ToolResult(result) => match result.blocks.as_slice() {
-                [Block::Text(Text { text })] => Some(text.clone()),
+                [Block::Text(Text { text, .. })] => Some(text.clone()),
                 _ => None,
             },
             _ => None,
