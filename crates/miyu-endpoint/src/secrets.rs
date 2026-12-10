@@ -275,8 +275,12 @@ pub(crate) fn list(core: &Core) -> Value {
     for name in config.secrets.stored.entries.keys() {
         listed.entry(name.clone()).or_default();
     }
-    // 引用了它的真的键：密钥的列表（供应商的几个 key，施工 8-6）里的也算。
-    for (name, key) in miyu_config::secret::used(&config.resolved().values()) {
+    // 引用了它的真的键：密钥的列表（供应商的几个 key，施工 8-6）里的也算，供应商另配的头的模板里的也算（施工 PH-1 补）。
+    let values = config.resolved().values();
+    let used = miyu_config::secret::used(&values)
+        .into_iter()
+        .chain(miyu_models::header_refs::used(&values));
+    for (name, key) in used {
         listed.entry(name).or_default().push(key);
     }
     let secrets: Vec<Value> = listed

@@ -17,17 +17,18 @@
 3. 手写的头（`provider/written.rs`）：值去掉前后空白；`host`、`content-length`、`transfer-encoding`、`connection`、`content-type`、`accept` 不许写（不分大小写，`headers::RESERVED`），读配置就报，报错带头名、不带值。
 4. `providers.<id>.headers` 一条最多 8192 个字符（`settings.rs`）。
 5. 配置文件、`config.changed`、`config.get` 里本来就只有写下的字，令牌换成占位以后它们自然只有占位，这几处不改。HTTP 层把另配的头一律当敏感的（`miyu-http` 的 `send.rs`），照旧。
-6. 文档：蓝图 `models.md`（供应商那张表的 `headers`、「怎么走」第一条第 4 条、第八条第 1 条、代码表）、`config.md`（配置项表、参考文件的样本块）、`docs/zh/guide/config-keys.md`、`docs/en/guide/config-keys.md`（补上这一行）、三种语言的 `resources/core/human/*.json`；样本照 `MIYU_SAMPLE_WRITE=1` 重新生成。
+6. 头模板里的引用和 key 一样有账（core1 定，单独一个提交）：`crates/miyu-models/src/header_refs.rs` 照模板认出引用（`headers::references`），`used` 交 `secret.list` 的 `used_by`（键 `providers.<编号>.headers`），`missing` 照这一层的配置报 `unknown_secret`、`env_not_set` 警告，不带 `got`、只带名字；端点的 `secrets.rs`、`config.rs` 把它们并进 `miyu_config::secret::used`、`missing` 的结果。`miyu-config` 不认头模板：它在下层，不知道哪一项是模板。
+7. 文档：蓝图 `models.md`（供应商那张表的 `headers`、「怎么走」第一条第 4 条、第八条第 1 条、代码表）、`config.md`（配置项表、参考文件的样本块）、`docs/zh/guide/config-keys.md`、`docs/en/guide/config-keys.md`（补上这一行）、三种语言的 `resources/core/human/*.json`；样本照 `MIYU_SAMPLE_WRITE=1` 重新生成。
 
 ### 不做什么
 
 - 扩展提供的驱动照旧不带另配的头（档案的头本来也不带）。
-- `secret.list` 的 `used_by`、`config.problems` 的 `unknown_secret`、`env_not_set` 只看 `{ secret }`、`{ env }` 写法的值，不看头模板里的占位。
 - 列表写法不改成表写法（`miyu-config` 没有 map 的类型）。
 
 ### 验收
 
 - `cargo test -p miyu-models --lib`：新测试 `headers::tests::secrets_and_env_can_be_written_in_braces`、`filling_takes_secrets_and_env_from_the_lookup`、`errors_never_carry_the_value`，`provider::tests::written::values_are_trimmed_at_both_ends`、`transport_headers_cannot_be_written`、`a_long_token_fits`、`references_are_filled_only_when_sending`、`a_bad_placeholder_does_not_leak_the_token`。
+- `cargo test -p miyu-models --lib -- header_refs`、`cargo test -p miyu-endpoint --test all -- header_secrets`：头模板里的密钥进 `used_by`，没设的密钥、环境变量报警告、问题里不带原文，设上的、核心环境里有的不报。改之前 `header_secrets` 两条都红。
 - `cargo test -p miyu-session --test all -- route_written_headers`：一次性调用带出密钥、环境变量换好的头；密钥没设的 `no_model`、原话不带值、不发请求。
 - 退回修复（测试留着）：报错带回模板原文、只去开头空白、去掉不许写的头那一段、上限改回 200、不认 `{secret:…}`/`{env:…}`，对应的测试都红。
 - `cargo xtask check` 全过。

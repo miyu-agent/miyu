@@ -111,6 +111,7 @@ mod files;
 mod fork;
 mod fork_subagent;
 mod from;
+mod header_secrets;
 mod hello;
 mod human;
 mod idle;

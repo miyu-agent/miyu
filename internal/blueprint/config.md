@@ -794,11 +794,11 @@ miyu_config::settings! {
 5. 配置里引用密钥（类型 `secret`）：
    - `{ secret = "<名字>" }`：照名字到密钥文件里取。只有一份密钥文件。
    - `{ env = "<变量>" }`：照核心的环境取（`config/environment.rs`）。核心是拉起它的那个头的环境（`ipc.md`），起来以后不改自己的环境，所以就是起来时的；之后在别的终端里设的，核心看不到，要等它重启。这条路不是密钥专用：网址类型（`providers.<id>.base_url`）8-6b 起也走它，取地址、取密钥是同一份 `Environment`、同一个办法（`models.md`「怎么走」第一条第 2、5 条）。
-   - 引用的密钥没设：`unknown_secret`，警告：可以先写配置，后设密钥。环境变量没设、设成了空的：`env_not_set`，警告。两种都随着查：设了密钥，下一次 `config.get` 就不报了。`config.check` 查一段字时也照核心手里的密钥、环境报。
+   - 引用的密钥没设：`unknown_secret`，警告：可以先写配置，后设密钥。环境变量没设、设成了空的：`env_not_set`，警告。两种都随着查：设了密钥，下一次 `config.get` 就不报了。`config.check` 查一段字时也照核心手里的密钥、环境报。供应商另配的头（`providers.<id>.headers`）的模板里写的 `{secret:<名字>}`、`{env:<变量>}` 也照这样报，键是 `providers.<id>.headers`，不带 `got`（值里可能另写着令牌），只带名字（施工 PH-1 补，`miyu_models::header_refs::missing`）。
 6. 例外（施工 9-4 下下，`extensions.md`「配置」，项目主人 2026-10-08 定）：核心亲手拉起的扩展，握手的回应和 `extension.config` 推送里交它自己的键的真值；只在核心拉起、走标准输入输出的那条连接上，值不进日志。别的照下一款。
 7. 取出来的密钥是一个单独的类型 `Secret`：`Debug` 只印 `Secret(…)`，没有 `Display`，不能序列化。它不进日志、事件、blob、策略快照、协议的回应、运行日志、报错的话（`07-存储.md` 第九节）。手里那一份密钥文件（`SecretsFile`）、读文件交回的样子（`miyu-store` 的 `Stored`）、核心的环境（`Environment`）的 `Debug` 都不印字。`secret.set` 的参数不进运行日志（端点的 `DEBUG request` 那一行本来只记方法名），参数的类型也不带 `Debug`。
 8. 密钥变了，下一个回合开始时生效，和供应商的配置一样（第八条第 3 条，`models.md`）：密钥文件住在配置服务里，换上就交给会话。
-8. `secret.list` 的 `used_by`：照系统配置的最终值，找类型是 `secret`、写的是 `{ secret = 这个名字 }` 的项。
+8. `secret.list` 的 `used_by`：照系统配置的最终值，找类型是 `secret`、写的是 `{ secret = 这个名字 }` 的项；供应商另配的头的模板里写了 `{secret:这个名字}` 的，`providers.<id>.headers` 也算（施工 PH-1 补，`miyu_models::header_refs::used`）。
 
 **十、命令行**（8-2、8-3）
 
@@ -1880,6 +1880,7 @@ Options:
 | `crates/miyu-config/src/named_tests.rs` | 人起的名字和 8-6 的几种类型走一遍：照真的键读进来、记下样子和行；名字写错的表只报一条、底下不收、点号连着写的一样；每种类型报自己的问题（选项、网址、列表、名字、范围、引用、写成了别的类型）；引用、网址、整数的校验；分层照真的键合、没写又没默认值的没有、设置类型照名字读、默认值里没有它们；列表里的引用一个个查取不到的、`used_by`；带引号的键改一项、换、删、照类型读人敲的和 JSON；Schema 里的 `additionalProperties`、`format`、`minimum`、没有默认值不写、参考文件的表头和注释那一行、读得懂；几种新问题说成话、没有默认值的选项照第一个举例 | 8-6 |
 | `crates/miyu-store/src/secrets/tests.rs` | 没有的是空的；新建、替换都是 0600，临时文件建的时候就是；手改松了的写一次收回；组、别人读得到的说出来；顺着链接写；`Debug` 不印字；读了以后变了的不盖 | 8-5 |
 | `crates/miyu-endpoint/tests/secrets.rs`、`src/secrets/tests.rs` | 写、换、删、列（`used_by` 照最终值、没设的也列）；参数不对的九种；0600；回应、拒绝、系统日志里没有值，日志一条一条照样本、只记名字；引用取不到的报警告、设了就不报，`{ env }` 照核心的环境；密钥文件写错的算进 `config_errors`、写不了（`config_file_broken`，照上一次读好的用）；写之前的手改先记；监视看到手改（新设、换掉、删掉） | 8-5 |
+| `crates/miyu-endpoint/tests/header_secrets.rs`、`crates/miyu-models/src/header_refs/tests.rs`（施工 PH-1 补） | 供应商另配的头的模板里写的 `{secret:…}` 进 `used_by`（键 `providers.<id>.headers`，同一个键里的只算一次，环境变量不算）；没设的密钥、环境变量报 `unknown_secret`、`env_not_set` 警告，不带原文，设上的、核心环境里有的不报 |
 | `crates/miyu-endpoint/tests/secrets_log.rs` | 运行日志照 `TRACE` 记，走遍写、换、删、列、查、写错的参数、手改、改坏了再写：每一次改都有 `INFO secret changed`，组、别人读得到的有 `WARN secrets readable by others`，整份运行日志、系统日志里搜不到 key | 8-5 |
 | `crates/miyu-cli/src/config/tests.rs`、`link/tests.rs`、`crates/miyu/tests/config.rs` | 8-2：`get` 的值、报错一行（级别上色）、`check` 的合计、`explain` 的几行照宽度对齐（和「样子」一样，两种语言）、环境变量和不算的那一行；文件换成真的位置、`~/…`；还没有项目配置时该在哪；握手以后照回应的语言。真核心带三层起来：日志的级别和 `config problems`，`get`（一个键、全部、`--format json` 的来源）、`explain`、`path`（系统配置、`--project` 没有的）印的对，照 `ui.language` 说话，不认识的键退出码 1；`miyu ask` 起头说配置有错（照系统配置的英文说）；帮助页两种语言；参数不对退出码 2；没有 key、核心没在跑的退出码 5。8-3：`config/tests.rs` 照图纸对 `set`、`unset`、`edit`、`trust` 印的字（两种语言）、编辑器照 `VISUAL`、`EDITOR` 挑、经 shell 跑。`crates/miyu-cli/tests/config.rs` 在进程里起核心、人那一头照剧本回：`set`、`unset` 每一种说法（上面一层压着、本来就是、本来就没写、握手以后换语言），`edit` 用假编辑器（改错再改好、改的还在、副本在旁边、只有警告的照存、不改、放弃、读到头、编辑器出错、冲突留着副本、不在终端里、项目配置由命令行写），`trust` 没有项目配置、列出、问、`--yes`、`--no`、直接回车、不在终端里、本来就信任着、有问题的印在后面、看的时候又变了。`crates/miyu/tests/config.rs` 真核心：`set`、`unset`、`trust` 写进文件、运行日志，`set --project`、不在终端里的 `edit` 连核心以前退出码 2，`miyu ask` 起头没信任那一行 | 8-2、8-3 |
 | `crates/miyu-cli/tests/login.rs`、`login/pick/tests.rs`、`crates/miyu/tests/login.rs` | `login` 写名字、选、管道进来的 key、假终端里走关掉回显的那一条，`list` 不带值（输出里搜不到 key），`logout`，两种语言，退出码；真核心上整份运行日志（`trace`）、系统日志里搜不到 key；`miyu config check` 印出密钥文件写错的那一行（`cli/login.md`「守着它的」） | 8-5 |

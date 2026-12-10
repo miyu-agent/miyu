@@ -29,6 +29,7 @@ pub mod direct;
 pub mod effort;
 pub mod embedding;
 pub mod facts;
+pub mod header_refs;
 pub mod headers;
 mod knowledge;
 pub mod logos;

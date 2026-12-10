@@ -117,6 +117,19 @@ pub fn check(template: &str) -> Result<(), String> {
     pieces(template).map(|_| ())
 }
 
+/// 模板 `template` 里引用的密钥、环境变量，照先后（施工 PH-1 补：和 `key` 一样进 `secret.list` 的 `used_by`、取不到的报警告，
+/// [`crate::header_refs`]）。写得不对的模板没有：读配置时已经报过。
+pub fn references(template: &str) -> Vec<Reference> {
+    pieces(template)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|piece| match piece {
+            Piece::Reference(reference) => Some(reference),
+            Piece::Text(_) | Piece::Digest => None,
+        })
+        .collect()
+}
+
 /// 照种子 `seed` 换好模板 `template`：`{session_digest}` 照种子算，`{secret:…}`、`{env:…}` 照 `secret` 取（和 `key` 同一个取法，
 /// 施工 PH-1）。模板读配置、读档案时已经查过（[`check`]）；查不过的不该走到这里，照原样交回。
 ///

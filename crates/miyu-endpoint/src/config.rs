@@ -336,7 +336,7 @@ impl Config {
         self.system.counts().0 + self.secrets.errors() + dangling
     }
 
-    /// 一份配置文件读进来以后另查的：引用的密钥、环境变量取不到的（施工 8-5，`unknown_secret`、`env_not_set`，警告）；引用、
+    /// 一份配置文件读进来以后另查的：引用的密钥、环境变量取不到的（施工 8-5，`unknown_secret`、`env_not_set`，警告；供应商另配的头的模板里引用的也算，施工 PH-1 补）；引用、
     /// 池的成员指的供应商、池在不算项目配置的最终值里没有的（施工 8-8，`bad_reference`，错误，只报不丢：路由当场照样说
     /// `no_model` 和为什么）；模型默认的思考强度不在档位里的（施工 8-18，`unknown_effort`，错误，只报不丢：请求照没写发）；
     /// 模型默认的温度这个模型用不了的（施工 8-22，`unusable_temperature`，同上）。
@@ -379,6 +379,13 @@ impl Config {
             &|name| self.secrets.has(name),
             &|name| self.environment.has(name),
         );
+        // 头模板里引用的（施工 PH-1 补）：和 key 一样报。
+        found.extend(miyu_models::header_refs::missing(
+            parsed,
+            layer,
+            &|name| self.secrets.has(name),
+            &|name| self.environment.has(name),
+        ));
         let (providers, pools) = (
             miyu_models::provider::configured(values),
             miyu_models::pools::names(values),
