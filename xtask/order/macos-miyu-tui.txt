@@ -2501,3 +2501,37 @@ miyu_tui::jobs::name::agent_name
 miyu_tui::jobs::headline
 <i64 as alloc::string::SpecToString>::spec_to_string
 <miyu_tui::core::undo::Span>::read
+miyu_tui::theme::terminal_colors::answer::each
+miyu_tui::core::prefix::settled
+<miyu_tui::pulse::own::Own>::apply
+core::ptr::drop_glue::<alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<miyu_tui::transcript::chips::Chip>)>>
+core::ptr::drop_glue::<miyu_tui::ui::row_cache::parts::Splits>
+<core::iter::adapters::flatten::FlatMap<alloc::vec::into_iter::IntoIter<miyu_tui::reader::replies::Read>, alloc::vec::Vec<miyu_tui::reader::replies::Read>, <miyu_tui::reader::burst::Burst>::batch::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+core::ptr::drop_glue::<core::iter::adapters::flatten::FlatMap<alloc::vec::into_iter::IntoIter<miyu_tui::reader::replies::Read>, alloc::vec::Vec<miyu_tui::reader::replies::Read>, <miyu_tui::reader::burst::Burst>::batch::{closure#0}>>
+miyu_tui::ui::draw::{closure#10}
+<alloc::rc::Rc<[miyu_tui::ui::rows::Row]> as core::convert::From<alloc::vec::Vec<miyu_tui::ui::rows::Row>>>::from
+core::ptr::drop_glue::<[miyu_tui::ui::rows::Row]>
+<miyu_tui::ui::row_cache::parts::Splits>::units
+<miyu_tui::ui::row_cache::parts::Unit>::mix
+<hashbrown::map::HashMap<(u64, u32), (), std::hash::random::RandomState>>::insert
+<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&(u64, u32)>
+<hashbrown::raw::RawTable<((u64, u32), ())>>::reserve_rehash::<hashbrown::map::make_hasher<(u64, u32), (), std::hash::random::RandomState>::{closure#0}>
+core::ptr::drop_glue::<alloc::vec::Vec<core::option::Option<alloc::rc::Rc<[miyu_tui::ui::rows::Row]>>>>
+<miyu_tui::core::prefix::Opened>::sent_as
+<core::iter::adapters::flatten::FlatMap<core::iter::adapters::filter::Filter<core::ops::range::Range<usize>, miyu_tui::ui::row_cache::build::{closure#0}>, alloc::vec::Vec<miyu_tui::ui::row_cache::parts::Unit>, miyu_tui::ui::row_cache::build::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+core::ptr::drop_glue::<core::iter::adapters::zip::Zip<alloc::vec::into_iter::IntoIter<core::option::Option<miyu_tui::ui::row_cache::Piece>>, core::slice::iter::Iter<miyu_tui::ui::row_cache::parts::Unit>>>
+core::slice::sort::shared::smallsort::insertion_sort_shift_left::<usize, <[usize]>::sort_by_key<usize, miyu_tui::ui::row_cache::build::{closure#7}>::{closure#0}>
+miyu_tui::ui::rows::reply::md_lines
+miyu_tui::ui::rows::reply::rows_of
+core::ptr::drop_glue::<alloc::vec::Vec<miyu_tui::input::pasted::Block>>
+<hashbrown::raw::RawTable<((u64, u32), miyu_tui::ui::row_cache::Kept)>>::reserve_rehash::<hashbrown::map::make_hasher<(u64, u32), miyu_tui::ui::row_cache::Kept, std::hash::random::RandomState>::{closure#0}>
+miyu_kernel::tool::shape::rename
+<core::cell::once::OnceCell<core::option::Option<(usize, usize)>>>::try_init::<<core::cell::once::OnceCell<core::option::Option<(usize, usize)>>>::get_or_init<<miyu_tui::transcript::steps::Step>::changed_lines::{closure#0}>::{closure#0}, !>
+core::ptr::drop_glue::<core::iter::adapters::flatten::Flatten<core::iter::adapters::rev::Rev<alloc::vec::into_iter::IntoIter<alloc::vec::Vec<miyu_tui::ui::rows::Row>>>>>
+<miyu_tui::probe::Question as core::cmp::PartialEq>::eq
+core::ptr::drop_glue::<alloc::vec::Vec<(miyu_tui::input::pasted::Sent, u64)>>
+<core::iter::adapters::filter::Filter<core::iter::adapters::map::Map<core::iter::adapters::flatten::Flatten<core::option::IntoIter<&serde_json::map::Map<alloc::string::String, serde_json::value::Value>>>, miyu_tui::settings::pages::store::read::hosted::{closure#0}>, miyu_tui::settings::pages::store::read::hosted::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+miyu_tui::markdown::stream::cuts
+core::ptr::drop_glue::<miyu_tui::app::sessions::Parked>
+core::slice::sort::stable::driftsort_main::<usize, <[usize]>::sort_by_key<usize, miyu_tui::ui::row_cache::build::{closure#7}>::{closure#0}, alloc::vec::Vec<usize>>
+core::slice::sort::stable::drift::sort::<usize, <[usize]>::sort_by_key<usize, miyu_tui::ui::row_cache::build::{closure#7}>::{closure#0}>
