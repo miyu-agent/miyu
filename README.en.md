@@ -71,7 +71,9 @@ Read the following articles for a quick look at how to install Miyu and the basi
 - [Quick start](docs/en/guide/quickstart.md)
 - [Full documentation](docs/en/README.md)
 
-## About AI
+## Contributing
+
+### About AI
 
 AI-generated submissions must state the AI model and the harness used, and must meet at least one of the following conditions:
 

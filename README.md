@@ -71,7 +71,9 @@ Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优�
 - [快速上手](docs/zh/guide/quickstart.md)
 - [完整文档](docs/zh/README.md)
 
-## 关于 AI
+## 参与开发
+
+### 关于 AI
 
 AI 生成的提交必须标记使用的 AI 模型和 Harness，并且满足以下任意一个条件：
 
