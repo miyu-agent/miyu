@@ -1,6 +1,6 @@
 //! 列库不等补（列表卡几秒的那一处）：`list_pending` 只扫、不重建——要补的带 `indexing`、搁在一边；
 //! 后台补（`run_running`）补完下一回就对；排队标志在出错的那一趟也清（坏库不在建带到重启）；
-//! 同一个库在补的正文着改也不转圈（活计每个库只补一趟）；已经排着的第二趟列库不记新一代。
+//! 同一个库在补的正文着改也不转圈（活计每个库只补一趟）；已经排着的再排还是一项（施工 KB-1：队列是集合，原来的「代」从不涨）。
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -104,20 +104,20 @@ fn a_queued_base_rescheduled_while_running_is_not_swallowed() {
     let knowledge = Arc::new(Knowledge::new(&root));
     knowledge.list().expect("补得了");
 
-    // 排上后台（这一代），另一头直接 `catch_up_one` 补掉它（拿同一把补的锁）；这一代还没清。
+    // 排上后台，另一头直接 `catch_up_one` 补掉它（拿同一把补的锁）。
     knowledge.schedule(&["notes".to_string()]);
     let skipped = knowledge.catch_up_one("notes").expect("补得了");
     assert!(skipped.is_empty());
-    // `catch_up_one` 清了自己这一代：`indexing` 没了。
+    // `catch_up_one` 补完拿出队列：`indexing` 没了。
     let (bases, _) = knowledge.list().expect("列得出");
     assert!(!bases[0].indexing);
 
-    // 文件又变、又列了一回排上一代：这一代还在表里（下一趟活计领它），补完才清。
+    // 文件又变、又列了一回、又排上：还在队列里（下一趟活计领它），补完才拿掉。
     write(&notes, "a.md", "第一篇改了，内容长了不少。\n");
     let PendingList(_, _, pending) = knowledge.list_pending().expect("列得出");
     knowledge.schedule(&pending);
     let PendingList(bases, _, _) = knowledge.list_pending().expect("列得出");
-    assert!(bases[0].indexing, "新一代排着的算在建");
+    assert!(bases[0].indexing, "排着的算在建");
     let (_, problems) = knowledge.run_running();
     assert!(problems.is_empty(), "{problems:?}");
     let (bases, _) = knowledge.list().expect("列得出");
@@ -156,12 +156,12 @@ fn a_broken_base_does_not_stay_indexing_forever() {
         "{error:?}"
     );
     let (bases, _) = knowledge.list().expect("列得出");
-    assert!(!bases[0].indexing, "出错那一趟也清了这一代：{bases:?}");
+    assert!(!bases[0].indexing, "出错那一趟也拿出了队列：{bases:?}");
 }
 
 #[test]
 fn a_base_that_keeps_changing_does_not_block_the_queue() {
-    // `run_running` 一趟里一个库只补一次：正文着改的库补一趟（期间又被排上一代的留给下一趟），
+    // `run_running` 一趟里一个库只补一次：正文着改的库补一趟（补完以后又排上的等这一轮别的库补过再补），
     // 后面排着的库照样补到——不会对着一个库转圈。
     let scratch = Scratch::new("kb-pending-spin");
     let root = root_in(&scratch);
@@ -178,7 +178,7 @@ fn a_base_that_keeps_changing_does_not_block_the_queue() {
     assert_eq!(pending, ["aaa", "bbb"]);
     knowledge.schedule(&pending);
 
-    // 甲补的那一刻又改一次、又列一回排上一代（留给下一趟，不在本趟转圈）。
+    // 甲补的那一刻又改一次、又列一回、又排上（不在本趟转圈）。
     let knowledge2 = Arc::clone(&knowledge);
     let a_dir = a.clone();
     let changer = std::thread::spawn(move || {

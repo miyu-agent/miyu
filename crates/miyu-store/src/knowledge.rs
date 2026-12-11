@@ -3,6 +3,8 @@
 //!
 //! - 列、搜之前先照文件补这个库（`knowledge/catch_up.rs`）：新的、变了的整份重切，没了的拿掉，没变的（指纹一样）不重读。
 //!   一个库一把锁：两个请求同时来，后来的等前面的补完。碰磁盘，调的一方放在阻塞线程里。
+//! - 人经协议列库、列文档不等补（施工 K-11、KB-1，`knowledge/background.rs`）：照索引现有的样子交回，要补的排进后台的
+//!   队列，一个活计挨个补。搜（`knowledge/search.rs`）、测评、自动想起照旧走同步那一路。
 //! - 读照路径直接读目录里的文件（`knowledge/read.rs`），不读索引。
 //! - 挂进来的库（施工 K-4，`knowledge/mount.rs`）：文档在 `kb.toml` 的 `mount` 那个目录里，只读；挂的目录用不了的列出来带
 //!   `error`、搜的时候跳过，索引不动。
@@ -10,6 +12,7 @@
 //!   的 `kb.toml`；同编号的自己的赢；卸包时索引、开关一起删。
 //! - 这一层不记运行日志：跳过的文档交回给调的一方记（[`Skipped`]），卸包清不掉的交回给调的一方记。
 
+mod background;
 mod catch_up;
 mod extract;
 mod listing;
@@ -17,13 +20,14 @@ mod manage;
 mod mount;
 mod place;
 mod read;
+mod search;
 mod skip_stamp;
 mod watch;
 mod write;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use miyu_kernel::time::Timestamp;
 use miyu_recall::associate::Thresholds;
@@ -31,6 +35,7 @@ use miyu_recall::associate::Thresholds;
 use crate::recall::{DbError, RecallIndex};
 use crate::root::DataRoot;
 
+pub use background::{PendingList, Problem};
 pub use extract::{EXTENSIONS, Kind as DocumentKind, beside as extractor_beside};
 pub use listing::{Document, Listing, PendingListing};
 pub use manage::BaseFields;
@@ -59,23 +64,14 @@ pub struct Knowledge {
     /// 只照意思找到的那一路的下限，照模型（施工 K-2 修）：表里没有的照 [`miyu_recall::FLOOR`]。
     floors: Thresholds,
     open: Mutex<Open>,
-    /// 排了后台补、还没补完的库（列库不等补的那一路）：报 `indexing`、去重后台的活计靠它。
-    /// 一项是一代：`schedule` 同一个库排多次只记最新一代；`catch_up_one` 领下这一代去补，补完只清这一代
-    /// （这一趟期间又被排上新一代的、文件又变了的留着，下一趟再领，不会被这一趟吞掉）。
-    scheduled: Mutex<BTreeMap<String, u64>>,
-    /// 后台补的活计在跑没有（`std::thread` 一份活计，照顾一个库跑完再跑下一个）：防着每个请求各起一个线程。
-    running: Mutex<()>,
+    /// 后台补的队列（施工 K-11、KB-1，`knowledge/background.rs`）：排着的库、活计在不在跑。
+    queue: Mutex<background::Queue>,
     /// 建索引的进度报给谁（施工 W-15）：没登记的不报。
     watcher: Option<watch::Watcher>,
 }
 
 /// 开着的索引：库的编号 → 那一份。
 type Open = BTreeMap<String, Arc<Shelf>>;
-
-/// 列库不等补（`list_pending`）交回的：照索引现有的列出来、这一趟跳过的、真要补的那几个库的编号
-/// （已经排着后台补的、别处正在补的不在里面——别为它们再记一份活计）。
-#[derive(Debug)]
-pub struct PendingList(pub Vec<Base>, pub Vec<Skipped>, pub Vec<String>);
 
 /// 一个库开着的索引和补的锁。索引交得出去（施工 K-2）：会话在后台补它缺的向量。
 #[derive(Debug)]
@@ -265,8 +261,7 @@ impl Knowledge {
             packages: Mutex::default(),
             floors: Thresholds::default(),
             open: Mutex::new(BTreeMap::new()),
-            scheduled: Mutex::new(BTreeMap::new()),
-            running: Mutex::new(()),
+            queue: Mutex::default(),
             watcher: None,
         }
     }
@@ -332,174 +327,6 @@ impl Knowledge {
             }
         }
         Ok((bases, skipped))
-    }
-
-    /// 列库不等补的那一路（几个库都过期时列表卡几秒的那一处）：照索引现有的样子列，扫一遍指纹判哪几个要补，
-    /// 要补的带 `indexing: true`，真补的调的一方在后台做。这一回一次块都不重建：`documents`/`chunks` 是补之前索引里的
-    /// 数（文件刚加、刚改、刚删的在这一回数不上、删掉的老块还在），后台补完、下一回 `list`（同步那一路、或搜的之前）就对。
-    /// 挂的目录用不了的带 `error`，同 `list`；什么都不排（不补的后台不跑），看 [`Knowledge::run_running`]。
-    ///
-    /// # Errors
-    ///
-    /// 知识库的目录、索引读不了。
-    pub fn list_pending(&self) -> Result<PendingList, KnowledgeError> {
-        let mut bases = Vec::new();
-        let mut skipped = Vec::new();
-        let mut pending = Vec::new();
-        for id in self.ids()? {
-            let shelf = self.shelf(&id);
-            match self.scanned(&id, &shelf) {
-                Ok(scanned) => {
-                    let has_work = scanned.has_work();
-                    // 只有扫出来真要补的进 `pending`：排队等着的、别处拿着补的锁在补的 `indexing: true`
-                    // 但不进 `pending`——别再为它们记新一代后台活计（下一次列库还扫得出要补的，自然再排）。
-                    if has_work && !self.is_scheduled(&id) {
-                        pending.push(id.clone());
-                    }
-                    skipped.extend(catch_up::folder_skips(&scanned.folders, scanned.skipped));
-                    let mut base = self.counted(&id, None)?;
-                    // 要补的、排队等后台的、别处正在补的这三样这里都算在建（`counted` 已含后两样）。
-                    base.indexing = base.indexing || has_work;
-                    bases.push(base);
-                }
-                Err(KnowledgeError::Unavailable(why)) => {
-                    bases.push(self.counted(&id, Some(why))?);
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(PendingList(bases, skipped, pending))
-    }
-
-    /// 把 `ids` 排上后台补（去重：同一刻同一个库只排一份活计，最新一代为准）：活计照 [`Knowledge::run_running`] 跑，
-    /// 这里只登记。库已经在补的（同一把补的锁）活计那一趟照它等，补完再看一遍（那时多半什么都不剩）。
-    pub fn schedule(&self, ids: &[String]) {
-        // 已经排着（在队里、或正在补）的 id 不再涨一代：每回 `kb.list` 都排一遍同一个库不改进度，
-        // 只让 `clear_scheduled` 永远对不上领下时的那一代（死循环）。要真补下一代的时机是这一代
-        // 补完被清掉之后（`list_pending` 扫出还有活时它就不在表里了，自然排上）。
-        let mut scheduled = self.scheduled_now();
-        for id in ids {
-            scheduled.entry(id.clone()).or_insert(0);
-        }
-    }
-
-    /// 后台补一个库：拿补的锁、扫一遍（只一遍：扫和补是同一份 `Scanned`），
-    /// 没有要补的就收、交回这一趟跳过的（照 `skip_stamp` 记着的原因）；有的照同步那一路补完。
-    /// 排队标志只清这一代：这一趟期间又被排上一代的（文件又变了、又列了一回）留着，下一趟再补它，不吞。
-    /// 出错也照样清这一代：代没有了它就不算在建（下一次列库重新排），报错交回调的一方记一行。
-    ///
-    /// # Errors
-    ///
-    /// 没有这个库；目录、索引读不了。
-    pub fn catch_up_one(&self, id: &str) -> Result<Vec<Skipped>, KnowledgeError> {
-        let generation = self.scheduled_now().get(id).copied().unwrap_or(0);
-        catch_up::run_one_gen(self, id, generation)
-    }
-
-    /// 后台补的活计（一个阻塞线程照顾它）：表里还有排上队的就领一个补一个，队列光了停（线程退）。
-    /// 调的一方（协议那一头）每回列库后起一个 `spawn_blocking` 调用它——`running` 那把锁保证同一刻
-    /// 只有一个活计在跑：后来起的在 `try_lock` 上直接退，正在跑的那一趟会把新排上来的顺手领走，不会漏。
-    /// 这一趟每个库只补一次（`done` 记着）：补的那一刻文件又变了、期间又列了一回排上一代的，留给下一趟，
-    /// 不会在这趟里对着一个库转圈、也不会堵住排在后面的库（总能走到下一个）。这一层不记日志：
-    /// 跳过的和错都交回（调的一方记）。
-    ///
-    /// 交回（跳过的文档，补不了的库和为什么）。
-    pub fn run_running(&self) -> (Vec<Skipped>, Vec<String>) {
-        let Ok(_alive) = self.running.try_lock() else {
-            return (Vec::new(), Vec::new());
-        };
-        let mut skipped = Vec::new();
-        let mut problems = Vec::new();
-        let mut done: BTreeSet<String> = BTreeSet::new();
-        loop {
-            let Some((id, generation)) = self.take_next(&done) else {
-                return (skipped, problems);
-            };
-            match catch_up::run_one_gen(self, &id, generation) {
-                Ok(found) => skipped.extend(found),
-                Err(error) => problems.push(format!("{id}: {error}")),
-            }
-            done.insert(id);
-        }
-    }
-
-    /// 已经排上后台补、还没收的有没有（`counted` 的 `indexing` 照它，含正在跑的那一代）。
-    fn is_scheduled(&self, id: &str) -> bool {
-        self.scheduled_now().contains_key(id)
-    }
-
-    fn scheduled_now(&self) -> MutexGuard<'_, BTreeMap<String, u64>> {
-        self.scheduled
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    /// 看排队的头一个（照编号、这一趟这活计还没补过它）的，不领走：领走的活计补到清这一代为止还算在建
-    /// （表里留着，不然领下到拿补的锁之间那一截 `indexing` 会闪一下没；同一刻只有一个活计在跑——
-    /// `running` 锁——看完补、补完清，不会重复领）。本趟补过的 id（`done` 里）跳过它看下一个：不然
-    /// 补的那一刻又被排上一代（文件一直在变），这一趟会在同一个库上转圈、后面的库到不了。这一趟没补的
-    /// id 晚排上来的照样领（每次从头看表），不会漏。
-    fn take_next(&self, done: &BTreeSet<String>) -> Option<(String, u64)> {
-        self.scheduled_now()
-            .iter()
-            .filter(|(id, _)| !done.contains(id.as_str()))
-            .min_by(|(id_a, gen_a), (id_b, gen_b)| gen_a.cmp(gen_b).then_with(|| id_a.cmp(id_b)))
-            .map(|(id, generation)| (id.clone(), *generation))
-    }
-
-    /// 补完收尾：只清自己这一代（还在表里、还是领下时那一代的才清；更新的一代留着）。
-    /// 出错的那一趟也走这里：排上的一代不清、带 `indexing` 会一直到重启。
-    fn clear_scheduled(&self, id: &str, generation: u64) {
-        let mut scheduled = self.scheduled_now();
-        if scheduled.get(id).copied() == Some(generation) {
-            scheduled.remove(id);
-        }
-    }
-
-    /// 照关键词搜：`only` 是只搜这几个库（人经协议写了 `kb` 的一个，她的工具照人格收窄的几个，施工 K-1 下），没有的搜
-    /// 全部；几个库的照名次轮流合（每个库的第一名在前，同名次照 `only` 的先后，全部的照编号），最多 `limit` 块。搜之前照文件补。
-    /// 有问句的向量 `near` 的（施工 K-2）：每个库照关键词、照意思各找 `limit` 的四倍，两路照名次合（`fuse_above`，只有照意思
-    /// 那一路找到的过下限，下限照模型，[`Knowledge::with_floors`]），再轮流合；补向量是调的一方在后台做的（[`Knowledge::index_of`]），没补上的块只有关键词那一路找得到。
-    ///
-    /// # Errors
-    ///
-    /// `only` 里有不在的库；目录、索引读不了。
-    pub fn search(
-        &self,
-        query: &str,
-        only: Option<&[String]>,
-        limit: usize,
-        near: Option<Meaning<'_>>,
-    ) -> Result<(Vec<Hit>, Vec<Skipped>), KnowledgeError> {
-        let ids = match only {
-            Some(ids) => {
-                for id in ids {
-                    self.dir(id)?;
-                }
-                ids.to_vec()
-            }
-            None => self.ids()?,
-        };
-        let floor = near.map_or(miyu_recall::FLOOR, |near| self.floor(near.model));
-        let mut skipped = Vec::new();
-        let mut lists = Vec::new();
-        for id in ids {
-            match self.catch_up(&id) {
-                Ok((_, mut dropped)) => skipped.append(&mut dropped),
-                Err(KnowledgeError::Unavailable(_)) => continue,
-                Err(error) => return Err(error),
-            }
-            let shelf = self.shelf(&id);
-            lists.push(fused(&shelf.index, &id, query, limit, near, floor)?.into_iter());
-        }
-        let mut hits = Vec::new();
-        for _ in 0..limit {
-            for found in &mut lists {
-                hits.extend(found.next());
-            }
-        }
-        hits.truncate(limit);
-        Ok((hits, skipped))
     }
 
     /// 读库 `kb` 里的文档 `path` 的第 `page` 页（从 1 起）：照路径直接读文件。
@@ -570,41 +397,4 @@ impl Knowledge {
     pub fn index_of(&self, id: &str) -> Arc<RecallIndex> {
         Arc::clone(&self.shelf(id).index)
     }
-}
-
-/// 库 `kb` 里照关键词、照意思（有问句的向量的）各找 `limit` 的四倍，两路照名次合，取 `limit` 块（施工 K-2，同记忆的回合库
-/// 那一套，`memory/past.rs`）；只有照意思那一路找到的过 `floor`（施工 K-2 修）。
-fn fused(
-    index: &RecallIndex,
-    kb: &str,
-    query: &str,
-    limit: usize,
-    near: Option<Meaning<'_>>,
-    floor: f32,
-) -> Result<Vec<Hit>, KnowledgeError> {
-    let wide = limit.saturating_mul(4);
-    let words = index.search(query, wide)?;
-    let close = match near {
-        Some(near) => index.nearest(near.model, near.vector, wide)?,
-        None => Vec::new(),
-    };
-    let keys: Vec<String> = words.iter().map(|hit| hit.key.clone()).collect();
-    let similar: Vec<(String, f32)> = close
-        .iter()
-        .map(|hit| (hit.key.clone(), hit.similar))
-        .collect();
-    // 合完照键找回字和时刻：两路交回的是同一块的同一份。
-    let mut found: BTreeMap<String, (String, Timestamp)> = close
-        .into_iter()
-        .map(|hit| (hit.key, (hit.text, hit.at)))
-        .collect();
-    found.extend(words.into_iter().map(|hit| (hit.key, (hit.text, hit.at))));
-    Ok(miyu_recall::fuse_above(&keys, &similar, floor)
-        .into_iter()
-        .filter_map(|key| {
-            let (text, at) = found.remove(&key)?;
-            catch_up::hit(kb, &key, &text, at)
-        })
-        .take(limit)
-        .collect())
 }

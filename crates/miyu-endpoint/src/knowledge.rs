@@ -294,26 +294,21 @@ fn shown(hit: &Hit) -> Value {
     shown
 }
 
-/// 回应之后把要补的（这一回扫出来真要补的 id）排后台：只登记（`schedule`），再起一个阻塞线程跑活计——
-/// `run_running` 那把 `running` 锁保证同一刻只有一个活计在跑，后来起的直接退，正在跑的那一趟把新排上来的顺手领走。
-/// 跳过的、补不了的记一行。
+/// 要补的 `ids` 排进后台的队列，起一个阻塞线程跑活计（已经有活计在跑的当场退，那一个会看见新排的；施工 KB-1：退和看空
+/// 在同一把锁里，没有要补的就不起）。跳过的记一行，补不了的记原因码：库名、路径不进日志。
 fn background_ids(knowledge: &Arc<Knowledge>, ids: &[String]) {
-    // 没排上新的也照样起一趟：上一趟活计收尾那一刻排进来的还在表里（那一趟的 `take_next` 已经
-    // 看空了），不起就没人领它了。`running` 拿到锁的那一趟把表里的活一起领走，空的当场退。
-    let scheduling = Arc::clone(knowledge);
-    let ids = ids.to_vec();
-    tokio::task::spawn_blocking(move || {
-        scheduling.schedule(&ids);
-        running(&scheduling);
-    });
-}
-
-fn running(knowledge: &Knowledge) {
-    let (skipped, problems) = knowledge.run_running();
-    report(&skipped);
-    for problem in problems {
-        tracing::warn!(target: "miyu::endpoint", error = problem.as_str(), "knowledge background catch-up failed");
+    if ids.is_empty() {
+        return;
     }
+    knowledge.schedule(ids);
+    let running = Arc::clone(knowledge);
+    tokio::task::spawn_blocking(move || {
+        let (skipped, problems) = running.run_running();
+        report(&skipped);
+        for reason in problems {
+            tracing::warn!(target: "miyu::endpoint", reason, "knowledge background catch-up failed");
+        }
+    });
 }
 
 /// 跳过的文档记一行（`knowledge.md`「怎么走」第三条第 4 款）。

@@ -64,6 +64,7 @@ impl Knowledge {
     }
 
     /// 照文件补库 `id`，交回补完的样子（[`Caught`]）。锁在里面拿：已经有人在补的等他补完，再算一遍（多半什么都不剩）。
+    /// 补完的拿出后台的队列（施工 KB-1）：已经补完，不用再排着，也不再报在建。
     pub(super) fn caught(&self, id: &str) -> Result<Caught, KnowledgeError> {
         let shelf = self.shelf(id);
         let _only_one = shelf
@@ -71,11 +72,13 @@ impl Knowledge {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let scanned = self.scanned(id, &shelf)?;
-        self.caught_scanned(id, &shelf, scanned)
+        let caught = self.caught_scanned(id, &shelf, scanned)?;
+        self.unschedule(id);
+        Ok(caught)
     }
 
     /// 拿着补的锁、照这一趟已经扫好比完指纹的 `scanned` 重建，交回补完的样子（[`Caught`]）：只扫一遍，
-    /// 补的活计（`run_running`）和同步这一路（`caught`）都照它，不重复走目录。
+    /// 后台的活计、同步这一路（`caught`）都照它，不重复走目录。
     pub(super) fn caught_scanned(
         &self,
         id: &str,
@@ -110,9 +113,8 @@ impl Knowledge {
         }
         progress.finish();
         let mut base = self.counted(id, None)?;
-        // 补的锁还拿在这一趟手里（`counted` 的试拿拿不到它）；照排队标志算：后台这一趟自己在跑（`running`）算在建，
-        // 同步这一趟、没排队的算不在建，排了队等后台的算在建。
-        base.indexing = self.is_scheduled(id);
+        // 刚补完（`counted` 试拿补的锁拿不到、照排着的算，都是这一趟自己）：不在建（施工 KB-1）。
+        base.indexing = false;
         Ok(Caught {
             base,
             skipped: folder_skips(&scanned.folders, skipped),
@@ -256,35 +258,6 @@ pub(super) fn folder_skips(folders: &[Skipped], skipped: Vec<Skipped>) -> Vec<Sk
     let mut all: Vec<Skipped> = folders.to_vec();
     all.extend(skipped);
     all
-}
-
-/// 后台补一个库、只清这一代（见 `Knowledge::catch_up_one`）：清标志在所有出口上走一遍——
-/// 补完、没活、出错（数据库、目录）都清这一代：不清的话一个坏库「在建」会带到重启。更新的一代留在表里。
-pub(super) fn run_one_gen(
-    knowledge: &Knowledge,
-    id: &str,
-    generation: u64,
-) -> Result<Vec<Skipped>, KnowledgeError> {
-    let done = run_inner(knowledge, id);
-    knowledge.clear_scheduled(id, generation);
-    done
-}
-
-fn run_inner(knowledge: &Knowledge, id: &str) -> Result<Vec<Skipped>, KnowledgeError> {
-    let shelf = knowledge.shelf(id);
-    let _only_one = shelf
-        .catching_up
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    let scanned = knowledge.scanned(id, &shelf)?;
-    if !scanned.has_work() {
-        return Ok(folder_skips(&scanned.folders, scanned.skipped));
-    }
-    // 补的这一刻文件又变了（指纹没追上这趟扫的）的不用管：清掉这一代以后，下一次列库扫得出还有活，
-    // 自然再排一趟；本趟里再排也是同一个 id、同一代，`clear_scheduled` 一清就没了（也别在本趟
-    // 锁里转圈）。
-    let caught = knowledge.caught_scanned(id, &shelf, scanned)?;
-    Ok(caught.skipped)
 }
 
 /// 这一刻。系统时钟读不出来的（早于 1970 年）照 1970 年记：只影响「上次建好」显示的时刻。

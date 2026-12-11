@@ -17,6 +17,7 @@ mod knowledge_mount;
 mod knowledge_package;
 mod knowledge_pending;
 mod knowledge_progress;
+mod knowledge_queue;
 mod knowledge_write;
 mod memory;
 mod memory_extracted;
