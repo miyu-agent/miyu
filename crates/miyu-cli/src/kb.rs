@@ -228,11 +228,13 @@ async fn act(
     let named = || json!({"name": args.name, "description": args.description, "auto": auto});
     let said = match args.command.clone().unwrap_or(KbCommand::List { kb: None }) {
         KbCommand::List { kb: Some(kb) } => {
-            let result = ask(rpc, "kb.documents", json!({"kb": kb}), language, err).await?;
+            // 补完再回（施工 KB-1）：人在命令行建完库、加完文档立刻看的数要对。
+            let params = json!({"kb": kb, "wait": true});
+            let result = ask(rpc, "kb.documents", params, language, err).await?;
             return listing::documents(&result, plan, out);
         }
         KbCommand::List { kb: None } => {
-            let result = ask(rpc, "kb.list", json!({}), language, err).await?;
+            let result = ask(rpc, "kb.list", json!({"wait": true}), language, err).await?;
             let names = listing::package_names(rpc, &result, language, err).await?;
             return listing::list(&result, &names, plan, out);
         }

@@ -1,7 +1,8 @@
 //! 人经协议查知识库（施工 K-1 上，`internal/blueprint/knowledge.md`「对外的样子」，`protocol.md` 的 `kb.*`）：列、搜、读。怎么补
 //! 索引、怎么搜在 `miyu_store::knowledge`，这里只管读参数、在阻塞线程里调、写回应、把跳过的文档记一行运行日志。
-//! 列库走不等补的那一路（`list_pending`/`listing_pending`）：回应先出，过期那几个排后台补（`run_running`，进度照
-//! `IndexWatch` 推 `kb.indexing`/`kb.indexed`，同一刻只有一个活计在跑）。
+//! 列库、列文档走不等补的那一路（`list_pending`/`listing_pending`，施工 K-11、KB-1）：回应先出，要补的
+//! 排后台补（`run_running`，进度照 `IndexWatch` 推 `kb.indexing`/`kb.indexed`，同一刻只有一个活计在跑）。参数写了
+//! `wait: true` 的（命令行：人建完库立刻看的数要对）照旧走同步那一路，补完再回。
 //! 不看知识库这个软件包装没装：文件是人的，人随时看得到。
 
 mod manage;
@@ -131,11 +132,20 @@ struct Search {
     limit: Option<usize>,
 }
 
-/// `kb.documents` 的参数（施工 K-10）。
+/// `kb.list` 的参数（施工 KB-1）：`wait` 补完再列。
+#[derive(Debug, Default, Deserialize)]
+struct List {
+    #[serde(default)]
+    wait: bool,
+}
+
+/// `kb.documents` 的参数（施工 K-10；`wait` 施工 KB-1）。
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Documents {
     kb: String,
+    #[serde(default)]
+    wait: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -154,9 +164,16 @@ pub(crate) async fn call(core: &Arc<Core>, method: &str, params: &Value) -> Resu
     let knowledge = Arc::clone(&core.knowledge);
     match method {
         "kb.list" => {
+            let List { wait } = read(params)?;
             let listing_knowledge = Arc::clone(&knowledge);
-            let PendingList(bases, skipped, pending) =
-                blocking(move || listing_knowledge.list_pending()).await?;
+            let PendingList(bases, skipped, pending) = blocking(move || {
+                if wait {
+                    let (bases, skipped) = listing_knowledge.list()?;
+                    return Ok(PendingList(bases, skipped, Vec::new()));
+                }
+                listing_knowledge.list_pending()
+            })
+            .await?;
             report(&skipped);
             let bases: Vec<Value> = bases.into_iter().map(shown_base).collect();
             background_ids(&knowledge, &pending);
@@ -204,13 +221,19 @@ pub(crate) async fn call(core: &Arc<Core>, method: &str, params: &Value) -> Resu
             Ok(json!({ "hits": hits.iter().map(shown).collect::<Vec<Value>>() }))
         }
         "kb.documents" => {
-            let Documents { kb } = read(params)?;
+            let Documents { kb, wait } = read(params)?;
             if !valid(&kb) {
                 return Err(Refusal::BAD_PARAMS);
             }
             let listing_knowledge = Arc::clone(&knowledge);
-            let PendingListing(listing, skipped, pending) =
-                blocking(move || listing_knowledge.listing_pending(&kb)).await?;
+            let PendingListing(listing, skipped, pending) = blocking(move || {
+                if wait {
+                    let (listing, skipped) = listing_knowledge.listing(&kb)?;
+                    return Ok(PendingListing(listing, skipped, Vec::new()));
+                }
+                listing_knowledge.listing_pending(&kb)
+            })
+            .await?;
             report(&skipped);
             background_ids(&knowledge, &pending);
             let documents: Vec<Value> = listing.documents.iter().map(shown_document).collect();
