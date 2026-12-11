@@ -1,6 +1,7 @@
 //! 手写的另配的头（`providers.<id>.headers`）：并进档案那一份、同名不分大小写盖掉、坏格式当场报出来。
 
 use super::*;
+use crate::headers::Context;
 use crate::test_support::lookup;
 use miyu_config::secret::Reference;
 
@@ -13,7 +14,8 @@ fn written_headers_ride_on_top_of_the_profile() {
     );
     let go = provider(&written, &held.knowledge(), "opencode-go").expect("目录推得出");
     assert_eq!(
-        go.headers("ses-1", &lookup(&[])).expect("没有引用"),
+        go.headers(&Context::of_seed("ses-1"), &lookup(&[]))
+            .expect("没有引用"),
         [
             ("X-OpenCode-Session".to_string(), "mine".to_string()),
             ("x-bili-plugin".to_string(), "miyu".to_string()),
@@ -45,7 +47,9 @@ fn relay(entries: &str) -> Result<Provider, NoModel> {
 fn values_are_trimmed_at_both_ends() {
     let relay = relay(r#""x-a:   v  ", "x-b:w   ""#).expect("写法对");
     assert_eq!(
-        relay.headers("ses-1", &lookup(&[])).expect("没有引用"),
+        relay
+            .headers(&Context::of_seed("ses-1"), &lookup(&[]))
+            .expect("没有引用"),
         [
             ("x-a".to_string(), "v".to_string()),
             ("x-b".to_string(), "w".to_string())
@@ -80,7 +84,9 @@ fn a_long_token_fits() {
     let jwt = format!("eyJ{}", "a".repeat(5000));
     let relay = relay(&format!("\"x-jwt: {jwt}\"")).expect("写法对");
     assert_eq!(
-        relay.headers("ses-1", &lookup(&[])).expect("没有引用"),
+        relay
+            .headers(&Context::of_seed("ses-1"), &lookup(&[]))
+            .expect("没有引用"),
         [("x-jwt".to_string(), jwt)]
     );
 }
@@ -100,14 +106,18 @@ fn references_are_filled_only_when_sending() {
         (Reference::Env("TRACE".to_string()), "t-9"),
     ]);
     assert_eq!(
-        relay.headers("ses-1", &found).expect("都取得到"),
+        relay
+            .headers(&Context::of_seed("ses-1"), &found)
+            .expect("都取得到"),
         [
             ("Authorization".to_string(), "Bearer tok-live-1".to_string()),
             ("x-trace".to_string(), "t-9".to_string())
         ]
     );
     let half = lookup(&[(Reference::Env("TRACE".to_string()), "t-9")]);
-    let unfilled = relay.headers("ses-1", &half).expect_err("密钥没设");
+    let unfilled = relay
+        .headers(&Context::of_seed("ses-1"), &half)
+        .expect_err("密钥没设");
     assert_eq!(unfilled.reference, Reference::Secret("relay".to_string()));
     assert_eq!(unfilled.header, "Authorization");
     let NoModel(why) = NoModel::from(unfilled);
@@ -124,4 +134,38 @@ fn a_bad_placeholder_does_not_leak_the_token() {
         relay(r#""Authorization: Bearer sk-live-0123456789 {version}""#).expect_err("坏占位");
     assert!(why.contains("Authorization"), "{why}");
     assert!(!why.contains("sk-live"), "{why}");
+}
+
+/// 施工 PH-3：请求级字段照这一次的请求换；模型那几格不知道的换出来是空的。
+#[test]
+fn request_fields_ride_on_the_request() {
+    let relay = relay(
+        r#""x-model: {model}", "x-window: {context_window}", "x-max: {max_output}", "x-session: {session_digest}""#,
+    )
+    .expect("写法对");
+    let context = Context {
+        seed: "ses-1",
+        model: "vendor/model-x",
+        window: Some(262_144),
+        max_output: Some(32_768),
+    };
+    assert_eq!(
+        relay.headers(&context, &lookup(&[])).expect("没有引用"),
+        [
+            ("x-max".to_string(), "32768".to_string()),
+            ("x-model".to_string(), "vendor/model-x".to_string()),
+            (
+                "x-session".to_string(),
+                "4892557fffff09df36791e54c5".to_string()
+            ),
+            ("x-window".to_string(), "262144".to_string()),
+        ]
+    );
+    let bare = Context::of_seed("ses-1");
+    let empty = relay.headers(&bare, &lookup(&[])).expect("没有引用");
+    for (name, value) in &empty {
+        if name != "x-session" {
+            assert!(value.is_empty(), "{name} = {value:?}");
+        }
+    }
 }

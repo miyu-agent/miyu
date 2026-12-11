@@ -1628,6 +1628,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sLW43"><span class="n">LW-43</span>macOS 钥匙串的证书在子进程里读<span class="st">…</span></a></li>
         <li><a class="step review" href="#sBT1"><span class="n">BT-1</span>空白正文不切时间线<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sPH3"><span class="n">PH-3</span>另配的请求头认请求级字段<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
         <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
@@ -64121,6 +64122,48 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/PH-1-供应商请求头.md</code>；蓝图 <code>models.md</code>、<code>config.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sPH3" aria-labelledby="h-sPH3">
+  <div class="sheet-head"><h2 id="h-sPH3"><span class="no">PH-3</span>另配的请求头认请求级字段</h2><span class="pill review">待合</span></div>
+  <p class="purpose">项目主人 2026-12-11 定：核心补丁改成支持任意自定义请求头。另配的头除了会话种子、密钥、环境变量，还要能按这一次真发的模型写值（上游路由、实验分组），并带上这个模型的窗口和最大输出。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-models/src/headers.rs、provider/written.rs　crates/miyu-session/src/route/{choice,endpoint,quota}.rs</span><span class="dir-note">PH-3</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>模板认 {model}、{context_window}、{max_output}，发之前照这一次的请求换</li>
+              <li>模型资料里没有的窗口、最大输出换成空串，不报错、不发 no_model</li>
+              <li>挑候选从 facts 取选中模型的资料组成 Context；试一家、查额度只有种子</li>
+              <li>effort 不进上下文：它在 ready() 才算，挑候选时拿不到</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">头的值照这一次真发的模型换</span><span class="rl">internal/blueprint/models.md 供应商那张表的 headers、「怎么走」第一条第 4 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">PH-3</dd></div>
+        <div><dt>名称</dt><dd>另配的请求头认请求级字段</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-11</dd></div>
+        <div><dt>提交</dt><dd class="mono">PH-3</dd></div>
+        <div><dt>验收</dt><dd>退回修复时新测试都红；一次性调用带出按模型换好的头</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/PH-3-请求头的请求级字段.md</code>；蓝图 <code>models.md</code>。</li>
       </ul>
     </div>
   </div>

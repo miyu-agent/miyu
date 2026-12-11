@@ -2,6 +2,7 @@
 
 use super::super::*;
 use super::{go_held, values};
+use crate::headers::Context;
 
 /// 编号写法不同、照地址认出来的，照认出的那一家的档案带头（施工 DM-1：分享出去的打包版里 `opencodego` 少了
 /// `x-opencode-session`，opencode 回 400）；手写了 `catalog` 的照写的，编号就有档案的照编号的，都不改。
@@ -20,7 +21,9 @@ fn a_recognized_provider_takes_the_profile_of_what_it_was_recognized_as() {
     for id in ["opencodego", "relay"] {
         let found = provider(&values, &held.knowledge(), id).expect("目录推得出");
         assert_eq!(
-            found.headers("ses-1", &|_| None).expect("没有引用"),
+            found
+                .headers(&Context::of_seed("ses-1"), &|_| None)
+                .expect("没有引用"),
             expected,
             "{id} 认成 opencode-go"
         );
@@ -32,7 +35,7 @@ fn a_recognized_provider_takes_the_profile_of_what_it_was_recognized_as() {
     let pinned = provider(&values, &held.knowledge(), "pinned").expect("目录推得出");
     assert!(
         pinned
-            .headers("ses-1", &|_| None)
+            .headers(&Context::of_seed("ses-1"), &|_| None)
             .expect("没有引用")
             .is_empty(),
         "手写的 catalog 照写的"

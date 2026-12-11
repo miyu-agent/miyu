@@ -7,6 +7,10 @@
 //! 施工 PH-1 起还认 `{secret:<名字>}`、`{env:<变量>}`：令牌照 `key` 的写法放进密钥文件、环境变量，配置里、`config.changed` 的
 //! 留痕里、`config.get` 交给头的只有占位，发请求的那一刻才换成真值。别的 `{…}` 读配置、读档案时就报错，报错不带值。
 //!
+//! 施工 PH-3 起认请求级字段：`{model}`（这一次发给哪个模型，照供应商的叫法）、`{context_window}`（这个模型的上下文窗口）、
+//! `{max_output}`（这个模型的最大输出）。资料里没有的换成空的。换模板知道几格由 [`Context`] 带着走：挑候选的那一处按真发的
+//! 那个模型查资料；试一家、查额度、远程 embedding 不是照会话里的模型发的，只知道种子（[`Context::of_seed`]）。
+//!
 //! 换好的头由路由挂到端点上（`miyu-session` 的 `route/choice.rs`、`route/probe.rs`），HTTP 执行器照端点另配的头发。
 
 use miyu_config::secret::{Reference, Secret};
@@ -49,7 +53,8 @@ fn uuid_v7_ms(seed: &str) -> Option<u64> {
 }
 
 /// 模板里能写的几种占位，报错时照它说（不带值）。
-const KNOWN: &str = "{session_digest}, {secret:<name>}, {env:<name>}";
+const KNOWN: &str =
+    "{session_digest}, {model}, {context_window}, {max_output}, {secret:<name>}, {env:<name>}";
 
 /// 不许手写的头（施工 PH-1，不分大小写）：HTTP 执行器、驱动自己写的，盖了请求就发不对。
 pub const RESERVED: [&str; 6] = [
@@ -61,12 +66,79 @@ pub const RESERVED: [&str; 6] = [
     "accept",
 ];
 
+/// 换模板时知道的那一次请求（施工 PH-3）：会话种子，和这一次发给哪个模型、它的窗口、最大输出。查询额度、试一家、远程
+/// embedding 这些不是照会话里的模型发的，只知道种子（[`Context::of_seed`]），模型那几格换出来是空的。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Context<'a> {
+    /// 会话的种子（会话编号、一次性的用途、`provider.test`）。
+    pub seed: &'a str,
+    /// 这一次发给哪个模型，照供应商的叫法。
+    pub model: &'a str,
+    /// 这个模型的上下文窗口；资料里没有的没有。
+    pub window: Option<u64>,
+    /// 这个模型的最大输出；资料里没有的没有。
+    pub max_output: Option<u64>,
+}
+
+impl<'a> Context<'a> {
+    /// 只知道种子的那几处（施工 PH-3）：`{model}`、`{context_window}`、`{max_output}` 换出来是空的。
+    pub fn of_seed(seed: &'a str) -> Context<'a> {
+        Context {
+            seed,
+            model: "",
+            window: None,
+            max_output: None,
+        }
+    }
+}
+
+/// 模板里的一个请求级字段（施工 PH-3）。
+enum Field {
+    /// `{session_digest}`。
+    Digest,
+    /// `{model}`：这一次发给哪个模型。
+    Model,
+    /// `{context_window}`：这个模型的上下文窗口。
+    Window,
+    /// `{max_output}`：这个模型的最大输出。
+    MaxOutput,
+}
+
+impl Field {
+    /// 写法认成哪一种；认不出的没有。
+    fn of(name: &str) -> Option<Field> {
+        match name {
+            "session_digest" => Some(Field::Digest),
+            "model" => Some(Field::Model),
+            "context_window" => Some(Field::Window),
+            "max_output" => Some(Field::MaxOutput),
+            _ => None,
+        }
+    }
+
+    /// 照知道的那一次请求 `context` 换好；资料里没有的换成空的（施工 PH-3）。
+    fn fill(&self, context: &Context<'_>) -> String {
+        match self {
+            Field::Digest => digest(context.seed),
+            Field::Model => context.model.to_string(),
+            Field::Window => context
+                .window
+                .map(|value| value.to_string())
+                .unwrap_or_default(),
+            Field::MaxOutput => context
+                .max_output
+                .map(|value| value.to_string())
+                .unwrap_or_default(),
+        }
+    }
+}
+
 /// 模板里的一段：照写的字，或者一个占位。
 enum Piece<'a> {
     /// 照写的字。
     Text(&'a str),
-    /// `{session_digest}`。
-    Digest,
+    /// 请求级字段（施工 PH-3）。
+    Field(Field),
     /// `{secret:<名字>}`、`{env:<变量>}`（施工 PH-1）：发之前照 `key` 的取法换成真值。
     Reference(Reference),
 }
@@ -90,8 +162,7 @@ fn pieces(template: &str) -> Result<Vec<Piece<'_>>, String> {
         nth += 1;
         let field = &inside[..close];
         let piece = match field.split_once(':') {
-            None if field == "session_digest" => Some(Piece::Digest),
-            None => None,
+            None => Field::of(field).map(Piece::Field),
             Some((kind, name)) => Reference::of(kind, name).map(Piece::Reference),
         }
         .ok_or_else(|| format!("placeholder {nth} is not one of {KNOWN}"))?;
@@ -107,8 +178,9 @@ fn pieces(template: &str) -> Result<Vec<Piece<'_>>, String> {
     Ok(pieces)
 }
 
-/// 模板 `template` 写得对不对：括号配对，括号里只有 `{session_digest}`、`{secret:<名字>}`（名字照
-/// [`miyu_config::secret::valid_name`]）、`{env:<变量>}`。不对的交回原话，原话不带模板里的任何一段（施工 PH-1）。
+/// 模板 `template` 写得对不对：括号配对，括号里只有 `{session_digest}`、`{model}`、`{context_window}`、`{max_output}`、
+/// `{secret:<名字>}`（名字照 [`miyu_config::secret::valid_name`]）、`{env:<变量>}`。不对的交回原话，原话不带模板里的任何
+/// 一段（施工 PH-1、PH-3）。
 ///
 /// # Errors
 ///
@@ -125,20 +197,20 @@ pub fn references(template: &str) -> Vec<Reference> {
         .into_iter()
         .filter_map(|piece| match piece {
             Piece::Reference(reference) => Some(reference),
-            Piece::Text(_) | Piece::Digest => None,
+            Piece::Text(_) | Piece::Field(_) => None,
         })
         .collect()
 }
 
-/// 照种子 `seed` 换好模板 `template`：`{session_digest}` 照种子算，`{secret:…}`、`{env:…}` 照 `secret` 取（和 `key` 同一个取法，
-/// 施工 PH-1）。模板读配置、读档案时已经查过（[`check`]）；查不过的不该走到这里，照原样交回。
+/// 照知道的那一次请求 `context` 换好模板 `template`：请求级字段照 `context` 算（施工 PH-3），`{secret:…}`、`{env:…}` 照
+/// `secret` 取（和 `key` 同一个取法，施工 PH-1）。模板读配置、读档案时已经查过（[`check`]）；查不过的不该走到这里，照原样交回。
 ///
 /// # Errors
 ///
 /// 引用的密钥、环境变量取不到：交回那个引用，不交半截的值。
 pub fn fill(
     template: &str,
-    seed: &str,
+    context: &Context<'_>,
     secret: &dyn Fn(&Reference) -> Option<Secret>,
 ) -> Result<String, Reference> {
     let Ok(pieces) = pieces(template) else {
@@ -148,7 +220,7 @@ pub fn fill(
     for piece in pieces {
         match piece {
             Piece::Text(text) => filled.push_str(text),
-            Piece::Digest => filled.push_str(&digest(seed)),
+            Piece::Field(field) => filled.push_str(&field.fill(context)),
             Piece::Reference(reference) => match secret(&reference) {
                 Some(value) => filled.push_str(value.expose()),
                 None => return Err(reference),

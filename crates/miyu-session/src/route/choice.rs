@@ -12,6 +12,8 @@
 use miyu_http::Endpoint;
 use miyu_kernel::time::Timestamp;
 use miyu_models::cooldown::{Candidate, Cooling};
+use miyu_models::facts::{Facts, facts};
+use miyu_models::headers;
 use miyu_models::pools::Member;
 use miyu_models::provider::{self, NoModel, Target};
 
@@ -77,9 +79,19 @@ impl Routes {
             return self.extension_choices(config, target, member, driver);
         }
         let base_url = provider::resolve_base_url(provider, &|reference| config.secret(reference))?;
-        // 另配的头照谁在挑的种子换（施工 8-14）：会话是会话编号，一次性的是用途；引用的密钥、环境变量和 key 同一个取法（施工 PH-1）。
+        // 另配的头照谁在挑的种子、这一次真发的那个模型的资料换（施工 8-14、PH-3）：会话是会话编号，一次性的是用途；引用的
+        // 密钥、环境变量和 key 同一个取法（施工 PH-1）。
+        let (facts, _): (Facts, _) = self
+            .data
+            .with(|knowledge| facts(&config.resolved, knowledge, &target.provider, &target.model));
+        let context = headers::Context {
+            seed: seat.seed,
+            model: &target.model,
+            window: facts.window.value,
+            max_output: facts.max_output.value,
+        };
         let headers = provider
-            .headers(seat.seed, &|reference| config.secret(reference))
+            .headers(&context, &|reference| config.secret(reference))
             .map_err(NoModel::from)?;
         let endpoint = match &provider.key {
             None => Endpoint::keyless(&base_url),

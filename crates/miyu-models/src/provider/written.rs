@@ -34,21 +34,22 @@ impl From<Unfilled> for NoModel {
 }
 
 impl Provider {
-    /// 另配的头，照种子 `seed` 换好模板（施工 8-14，[`crate::headers`]）：会话的是会话编号，一次性的是用途，`provider.test`
-    /// 是 [`headers::PROBE_SEED`]。`{secret:…}`、`{env:…}` 照 `secret` 取，和 key 同一个取法（施工 PH-1）。照名字排。
+    /// 另配的头，照知道的那一次请求 `context` 换好模板（施工 8-14，[`crate::headers`]）：会话的是会话编号，一次性的是用途，
+    /// `provider.test` 是 [`headers::PROBE_SEED`]；`{model}`、`{context_window}`、`{max_output}` 照这一次发给的模型（施工 PH-3）。
+    /// `{secret:…}`、`{env:…}` 照 `secret` 取，和 key 同一个取法（施工 PH-1）。照名字排。
     ///
     /// # Errors
     ///
     /// 有一个头引用的密钥、环境变量取不到：交回第一个（[`Unfilled`]），这一家这一次发不了。
     pub fn headers(
         &self,
-        seed: &str,
+        context: &headers::Context<'_>,
         secret: &dyn Fn(&Reference) -> Option<Secret>,
     ) -> Result<Vec<(String, String)>, Unfilled> {
         self.headers
             .iter()
             .map(|(name, template)| {
-                headers::fill(template, seed, secret)
+                headers::fill(template, context, secret)
                     .map(|value| (name.clone(), value))
                     .map_err(|reference| Unfilled {
                         provider: self.id.clone(),

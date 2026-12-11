@@ -50,7 +50,8 @@ pub struct Profile {
     /// 一张图怎么算 token：现在只有 `deepseek`（官方计算器的算法）。不写照策略的固定数。
     #[serde(default)]
     pub image_tokens: Option<ImageTokens>,
-    /// 另配的头（施工 8-14）：名字 → 模板，值里只认 `{session_digest}`（[`crate::headers`]）。
+    /// 另配的头（施工 8-14）：名字 → 模板，值里认 `{session_digest}`、`{model}`、`{context_window}`、`{max_output}`、
+    /// `{secret:…}`、`{env:…}`（施工 PH-1、PH-3，[`crate::headers`]）。
     #[serde(default)]
     pub headers: BTreeMap<String, String>,
     /// 工具面里缺这几件时补同名的占位声明（施工 8-14 补，`models.md`「八、opencode Zen」第 2 条）：说明是

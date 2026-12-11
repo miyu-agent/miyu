@@ -1,4 +1,5 @@
-//! 另配的头的模板（施工 8-14、8-14 补）：摘要怎么算、同一个种子同一个值，只认 `{session_digest}`。
+//! 另配的头的模板（施工 8-14、8-14 补、PH-1、PH-3）：摘要怎么算、同一个种子同一个值；请求级字段照这一次的请求换；只认写下的
+//! 几种占位。
 
 use super::*;
 use crate::test_support::lookup;
@@ -56,19 +57,27 @@ fn the_time_part_is_opencode_descending_id() {
 fn filling_replaces_every_digest_and_leaves_plain_values_alone() {
     let none = lookup(&[]);
     assert_eq!(
-        fill("ses_{session_digest}", "ses-1", &none),
+        fill("ses_{session_digest}", &Context::of_seed("ses-1"), &none),
         Ok("ses_4892557fffff09df36791e54c5".to_string())
     );
     assert_eq!(
-        fill("{session_digest}/{session_digest}", "ses-1", &none),
+        fill(
+            "{session_digest}/{session_digest}",
+            &Context::of_seed("ses-1"),
+            &none
+        ),
         Ok("4892557fffff09df36791e54c5/4892557fffff09df36791e54c5".to_string())
     );
-    assert_eq!(fill("cli", "ses-1", &none), Ok("cli".to_string()));
+    assert_eq!(
+        fill("cli", &Context::of_seed("ses-1"), &none),
+        Ok("cli".to_string())
+    );
 }
 
 #[test]
-fn only_the_session_digest_can_be_written_in_braces() {
+fn only_the_written_placeholders_go_in_braces() {
     assert_eq!(check("ses_{session_digest}"), Ok(()));
+    assert_eq!(check("{model}/{context_window}/{max_output}"), Ok(()));
     assert_eq!(check("cli"), Ok(()));
     for bad in [
         "msg_{call_digest}",
@@ -79,7 +88,33 @@ fn only_the_session_digest_can_be_written_in_braces() {
     ] {
         let error = check(bad).expect_err(bad);
         assert!(error.contains("{session_digest}"), "{error}");
+        assert!(error.contains("{model}"), "{error}");
     }
+}
+
+/// 施工 PH-3：`{model}`、`{context_window}`、`{max_output}` 照这一次发给的模型换；资料里没有的换成空的。
+#[test]
+fn request_fields_are_filled_from_the_context() {
+    let none = lookup(&[]);
+    let context = Context {
+        seed: "ses-1",
+        model: "vendor/model-x",
+        window: Some(262_144),
+        max_output: Some(32_768),
+    };
+    assert_eq!(
+        fill("{model}/{context_window}/{max_output}", &context, &none),
+        Ok("vendor/model-x/262144/32768".to_string())
+    );
+    let bare = Context::of_seed("ses-1");
+    assert_eq!(
+        fill("{model}/{context_window}/{max_output}", &bare, &none),
+        Ok("//".to_string())
+    );
+    assert_eq!(
+        fill("{session_digest}/{model}", &bare, &none),
+        Ok("4892557fffff09df36791e54c5/".to_string())
+    );
 }
 
 /// 施工 PH-1：密钥、环境变量照 `key` 的引用写进模板，`{secret:<名字>}` 的名字照密钥的写法，`{env:<变量>}` 照环境变量的。
@@ -113,15 +148,19 @@ fn filling_takes_secrets_and_env_from_the_lookup() {
         (Reference::Env("TRACE".to_string()), "t-9"),
     ]);
     assert_eq!(
-        fill("Bearer {secret:relay} {env:TRACE}", "ses-1", &found),
+        fill(
+            "Bearer {secret:relay} {env:TRACE}",
+            &Context::of_seed("ses-1"),
+            &found
+        ),
         Ok("Bearer tok-1 t-9".to_string())
     );
     assert_eq!(
-        fill("Bearer {secret:other}", "ses-1", &found),
+        fill("Bearer {secret:other}", &Context::of_seed("ses-1"), &found),
         Err(Reference::Secret("other".to_string()))
     );
     assert_eq!(
-        fill("{env:GONE}", "ses-1", &found),
+        fill("{env:GONE}", &Context::of_seed("ses-1"), &found),
         Err(Reference::Env("GONE".to_string()))
     );
 }

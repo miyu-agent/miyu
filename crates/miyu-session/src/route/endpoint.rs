@@ -6,6 +6,7 @@ use miyu_config::secret::{Reference, Secret};
 use miyu_config::{Address, Values};
 use miyu_http::Endpoint;
 use miyu_models::Knowledge;
+use miyu_models::headers;
 use miyu_models::provider::{self, NoModel, Provider};
 
 /// 一家供应商：它的配置、地址、key（配了的）、换好的另配的头。
@@ -95,7 +96,7 @@ pub(crate) fn reach(
         })?),
     };
     let headers = provider
-        .headers(seed, secret)
+        .headers(&headers::Context::of_seed(seed), secret)
         .map_err(|unfilled| Unreached {
             missing: Some(Missing {
                 key: format!("providers.{id}.headers"),

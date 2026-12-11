@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 use crate::facts::Wire;
+use crate::headers::Context;
 use crate::matching::How;
 use crate::test_support::{Held, resolved};
 use miyu_drivers::openai_chat::{ReasoningField, ReasoningReplay};
@@ -471,25 +472,21 @@ fn headers_come_from_the_profile_and_fill_with_the_seed() {
     let values =
         values("[providers.opencode-go]\nlocal = false\n\n[providers.deepseek]\nlocal = false\n");
     let go = provider(&values, &held.knowledge(), "opencode-go").expect("目录推得出");
+    let (ses1, ses2) = (Context::of_seed("ses-1"), Context::of_seed("ses-2"));
+    let filled = || go.headers(&ses1, &|_| None).expect("没有引用");
     assert_eq!(
-        go.headers("ses-1", &|_| None).expect("没有引用"),
+        filled(),
         [(
             "x-opencode-session".to_string(),
             "ses_4892557fffff09df36791e54c5".to_string()
         )]
     );
-    assert_eq!(
-        go.headers("ses-1", &|_| None).expect("没有引用"),
-        go.headers("ses-1", &|_| None).expect("没有引用")
-    );
-    assert_ne!(
-        go.headers("ses-1", &|_| None).expect("没有引用"),
-        go.headers("ses-2", &|_| None).expect("没有引用")
-    );
+    assert_eq!(filled(), filled());
+    assert_ne!(filled(), go.headers(&ses2, &|_| None).expect("没有引用"));
     let deepseek = provider(&values, &held.knowledge(), "deepseek").expect("目录推得出");
     assert!(
         deepseek
-            .headers("ses-1", &|_| None)
+            .headers(&ses1, &|_| None)
             .expect("没有引用")
             .is_empty()
     );
