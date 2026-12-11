@@ -184,10 +184,10 @@ AI 为认识的每个人各写一张卡：内容是 AI 对这个人的印象（�
 
 | 方法 | 参数 | 回应 |
 |---|---|---|
-| `kb.list` | 没有 | `{"bases": [{"id", "name", "description", "documents", "chunks", "auto"}…]}`，按照编号排列；`auto` 表示自动想起有没有打开；读取不了的库另带 `error`，软件包带来的另带 `package`，挂载进来的另带 `mount`（填写的那个目录）；`indexing` 表示此刻是不是正在建立索引（其他地方正在建立的不等待，按照索引现有的样子列出），建立好过索引的另带 `indexed_at`（上一次建好的时刻）；建立索引的进度可以订阅 `kb` 流查看 |
-| `kb.search` | `query`（必须填写）、`kb`（只搜索这一个库）、`limit`（1 到 50，默认 10） | `{"hits": [{"kb", "path", "chunk", "heading", "text", "at"}…]}`，最相关的排在前面；PDF 的结果另外多一项 `page` |
+| `kb.list` | `wait`（布尔，默认 `false`） | `{"bases": [{"id", "name", "description", "documents", "chunks", "auto"}…]}`，按照编号排列；`auto` 表示自动想起有没有打开；读取不了的库另带 `error`，软件包带来的另带 `package`，挂载进来的另带 `mount`（填写的那个目录）；`indexing` 表示此刻是不是正在建立索引，建立好过索引的另带 `indexed_at`（上一次建好的时刻）；建立索引的进度可以订阅 `kb` 流查看。不等待建立索引：文件刚加入、刚修改、刚删除的库按照索引现有的样子列出，带 `indexing: true`，核心在后台补上索引，补完以后推送 `kb.indexed`，再列一次数字就对了；写 `wait: true` 时先补完再返回（命令行这样用） |
+| `kb.search` | `query`（必须填写）、`kb`（只搜索这一个库）、`limit`（1 到 50，默认 10）、`wait`（布尔，默认 `false`） | `{"hits": [{"kb", "path", "chunk", "heading", "text", "at"}…]}`，最相关的排在前面；PDF 的结果另外多一项 `page`。不等待建立索引：要搜的库里有正在建立索引的，或者要补的文档很多（例如刚拷进几千篇），按照索引现有的样子搜索，回应另带 `partial: true`（结果可能不全），核心在后台补上索引；要补的只有几篇时当场补完再搜。写 `wait: true` 时先补完再搜 |
 | `kb.read` | `kb`、`path`（必须填写）、`page`（从 1 开始，默认 1） | `{"text", "page", "pages"}`：一页是 32 KiB；PDF 按照它自己的页来分 |
-| `kb.documents` | `kb`（必须填写） | `{"documents": [{"path", "kind", "size", "at", "chunks"}…], "folders": [{"path", "reason", "why"}…]}`，按照路径排列：列出库里的每一篇文档；这一次读取不了的另带 `reason`、`why` |
+| `kb.documents` | `kb`（必须填写）、`wait`（布尔，默认 `false`，同 `kb.list`） | `{"documents": [{"path", "kind", "size", "at", "chunks"}…], "folders": [{"path", "reason", "why"}…]}`，按照路径排列：列出库里的每一篇文档；这一次读取不了的另带 `reason`、`why` |
 
 `heading` 是标题路径（例如 `语法 › て形`），`at` 是文档修改的时刻。
 

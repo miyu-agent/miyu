@@ -990,9 +990,9 @@
 
 | 方法 | 参数 | 回应 |
 |---|---|---|
-| `kb.list` | 没有 | `{"bases": [{"id", "name", "description", "documents", "chunks", "auto"}…]}`（`auto` 是自动想起开着没有，施工 K-6 下），照编号排；读 `kb.toml` 出错的、挂的目录用不了的（施工 K-4，数照索引里现有的）多一格 `error`（英文的一句为什么）；软件包带来的（施工 K-8）多一格 `package`：包的编号（名字照 `package.list`）；挂进来的（施工 K-10）多一格 `mount`：`kb.toml` 里写的目录，照原样。`kb.search` 跳过挂的目录用不了的库 |
-| `kb.search` | `query`（字符串，必写、不能是空白）、`kb`（只搜这一个，可以不写）、`limit`（1 到 50，不写 10） | `{"hits": [{"kb", "path", "chunk", "heading", "text", "at"}…]}`，最相关的在前；PDF 的那一块多 `page`（施工 K-5） |
-| `kb.documents` | `kb`，必写（施工 K-10） | `{"documents": [{"path", "kind", "size", "at", "chunks"}…], "folders": [{"path", "reason", "why"}…]}`，照路径排：`kind` 是 `markdown`、`text`、`pdf`、`html`，`size` 字节数，`at` 文件改的时刻，`chunks` 索引里几块；这一回读不了的多 `reason`（`too_large`、`not_utf8`、`no_text`、`no_extractor`、`extract_failed`、`unreadable`）、`why`（英文的一句）；`folders` 是读不了的子目录。不是文档的文件不列。挂的目录用不了的 `folder_unavailable` |
+| `kb.list` | `wait`（布尔，不写 `false`；施工 KB-1） | `{"bases": [{"id", "name", "description", "documents", "chunks", "auto"}…]}`（`auto` 是自动想起开着没有，施工 K-6 下），照编号排；读 `kb.toml` 出错的、挂的目录用不了的（施工 K-4，数照索引里现有的）多一格 `error`（英文的一句为什么）；软件包带来的（施工 K-8）多一格 `package`：包的编号（名字照 `package.list`）；挂进来的（施工 K-10）多一格 `mount`：`kb.toml` 里写的目录，照原样。`kb.search` 跳过挂的目录用不了的库 |
+| `kb.search` | `query`（字符串，必写、不能是空白）、`kb`（只搜这一个，可以不写）、`limit`（1 到 50，不写 10）、`wait`（布尔，不写 `false`；施工 KB-1） | `{"hits": [{"kb", "path", "chunk", "heading", "text", "at"}…]}`，最相关的在前；PDF 的那一块多 `page`（施工 K-5）；有库还在建索引的多 `partial: true`（施工 KB-1） |
+| `kb.documents` | `kb`，必写（施工 K-10）；`wait`（布尔，不写 `false`；施工 KB-1） | `{"documents": [{"path", "kind", "size", "at", "chunks"}…], "folders": [{"path", "reason", "why"}…]}`，照路径排：`kind` 是 `markdown`、`text`、`pdf`、`html`，`size` 字节数，`at` 文件改的时刻，`chunks` 索引里几块；这一回读不了的多 `reason`（`too_large`、`not_utf8`、`no_text`、`no_extractor`、`extract_failed`、`unreadable`）、`why`（英文的一句）；`folders` 是读不了的子目录。不是文档的文件不列。挂的目录用不了的 `folder_unavailable` |
 | `kb.read` | `kb`、`path`（文档的相对路径，照 `/` 分），必写；`page`（从 1 起，不写 1） | `{"text", "page", "pages"}`：文档原文的那一页；PDF 是它的第几页抽出来的字，网页是换出来的字（施工 K-5） |
 | `kb.create` | `kb`，必写；`name`、`description`、`auto`（布尔，施工 K-6 下）（可以不写） | 一个库（同 `kb.list` 的一项） |
 | `kb.update` | `kb`，必写；`name`、`description`、`auto`（至少写一个，空字符串、`false` 是拿掉；软件包带来的只收 `auto`，施工 K-8） | 一个库 |
@@ -1002,7 +1002,7 @@
 | `kb.remove` | `kb`，`path` 一样或者 `paths` 几样（施工 W-14：一篇文档或者一个文件夹，文件夹整个删） | `path` 的回 `{"trash"}`：在回收站里的位置；`paths` 的回 `{"trash": [...]}`，照先后。先全查一遍，有一样不在就一样都不删；两样都写或都没写、重了、一样在另一样里面的 `bad_params` |
 | `kb.reindex` | `kb` | 一个库（删掉照文件重建完的） |
 
-1. `kb.list`、`kb.search` 先照文件补要用的库（`knowledge.md`「怎么走」第三条），`documents`、`chunks` 是补完以后的数；跳过的文档记一行 `WARN knowledge document skipped`，不进回应。
+1. `kb.list`、`kb.documents`、`kb.search` 不等补（施工 K-11、KB-1，`knowledge.md`「怎么走」第三条第 7、8 款）：照索引现有的样子回，要补的排后台；`kb.list` 的 `documents`、`chunks` 是补之前的数，带 `indexing: true`；`kb.search` 搜到的可能不全，带 `partial: true`（要补的不超过 16 篇的当场补完再搜，不带）。写了 `wait: true` 的先补完再回（命令行 `miyu kb` 这样用：人建完库、加完文档立刻看的数要对）。跳过的文档记一行 `WARN knowledge document skipped`，不进回应；后台补不了的记一行 `WARN knowledge background catch-up failed reason=…`（原因码，不带库名、路径）。
 2. 一块：哪个库、哪个文档、第几块（从 0 起）、标题路径（`语法 › て形`，没有标题的是空字符串）、这一块的字（不带标题那一行）、文档改的时刻；PDF 的那一块多 `page`：第几页，从 1 起（施工 K-5），别的不写这一格。几个库的照名次轮流合（`knowledge.md`「怎么走」第四条）。
 3. `kb.read` 照路径读目录里的文件，不读索引；一页 32 KiB，截在字的边界上，空文档是一页空的。PDF 照它自己的页，`pages` 是 PDF 的页数；网页读换出来的字（施工 K-5，`knowledge.md`「怎么走」第五条）。抽不出来的（坏的 PDF、文件超过 64 MiB）：`internal_error`。
 4. 出错：参数写错、`query` 空白、`limit` 出了范围、编号不合写法（`knowledge.md`「对外的样子」）、`page` 是 0 或超过 `pages`：`bad_params`。没有这个库：`unknown_kb`。库里没有这个文档（不是文档的、不在库里的、`..` 跑出去的都算）：`unknown_document`。读不了目录、索引：`internal_error`，记一行 `WARN knowledge failed`。

@@ -1058,6 +1058,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step done" href="#sK-9"><span class="n">K-9</span>关键词触发的条目<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sK-10"><span class="n">K-10</span>列出库里的文档<span class="st">✓</span></a></li>
         <li><a class="step review" href="#sK-11"><span class="n">K-11</span>列库不等补<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sKB-1"><span class="n">KB-1</span>知识库不卡<span class="st">…</span></a></li>
       </ol>
     </li>
     <li>
@@ -36315,6 +36316,60 @@ section class="sheet" id="sR-23" aria-labelledby="h-sR23">
       <h3>图纸</h3>
       <ul>
         <li><code>internal/construction/K-11-列库不等补.md</code>；蓝图 <code>knowledge.md</code>「对外的样子」「建索引的进度」「怎么走」第三条、施工步子。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sKB-1" aria-labelledby="h-sKB1">
+  <div class="sheet-head"><h2 id="h-sKB1"><span class="no">KB-1</span>知识库不卡</h2><span class="pill review">待合</span></div>
+  <p class="purpose">有人从旧版迁了 11542 篇文档进一个知识库以后，Miyu 卡住了：迁移工具紧跟着列一次库，核心在这一个请求里给整个库补索引，同一条连接上别的请求全等着；搜、AI 在对话里查知识库也一样先补。这一步接手外部 PR #90（K-11，列库不等补），修掉审出来的五处，再让搜也不等补。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-store · knowledge/background.rs、knowledge/search.rs、knowledge/catch_up.rs　miyu-endpoint · knowledge.rs　miyu-session · knowledge.rs　miyu-knowledge · search.rs　miyu-cli · kb.rs</span><span class="dir-note">KB-1</span></div>
+            <ol class="pipe" aria-label="知识库不卡">
+              <li><code>kb.list</code>、<code>kb.documents</code>、<code>kb.search</code>、她的 <code>kb_search</code>：照索引现有的样子回，要补的排进后台的队列</li>
+              <li>搜：别处在补的等最多 250 毫秒；要补的不超过 16 篇当场补完；多的不等，回应带 <code>partial: true</code>，她的工具末尾说一句索引还在建</li>
+              <li>队列是一个集合；同一刻一个活计，起停和看空同一把锁，收尾那一刻排进来的不会没人补；同步那一路补完拿出队列</li>
+              <li>后台补不了的日志只写原因码（<code>reason=unavailable</code> 这样），不写库名、路径</li>
+              <li>参数 <code>wait: true</code> 照旧补完再回，命令行 <code>miyu kb</code> 用它；测评、自动想起照旧同步</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步加的</p>
+          <div class="tile new"><span class="nm">background.rs</span><span class="rl">后台补的队列，从 knowledge.rs 拆出来</span></div>
+          <div class="tile new"><span class="nm">search_pending</span><span class="rl">搜不等补，带 partial</span></div>
+          <div class="tile new"><span class="nm">wait</span><span class="rl">协议三个方法补完再回</span></div>
+          <div class="tile new"><span class="nm">partial.txt</span><span class="rl">她的工具说一句还在建</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">KB-1</dd></div>
+        <div><dt>名称</dt><dd>知识库不卡</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-11</dd></div>
+        <div><dt>提交</dt><dd class="mono">待合</dd></div>
+        <div><dt>验收</dt><dd>先红后绿的测试 · 11542 篇沙箱实测 · 门禁</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>新测试退回 #90 原样全红：收尾那一刻排进来的没人补、同步补完还报在建、问题里带库名和路径、搜没有 <code>partial</code>、她的工具不说还在建</span></li>
+        <li><span class="ok">✓</span><span>11542 篇（debug 版）：第一次列库 243 秒 → 68 毫秒，第一次搜 232 秒 → 64 毫秒，AI 调 <code>kb_search</code> 这一轮 250 秒 → 79 毫秒，同一条连接上的 <code>human.get</code> 243 秒 → 30 毫秒；建完总时间、峰值内存不变（4 分钟上下、680 MiB 上下）</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li><code>internal/construction/KB-1-知识库不卡.md</code>；蓝图 <code>knowledge.md</code>「对外的样子」「建索引的进度」「怎么走」第三条第 7、8 款、她的工具、施工步子；<code>protocol.md</code>、<code>log.md</code>、提示词登记簿。</li>
       </ul>
     </div>
   </div>
