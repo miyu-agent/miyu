@@ -85,8 +85,8 @@ An editor edits the text and, when saving, sends `version` back as `expect` in `
 | `bad_params` (`-32602`) | The id is malformed; nothing was given; the prompt name is unknown; a prompt doesn't have exactly one of `text`, `unset` and `pairs`; a line in the example dialogue is empty |
 | `persona_invalid` | The changed files would be wrong; comes with `data.problem`, `data.message` and `data.line` |
 | `persona_conflict` | `expect` doesn't match (`data.current` is the current value or version); or someone edited the files by hand while they were being written (there is no `data.current` then; read again and retry) |
-| `avatar_not_image`, `background_not_image` | The image is not PNG, JPEG or WebP; the dark background image also gets `background_not_image` |
-| `avatar_too_big`, `background_too_big` | The avatar is over 1 MiB or 1024 pixels, or a background image (light or dark) is over 5 MiB or 4096 pixels; `data` has the measured size and the limit |
+| `avatar_not_image`, `background_not_image` | The avatar is not PNG, JPEG or WebP; a background is not a PNG, JPEG, WebP or GIF image, nor an MP4 or WebM video (the dark background also gets `background_not_image`) |
+| `avatar_too_big`, `background_too_big` | The avatar is over 1 MiB or 1024 pixels; a background (light or dark) is over 5 MiB for a still image or 20 MiB for an animation or a video, or a side is over 4096 pixels; `data` has the measured size and the limit for that kind, and a video has no width or height |
 | `unknown_attachment` | The `blob` doesn't exist |
 | `local_only` | The caller is an extension |
 
@@ -98,7 +98,17 @@ An editor edits the text and, when saving, sends `version` back as `expect` in `
 
 ## `persona.avatar`, `persona.background`, `persona.background_dark`
 
-**Params**: `persona`. **Response**: `{"avatar", "background" or "background_dark", "media_type", "data"}`: the version, the media type and the image as base64; all of them are `null` when there is no image.
+**Params**: `persona`. **Response**: `null` when there is no image; otherwise these fields:
+
+| Name | Description |
+|---|---|
+| `avatar`, `background` or `background_dark` | The version |
+| `media_type` | The media type, for example `image/png`, `image/gif` or `video/mp4` |
+| `size` | How many bytes it has |
+| `blob` | The content hash: read the whole content in chunks with [`blob.get`](blob.md#blobget) |
+| `data` | The whole content as base64, only for images of at most 5 MiB; videos and larger animations do not have it and must be read through `blob` |
+
+Besides still PNG, JPEG and WebP images, a background can be an animation (GIF, animated WebP, APNG) or a video (MP4, WebM). The core recognizes the format by the content and does not decode videos. Still images can be at most 5 MiB, animations and videos at most 20 MiB (the same as the upload limit of [`blob.put`](blob.md#blobput)), and images at most 4096 pixels on each side. Whether it plays muted and looped, and what it shows when reduced motion is on, is up to the interface. The avatar still only accepts still PNG, JPEG and WebP images.
 
 ## `preset.list`, `preset.get`
 

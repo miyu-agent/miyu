@@ -185,12 +185,12 @@ pub(super) fn of(reason: &str) -> (&'static str, &'static str) {
             "Avatar over 1 MiB or 1024 pixels.",
         ),
         "background_not_image" => (
-            "背景图只支持 PNG、JPEG、WebP。",
-            "Backgrounds must be PNG, JPEG or WebP.",
+            "背景图只支持 PNG、JPEG、WebP、GIF 图片和 MP4、WebM 视频。",
+            "Backgrounds must be PNG, JPEG, WebP or GIF images, or MP4 or WebM videos.",
         ),
         "background_too_big" => (
-            "背景图超过 5 MiB 或 4096 像素。",
-            "Background over 5 MiB or 4096 pixels.",
+            "背景图太大：静态图最大 5 MiB，动图和视频最大 20 MiB，边长最多 4096 像素。",
+            "Background too big: still images up to 5 MiB, animations and videos up to 20 MiB, sides up to 4096 pixels.",
         ),
         "not_restartable" => ("不能重启。", "Cannot be restarted."),
         "package_off" => ("软件包已停用。", "Package disabled."),

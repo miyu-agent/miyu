@@ -203,9 +203,9 @@
 | `preset.set`、`preset.delete` | 新建、改一个预设（只写你那一层），删掉你那一层（施工 P-3 中，`presets.md`「改」） |
 | `schedule.add`、`schedule.list`、`schedule.cancel`、`schedule.pause`、`schedule.resume`、`schedule.update` | 定时任务：建、列、删、停、续、改（改的施工 J-5），照唤醒表（施工 J-1 下，`schedules.md` 第五节，协议参考 `docs/zh/reference/schedules.md`） |
 | `persona.set`、`persona.read`、`persona.delete` | 新建、改一个人格（只写你那一层），读一份提示词的原文和版本，删掉你那一层（挪进回收处）（施工 P-3 下，`personas.md`「改」） |
-| `persona.avatar` | 读一个人格的头像：`{"avatar", "media_type", "data"}`，没有的 `null`（施工 P-5，`personas.md`「头像」） |
-| `persona.background` | 读一个人格的背景图：`{"background", "media_type", "data"}`，没有的 `null`（施工 P-6，`personas.md`「主题色、背景图」） |
-| `persona.background_dark` | 读一个人格深色时用的背景图：`{"background_dark", "media_type", "data"}`，没有的 `null`（施工 P-18，`personas.md`「主题色、背景图」） |
+| `persona.avatar` | 读一个人格的头像：`{"avatar", "media_type", "size", "blob", "data"}`，没有的 `null`（施工 P-5，`personas.md`「头像」；`size`、`blob` 施工 P-19） |
+| `persona.background` | 读一个人格的背景图：`{"background", "media_type", "size", "blob", "data"}`，没有的 `null`（施工 P-6，`personas.md`「主题色、背景图」；`size`、`blob` 施工 P-19：头照 `blob.get` 读整份，`data` 只给不超过 5 MiB 的图） |
+| `persona.background_dark` | 读一个人格深色时用的背景图：写法同 `persona.background`（施工 P-18、P-19，`personas.md`「主题色、背景图」） |
 | `package.list` | 列出起来时读到的软件包清单（施工 9-1 上，`packages.md`）；装卸以后当场照新的，卸掉的出厂的带 `removed`（施工 F-5 上） |
 | `package.install`、`package.remove` | 装、卸软件包，当场生效（施工 F-5 上，`packages.md`「装卸」）；在后台答，看一眼的除外（施工 PK-9，「一个连接」第 1 条） |
 | `package.sync` | 从软件源拿索引（施工 G-3 上，设计 `37-软件源.md` 第四节第 1、2 条） |
@@ -411,7 +411,7 @@
 2. 读 `path`，在阻塞线程里：照 `fs.md` 换成真实的位置（链接照指向的地方算），照边界表（默认工作区、数据根、这台机器的临时目录和系统目录，`fs.md` 第一节）落在数据根那一片（数据根里、默认工作区以外）：`attachment_in_data_root`；调的是扩展、真实位置在它自己的包目录（清单所在的那一层，`MIYU_APP_DIR`）里的除外，包里的链接指到外面的照真实位置判、照旧拒（施工 W-6 四补，终端报的：包带的图原来只能读出来再传 base64）。别的地方都能读，和她读文件一样（`session/guard.md`：读哪儿都不问）。换不成真实的位置、打不开（没有、不是普通文件、没有权限）：`attachment_unreadable`。照 `fs.md` 第四节打开，路上一层链接都不跟。
 3. 一个最多 20 MiB（20,971,520 字节），多的 `attachment_too_big`；读到上限多一个字节就停，不整份读进来。`data` 放在一行 JSON 里，一行最长 1 MiB（「一行一条」），所以最多七百多 KiB，大的传 `path`；更大的（或者远程的头想一块一块传）用 `blob.open`、`blob.write`、`blob.close`（施工 W-5，下面）。
 4. 认是什么，照内容，不看扩展名：
-   1. 开头是四种图之一（PNG、JPEG、GIF、WebP）、量得出宽高的：图片，媒体类型照认出的，`media_type` 写了也不算。超过 5 MiB、哪一边超过 8000 像素的存之前缩（施工 I-S，同 `read`，缩到给模型的每边 2000，施工 IMG-1），回应的宽高、媒体类型照缩完的，没超的一个字节不动；缩不了的（解不开、缩到最小还超）`attachment_too_big`，正好在线上的收。分块上传的照同样缩，缩过的照缩完的内容另存、编号照它，原来的暂存文件作废。认法和上限和 `read` 读图片是同一份代码（`crates/miyu-tool/src/picture.rs`，`tools/read.md`「读图片」）：图跟着对话每次都发，被供应商拒掉的图会让这个会话以后的请求都失败（Anthropic 一次请求里的图超过 20 张时每边只收 3000 像素）。
+   1. 开头是四种图之一（PNG、JPEG、GIF、WebP）、量得出宽高的：图片，媒体类型照认出的，`media_type` 写了也不算。超过 5 MiB、哪一边超过 8000 像素的存之前缩（施工 I-S，同 `read`，缩到给模型的每边 2000，施工 IMG-1）；动图（多帧的 GIF、动态 WebP、APNG）缩了只剩第一帧，不超过 20 MiB、每边不超过 8000 的原样存（施工 P-19，进会话时照旧缩），回应的宽高、媒体类型照缩完的，没超的一个字节不动；缩不了的（解不开、缩到最小还超）`attachment_too_big`，正好在线上的收。分块上传的照同样缩，缩过的照缩完的内容另存、编号照它，原来的暂存文件作废。认法和上限和 `read` 读图片是同一份代码（`crates/miyu-tool/src/picture.rs`，`tools/read.md`「读图片」）：图跟着对话每次都发，被供应商拒掉的图会让这个会话以后的请求都失败（Anthropic 一次请求里的图超过 20 张时每边只收 3000 像素）。
    2. 别的都是文件。开头是 `%PDF-` 的，媒体类型是 `application/pdf`，`media_type` 写了也不算。
    3. 别的：`media_type` 写了的照写的，只是写成 `application/pdf`、`image/…` 的不算（驱动照它们把内容当 PDF、当图发，内容不是，供应商会拒）；没写、不算的，整份是 UTF-8、没有 NUL 字节的是 `text/plain`（和驱动认文本文件是同一条，`drivers/openai-chat.md` 第 9 条），别的 `application/octet-stream`。扩展名不认：头知道得更准的（例如浏览器给的类型）自己写 `media_type`（施工 3-9 三补定：扩展名的表是一份写死的名单，驱动给模型看的只有文件名和内容，用不上它）。
 5. 存成 blob（`store.md` 第九条；扩展传的也在同一个存处），落了盘才回应；同一份内容再传，还是那一个 blob。存不下来：`internal_error`，记一条运行日志。
@@ -1639,7 +1639,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `no_page`、`not_found`、`program_not_running`、`unregistered`、`method_failed`、`method_timeout` | -32010 | `package.file`：没有后台页；后台页里没有这份文件。`package.call`：程序没连着；没登记这个方法（`data.method`）；程序回了错（`data.message`、`data.code`）；到时限没回（施工 F-6 中，`package-pages.md`） |
 | `unknown_widget`、`bad_widget_content` | -32010 | `widget.set`、`widget.clear`：块不在这个包的清单里（`data.widget`）；内容写法不对（`data.path`、`data.problem`）（施工 X-15 中，`widgets.md`） |
 | `avatar_not_image`、`avatar_too_big` | -32010 | `persona.set` 的 `avatar`：不是 PNG、JPEG、WebP；超过 1 MiB 或 1024 像素，`data` 带量到的和上限（施工 P-5，`personas.md`「头像」） |
-| `background_not_image`、`background_too_big` | -32010 | `persona.set` 的 `background`、`background_dark`（施工 P-18，深色那张同一对代码）：不是 PNG、JPEG、WebP；超过 5 MiB 或 4096 像素，`data` 同头像的（施工 P-6，`personas.md`「主题色、背景图」） |
+| `background_not_image`、`background_too_big` | -32010 | `persona.set` 的 `background`、`background_dark`（施工 P-18，深色那张同一对代码）：不是 PNG、JPEG、WebP、GIF、MP4、WebM（GIF、视频施工 P-19）；静态图超过 5 MiB、动图和视频超过 20 MiB、图的边超过 4096 像素，`data` 同头像的，视频没有宽高（施工 P-6、P-19，`personas.md`「主题色、背景图」） |
 | `needs_approval` | -32010 | `extension.enable`、`extension.restart`、`extension.start`：要的能力还有没批的，`data.capabilities` 是那几个（施工 9-4 下上，`extensions.md`「能力」）；`provide` 登记写了 `runs_commands` 的工具、包没批 `tools.commands` 的，`data.capabilities` 是 `["tools.commands"]`（施工 XG-1 下，`providers.md`「会跑命令的」） |
 | `session_not_found` | -32010 | 没有这个会话，删了的也是 |
 | `unknown_call` | -32010 | `view.detail` 的会话日志里没有这次调用的结果：编号对不上，或者还没回（施工 9-6 三补）；没有替代到这个序号的压缩（施工 9-8 中） |
@@ -1838,8 +1838,8 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `method_timeout` | 方法超时。 | Method timed out. |
 | `avatar_not_image` | 头像只支持 PNG、JPEG、WebP。 | Avatars must be PNG, JPEG or WebP. |
 | `avatar_too_big` | 头像超过 1 MiB 或 1024 像素。 | Avatar over 1 MiB or 1024 pixels. |
-| `background_not_image` | 背景图只支持 PNG、JPEG、WebP。 | Backgrounds must be PNG, JPEG or WebP. |
-| `background_too_big` | 背景图超过 5 MiB 或 4096 像素。 | Background over 5 MiB or 4096 pixels. |
+| `background_not_image` | 背景图只支持 PNG、JPEG、WebP、GIF 图片和 MP4、WebM 视频。 | Backgrounds must be PNG, JPEG, WebP or GIF images, or MP4 or WebM videos. |
+| `background_too_big` | 背景图太大：静态图最大 5 MiB，动图和视频最大 20 MiB，边长最多 4096 像素。 | Background too big: still images up to 5 MiB, animations and videos up to 20 MiB, sides up to 4096 pixels. |
 | `not_an_extension` | 不是扩展。 | Not an extension. |
 | `extension_off` | 扩展已停用。 | Extension disabled. |
 | `needs_approval` | 扩展权限未批准。 | Extension permissions not approved. |

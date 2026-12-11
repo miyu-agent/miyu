@@ -1,5 +1,6 @@
 //! 人格的图：头像（施工 P-5，`internal/blueprint/personas.md`「头像」，设计 `16-人格与预设.md` Y13）、背景图（施工 P-6，「主题色、
-//! 背景图」，Y15）和深色背景图（施工 P-18）。一张 PNG、JPEG、WebP，存在人格目录里，照层叠走。`persona.set` 的 `avatar`、
+//! 背景图」，Y15）和深色背景图（施工 P-18）。一张 PNG、JPEG、WebP（背景图另收动图、视频，施工 P-19，`format.rs`），存在人格目录里，
+//! 照层叠走。`persona.set` 的 `avatar`、
 //! `background`、`background_dark` 换、删你那一层的；`persona.avatar`、`persona.background`、`persona.background_dark` 读；
 //! `persona.list`、`persona.get` 带它们的版本，头照版本换缓存。几种只差名字和上限（[`Picture`]）。
 
@@ -11,13 +12,17 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use miyu_kernel::id::ContentHash;
+use miyu_store::blob::Blobs;
 use miyu_store::personas::{
     AVATARS, BACKGROUNDS, BACKGROUNDS_DARK, Found, Personas, avatar_in, background_dark_in,
     background_in,
 };
+use miyu_tool::picture::MAX_BYTES;
 
 use crate::Core;
 use crate::refusal::Refusal;
+
+mod format;
 
 /// 运行日志的目标。
 const TARGET: &str = "miyu::personas";
@@ -44,11 +49,11 @@ impl Picture {
     }
 
     /// 同一层里认的文件名，照先后挑。
-    fn names(self) -> [&'static str; 3] {
+    fn names(self) -> &'static [&'static str] {
         match self {
-            Picture::Avatar => AVATARS,
-            Picture::Background => BACKGROUNDS,
-            Picture::BackgroundDark => BACKGROUNDS_DARK,
+            Picture::Avatar => &AVATARS,
+            Picture::Background => &BACKGROUNDS,
+            Picture::BackgroundDark => &BACKGROUNDS_DARK,
         }
     }
 
@@ -134,25 +139,7 @@ pub(crate) async fn check(
         (Some(blob), None) => {
             let hash = ContentHash::parse(&blob).map_err(|_| Refusal::BAD_PARAMS)?;
             let (bytes, image) = crate::attach::picture(core, hash).await?;
-            let Some((media_type, width, height)) = image else {
-                return Err(picture.not_image());
-            };
-            let extension = match media_type.as_str() {
-                "image/png" => "png",
-                "image/jpeg" => "jpg",
-                "image/webp" => "webp",
-                _ => return Err(picture.not_image()),
-            };
-            let (max_bytes, max_side) = (picture.max_bytes(), picture.max_side());
-            if bytes.len() > max_bytes || width > max_side || height > max_side {
-                return Err(picture.too_big(json!({
-                    "bytes": bytes.len(),
-                    "width": width,
-                    "height": height,
-                    "max_bytes": max_bytes,
-                    "max_side": max_side,
-                })));
-            }
+            let extension = format::format(picture, &bytes, image)?;
             Some((bytes, extension))
         }
         (None, Some(true)) => None,
@@ -221,11 +208,7 @@ pub(crate) fn version_of(path: &Path) -> Option<String> {
 /// 读出 `path` 那张图：`{"<avatar|background|background_dark>": <版本>, "media_type", "data"}`（施工 AV-1 起你的头像也照它）。
 pub(crate) fn encoded(path: &Path, picture: Picture) -> std::io::Result<Value> {
     let bytes = std::fs::read(path)?;
-    let media_type = match path.extension().and_then(|extension| extension.to_str()) {
-        Some("png") => "image/png",
-        Some("webp") => "image/webp",
-        _ => "image/jpeg",
-    };
+    let media_type = format::media_of(path.extension().and_then(|extension| extension.to_str()));
     Ok(json!({
         picture.field(): ContentHash::of(&bytes).hex()[..16].to_string(),
         "media_type": media_type,
@@ -241,13 +224,18 @@ pub(crate) struct ReadParams {
 }
 
 /// `persona.avatar`、`persona.background`、`persona.background_dark`：`{"<avatar|background|background_dark>": <版本>,
-/// "media_type", "data"}`；没有的回 `null`。
+/// "media_type", "size", "blob", "data"}`；没有的回 `null`。
+///
+/// 动图、视频（施工 P-19）可以有几十 MiB，一行装不下整张的 base64（协议一行最长 1 MiB 进核心，出来的一行也不该这么大）：读的时候
+/// 把这张存进 blob 存处（同一份内容只存一次），交回哈希 `blob`，头照 `blob.get` 分块读、网页照它的 `/blob` 地址直接放。整张的
+/// `data` 只给不超过 [`miyu_tool::picture::MAX_BYTES`]（5 MiB）的图，以前的头照旧能用。
 pub(crate) async fn read(
     core: &Core,
     picture: Picture,
     params: ReadParams,
 ) -> Result<Value, Refusal> {
     let personas = super::personas(core);
+    let root = core.root.clone();
     tokio::task::spawn_blocking(move || {
         let found = personas
             .find(&params.persona)
@@ -255,7 +243,22 @@ pub(crate) async fn read(
         let Some(path) = picture.of(&found) else {
             return Ok(Value::Null);
         };
-        encoded(path, picture).map_err(|_| Refusal::INTERNAL)
+        let bytes = std::fs::read(path).map_err(|_| Refusal::INTERNAL)?;
+        let blob = Blobs::new(root.blobs()).put(&bytes).map_err(|error| {
+            tracing::warn!(target: TARGET, kind = ?error.kind(), "persona picture not stored as a blob");
+            Refusal::INTERNAL
+        })?;
+        let media_type = format::media_of(path.extension().and_then(|extension| extension.to_str()));
+        let mut reply = json!({
+            picture.field(): blob.hex()[..16].to_string(),
+            "media_type": media_type,
+            "size": bytes.len(),
+            "blob": blob.as_str(),
+        });
+        if !media_type.starts_with("video/") && bytes.len() as u64 <= MAX_BYTES {
+            reply["data"] = json!(STANDARD.encode(&bytes));
+        }
+        Ok(reply)
     })
     .await
     .map_err(|_| Refusal::INTERNAL)?

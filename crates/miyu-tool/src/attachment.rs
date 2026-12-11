@@ -3,7 +3,8 @@
 //! 子代理时带的附件（施工 C-9，`internal/blueprint/tools/send_message.md`）也照它认：施工 C-9 从协议端点挪到这里共用。
 //!
 //! - 四种图之一、量得出宽高的是图片，媒体类型照认出的（`miyu_tool::picture`，和 `read` 同一套）。上限分两道（施工 IMG-1）：
-//!   存（[`fit`]：`blob.put`、分块上传）照存着的上限，5 MiB、每边 8000，超了的缩、缩不了的不收（施工 I-S）；进会话
+//!   存（[`fit`]：`blob.put`、分块上传）照存着的上限，5 MiB、每边 8000，超了的缩、缩不了的不收（施工 I-S）；动图（施工 P-19）
+//!   缩了只剩第一帧，存的时候照附件的上限 [`LIMIT`] 原样收；进会话
 //!   （[`fit_sent`]：`session.send` 造块、她带的附件）另外把每边超过 2000 的缩到 2000，那是给模型的上限。
 //! - 别的都是文件。开头是 `%PDF-` 的是 PDF。
 //! - 别的文件，头写了媒体类型的照写的，只是写成 PDF、图片的不算：驱动照媒体类型把 PDF 当 PDF 发、照块的种类把图当图
@@ -67,7 +68,15 @@ pub fn kind(bytes: &[u8], given: Option<MediaType>) -> Result<Kind, TooBig> {
     if let Some(found) = picture::kind(head)
         && let Some((width, height)) = picture::measure(bytes)
     {
-        if !picture::stored_fits(bytes.len() as u64, width, height) {
+        // 动图（施工 P-19）照附件的上限认：缩了只剩第一帧，所以存的时候不缩，进会话时照旧缩（[`fit_sent`]）。
+        let fits = if picture::animated(bytes) {
+            bytes.len() as u64 <= LIMIT
+                && width <= picture::STORED_SIDE
+                && height <= picture::STORED_SIDE
+        } else {
+            picture::stored_fits(bytes.len() as u64, width, height)
+        };
+        if !fits {
             return Err(TooBig);
         }
         return Ok(Kind::Image {

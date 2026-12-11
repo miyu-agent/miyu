@@ -56,7 +56,12 @@ pub fn stored_fits(bytes: u64, width: u32, height: u32) -> bool {
     bytes <= MAX_BYTES && width <= STORED_SIDE && height <= STORED_SIDE
 }
 
+mod motion;
+#[cfg(any(test, feature = "testkit"))]
+pub mod samples;
 mod shrink;
+
+pub use motion::{animated, video};
 
 pub use shrink::{DECODE_LIMIT, Encoding, Shrunk, shrink, shrink_as};
 

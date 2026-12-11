@@ -145,7 +145,7 @@ Miyu 只认这几张表和这几项，写了其他会报错。
 
 - `reminders.md`：人设提醒短语，是一小段提醒 AI 不要出戏的话。如果预设打开了 `人设遵循提醒`，AI 每 3 轮会再看一遍这段话，系统提示词的末尾还会另外加一句话，要求 AI 调用完工具以后也保持人设。如果不想要这个功能，可以删掉这个文件，或者在预设里关掉 `人设遵循提醒`（出厂的 `常规开发` 和 `极简开发` 就没有打开它）。
 
-头像放在 `avatar.png`、`avatar.jpg` 或 `avatar.webp`，背景图放在 `background.png`、`background.jpg` 或 `background.webp`，深色模式下用的另一张放在 `background_dark.png`、`background_dark.jpg` 或 `background_dark.webp`。没有深色的那一张时，深色模式下也用浅色的那一张；透明度和模糊两张共用。如果在界面里更换，头像最大 1 MiB，宽和高都不超过 1024；背景图（浅色、深色都是）最大 5 MiB，宽和高都不超过 4096。
+头像放在 `avatar.png`、`avatar.jpg` 或 `avatar.webp`，背景图放在 `background.png`、`background.jpg` 或 `background.webp`，深色模式下用的另一张放在 `background_dark.png`、`background_dark.jpg` 或 `background_dark.webp`。没有深色的那一张时，深色模式下也用浅色的那一张；透明度和模糊两张共用。背景图也可以是动图（`.gif`，或者带动画的 `.webp`、`.png`）或者视频（`.mp4`、`.webm`），文件名照格式写，例如 `background.gif`、`background_dark.mp4`。如果在界面里更换，头像最大 1 MiB，宽和高都不超过 1024；背景图（浅色、深色都是）是静态图时最大 5 MiB，是动图、视频时最大 20 MiB，图片的宽和高都不超过 4096。
 
 修改了文件以后，新建的会话会使用新的内容；已经开着的会话会在下一轮开始时换上新的人设、示范对话和人设提醒短语。如果文件写错了，可以用 `miyu check` 检查，它会说明哪个文件的第几行错在哪里；开着的会话如果遇到写错的文件，会继续使用原来的内容。
 

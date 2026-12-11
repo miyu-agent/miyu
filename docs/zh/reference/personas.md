@@ -85,8 +85,8 @@
 | `bad_params`（`-32602`） | 编号的写法不对；一项都没有填写；提示词名不能识别；一份提示词里 `text`、`unset`、`pairs` 不是正好有一个；示范对话里有一句是空的 |
 | `persona_invalid` | 修改以后的文件有错误：附带 `data.problem`、`data.message`、`data.line` |
 | `persona_conflict` | `expect` 对不上（`data.current` 是现在的样子或版本）；或者写到一半时碰上有人手动修改了文件（这时不带 `data.current`，需要重新读取再试一次） |
-| `avatar_not_image`、`background_not_image` | 图片不是 PNG、JPEG、WebP 格式；深色背景图也返回 `background_not_image` |
-| `avatar_too_big`、`background_too_big` | 头像超过 1 MiB 或 1024 像素，背景图（浅色、深色都是）超过 5 MiB 或 4096 像素；`data` 里带有量到的大小和上限 |
+| `avatar_not_image`、`background_not_image` | 头像不是 PNG、JPEG、WebP 格式；背景图不是 PNG、JPEG、WebP、GIF 图片，也不是 MP4、WebM 视频（深色背景图也返回 `background_not_image`） |
+| `avatar_too_big`、`background_too_big` | 头像超过 1 MiB 或 1024 像素；背景图（浅色、深色都是）是静态图时超过 5 MiB，是动图、视频时超过 20 MiB，或者某一边超过 4096 像素；`data` 里带有量到的大小和这一种的上限，视频没有宽高 |
 | `unknown_attachment` | `blob` 不存在 |
 | `local_only` | 调用的一方是扩展 |
 
@@ -98,7 +98,17 @@
 
 ## `persona.avatar`、`persona.background`、`persona.background_dark`
 
-**参数**：`persona`。**回应**：`{"avatar"、"background" 或 "background_dark", "media_type", "data"}`：分别是版本、媒体类型、图片的 base64；没有图片时都是 `null`。
+**参数**：`persona`。**回应**：没有图片时是 `null`，有图片时的字段如下：
+
+| 名字 | 说明 |
+|---|---|
+| `avatar`、`background` 或 `background_dark` | 版本 |
+| `media_type` | 媒体类型，例如 `image/png`、`image/gif`、`video/mp4` |
+| `size` | 一共几个字节 |
+| `blob` | 内容哈希：用 [`blob.get`](blob.md#blobget) 分块读取整份内容 |
+| `data` | 整份内容的 base64，只有不超过 5 MiB 的图片才有；视频和更大的动图没有这一项，需要按 `blob` 读取 |
+
+背景图除了静态的 PNG、JPEG、WebP，还可以是动图（GIF、动态 WebP、APNG）或者视频（MP4、WebM）。核心按文件内容识别格式，不解码视频。静态图最大 5 MiB，动图和视频最大 20 MiB（和 [`blob.put`](blob.md#blobput) 能上传的上限相同），图片每边最多 4096 像素。播放时是否静音、循环，减少动态效果时怎么显示，由界面决定。头像仍然只接受静态的 PNG、JPEG、WebP。
 
 ## `preset.list`、`preset.get`
 

@@ -26,14 +26,25 @@ pub const REMINDERS_MD: &str = "prompts/reminders.md";
 /// 头像的文件名（施工 P-5，`personas.md`「头像」）：同一层有好几张的照这个先后挑。
 pub const AVATARS: [&str; 3] = ["avatar.png", "avatar.jpg", "avatar.webp"];
 
-/// 背景图的文件名（施工 P-6，`personas.md`「主题色、背景图」）：同一层有好几张的照这个先后挑。
-pub const BACKGROUNDS: [&str; 3] = ["background.png", "background.jpg", "background.webp"];
+/// 背景图的文件名（施工 P-6，`personas.md`「主题色、背景图」）：同一层有好几张的照这个先后挑。动图、视频（施工 P-19）排在
+/// 静态图后面。
+pub const BACKGROUNDS: [&str; 6] = [
+    "background.png",
+    "background.jpg",
+    "background.webp",
+    "background.gif",
+    "background.mp4",
+    "background.webm",
+];
 
 /// 深色背景图的文件名（施工 P-18，`personas.md`「主题色、背景图」）：同一层有好几张的照这个先后挑。
-pub const BACKGROUNDS_DARK: [&str; 3] = [
+pub const BACKGROUNDS_DARK: [&str; 6] = [
     "background_dark.png",
     "background_dark.jpg",
     "background_dark.webp",
+    "background_dark.gif",
+    "background_dark.mp4",
+    "background_dark.webm",
 ];
 
 /// 人格目录 `dir` 里的头像：照 [`AVATARS`] 的先后，第一张是普通文件的。

@@ -1061,6 +1061,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sKB-1"><span class="n">KB-1</span>知识库不卡<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCB-1"><span class="n">CB-1</span>慢请求不压连接<span class="st">…</span></a></li>
         <li><a class="step review" href="#sP-18"><span class="n">P-18</span>深色背景图<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sP-19"><span class="n">P-19</span>动图和视频背景<span class="st">…</span></a></li>
       </ol>
     </li>
     <li>
@@ -36481,6 +36482,59 @@ section class="sheet" id="sR-23" aria-labelledby="h-sR23">
       <h3>图纸</h3>
       <ul>
         <li><code>internal/construction/P-18-深色背景图.md</code>；蓝图 <code>personas.md</code>「主题色、背景图」、<code>protocol.md</code>；协议参考 <code>personas.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sP-19" aria-labelledby="h-sP19">
+  <div class="sheet-head"><h2 id="h-sP19"><span class="no">P-19</span>动图和视频背景</h2><span class="pill review">待合</span></div>
+  <p class="purpose">人格的背景图（浅色、深色都算）支持动图和视频，耗电是用户自己的选择（项目主人 2026-12-11 定）。核心照文件头认、不解码视频；几十 MiB 的背景经 blob 分块取，不走一行 base64。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-tool · picture/motion.rs、attachment.rs　miyu-store · personas.rs　miyu-endpoint · personas/picture.rs、picture/format.rs</span><span class="dir-note">P-19</span></div>
+            <ol class="pipe" aria-label="动图和视频背景">
+              <li>认动图：两帧以上的 GIF、带动画位的 WebP、有 <code>acTL</code> 的 APNG；认视频：MP4 的 <code>ftyp</code>、WebM 的 EBML 头</li>
+              <li>背景图另收 GIF、MP4、WebM，动图、视频最大 20 MiB（blob 上传的上限），静态图照旧 5 MiB</li>
+              <li><code>blob.put</code>、分块上传存动图不缩</li>
+              <li>读图的回应多 <code>size</code>、<code>blob</code>，<code>data</code> 只给不超过 5 MiB 的图</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">上限不另定数</span><span class="rl">动图、视频就是附件的 20 MiB</span></div>
+          <div class="tile new"><span class="nm">大的经 blob 取</span><span class="rl">读时存进存处，头分块读、网页照地址放</span></div>
+          <div class="tile new"><span class="nm">头像不变</span><span class="rl">照旧只收静态的三种</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">P-19</dd></div>
+        <div><dt>名称</dt><dd>动图和视频背景</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-11</dd></div>
+        <div><dt>提交</dt><dd class="mono">待合</dd></div>
+        <div><dt>验收</dt><dd>先红后绿的测试 · 门禁 · 网页沙箱实测</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>6 MiB 的 GIF、MP4、WebM 存成浅色、深色，经 <code>blob.get</code> 读回原样</span></li>
+        <li><span class="ok">✓</span><span>不是这几种的、太宽的动图拒，头像交 GIF 照旧拒</span></li>
+        <li><span class="ok">✓</span><span>网页传 GIF、MP4，切明暗铺的跟着换</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li><code>internal/construction/P-19-动图和视频背景.md</code>；蓝图 <code>personas.md</code>「主题色、背景图」、<code>protocol.md</code>；协议参考 <code>personas.md</code>、<code>blob.md</code>。</li>
       </ul>
     </div>
   </div>
