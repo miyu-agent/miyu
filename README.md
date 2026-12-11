@@ -71,6 +71,15 @@ Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优�
 - [快速上手](docs/zh/guide/quickstart.md)
 - [完整文档](docs/zh/README.md)
 
+## 关于 AI
+
+AI 生成的提交必须标记使用的 AI 模型和 Harness，并且满足以下任意一个条件：
+
+- 由世界最前沿的 AI 编写。例如 2026 年 12 月这个时间点是 Opus、Fable、Sol、Astra、Neon。满足该条件时可提交任何内容。
+- 是针对某一真实发生的问题进行的排查。满足该条件时任何 AI 模型都可以提交 Issue，不允许提交 PR。
+
+不满足要求的 AI 提交将被直接关闭。
+
 ## 许可证
 
 AGPL-3.0-or-later，见 `LICENSE`。
