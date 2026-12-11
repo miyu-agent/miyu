@@ -10,6 +10,7 @@
 | [`tool.call`、`tool.cancel`](#toolcalltoolcancel) | 核心 → 扩展 | 调用它的工具；放弃一次调用 |
 | [`package.methods`、`method.call`](#packagemethodsmethodcall) | 两个方向 | 登记后台页、界面块要调用的方法；接收核心转来的调用 |
 | [`package.emit`](#packageemit) | 扩展 → 核心 | 推送给打开着它的页面的人 |
+| [`notice.post`](#noticepost) | 扩展 → 核心 | 给人发一条系统通知 |
 | [`feature.offer`](#featureoffer) | 扩展 → 核心 | 替这个人向预设菜单提交功能 |
 | [`port.claim`、`port.release`、`port.list`](#portclaimportreleaseportlist) | 扩展 → 核心（`port.list` 给主人） | 登记、释放要监听的端口；查看整张表 |
 | [`command.call`](#commandcall) | 核心 → 扩展 | 人输入了它声明的斜杠命令 |
@@ -94,6 +95,7 @@
 | `fs.write` | 写入指定的路径：扩展进入沙盒以后，按照这项能力放行 |
 | `audio.record` | 录制本机麦克风的声音：扩展自己打开设备录音，核心不经手；扩展进入沙盒以后，按照这项能力放行声卡的录音那一端 |
 | `audio.play` | 从本机的音箱、耳机播放声音：扩展自己打开设备播放；扩展进入沙盒以后，按照这项能力放行声卡的放音那一端 |
+| `notify` | 给人发系统通知（[`notice.post`](#noticepost)）：同一句通知每 10 分钟最多推送一次 |
 | `tool.guard` | 在工具调用执行之前放行、拒绝或者要求询问人（清单的 `[guard]`，`tool.guard`） |
 | `tool.rewrite` | 在工具执行以后改写结果：目前还没有这项功能 |
 
@@ -261,6 +263,15 @@
 ## `package.emit`
 
 扩展 → 核心：`{"event", "data"?}`，推送给订阅了 `subscribe {"stream": "package", "package": <它的编号>}` 的连接，对方收到 `package.event {"package", "event", "data"}`。页面根据它更新，不需要轮询。回应是 `{}`；没有人订阅时也是 `{}`。`event` 的写法和方法名相同（以小写字母开头，只有小写字母、数字、`_`、`.`、`-`，最多 64 个字符），`data` 写成 JSON 最多 256 KiB，不符合时返回 `bad_params`；其他连接调用时返回 `not_an_extension`。这个推送不保存到磁盘，也不补发。
+
+## `notice.post`
+
+扩展 → 核心：`{"key": "software/<你的包的编号>/<名字>", "fields"?: {"<占位>": "<值>"}}`，给人发一条通知，头根据它弹出系统通知。需要能力 `notify`。
+
+- 这句话的写法和 `tool.call` 回应里的 `human` 相同（见 [`tool.call`](#toolcalltoolcancel) 的「给人看的一句话」）：模板写在你的包文件夹里的 `human/<语言>.json` 的 `said` 里。核心按照你的包的 `human/en.json` 检查：`key` 必须以 `software/<你的包的编号>/` 开头，`said` 里必须有这一句，`fields` 的名字必须和模板里的占位完全相同，值都是字符串。
+- 回应 `{"posted": true}` 表示已经推送。核心按照包和 `key` 限流：同一个包的同一句话每 10 分钟最多推送一次，被挡下的调用回应 `{"posted": false}`，不算出错。
+- 核心按照每个连接的语言把这句话换成文字，推送给订阅了 `notices` 流的连接：`notice {"kind": "package", "package", "title", "text", "at"}`，`title` 是包的名字（见 [推送](pushes.md)）。如果到推送的时候包已经卸载、或者这一句已经没有了，就不推送。这个推送不保存到磁盘，也不补发。
+- **出错**：不是由核心拉起的连接调用时返回 `not_an_extension`；没有批准 `notify` 时返回 `needs_approval`（`data.capabilities` 是 `["notify"]`）；参数里有不认识的字段时返回 `bad_params`；`key` 不是你自己的包的、或者 `said` 里没有这一句时返回 `bad_params`（`data.field` 是 `key`）；`fields` 和模板的占位对不上时返回 `bad_params`（`data.field` 是 `fields`）。
 
 ## `search.query`
 

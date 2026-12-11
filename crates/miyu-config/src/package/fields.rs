@@ -77,7 +77,7 @@ pub(super) const SETTING_REF: &[&str] = &["from", "type"];
 pub(super) const FEATURE: &[&str] = &["name", "summary", "tools"];
 
 /// `[connection]`。
-pub(super) const CONNECTION: &[&str] = &["platform"];
+pub(super) const CONNECTION: &[&str] = &["platform", "sessions", "owner"];
 
 /// `[depends]`、`[recommends]`：`workers` 是以前的写法，读进同一份。
 pub(super) const LINKS: &[&str] = &["packages", "workers"];

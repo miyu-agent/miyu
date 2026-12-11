@@ -109,7 +109,7 @@ A package with this table is an extension, and it also needs `[command]`.
 | `start` | `manual`: started only when switched on (default); `always`: started as soon as the core starts. |
 | `capabilities` | The capabilities it needs, described below. |
 
-**Capabilities**: only the following twenty-three are accepted. The install screen lists each capability your package asks for (Miyu supplies the name and the one-sentence description; a package can't write its own), and the person approves them by answering yes. After an upgrade, the upgrade screen lists only the newly requested ones; approvals for capabilities the manifest no longer asks for are dropped, and must be approved again if they come back later. For packages installed from a local folder or a package file (including reinstalling while developing), earlier approvals are not kept, and each install asks for approval again. For community packages that screen also shows `this is a community package. It has not been reviewed and may be risky`, and for packages installed from a local file it shows `this package comes from a local file. It has not been reviewed and may be risky`. **Declare honestly**: when a capability is not declared, calling the matching method returns `needs_approval`.
+**Capabilities**: only the following twenty-four are accepted. The install screen lists each capability your package asks for (Miyu supplies the name and the one-sentence description; a package can't write its own), and the person approves them by answering yes. After an upgrade, the upgrade screen lists only the newly requested ones; approvals for capabilities the manifest no longer asks for are dropped, and must be approved again if they come back later. For packages installed from a local folder or a package file (including reinstalling while developing), earlier approvals are not kept, and each install asks for approval again. For community packages that screen also shows `this is a community package. It has not been reviewed and may be risky`, and for packages installed from a local file it shows `this package comes from a local file. It has not been reviewed and may be risky`. **Declare honestly**: when a capability is not declared, calling the matching method returns `needs_approval`.
 
 | Capability | Allows |
 |---|---|
@@ -133,6 +133,7 @@ A package with this table is an extension, and it also needs `[command]`.
 | `fs.write` | Writing given paths. Extensions do not run in a sandbox now, so files your program writes itself do not go through this capability; once extensions are put in a sandbox, writes will be let through according to it. |
 | `audio.record` | Recording from this computer's microphone (for speech recognition and voice assistants). |
 | `audio.play` | Playing sound through this computer's speakers or headphones (for reading aloud and voice assistants). |
+| `notify` | Showing people system notifications (`notice.post`); the same sentence is pushed at most once every 10 minutes; see [Writing an extension](extensions.md). |
 | `tool.guard` | Deciding, before a tool call runs, whether to allow it, deny it or ask the person (`[guard]`). |
 | `tool.rewrite` | Rewriting a tool's result after it runs: this capability is not available yet. |
 
@@ -498,6 +499,19 @@ This table brings a folder of content for another package (sticker content packs
 ## `[connection]`
 
 `platform`: the chat platform the package connects to, written like a package id (for example `qq`); when it connects several, write a list (`["qq", "tg"]`). Only extensions can write this field; chat platform bridges write it.
+
+`sessions` (optional): the group name for your platform's venue sessions (sessions on chat platforms, such as groups and private chats) in the local session list, written like `[tray] name` and picked by the person's language. With this key, every session whose venue id has one of your `platform`s as its platform prefix is listed in the local session list, and the terminal and web interfaces group them under this name; by default these sessions can only be viewed, and people can't send into them from an interface (the exception is in the next paragraph), and the AI's `sessions` tool and `history` still don't list them. Without it, these sessions don't appear in the session list. When several packages declare the same platform, the one whose package id sorts first is used. For details, see [the sessions reference](../reference/sessions.md#sessionlist).
+
+When you write both `sessions` and an `owner` on the same platform (see the next paragraph), the unconfined session among the listed ones (the owner's own session) is no longer read-only: the owner can speak and use slash commands in it directly from the terminal and web interfaces, just like in a local session, and what they say counts as said by the `owner` identity. If your program subscribes to that session (bridges usually subscribe by `venue.sessions`), you also receive what the owner says in the interface and the AI's answers; the voice assistant, for example, reads them aloud through the speakers.
+
+`owner` (optional): the platform identity on your platform that stands for the owner; for example, the voice assistant writes `owner = "voice:owner"`. In venues on your platforms this identity is the owner, without the owner writing it into the bindings `external.bindings`, and your package info page doesn't ask the owner for an account; in venues on other platforms it is treated as an outsider. It is written like a venue id (1 to 128 bytes, with no control characters); the part before the first `:` must be one of your `platform`s, and the rest can't be empty. Otherwise the manifest can't be read and is reported as `bad_platform` (`detail` is `connection.owner`).
+
+```toml
+[connection]
+platform = "voice"
+sessions = { en = "Voice assistant", zh = "语音助手" }
+owner = "voice:owner"
+```
 
 When a package connects several platforms, its tool names start with the platform: `qq_send` is only offered in `qq:` groups and private chats, and `tg_send` only in `tg:` ones; local sessions get all of them. Tools without a platform prefix are offered everywhere.
 

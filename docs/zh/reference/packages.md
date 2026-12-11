@@ -54,7 +54,7 @@
 | `groups` | 在哪几个组里（只有出厂的内置包有，`basesystem` 是基础系统）；不在任何组里时没有这一格 |
 | `features` | 软件包里的功能（预设根据它们开关） |
 | `status`、`enabled` | 有进程的软件包才有：是否正在运行、是否开启 |
-| `connection` | 平台接入的软件包（清单写了 `[connection]`）才有：`{"platform", "platforms"?, "owner_builtin"?}`。`platform` 是接入的平台，接入几个平台时是第一个，此时另外带 `platforms`（全部平台，按清单写的先后）。头根据 `platform` 在这个软件包的信息页上绘制「你在这个平台上的号」，写进主人对应表 `external.bindings`。带 `owner_builtin: true` 的平台（现在只有 `voice`）不需要主人在对应表里填号，头不绘制填号那一块；其他平台不带这一格 |
+| `connection` | 平台接入的软件包（清单写了 `[connection]`）才有：`{"platform", "platforms"?, "owner_builtin"?, "sessions"?}`。`platform` 是接入的平台，接入几个平台时是第一个，此时另外带 `platforms`（全部平台，按清单写的先后）。头根据 `platform` 在这个软件包的信息页上绘制「你在这个平台上的号」，写进主人对应表 `external.bindings`。清单写了 `[connection] owner`（自己声明了主人的平台身份）的软件包带 `owner_builtin: true`，主人不需要在对应表里填号，头不绘制填号那一块；没有写的不带这一格。`sessions` 是这个软件包的场所会话在会话列表里的组名，使用连接的语言，挑选的方法和 `tray` 的 `name` 相同；只有清单写了 `[connection] sessions` 时才有，会话列表里带 `listed_by` 的会话按照它分组（见 [会话](sessions.md#sessionlist)） |
 | `page` | 有后台页的软件包才有，头根据它列出「软件后台」 |
 | `page_server` | 后台页是软件包的程序自己启动的网页服务（清单 `[page] server = true`）：头向它的 `status` 询问 `web` 端口，带一张 `login.ticket` 跳转过去，不把它放进框里 |
 | `tray` | 有后台页、并且清单写了 `[tray]` 的软件包才有：`{"name"}`，是托盘菜单里那一行的文字，使用连接的语言；点击它会打开这个软件包的后台页。托盘只列出开启着的软件包 |
@@ -381,13 +381,14 @@
 | `unknown_command` | 没有这个命令 |
 | `command_not_allowed` | 这个人不能使用这个命令，或者命令已经停用、预设没有开启，`data.why` 是给人看的一句话 |
 | `owner_only` | 只有主人本人能使用 |
+| `venue_session` | 人的头在场所会话里输入命令，但是没有带 `as`；带 `operable` 的场所会话除外，此时当作清单声明的主人身份输入的命令（见 [会话](sessions.md#sessionlist)） |
 | `command_unavailable`、`command_failed` | 扩展的命令：扩展没有连接上、一分钟内没有回应；扩展回应了错误（`data.why` 是原话）、回应里没有 `said`（`data.why` 使用连接的语言）。MCP 的提示词：服务没有在运行、没有列出这一个提示词、不是本机的会话、到时间没有回应（按服务的 `timeout_ms`，最多一分钟）；缺少必填的参数（`data.why` 用连接的语言说明缺哪几个）、服务返回了错误（`data.why` 是原话） |
 | `memory_unavailable` | 这个会话没有记忆，见 `data.why` |
 | 命令自己的 | `/clear` 的 `turn_running`、`nothing_to_clear`，`/workspace` 的 `path_unreadable`……，和对应的方法相同 |
 
 ## `command.catalog`
 
-**参数**：`session`（可以不写）：写了时只列出这个连接在这个会话里输入后不会被拒绝的命令；不写时列出全部，随软件包来的命令（`/loop`、`/todo`）按你的默认预设筛选，默认预设没有开启那个软件包时不列出。
+**参数**：`session`（可以不写）：写了时只列出这个连接在这个会话里输入后不会被拒绝的命令（人的头写了只读的场所会话时返回 `venue_session`，带 `operable` 的场所会话照常列出）；不写时列出全部，随软件包来的命令（`/loop`、`/todo`）按你的默认预设筛选，默认预设没有开启那个软件包时不列出。
 
 **回应**：`{"commands": [{"name", "aliases", "summary", "argument"?, "usage"?, "opens"?}…], "skills": [{"name", "summary"}…]}`，按名字排列。技能另外列在 `skills` 里：在输入框里用 `$技能名` 点名，发送 `session.send` 时写进 `skills`（见 [会话](sessions.md)），一句话里可以点名几个技能；`user-invocable: false` 的技能不列出，写了会话时只列出预设开启着的技能。正在运行的 MCP 服务的提示词也在里面：名字是 `<服务名>:<提示词名>`，`summary` 是服务写的 `title`（没有时使用 `description`，不区分语言），`argument` 按声明的参数拼成（必填的写成 `<名字>`，可选的写成 `[名字]`）。`argument` 是名字后面跟什么的提示，`usage` 是有几种写法的命令，一行一种（`{"form", "summary"}`），`opens` 表示打开整页的命令。`summary`、`argument` 使用连接的语言。
 

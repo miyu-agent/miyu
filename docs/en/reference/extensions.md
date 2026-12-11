@@ -10,6 +10,7 @@ An extension is a program that a package brings: the core launches it according 
 | [`tool.call`, `tool.cancel`](#toolcall-toolcancel) | core → extension | Calls one of its tools; drops a call |
 | [`package.methods`, `method.call`](#packagemethods-methodcall) | both | Registers the methods its background page and widgets call; receives calls the core forwards |
 | [`package.emit`](#packageemit) | extension → core | Pushes to people who have its page open |
+| [`notice.post`](#noticepost) | extension → core | Sends people a system notification |
 | [`feature.offer`](#featureoffer) | extension → core | Offers features to this person's preset menu |
 | [`port.claim`, `port.release`, `port.list`](#portclaim-portrelease-portlist) | extension → core (`port.list` for the owner) | Claims and releases the ports it listens on; shows the whole table |
 | [`command.call`](#commandcall) | core → extension | A person typed a slash command it declared |
@@ -94,6 +95,7 @@ The manifest's `[process] capabilities` declares which capabilities the extensio
 | `fs.write` | Writing given paths: once extensions run in a sandbox, access is granted according to this capability |
 | `audio.record` | Recording from this computer's microphone: the extension opens the device itself, and the core isn't involved; once extensions run in a sandbox, the recording side of the sound card is opened according to this capability |
 | `audio.play` | Playing sound through this computer's speakers or headphones: the extension opens the device itself; once extensions run in a sandbox, the playback side of the sound card is opened according to this capability |
+| `notify` | Sending people system notifications ([`notice.post`](#noticepost)): the same sentence is pushed at most once every 10 minutes |
 | `tool.guard` | Allowing, denying, or asking the person before a tool call runs (the manifest's `[guard]`, `tool.guard`) |
 | `tool.rewrite` | Rewriting a tool's result after it runs: not available yet |
 
@@ -261,6 +263,15 @@ To let other extensions call your methods, declare a name on the bus under the m
 ## `package.emit`
 
 Extension → core: `{"event", "data"?}` pushes to the connections that subscribed with `subscribe {"stream": "package", "package": <its id>}`, and they get `package.event {"package", "event", "data"}`. Pages update from it instead of polling. The response is `{}`, also when nobody is subscribed. `event` follows the rules for method names (it starts with a lowercase letter and has only lowercase letters, digits, `_`, `.` and `-`, at most 64 characters), and `data` is at most 256 KiB as JSON; otherwise the call returns `bad_params`. Other connections get `not_an_extension`. This push isn't stored on disk and isn't replayed.
+
+## `notice.post`
+
+Extension → core: `{"key": "software/<your package id>/<name>", "fields"?: {"<placeholder>": "<value>"}}` sends people a notice, and heads show it as a system notification. It requires the `notify` capability.
+
+- The sentence is written the same way as `human` in a `tool.call` response (see "A sentence for people" under [`tool.call`](#toolcall-toolcancel)): the template lives in `said` of `human/<language>.json` in your package folder. The core checks it against your package's `human/en.json`: `key` must start with `software/<your package id>/`, `said` must have the sentence, the names in `fields` must be exactly the placeholders of the template, and every value is a string.
+- The response `{"posted": true}` means it was pushed. The core rate-limits per package and `key`: the same sentence of the same package is pushed at most once every 10 minutes, and a call that is held back gets `{"posted": false}`, which is not an error.
+- The core turns the sentence into text in each connection's language and pushes it to the connections subscribed to the `notices` stream: `notice {"kind": "package", "package", "title", "text", "at"}`, where `title` is the package's name (see [Pushes](pushes.md)). If the package has been removed or the sentence is gone by the time of the push, nothing is pushed. This push isn't stored on disk and isn't replayed.
+- **Errors**: a connection the core didn't start gets `not_an_extension`; without an approved `notify`, the call returns `needs_approval` (`data.capabilities` is `["notify"]`); unknown fields in the params return `bad_params`; a `key` that isn't your own package's, or a sentence that isn't in `said`, returns `bad_params` (`data.field` is `key`); `fields` that don't match the template's placeholders return `bad_params` (`data.field` is `fields`).
 
 ## `search.query`
 

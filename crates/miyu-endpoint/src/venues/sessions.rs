@@ -90,7 +90,7 @@ impl Platforms {
 }
 
 /// 场所编号、平台身份的平台前缀：第一个 `:` 前面那一段；没有 `:` 的是空的。
-fn platform_of(text: &str) -> Option<&str> {
+pub(crate) fn platform_of(text: &str) -> Option<&str> {
     text.split_once(':').map(|(prefix, _)| prefix)
 }
 

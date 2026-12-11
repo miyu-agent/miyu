@@ -19,7 +19,7 @@ The user-space bus lets packages call each other by name: a package declares `pr
 
 ## Well-known names
 
-The shapes of these names are fixed: packages that provide them answer the way described here, and callers call the way described here. Params and answers are JSON objects; fields marked `?` are optional; blobs are written as ids (the `blob` that `blob.put` returns). Errors come back as `method.call` errors with `code` set to one of the strings listed below; the core turns them into `method_failed` and carries the string in `data.code`. Unknown fields get `bad_params`. There is no registry for names: whoever installs first holds a name. For names not listed here, see the provider's documentation for their shapes.
+The shapes of these names are fixed: packages that provide them answer the way described here, and callers call the way described here. Params and answers are JSON objects; fields marked `?` are optional; blobs are written as ids (the `blob` that `blob.put` returns). Errors come back as `method.call` errors with `code` set to one of the strings listed below; the core turns them into `method_failed` and carries the string in `data.code`. A caller that doesn't recognize a code shows the `message`. Unknown fields get `bad_params`. There is no registry for names: whoever installs first holds a name. For names not listed here, see the provider's documentation for their shapes.
 
 | Name | Kind | Methods | Official provider |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Turns a piece of audio into text. The timeout is 120 seconds.
 - `language`: `zh`, `yue`, `en`, `ja`, `ko` or `auto`; when it is omitted, the package's setting is used.
 - `clear`: it is `false` when the audio is shorter than 0.5 seconds or has fewer than 2 meaningful characters; `text` is then empty, and this isn't an error.
 - `speech`: this field is present only when no speech was heard in the whole recording (even the loudest stretch is only background noise), and it is always `false`: nothing was sent to be recognized, `clear` is `false` and `text` is empty, and this isn't an error. The field is absent when speech was heard. Heads use it to say "no speech heard" rather than "didn't catch that".
-- Errors: `bad_audio`, `too_long`, `silent_audio` (the whole recording is digital silence, with a peak of at most 2/32768: the microphone is muted or unplugged, or the system's default input carries no sound; heads use it to say the microphone has no sound), `engine_failed` (the chosen community engine returned an error; `message` is the engine's own).
+- Errors: `bad_audio`, `too_long`, `silent_audio` (the whole recording is digital silence, with a peak of at most 2/32768: the microphone is muted or unplugged, or the system's default input carries no sound; heads use it to say the microphone has no sound), `engine_failed` (the chosen community engine returned an error; `message` is the engine's own), `quota` (the provider's balance or quota is used up).
 
 ### `stt.record`
 
@@ -57,7 +57,7 @@ Records from this computer's microphone and transcribes the recording. The timeo
 - `speech`: the same as for `stt.transcribe`. When `speech` is `false`, the answer also has `device`: the display name of the microphone that was open (for example `fifine Microphone Mono`), omitted when the microphone has no name; heads use it to say "no speech heard, check the microphone, the one in use is …".
 - Recording stops after `silence_ms` of silence once the voice stops (default 1200, from 300 to 5000), after `max_ms` at the latest (default 60000, at most 300000), or when `stt.stop` is called. `ended` is `silence`, `stop` or `max`.
 - The whole machine shares one microphone lock: if another head or the command line is already recording, the answer is `mic_busy`.
-- Errors: `mic_busy`, `no_microphone`, `silent_audio` (the same as for `stt.transcribe`), `engine_failed`.
+- Errors: `mic_busy`, `no_microphone`, `silent_audio` (the same as for `stt.transcribe`), `engine_failed`, `quota`.
 
 ### `stt.stop`
 
@@ -82,7 +82,7 @@ Turns a piece of Markdown into audio. The timeout is 60 seconds.
 - `text`: Markdown text; the provider first turns it into text that can be spoken. It can be at most 5000 characters.
 - `persona`: the voice is picked by this persona; when it is omitted, or no voice is configured for the persona, the default voice is used.
 - `format`: `mp3` (default) or `wav`.
-- Errors: `empty_text` (nothing speakable is left after the conversion), `too_long`, `engine_failed`, `not_configured`.
+- Errors: `empty_text` (nothing speakable is left after the conversion), `too_long`, `engine_failed`, `quota` (the provider's balance or quota is used up), `not_configured`.
 
 ### `tts.play`
 
@@ -118,7 +118,7 @@ This method is implemented by community speech-recognition engines; the `stt` pr
 ← {"text": "…", "language": "zh"}
 ```
 
-The `audio` passed to the engine is always 16 kHz mono 16-bit PCM wav, and `language` is always set. Filtering, `clear` and segmenting are the `stt` provider's job; the engine only transcribes. When the engine fails, it returns its own error, and the provider wraps it as `engine_failed`.
+The `audio` passed to the engine is always 16 kHz mono 16-bit PCM wav, and `language` is always set. Filtering, `clear` and segmenting are the `stt` provider's job; the engine only transcribes. When the engine fails, it returns its own error, and the provider wraps it as `engine_failed`; but when the engine returns `quota` (the provider's balance or quota is used up), the provider passes `quota` through instead of wrapping it as `engine_failed`.
 
 ### `tts.engine.synthesize`
 
@@ -131,6 +131,7 @@ This method is implemented by community speech-synthesis engines.
 
 - `text` is already plain text that can be spoken, one sentence of at most 500 characters at a time; `voice` is the engine's own voice id; `speed` ranges from 0.5 to 2.0.
 - If the engine can't produce the format that `format` asks for, it returns a format it can produce and states it truthfully in `media_type`.
+- When the provider's balance or quota is used up, the engine may return `quota`: the `tts` provider passes `quota` through instead of wrapping it as `engine_failed`.
 
 ### `tts.engine.voices`
 

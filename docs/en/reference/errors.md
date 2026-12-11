@@ -52,7 +52,7 @@ The errors of this kind are `protocol_mismatch`, `bad_token`, `bad_code`, `bad_l
 | `session_stopped` | The session has stopped; sending again reloads the session | |
 | `session_sealed` | The session is sealed, and commands that change the conversation are no longer accepted | |
 | `restoring` | A command arrived while an undo was still finishing | |
-| `venue_session` | A message was sent into a venue session without `as` | |
+| `venue_session` | A message or command was sent into a venue session without `as`, except from a person's head into a venue session with `operable` | |
 | `shell_not_allowed` | The `shell` of `session.send` wasn't typed by the person in a head (an interface program that connects to the core, such as the terminal interface or the web interface): it came with `from` or `as`, from an extension, or in a venue session | |
 | `shell_unavailable` | `session.send` came with `shell`, but there is no tool that runs commands | |
 | `empty_message` | A message has no content at all | |

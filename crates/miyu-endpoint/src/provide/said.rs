@@ -57,6 +57,13 @@ pub(super) async fn vetted(
 /// 查一句：合的交回说法，不合的交回为什么（运行日志那一格的值）。`dir` 是包文件夹，找不到这个包的是空的（当没有这一句）。
 fn check(package: &str, dir: Option<PathBuf>, human: Value) -> Result<Said, &'static str> {
     let said: Said = serde_json::from_value(human).map_err(|_| "shape")?;
+    vet(package, dir, &said)?;
+    Ok(said)
+}
+
+/// 查包 `package` 的一句说法 `said`（扩展的通知 `notice.post` 也照它查，施工 VL-1）：编号是自己包的、包的英文那一份里有这一句、
+/// 字段和它的占位一个不多一个不少。不合的交回为什么：`not_own`、`unknown`、`fields`。碰磁盘：读包的字。
+pub(crate) fn vet(package: &str, dir: Option<PathBuf>, said: &Said) -> Result<(), &'static str> {
     let prefix = prefix(package);
     let own = said
         .key
@@ -77,7 +84,7 @@ fn check(package: &str, dir: Option<PathBuf>, human: Value) -> Result<Said, &'st
     if wanted != given {
         return Err("fields");
     }
-    Ok(said)
+    Ok(())
 }
 
 #[cfg(test)]

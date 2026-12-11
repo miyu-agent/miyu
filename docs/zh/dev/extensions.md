@@ -398,6 +398,14 @@ def on_tool_after(params):
 
 **往会话里记录自己的事件**：调用 `events.append {"session", "kind": "ext.<你的前缀>.<名字>", "body"}`。这不会开启回合，也不给模型看，界面和你以后读日志时能看到。前缀是清单里的 `prefix`，没有写时是包的编号。
 
+**给人发通知**（`notify`）：如果想在某件事发生时提醒人（例如模型供应商的额度用完了），先把这句话写进包文件夹里 `human/en.json`、`human/zh.json` 这些文件的 `said`，例如 `human/zh.json` 写 `{"said": {"quota": "{provider} 的额度用完了"}}`、`human/en.json` 写 `{"said": {"quota": "{provider} is out of quota"}}`。写法和工具结果里的 `human` 相同（见上面「被调：`tool.call`」一节），英文那一份必须有这一句。然后调用 `notice.post`：
+
+```json
+{"key": "software/<你的包的编号>/quota", "fields": {"provider": "DeepSeek"}}
+```
+
+核心按照每个界面的语言把这句话换成文字，以你的包的名字作为标题弹出系统通知。回应是 `{"posted": true}`；同一句话每 10 分钟最多推送一次，被挡下时回应 `{"posted": false}`，不算出错，所以你不需要自己限流，出了问题直接调用即可。没有声明 `notify` 时返回 `needs_approval`。详细的见 [协议参考](../reference/extensions.md#noticepost)。
+
 ## 别做的
 
 - 不要读写数据根里的其他地方（会话、其他包、配置文件、密钥文件）：需要信息时通过协议获取。

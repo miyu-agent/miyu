@@ -15,7 +15,6 @@ mod fire;
 mod hold;
 pub(crate) mod methods;
 mod next;
-pub(crate) mod notices;
 pub(crate) mod port;
 mod ran;
 mod run;
@@ -27,6 +26,8 @@ use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
 use tokio::sync::Notify;
+
+use crate::notices::Notices;
 
 use miyu_kernel::id::SessionId;
 use miyu_kernel::time::Timestamp;
@@ -95,8 +96,8 @@ pub struct Schedules {
     waiting: busy::Waiting,
     /// 哪个任务变了（`changes.rs`，施工 J-1 下）。
     changes: tokio::sync::broadcast::Sender<String>,
-    /// 给人的通知（`notices.rs`，施工 J-3 下）。
-    notices: notices::Notices,
+    /// 给人的通知（`crate::notices`，施工 J-3 下）：核心那一份的克隆。
+    notices: Notices,
     /// 人敲的 `/loop` 那一行，等第一次交（`typed.rs`，施工 FX-15）。
     typed: typed::Typed,
     /// 撤回人敲的 `/loop` 时删掉的循环，等恢复（`undone.rs`，施工 FX-15）。
@@ -118,8 +119,8 @@ impl crate::Core {
 }
 
 impl Schedules {
-    /// 数据根 `root` 上的一份，照系统的钟看时间。
-    pub(crate) fn system(root: DataRoot) -> Schedules {
+    /// 数据根 `root` 上的一份，照系统的钟看时间；给人的通知推进 `notices`。
+    pub(crate) fn system(root: DataRoot, notices: Notices) -> Schedules {
         Schedules {
             root,
             clock: Arc::new(SystemClock),
@@ -128,15 +129,10 @@ impl Schedules {
             holds: hold::Holds::default(),
             waiting: busy::Waiting::default(),
             changes: tokio::sync::broadcast::channel(changes::CHANGES).0,
-            notices: notices::Notices::default(),
+            notices,
             typed: typed::Typed::default(),
             undone: undone::Undone::default(),
         }
-    }
-
-    /// 给人的通知（施工 J-3 下）：订阅 `notices` 的连接照它推。
-    pub(crate) fn notices(&self) -> &notices::Notices {
-        &self.notices
     }
 
     /// 现在。
@@ -376,15 +372,21 @@ impl Schedules {
     }
 }
 
+/// 定时任务跑完了的通知（施工 J-3 下，`ran.rs`）。
+const RAN: &str = "schedule.ran";
+
+/// 唤醒表坏了、换了一份空的的通知（施工 J-3 下）。
+const RESET: &str = "schedules.reset";
+
 /// 开一份表是什么情形，照它记日志：坏了改名留着的、比这一版新的、开不了的都是 `WARN`。坏了换了一份空的，另给人推一条
 /// `schedules.reset`（施工 J-3 下）：原来的都没了，要告诉他。
-fn said(how: &Opened, (notices, now): (&notices::Notices, Timestamp)) {
+fn said(how: &Opened, (notices, now): (&Notices, Timestamp)) {
     match how {
         Opened::Kept => {}
         Opened::Created => tracing::info!(target: TARGET, "schedules created"),
         Opened::SetAside { why, .. } => {
             tracing::warn!(target: TARGET, error = %why, "schedules set aside");
-            notices.send(notices::RESET, now, serde_json::json!({}));
+            notices.send(RESET, now, serde_json::json!({}));
         }
         Opened::Newer(version) => {
             tracing::warn!(target: TARGET, version, "schedules newer");

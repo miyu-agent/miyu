@@ -143,12 +143,7 @@ pub(super) fn run<'a>(
         let session = SessionId::parse(&params.session).map_err(|_| Refusal::BAD_PARAMS)?;
         let found = core.sessions.get(core, &session).await?;
         let handle = found.handle.clone();
-        let by = speaker(
-            core,
-            &handle,
-            params.as_external.clone(),
-            params.head.clone(),
-        )?;
+        let by = speaker(core, &handle, params)?;
         let Some(entry) = usable(core)
             .into_iter()
             .find(|entry| entry.offered.command == name)
@@ -159,7 +154,8 @@ pub(super) fn run<'a>(
                 false => Refusal::UNKNOWN_COMMAND,
             });
         };
-        if handle.venue().as_str() != LOCAL {
+        // 场所里平台上的人说的不给；人的头能当主人操作的照本机的（施工 VL-1 补，走到这里 `speaker` 已经认过）。
+        if handle.venue().as_str() != LOCAL && params.as_external.is_some() {
             return Err(Refusal::COMMAND_UNAVAILABLE);
         }
         match access(core, name, None) {

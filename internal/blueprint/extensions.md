@@ -78,7 +78,7 @@
 
 **能力**（施工 9-4 下上，`05-内核接口.md` 第三节、I5；项目主人 2026-10-08 照推荐定）：
 
-1. 清单 `[process] capabilities` 声明要哪些（`packages.md`；声明斜杠命令 `[[slash]]` 的要 `commands`，施工 X-14 下，`slash.md`），只认那张表里的二十三个名字（`crates/miyu-config/src/package/capability.rs` 的 `ALL`；施工 X-15 上加了 `widgets`，`widgets.md`；X-20 加了 `context.system`，X-18 加了 `packages.call`，N-5 加了 `search`，X-30 加了 `memory.write`，XG-1 下加了 `tools.commands`，`providers.md`「会跑命令的」；LP-1 加了 `login.page`，下面「替本机页面换票」；MD-1 加了 `model.driver`，清单 `[[driver]]`，设计 66；VC-1 加了 `audio.record`、`audio.play`，设计 20；PK-1 加了 `provider.key`，清单 `[provider_key]`，下面「配置」第 5 条）：`tools`、`tools.commands`、`commands`、`widgets`、`context.inject`、`context.system`、`tool.guard`、`tool.rewrite`、`events.read`、`events.write`、`sessions.drive`、`packages.call`、`search`、`model.driver`、`provider.key`、`act_for_external`、`login.page`、`network`、`fs.read`、`fs.write`、`audio.record`、`audio.play`、`memory.write`。
+1. 清单 `[process] capabilities` 声明要哪些（`packages.md`；声明斜杠命令 `[[slash]]` 的要 `commands`，施工 X-14 下，`slash.md`），只认那张表里的二十四个名字（`crates/miyu-config/src/package/capability.rs` 的 `ALL`；施工 X-15 上加了 `widgets`，`widgets.md`；X-20 加了 `context.system`，X-18 加了 `packages.call`，N-5 加了 `search`，X-30 加了 `memory.write`，XG-1 下加了 `tools.commands`，`providers.md`「会跑命令的」；LP-1 加了 `login.page`，下面「替本机页面换票」；MD-1 加了 `model.driver`，清单 `[[driver]]`，设计 66；VC-1 加了 `audio.record`、`audio.play`，设计 20；PK-1 加了 `provider.key`，清单 `[provider_key]`，下面「配置」第 5 条；VL-1 加了 `notify`，下面「给人的通知」）：`tools`、`tools.commands`、`commands`、`widgets`、`context.inject`、`context.system`、`tool.guard`、`tool.rewrite`、`events.read`、`events.write`、`sessions.drive`、`packages.call`、`search`、`model.driver`、`provider.key`、`act_for_external`、`login.page`、`network`、`fs.read`、`fs.write`、`audio.record`、`audio.play`、`memory.write`、`notify`。
 2. 装上的（数据根的 `opt/`，施工 U23 上上）要批。施工 PK-3 上起在装的时候批（设计 `61-装包说清来源和能力.md` 第四节，`packages.md`「装卸」第 9 条）：`package.install`、`package.upgrade` 带 `approve`（`{编号: [能力…]}`），装成以后、拉起之前把 `approved` 重算成「(来路没变时旧的 ∪ 这一次批的) ∩ 这一份清单声明的」，`start = "always"` 的装上当场拉起；来路变了的（本机文件盖过去、换了源、换了来源仓库、本地库没记的）前面批过的不接着用，清单不再要的去掉、以后加回来要重新批。打开时批照旧留着当兜底：在 `extension.enable`、`package.enable` 那一下带上 `approve`，走到它的只剩 PK-3 以前装的、没带 `approve` 装的（没跟上的头）、确认屏和真装的不一样多出来的、装的时候写不进开关文件的、系统加装的（设计 61 定了的 8）；批的时候照同一个算法记（结果是这时声明的全部）。还没批的是「声明的减记着的」；不替装着的包补批，旧数据不迁；关掉不清批准，卸掉一起删（施工 SU-2 中），没有另外的撤销入口（定了的 7）。
 3. 出厂的（资源目录里随 Miyu 一起装的，通讯平台的桥）算批过的：和编译进核心的模块一样本来就被信任（05 第三节「内置模块」）。只有 `login.page`、`provider.key` 例外（施工 LP-1、PK-1，`Capability::needs_person`）：换到的票能换主人的设备令牌、拿到的是主人的模型 key，出厂的也要人批，没批的照第 4 条不拉起。
 4. 开着、还有没批的（开关文件里开着的，`start = "always"` 没写开关的）不拉起：`stopped`、`needs_approval`，不拦核心空闲退出；批了就拉起。
@@ -96,6 +96,7 @@
 | 要 `act_for_external` | 同上 | 带 `as` 的 `session.send`、`command.run`，`session.note`，不写 `to` 的 `session.respond`（施工 R3S-3），`venue.*`，`events.append` 的 `venue.*` |
 | 要 `memory.write` | 同上 | `memory.remember`、`import`（施工 MI-1）、`update`、`forget`、`restore`、`dream`、`dream_stop`、`card_update`、`card_forget`（施工 E-1 下），`kb.add`、`create`、`update`、`mount`、`remove`、`delete`、`reindex` |
 | 要 `fs.read`、`network` | 同上 | `fs.*`；`link.preview` |
+| 要 `notify`（施工 VL-1） | 同上 | `notice.post`：给人发通知（下面「给人的通知」） |
 | 要 `login.page`（施工 LP-1） | 同上 | `via` 是 `page` 的 `login.ticket`：替本机打开的页面换登录票（下面「替本机页面换票」） |
 | 要 `tools`、`widgets`、`context.system`、`packages.call` | 同上 | 有工具的 `provide`（空的照收：斜杠命令、搜索要先 `provide` 一次）；`widget.set`、`widget.clear`；`system.append`；`package.call`、`bus.call`（另查 `[export]`；`package.call` 照包编号只调得到自己，施工 BUS-5，`package-pages.md`「软件之间互相调」） |
 | 都能调 | 照常 | 别的：读配置和密钥的名字、`blob.*`、`model.*`、`human.get`、读软件包的、`content.*`、人格和预设读的、技能、脚本、记忆和知识库读的、`subscribe` 的别的流、`login.redeem` |
@@ -105,6 +106,13 @@
 3. 扩展的身份是它自己：不带 `as` 的 `session.send` 记成 `harness`、名字是包的编号，它自己写 `from` 回 `bad_params`（`protocol.md` 的 `session.send`）。
 4. 带 `as` 的只看 `act_for_external`。`venue.session` 这些另照旧只给平台桥（施工 SU-4 中，`venues.md`）。
 5. 记忆、知识库的写一项能力管两样（2026-10-20 项目主人定；原来推荐只给人）。
+
+**给人的通知**（施工 VL-1，2026-12-11 项目主人定：装的时候批的能力，加上核心限流；`notices.rs`、`notices/post.rs`）：扩展调 `notice.post {"key", "fields"?}`，核心照每个头的语言换成字，推给订了 `notices` 的连接（`schedules.md` 第七节）。
+
+1. `key` 是 `software/<自己的包>/<名字>`，指包文件夹 `human/<语言>.json` 的 `said` 里的一句；`fields` 是换进占位的字段，值都是字。照包的英文那一份查：要有这一句，字段和占位一个不多一个不少（同工具结果里给人看的那一句，`providers.md`「给人看的那一句」，同一个 `vet`）。
+2. 要 `notify`，没批的 `needs_approval`；不是核心拉起的扩展的连接 `not_an_extension`。编号不是自己包的、包里没有这一句的 `bad_params`（`data.field` 是 `key`），字段对不上的同样（`fields`），多写格的 `bad_params`。
+3. 限流：同一个包的同一句，上一次推的离现在不到 10 分钟（`notices.rs` 的 `EVERY_MS`）的不推、回 `{"posted": false}`，不算出错；推了的回 `{"posted": true}`，从这一刻重新算。时刻照唤醒表的钟。照（包，编号）记在内存里，核心重启就空了。
+4. 推送 `notice {"kind": "package", "package", "title", "text", "at"}`：`title` 是包的名字、`text` 是那一句，都照这个连接这一刻的语言（转发时换，广播的是还没换的那一条）。到推的时候包卸了、那一句没了的不推，记一行 `WARN notice not said`。不存盘、不补发；托盘认领的规矩不变。
 
 **替本机页面换票**（施工 LP-1；来源 im 网页「本机打开不要密码」，项目主人 2026-11-05 定、11-06 定 B：只给本机免密，`login/ticket.rs`）：
 
@@ -221,6 +229,7 @@
 | `crates/miyu-endpoint/tests/ports.rs`、`src/reverse/tests.rs`（施工 IM-5） | 端口登记：同一个连接登记两次照收，别人登记着的 `port_taken` 不说是谁，放开了的别人能登记，`0` 是 `bad_params`，放别人的不动；人看整张表、头的连接登记回 `not_an_extension`；扩展停了它登记的放开、没人接手的也不列；写的那一头没了的连接算断 |
 | `crates/miyu-endpoint/tests/packages_programs.rs`（施工 F-8 上再补） | 程序在包文件夹的 `bin/` 里、不在测试程序旁边的扩展装上就拉起；程序被开着写的（只在 Linux 上测）不记成起不来，放开以后在跑 |
 | `crates/miyu-endpoint/tests/extension_stop.rs`（施工 EX-9） | 「怎么走」第 10 条：在跑的 `stop` 以后记成 `stopped`、`requested`、没有 `stderr`，开关的文件不动，`package.list` 是 `stopped`、`enabled: true`，等一会儿也没被拉起，再停照收；`start` 换一个新进程、在跑的再起不动；停用了 `package.list` 是 `off`、`start` 拒绝 `extension_off` 带 `data.package`、`stop` 什么都不做，再开就拉起；崩了正在退避时叫停的不再拉起、不拦空闲；叫停的升级以后不拉起、`start` 拉起新的一版，卸掉再装回来照开关拉起；换一个核心照开关拉起；扩展自己调回 `local_only`，人的头调得了 |
+| `crates/miyu-endpoint/tests/package_notices.rs`、`src/notices/tests.rs`（施工 VL-1） | 「给人的通知」：头调 `not_an_extension`，没批 `notify` 的 `needs_approval`；推给中文、英文两个头的照各自的语言换字、标题是包的名字；10 分钟内同一句第二次 `posted: false`、不推，拨过 10 分钟再推；编号不是自己的、没有这一句、字段不对、多写格的 `bad_params`；别的句、别的包各算各的 |
 | `crates/miyu-endpoint/tests/extension_stream.rs`（施工 9-4 补） | 订阅回整份、名字照语言；开了推到在跑、关了推到关着；带 `after` 和会话的参数不对；取消了不推 |
 | `crates/miyu-endpoint/tests/extension_rights.rs`、`src/connection/tests.rs`、`xtask/src/rights/tests.rs`（施工 X-30） | 真核心拉起只声明 `tools` 的测试扩展：只给人的、表里没有的回 `local_only`，缺能力的回 `needs_approval`、`data.capabilities` 是缺的那一项（参数都不看），读模型目录照常；声明了 `sessions.drive`、`events.read` 的造会话、说话、订阅照常，说的话 `by` 是 `harness`、名字是包编号，带 `from` 回 `bad_params`。表：原来只给人的照旧、新挡的几类、照参数分的（`as`、`venue.*` 事件、空的 `provide`、订阅的流）。门禁只认方法样子的字面量 |
 | `crates/miyu-endpoint/tests/extension_approval.rs`、`crates/miyu-config/src/package/tests.rs`、`crates/miyu-store/src/extensions/tests.rs`（施工 9-4 下上） | 清单的能力照表的先后、不认识的和重复的报 `bad_capability`；开关文件的 `approved` 读写、以前的文件当没批过、没批的不写这一格；装上的：不带 `approve` 拒绝 `needs_approval`、只批一部分说剩下的、不是声明的名字 `bad_params`、批了开起来、记下、关了不清；`always` 的没批不拉起、不拦空闲、`restart` 拒绝、批了拉起；升级多了的只问多的；出厂的扩展不用批（施工 S-6 下起照测试自己放的出厂扩展 `courier`）；名字照连接的语言 |

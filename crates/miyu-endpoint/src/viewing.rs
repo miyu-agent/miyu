@@ -3,7 +3,7 @@
 //! `sessions.changed`：后台会话答完、在问的通知只由开着它的那个头出，别的头照 `viewed` 不再另弹，免得两个头弹两遍。
 //!
 //! 谁来发后台通知（施工 TR-1，托盘 `miyu-applet` 的蓝图 `app.md` 第 5 条）：托盘这样浏览器关了也要弹的头调 `notices.claim`，
-//! 核心照同一个座位记，连接断了就放。「有没有人认领」变了往 `notices` 流推 `notices.claimed`（`schedules/notices.rs`），
+//! 核心照同一个座位记，连接断了就放。「有没有人认领」变了往 `notices` 流推 `notices.claimed`（`notices.rs`），
 //! 订阅的回应照 [`Viewing::claimed`] 写；有人认领时别的头不再为没人开着的会话、`notice` 弹，免得和托盘弹两遍。
 
 use std::collections::{BTreeSet, HashMap};
@@ -84,7 +84,7 @@ impl Viewing {
 
     /// 认领的多一个（`more`）或少一个：从没有变成有、从有变成没有的，往 `notices` 推一次。推在锁里，几个连接同时来去，
     /// 推出去的先后和计数变的先后一样，最后一条总是这时的样子。
-    fn count(&self, more: bool, notices: &crate::schedules::notices::Notices) {
+    fn count(&self, more: bool, notices: &crate::notices::Notices) {
         let mut claims = self.claims();
         let before = *claims > 0;
         *claims = match more {
@@ -153,9 +153,7 @@ impl Seat {
     /// 这个连接认领发后台通知（`notices.claim`）：认过的不再数。
     pub(crate) fn claim(&self) {
         if !self.claimed.swap(true, Ordering::Relaxed) {
-            self.core
-                .viewing
-                .count(true, self.core.schedules().notices());
+            self.core.viewing.count(true, &self.core.notices);
         }
     }
 }
@@ -164,9 +162,7 @@ impl Drop for Seat {
     fn drop(&mut self) {
         self.view(None);
         if self.claimed.load(Ordering::Relaxed) {
-            self.core
-                .viewing
-                .count(false, self.core.schedules().notices());
+            self.core.viewing.count(false, &self.core.notices);
         }
     }
 }

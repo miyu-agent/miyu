@@ -105,12 +105,7 @@ pub(super) fn run<'a>(
         let session = SessionId::parse(&params.session).map_err(|_| Refusal::BAD_PARAMS)?;
         let found = core.sessions.get(core, &session).await?;
         let handle = found.handle.clone();
-        let by = speaker(
-            core,
-            &handle,
-            params.as_external.clone(),
-            params.head.clone(),
-        )?;
+        let by = speaker(core, &handle, params)?;
         // 先认再判身份：认不出的照旧 `unknown_command`，场所里的桥照它把话当成平常说的记下。
         let template = found_named(core, name).await;
         let own = matches!(&template, Some(own) if own.package.is_none());
@@ -118,7 +113,7 @@ pub(super) fn run<'a>(
         let off = core.packages_off();
         // 整页的命令（施工 X-15 下）：只在本机的会话里认，自己放的模板盖住它；只叫头打开那一页，不碰会话。
         if !own
-            && handle.venue().as_str() == LOCAL
+            && (handle.venue().as_str() == LOCAL || params.as_external.is_none())
             && let Some(page) =
                 pages::named(core, name).filter(|page| !off.contains(page.package()))
         {

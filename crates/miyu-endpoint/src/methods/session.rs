@@ -165,12 +165,14 @@ pub(super) async fn send(
             venue: venue.map(Box::new),
         },
     };
-    // 场所会话只收代表外部的人说的话，本机的会话不收（施工 O-3，`venues.md`）。
+    // 场所会话只收代表外部的人说的话，本机的会话不收（施工 O-3，`venues.md`）；人的头在能当主人操作的场所会话里例外（VL-1 补）。
     let local = found.handle.venue().as_str() == list::LOCAL;
     match (local, params.as_external) {
         (true, None) => {}
         (true, Some(_)) => return Err(Refusal::BAD_PARAMS),
         (false, _) if shell_sent => return Err(Refusal::SHELL_NOT_ALLOWED),
+        // 人的头在声明了主人的平台上的场所会话里，当那个主人说（施工 VL-1 补）；别的照旧只读。
+        (false, None) if caller.package.is_none() => by = venues::as_owner(core, &found.handle)?,
         (false, None) => return Err(Refusal::VENUE_SESSION),
         (false, Some(speaking)) => {
             by = venues::speaker(core, &found.handle, speaking)?;

@@ -29,7 +29,7 @@ pub(super) enum Right {
 pub(super) fn right(method: &str, params: &Value) -> Right {
     use Capability::{
         ActForExternal, ContextSystem, EventsRead, EventsWrite, FsRead, LoginPage, MemoryWrite,
-        ModelDriver, Network, PackagesCall, SessionsDrive, Tools, Widgets,
+        ModelDriver, Network, Notify, PackagesCall, SessionsDrive, Tools, Widgets,
     };
     use Right::{Anyone, Needs, People};
     let acting = params.get("as").is_some_and(|acting| !acting.is_null());
@@ -118,6 +118,8 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
         "widget.set" | "widget.clear" => Needs(Widgets),
         "system.append" => Needs(ContextSystem),
         "package.call" | "bus.call" => Needs(PackagesCall),
+        // 给人发通知（施工 VL-1）：装的时候批，核心再照包、照那一句限流。
+        "notice.post" => Needs(Notify),
         // 导出会话的原始包（施工 SE-1 上）：和事件流一个级别、还带着 blob，只给人的头。
         "session.export" => People,
         // 导入原始包（施工 SE-1 下）：外面来的包导进来就是这个人的会话，只给人的头。

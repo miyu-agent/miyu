@@ -6,6 +6,7 @@ use toml_edit::{Item, TableLike};
 use super::depend::Dependency;
 use super::reader::{Reader, program_name};
 use super::{Code, Problem};
+use crate::phrases::Phrases;
 use crate::secret::valid_name;
 
 /// `[connection]`：这个扩展接的是哪几个通讯平台。
@@ -14,6 +15,12 @@ pub struct Connection {
     /// 平台名，写法同包的编号，例如 `qq`；照写的先后、不重复、至少一个。清单里写一个字的是一个，写列表的是几个（施工 IM-3，
     /// 接入通讯平台设计 07 第 4.6 节第 1 样：一个 im 接几个平台）。
     pub platforms: Vec<String>,
+    /// 场所会话列进本机会话列表时那一组的名字（施工 VL-1，`[connection] sessions`），分语言；写了它，这个包的平台上的场所会话
+    /// 就列进会话列表。没写的没有。
+    pub sessions: Option<Phrases>,
+    /// 这个包的平台上天然是主人的那个平台身份（施工 VL-1，`[connection] owner`，例如语音助手的 `voice:owner`）：在那个平台的
+    /// 场所里不用写进主人对应表就是主人。只能是自己平台上的号。没写的没有。
+    pub owner: Option<String>,
 }
 
 impl Connection {
@@ -32,7 +39,7 @@ pub struct Worker {
     pub args: Vec<String>,
 }
 
-/// `[connection]`：`platform` 必写，一个字或者一列字（施工 IM-3）；列表不能空、不能重复。
+/// `[connection]`：`platform` 必写，一个字或者一列字（施工 IM-3）；列表不能空、不能重复。`sessions`、`owner` 可以不写（施工 VL-1）。
 pub(super) fn connection(
     reader: &Reader<'_>,
     table: &dyn TableLike,
@@ -66,7 +73,45 @@ pub(super) fn connection(
     if platforms.is_empty() {
         return Err(bad());
     }
-    Ok(Connection { platforms })
+    let sessions = match table.get("sessions") {
+        Some(item) => Some(reader.phrases(item, "connection.sessions")?),
+        None => None,
+    };
+    let owner = match table.get("owner") {
+        Some(item) => Some(owner(reader, item, &platforms)?),
+        None => None,
+    };
+    Ok(Connection {
+        platforms,
+        sessions,
+        owner,
+    })
+}
+
+/// 平台身份最长几个字节：同主人对应表的键（`key.rs` 的 `<external>`）。
+const OWNER_MAX: usize = 128;
+
+/// `[connection] owner`（施工 VL-1）：短名字的写法（1 到 128 字节、没有控制字符），第一个 `:` 前面是 `platforms` 里的一个，
+/// 后面不空。只收自己平台上的号：别的平台的号由那个平台的桥担保，这个包说了不算。
+fn owner(reader: &Reader<'_>, item: &Item, platforms: &[String]) -> Result<String, Problem> {
+    let fits = |id: &str| {
+        id.len() <= OWNER_MAX
+            && !id.chars().any(char::is_control)
+            && id.split_once(':').is_some_and(|(platform, rest)| {
+                !rest.is_empty() && platforms.iter().any(|one| one == platform)
+            })
+    };
+    item.as_str()
+        .filter(|id| fits(id))
+        .map(str::to_string)
+        .ok_or_else(|| {
+            reader.problem(
+                Some(item),
+                Code::BadPlatform,
+                "connection.owner",
+                "connection.owner must be a platform identity like voice:owner on one of this package's platforms".to_string(),
+            )
+        })
 }
 
 /// `[depends]`、`[recommends]`（`name` 是哪一张）：`packages` 是别的包的编号，什么种类都行（施工 F-11，照 pacman 只有一份包名），

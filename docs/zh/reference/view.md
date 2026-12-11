@@ -84,4 +84,4 @@
 | `compaction_line` | 会话钉住的压缩触发线（`session.configure` 的 `compaction_line`）：是窗口的百分之几；钉住以后马上推送，没有钉住（跟着 `compaction.line`）时不写。生效的压缩线要看 `context.compaction_line` |
 | `todos_done` | 待办全部做完而被清空时，这一项是清空前的那一份（头先打勾、停一下再收起） |
 | `jobs` | 这个会话直接派出去的任务（正在运行的，和最近做完的 20 个）：`{job, what, title, state, started, ended, session, command, exit_code, signal, why, nested, fork}`（`nested` 和 `tool` 的相同，只有脚本调用过工具的后台命令才有；`fork` 只有 fork 子代理才有，值是 `true`，头根据它换图标），`state` 是 `running`、`done`、`failed`、`stopped`、`aborted`。场所会话里桥分出去的并行支线（`session.fork`）也列在这里，排在任务后面：`{job, what: "agent", fork: true, session, title, state, started, ended?}`，`job`、`session` 都是支线的会话编号，`title` 是支线的标题，没有标题时是第一句话的第一行，`state` 是 `running`（正在运行，还没有运行完第一轮）、`done`、`stopped`（被打断）；正在运行的支线全部列出，做完的只保留最近的 20 条；点开时按 `session` 订阅它的视图流 |
-| `title` | 会话的标题：起了标题才有这一项；标题改了时推送一份新的状态。场所会话不在会话列表里，头根据它写会话名 |
+| `title` | 会话的标题：起了标题才有这一项；标题改了时推送一份新的状态。没有列进会话列表的场所会话，头根据它写会话名 |

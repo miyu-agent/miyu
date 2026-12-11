@@ -565,6 +565,8 @@
     "extensions/capabilities/audio.play/summary": "通过本机的音箱、耳机播放声音",
     "extensions/capabilities/memory.write": "写入记忆和知识库",
     "extensions/capabilities/memory.write/summary": "替 AI 记住、修改、忘掉记忆，创建、修改、删除知识库和里面的内容",
+    "extensions/capabilities/notify": "发送通知",
+    "extensions/capabilities/notify/summary": "给你弹系统通知，同一种通知每 10 分钟最多一次",
     "packages/notice/unreviewed": "这是社区软件包，未经官方审核，可能存在风险。",
     "packages/notice/unreviewed/named": "{packages} 是社区软件包，未经官方审核，可能存在风险。",
     "packages/notice/file": "这个软件包来自本机文件，未经官方审核，可能存在风险。",

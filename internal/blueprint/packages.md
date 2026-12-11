@@ -14,7 +14,7 @@
 | `crates/miyu-config/src/package/settings.rs` | `[settings]` 的读法；拼成配置清单的项（施工 9-1 下）。`layers`、`applies` 两格在 `settings/scope.rs`（施工 CPU-1 分出来） |
 | `crates/miyu-config/src/package/features.rs` | `[features]` 的读法；没写的照包算一个（`Manifest::features_of`，施工 F-1） |
 | `crates/miyu-config/src/package/fields.rs` | 清单格式的真相源（施工 Y-5 末上，冻结）：认的 22 张表、每张表认的格；读的各处照它挡，`fields/tests.rs` 拿中英作者文档 `docs/zh/dev/manifest*` 对它。以后只加不改不删，新格写进这里和两份作者文档，用到的包写 `[package] miyu` |
-| `crates/miyu-config/src/package/links.rs` | `[connection]`、`[depends]`、`[recommends]`、`[worker]` 的读法（施工 F-1） |
+| `crates/miyu-config/src/package/links.rs` | `[connection]`、`[depends]`、`[recommends]`、`[worker]` 的读法（施工 F-1）；`[connection]` 的 `sessions`、`owner`（施工 VL-1，测试 `links/tests.rs` 的 `a_connection_names_its_session_group_and_owner`） |
 | `crates/miyu-config/src/package/depend.rs` | 依赖、推荐的一项（施工 PK-2）：`<编号>` 或 `<编号>>=<版本>` 的写法，版本照 semver 比（`Dependency`）；读索引也照它 |
 | `crates/miyu-config/src/package/purpose.rs` | `[[purpose]]` 的读法：扩展声明的用量用途的名字（施工 UP-3）；用途的写法 `purpose_written`（`model.call` 的 `purpose` 同一个规矩） |
 | `crates/miyu-config/src/package/side.rs` | `[[side]]` 的读法：扩展登记的旁路请求（施工 Q-3），档位只认三个固定池名（`SIDE_TIERS`） |
@@ -102,6 +102,8 @@ tools = ["read", "write", "edit"]                    # 下面的工具，可以�
 
 [connection]                     # 平台接入：只有扩展包能写
 platform = "qq"                  # 写法同包的编号；接几个的写列表 ["qq", "tg"]（施工 IM-3）
+sessions = { en = "QQ chats", zh = "QQ 聊天" }   # 可以不写（施工 VL-1）：写了，这个包平台上的场所会话列进会话列表，这是那一组的名字（venues.md）
+owner = "qq:10001"               # 可以不写（施工 VL-1）：自己平台上天然是主人的号，不用写进对应表；语音助手写 "voice:owner"（venues.md「清单声明的主人」）
 
 [[side]]                         # 旁路请求（施工 Q-3，设计 43）：只有扩展包能写，一段一条，不另要能力
 id = "judge"                     # 包里不重，写法同命令名；model.call 写 side = "judge"，model.list 里是 <包>/judge
@@ -229,7 +231,7 @@ window = 1000000
 | `kind`、`protocol`、`name`、`state` | 读成了的 | `ui`、`process`、`builtin`、`worker`、`mascot`、`bundle`（施工 X-2），照带的表推出来（施工 F-8 上补）；`[最低, 最高]`；照连接的语言挑的名字（挑法同 `persona.list`：这种语言、`en`、`zh`、`ja`）；放状态的目录的真路径 |
 | `version`、`summary` | 写了的 | 原样；照语言挑 |
 | `features` | `builtin`、`process` 包（施工 F-1） | `[{"id", "name", "summary"}]`：照包算的那一个也列；名字、说明照语言挑，没说明的没有 `summary`；不列工具 |
-| `connection` | 写了的（施工 F-1） | `{"platform"}`；接几个平台的 `platform` 是第一个，另带 `platforms`（全部，照写的先后，施工 IM-3）；`platform` 是 `voice` 的另带 `owner_builtin: true`（施工 SG-2：语音助手的主人天然是 `voice:owner`，不用写进对应表，`venues.md`；头照它不画填号那一块，平台名取 `venues::VOICE`），别的平台不带这一格 |
+| `connection` | 写了的（施工 F-1） | `{"platform"}`；接几个平台的 `platform` 是第一个，另带 `platforms`（全部，照写的先后，施工 IM-3）；清单写了 `owner` 的另带 `owner_builtin: true`（施工 SG-2 起有这一格，原来认平台 `voice`；施工 VL-1 起照清单判：主人不用写进对应表，`venues.md`「清单声明的主人」，头照它不画填号那一块），没写的不带；清单写了 `sessions` 的另带 `sessions`：照连接的语言挑的组名，挑法同 `tray.name`（施工 VL-1，头照它给 `listed_by` 是这个包的场所会话分组） |
 | `depends`、`recommends` | 写了、不空的（施工 F-1） | `{"packages": [...]}`，照写的先后（施工 F-11；以前是 `{"workers": [...]}`） |
 | `missing` | 依赖的包缺了的（施工 F-11） | 缺的那几个，照写的先后；这时 `status` 是 `depends_missing` |
 | `export` | 写了 `[export]` 的（施工 F-11） | `{"methods": [...], "provides"?: [...], "plugs"?: [...]}`，照写的先后：别的软件经总线调得到的方法（全名，都在这个包声明的某个名字底下，施工 BUS-5）；总线上提供的、接进的名字（施工 BUS-1，设计 67），写了才带 |
@@ -475,7 +477,7 @@ dir = "memes"             # 包目录里的相对目录，写法同 [page] dir
 | `settings_taken` | 包的前缀和核心自己的配置撞了、又声明了配置项（施工 9-1 下；PN-1 起照前缀） |
 | `bad_prefix`、`prefix_taken` | `[package] prefix` 写法不对（照 `miyu_config::key::ID`：小写字母开头，小写字母、数字、`-`、`_`，最多 32 个，不是 Windows 保留名；比包编号的 64 个短，设计 48 第二节）；前缀被先读到的包占了（出厂的先于装上的，同一层照编号；没写的照包编号算）（施工 PN-1） |
 | `bad_capability` | `[process] capabilities` 里有不认识的、重复的名字（施工 9-4 下上） |
-| `bad_feature`、`bad_tool`、`bad_platform`、`bad_dependency` | 功能的编号写法不对；功能下的工具名写法不对（英文字母、数字、`_`、`-`，1 到 64 个）、同一个包里列了两次；平台名写法不对；依赖的包编号写法不对、重复（施工 F-1），版本下限不是 `>=` 加 semver 的版本、写在 `workers` 里（施工 PK-2） |
+| `bad_feature`、`bad_tool`、`bad_platform`、`bad_dependency` | 功能的编号写法不对；功能下的工具名写法不对（英文字母、数字、`_`、`-`，1 到 64 个）、同一个包里列了两次；平台名写法不对，`[connection] owner` 不是自己平台上的平台身份（施工 VL-1，`detail` 是 `connection.owner`）；依赖的包编号写法不对、重复（施工 F-1），版本下限不是 `>=` 加 semver 的版本、写在 `workers` 里（施工 PK-2） |
 | `feature_taken` | 功能的编号被先读到的包占了（施工 F-1） |
 | `not_built_in` | 清单是内置包，这一份核心没编进它的代码（施工 F-2，核心起来时标；`miyu check` 不查） |
 | `bad_icon`、`bad_page_dir` | `[package] icon` 不是 Lucide 图标名的写法，`[page] dir` 不是包目录里的相对目录（施工 F-6 上） |
@@ -522,7 +524,7 @@ dir = "memes"             # 包目录里的相对目录，写法同 [page] dir
 | `crates/miyu-config/src/package/side/tests.rs`（施工 Q-3） | `[[side]]` 读成编号、档位、名字、说明，全编号是 `<包>/<编号>`，三档都认；编号写错、少了、重了，档位不认识、少了，少了名字、说明报 `bad_side`、`detail` 对；不认识的格、写成一张表的、不是扩展包的照各自的代码 |
 | `crates/miyu-config/src/package/settings/tests.rs` | 每一种类型、默认值、几层、什么时候生效、隐藏；每一种写错；拼成配置项的键、类型、界面提示（施工 9-1 下）；列表的每一种元素、默认值一个个查、写错（施工 9-1 补） |
 | `crates/miyu-config/src/package/settings/tests/section.rs`、`crates/miyu-endpoint/tests/package_sections.rs`（施工 SG-1） | 组的名字、`shown_when` 读对（一个值的也是列表），指带 `choices_from` 的文字项装得上、值不查（施工 SW-1），每一种写错报 `bad_shown_when`、报在那一行；`config.schema` 里组里的项带 `section`、包那一组带 `sections`（名字照语言、没写的照编号、键写全），没分组的包和原来一样；不画的节照旧写得进、读得到 |
-| `crates/miyu-config/src/package/settings/tests/choices_from.rs`、`crates/miyu-endpoint/tests/package_choices_from.rs`（施工 SG-2） | `choices_from` 读对（组里的也行、最长 64 个、默认值不照列表查），写在几行字、列表、字段上和每一种写错的方法名报 `bad_choices_from`、报在那一行，别的类型报 `unknown_key`；`config.schema` 里那一项带 `{"package", "method"}`、别的项都不带，不在列表里的值照样写得进；平台 `voice` 的包 `connection` 带 `owner_builtin`，别的平台不带 |
+| `crates/miyu-config/src/package/settings/tests/choices_from.rs`、`crates/miyu-endpoint/tests/package_choices_from.rs`（施工 SG-2） | `choices_from` 读对（组里的也行、最长 64 个、默认值不照列表查），写在几行字、列表、字段上和每一种写错的方法名报 `bad_choices_from`、报在那一行，别的类型报 `unknown_key`；`config.schema` 里那一项带 `{"package", "method"}`、别的项都不带，不在列表里的值照样写得进；清单写了 `[connection] owner` 的包 `connection` 带 `owner_builtin`，同一个平台没写的不带（施工 VL-1 改） |
 | `crates/miyu-config/src/package/settings/tests/reference.rs`、`crates/miyu-endpoint/tests/package_setting_refs.rs`（施工 PK-11） | 引用读成 `SettingRef`、不算这个包的项，记下所在的组、前一项、`from` 的行号；每一种写错的 `from`、多写的格（`unknown_key`）、不认识的 `type`（`bad_type`）、同一项引用两次、没写 `[depends]` 报 `bad_setting_ref`；`shown_when` 指引用报 `bad_shown_when`；`target` 照前缀（不看编号）、名字、类型找。真核心：`config.schema` 里 `say.voice` 在两组各一行，助手那一行只差 `package`、`group`、`declared_by`，排在清单里前一项后面，组里的引用带那一组的 `section`；写了 `keys` 的只交一行；改 `say.voice`、两边读到的一样，没有 `assistant.voice`；依赖不在、新版里没了那一项、类型变了的不画、不报错；三种指错的看一眼、装都拒 `package_invalid`（`bad_setting_ref` 那一句、`from` 那一行），什么都不放；依赖升级没了那一项照装、那一行不画了 |
 | `crates/miyu-endpoint/tests/package_settings.rs` | 包的配置项进 `config.schema`（「软件包」那一页、这个包那一组、名字说明照语言、隐藏的带标记）；最终值；写错的、写错层的 `check` 报；撞了核心的模块整份不收（施工 9-1 下）；列表进 Schema、读得到、写错 `check` 报（施工 9-1 补） |
 | `crates/miyu-cli/src/packages/tests.rs`（施工 9-2） | 只有包的子命令转交（内置的、选项、`help`、不认识的不转）；没装的程序说哪份清单；帮助页多的那一节、接在「命令」后面、照语言；跑包的程序时环境多它在各层的那几格（施工 S-6 上、F-15、FH-3下，新名字、旧名字都给） |

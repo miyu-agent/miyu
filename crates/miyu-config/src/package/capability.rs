@@ -1,5 +1,5 @@
 //! 扩展能力（施工 9-4 下上，`internal/designs/05-内核接口.md` 第三节）：清单的 `[process] capabilities` 声明要哪些，主人
-//! 在开的那一下批（`extensions.md`）。只认这张表里的二十三个名字（施工 X-15 上加了 `widgets`，施工 X-20 加了 `context.system`，施工 X-18 加了 `packages.call`，施工 N-5 加了 `search`，施工 X-30 加了 `memory.write`，施工 XG-1 下加了 `tools.commands`，施工 LP-1 加了 `login.page`，施工 MD-1 加了 `model.driver`，施工 VC-1 加了 `audio.record`、`audio.play`，施工 PK-1 加了 `provider.key`），先后照这张表。
+//! 在开的那一下批（`extensions.md`）。只认这张表里的二十四个名字（施工 X-15 上加了 `widgets`，施工 X-20 加了 `context.system`，施工 X-18 加了 `packages.call`，施工 N-5 加了 `search`，施工 X-30 加了 `memory.write`，施工 XG-1 下加了 `tools.commands`，施工 LP-1 加了 `login.page`，施工 MD-1 加了 `model.driver`，施工 VC-1 加了 `audio.record`、`audio.play`，施工 PK-1 加了 `provider.key`，施工 VL-1 加了 `notify`），先后照这张表。
 //! 出厂的包算批过声明的全部，[`Capability::needs_person`] 的几项除外（施工 LP-1：`login.page` 出厂的也要人批；施工 PK-1：
 //! `provider.key` 也是）。
 
@@ -55,11 +55,13 @@ pub enum Capability {
     AudioPlay,
     /// 写记忆、知识库：记住、改、忘、恢复记忆，往知识库加、改、删（施工 X-30，2026-10-20 项目主人定一项管两样）。
     MemoryWrite,
+    /// 给人发通知（施工 VL-1，`notice.post`）：核心照包、照那一句限流，照连接的语言换成字推给头。
+    Notify,
 }
 
 impl Capability {
     /// 全部，照表的先后。
-    pub const ALL: [Capability; 23] = [
+    pub const ALL: [Capability; 24] = [
         Capability::Tools,
         Capability::ToolsCommands,
         Capability::Commands,
@@ -83,6 +85,7 @@ impl Capability {
         Capability::AudioRecord,
         Capability::AudioPlay,
         Capability::MemoryWrite,
+        Capability::Notify,
     ];
 
     /// 清单、协议上的写法。
@@ -111,6 +114,7 @@ impl Capability {
             Capability::AudioRecord => "audio.record",
             Capability::AudioPlay => "audio.play",
             Capability::MemoryWrite => "memory.write",
+            Capability::Notify => "notify",
         }
     }
 

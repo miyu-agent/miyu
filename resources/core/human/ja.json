@@ -565,6 +565,8 @@
     "extensions/capabilities/audio.play/summary": "このコンピューターのスピーカーやヘッドホンで音を鳴らす",
     "extensions/capabilities/memory.write": "記憶とナレッジベースを書き込み",
     "extensions/capabilities/memory.write/summary": "記憶を覚える・変える・忘れる、ナレッジベースとその内容を追加・変更・削除する",
+    "extensions/capabilities/notify": "通知を送る",
+    "extensions/capabilities/notify/summary": "システム通知を表示します。同じ種類の通知は 10 分に 1 回まで",
     "packages/notice/unreviewed": "これはコミュニティパッケージです。公式の審査を受けておらず、リスクがある可能性があります。",
     "packages/notice/unreviewed/named": "{packages} はコミュニティパッケージです。公式の審査を受けておらず、リスクがある可能性があります。",
     "packages/notice/file": "このパッケージはローカルファイルからのものです。公式の審査を受けておらず、リスクがある可能性があります。",

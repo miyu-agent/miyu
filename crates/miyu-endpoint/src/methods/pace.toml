@@ -53,7 +53,7 @@ methods = [
     "blob.open", "blob.write", "config.set", "config.trust", "core.stop", "feature.offer", "feature.set",
     "kb.add", "kb.create", "kb.remove", "kb.update", "login.redeem", "login.ticket", "memory.card_forget",
     "memory.card_update", "memory.dream_stop", "memory.forget", "memory.remember", "memory.restore",
-    "memory.update", "notices.claim", "package.emit", "package.methods", "persona.delete", "persona.set",
+    "memory.update", "notice.post", "notices.claim", "package.emit", "package.methods", "persona.delete", "persona.set",
     "port.claim", "port.release", "prefs.set", "preset.delete", "preset.set", "project.create",
     "project.delete", "project.update", "provider.rename", "schedule.add", "schedule.cancel",
     "schedule.pause", "schedule.resume", "schedule.update", "secret.delete", "secret.set",

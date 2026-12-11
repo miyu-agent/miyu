@@ -19,7 +19,7 @@
 | `prefs.changed` | `prefs` | `{"package", "values"}`：一个界面包的设置被其他连接修改了，`values` 是修改后的整份设置，收到以后用它整个替换原来的设置（见 [头自己的设置](prefs.md)）。做出修改的那个连接不会收到这个推送，因为它收到的回应里已经是整份设置。订阅掉队时推送 `resync {"stream": "prefs", "package"}` |
 | `schedules.changed` | `schedules` | `{"id", "entry": <一项>}`：一个定时任务被整个替换（内容和 `schedule.list` 返回的一项相同，定时任务到点执行以后也会推送）；定时任务被删除，或者一次性的定时任务运行完毕时，推送 `{"id", "removed": true}` |
 | `package.event` | `package` | `{"package", "event", "data"}`：软件包通过 `package.emit` 推送给人的内容，格式由软件包自己决定。这个推送不保存到磁盘，没有订阅的连接收不到；订阅掉队时推送 `resync {"stream": "package", "package"}` |
-| `notice` | `notices` | `{"kind", "at", …}`：给人的通知，头（连接核心的界面程序，例如终端界面、网页界面）根据 `kind` 弹出系统通知。`schedule.ran` 的内容是 `{"schedule", "session", "ok"}`：每次新开会话的定时任务，在新开的会话的那一轮结束时推送，`ok` 表示这一轮是否答完（出错、被打断时是 `false`）；在已有会话上运行的定时任务不推送。`schedules.reset` 表示定时表损坏了：核心把它改名保留，换上一份空的定时表，所以原来的定时任务都没有了。这个推送不保存到磁盘，没有订阅的连接收不到 |
+| `notice` | `notices` | `{"kind", "at", …}`：给人的通知，头（连接核心的界面程序，例如终端界面、网页界面）根据 `kind` 弹出系统通知。`schedule.ran` 的内容是 `{"schedule", "session", "ok"}`：每次新开会话的定时任务，在新开的会话的那一轮结束时推送，`ok` 表示这一轮是否答完（出错、被打断时是 `false`）；在已有会话上运行的定时任务不推送。`schedules.reset` 表示定时表损坏了：核心把它改名保留，换上一份空的定时表，所以原来的定时任务都没有了。`package` 的内容是 `{"package", "title", "text"}`：扩展通过 [`notice.post`](extensions.md#noticepost) 发来的通知，`package` 是软件包的编号，`title` 是软件包的名字，`text` 是那一句通知，两者都使用这个连接的语言。这个推送不保存到磁盘，没有订阅的连接收不到 |
 | `notices.claimed` | `notices` | `{"claimed"}`：是否有连接认领了后台通知的发送（[`notices.claim`](connection.md#noticesclaim)）发生了变化。`true` 表示已经有连接认领，其他头不再为没有人打开的会话弹出系统通知，也不再为 `notice` 弹出系统通知；`false` 表示认领的连接都已经离开，其他头按原来的方式弹出 |
 | `kb.indexing` | `kb` | `{"kb", "done", "total"}`：一个知识库正在建立索引，需要重建的 `total` 篇里已经完成了 `done` 篇。第一次推送时是 0，最后一篇完成时一定会推送，中间最多每 0.1 秒推送一次 |
 | `kb.indexed` | `kb` | `{"kb"}`：索引已经建好；那个知识库此刻的状态用 `kb.list` 重新读取 |

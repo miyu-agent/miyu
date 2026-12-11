@@ -98,6 +98,12 @@ pub(crate) fn call<'a>(
         {
             crate::packages::methods::call(core, peer, caller, request)
         }
+        // 扩展给人发通知（施工 VL-1）。
+        "notice.post" => {
+            answer(
+                move || async move { crate::notices::post(core, caller, params(request)?).await },
+            )
+        }
         // 头自己的设置（施工 HP-1）。
         "prefs.get" => answer(move || async move { crate::prefs::get(core, &params(request)?) }),
         "prefs.set" => {
@@ -233,9 +239,9 @@ pub(crate) fn call<'a>(
             )
             .await
         }),
-        "command.catalog" => {
-            answer(move || async move { commands::catalog(core, &peer, params(request)?).await })
-        }
+        "command.catalog" => answer(move || async move {
+            commands::catalog(core, &peer, caller.package.is_none(), params(request)?).await
+        }),
         "session.redo" => answer(move || session::redo(core, peer, request)),
         "session.compact" => answer(move || session::compact(core, request)),
         "session.set_permission_level" => {

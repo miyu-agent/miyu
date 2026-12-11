@@ -28,7 +28,8 @@ use crate::refusal::Refusal;
 /// 日志里一条工作目录都没记的（很早以前的日志）照这个算：当头报来的是 `~`（`protocol.md`「会话表」第 5 条）。
 pub(crate) const NO_CWD: &str = "~";
 
-/// 本机的场所。通讯平台的场所会话（施工 O-3，`venues.md`「不在本机的头上」）不进会话列表、会话列表的推送、`sessions` 工具。
+/// 本机的场所。通讯平台的场所会话（施工 O-3，`venues.md`「不在本机的头上」）不进 `sessions` 工具；会话列表、会话列表的推送
+/// 只列软件包声明了的平台上的（施工 VL-1，[`shown`]）。
 pub(crate) const LOCAL: &str = "local";
 
 /// 这一行是不是本机的会话。
@@ -37,7 +38,8 @@ pub(crate) fn local(row: &Row) -> bool {
 }
 
 /// 会话从新到旧，最多 `limit` 个：`[{busy?, cwd, last_active, oneshot, parent, pinned?, session, title?}]`。`dream`
-/// 写了的照它挑整理会话（施工 D-1 下）：`true` 只要整理会话，`false` 不要。
+/// 写了的照它挑整理会话（施工 D-1 下）：`true` 只要整理会话，`false` 不要。本机的会话和软件包声明了的场所会话都列（施工
+/// VL-1，[`shown`]）。
 pub(crate) async fn list(
     core: &Core,
     oneshot: bool,
@@ -50,8 +52,10 @@ pub(crate) async fn list(
     let waiting = core.sessions.waiting_ids().await;
     let viewed = core.viewing.ids();
     let window = windows(core);
+    let shown = shown::Shown::of(core);
+    let shows = shown.clone();
     let pick = move |row: &Row| {
-        local(row)
+        shows.lists(&row.venue)
             && (!oneshot || row.oneshot)
             && dream.is_none_or(|dream| dream == row.dream.is_some())
     };
@@ -61,6 +65,8 @@ pub(crate) async fn list(
         for one in &mut listed {
             one.waiting = waiting.contains(&one.id);
             one.viewed = viewed.contains(&one.id);
+            one.listed_by = shown.by(&one.venue).map(str::to_string);
+            one.operable = shown.operable(&one.venue, &root.session_dir(&one.id));
         }
         Ok::<_, std::io::Error>(listed)
     })
@@ -130,6 +136,10 @@ pub(crate) struct Listed {
     pub(crate) forked: bool,
     /// 导进来的只读存档（施工 SE-1 下）：头把它排在单独一段，写 `archived: true`；别的不写。
     pub(crate) archived: bool,
+    /// 场所会话由哪个包声明列进来的（施工 VL-1，[`shown`]）：列的时候填，本机的没有。
+    pub(crate) listed_by: Option<String>,
+    /// 人的头能在这个场所会话里当清单声明的主人说话、说命令（施工 VL-1 补，[`shown`]）：列的时候填。
+    pub(crate) operable: bool,
 }
 
 impl Listed {
@@ -163,6 +173,8 @@ impl Listed {
             dream_result: row.dream_result,
             origin: row.origin,
             forked: row.forked,
+            listed_by: None,
+            operable: false,
         }
     }
 
@@ -234,6 +246,14 @@ impl Listed {
         }
         if self.archived {
             item["archived"] = json!(true);
+        }
+        // 软件包声明列进来的场所会话（施工 VL-1）：头照它分组、只读地打开。本机的不写，字节不变。
+        if let Some(by) = &self.listed_by {
+            item["listed_by"] = json!(by);
+        }
+        // 能当主人操作的（施工 VL-1 补）：头照它放开输入框。只读的不写。
+        if self.operable {
+            item["operable"] = json!(true);
         }
         context::write(&mut item, self);
         item
@@ -433,6 +453,7 @@ pub(crate) fn windows(core: &Core) -> impl Fn(&str, &str) -> Option<u64> + Send 
 pub(crate) mod context;
 pub(crate) mod defaults;
 mod pages;
+pub(crate) mod shown;
 pub(crate) mod tokens;
 
 #[cfg(test)]

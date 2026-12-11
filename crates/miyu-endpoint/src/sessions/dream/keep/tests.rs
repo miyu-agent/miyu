@@ -38,6 +38,8 @@ fn listed(n: u8, persona: &str, busy: bool) -> Listed {
         origin: None,
         forked: false,
         archived: false,
+        listed_by: None,
+        operable: false,
         dream_result: None,
     }
 }

@@ -172,10 +172,13 @@ async fn entry(core: &Core, session: &SessionId) -> Option<Value> {
     let (root, index) = (core.root.clone(), core.index());
     let session = session.clone();
     let window = crate::list::windows(core);
-    // 场所会话不推（施工 O-3）：它不在本机的头上。
+    // 场所会话只推软件包声明了的平台上的（施工 VL-1，同 `session.list`）：别的不在本机的头上（施工 O-3）。
+    let shown = crate::list::shown::Shown::of(core);
     tokio::task::spawn_blocking(move || {
-        let mut listed = one(&root, &index, &session, busy)
-            .filter(|listed| listed.venue == crate::list::LOCAL)?;
+        let mut listed =
+            one(&root, &index, &session, busy).filter(|listed| shown.lists(&listed.venue))?;
+        listed.listed_by = shown.by(&listed.venue).map(str::to_string);
+        listed.operable = shown.operable(&listed.venue, &root.session_dir(&session));
         crate::list::kin(std::slice::from_mut(&mut listed), &index, &root);
         crate::list::context::fill(std::slice::from_mut(&mut listed), &window);
         listed.waiting = waiting;

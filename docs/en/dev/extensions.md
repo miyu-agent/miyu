@@ -398,6 +398,14 @@ Widgets hold text only: Markdown, HTML and color codes aren't recognized. Full-p
 
 **Recording your own events in a session**: call `events.append {"session", "kind": "ext.<your prefix>.<name>", "body"}`. It doesn't start a turn and isn't shown to the model; UIs see it, and so do you when you read the log later. The prefix is `prefix` in your manifest, or your package id when that isn't written.
 
+**Sending people notifications** (`notify`): to alert people when something happens (for example, the model provider's quota is used up), first write the sentence into `said` of the files `human/en.json`, `human/zh.json` and so on in your package folder; for example `human/en.json` holds `{"said": {"quota": "{provider} is out of quota"}}` and `human/zh.json` holds `{"said": {"quota": "{provider} 的额度用完了"}}`. It is written the same way as `human` in a tool result (see "Being called: `tool.call`" above), and the English file must have the sentence. Then call `notice.post`:
+
+```json
+{"key": "software/<your package id>/quota", "fields": {"provider": "DeepSeek"}}
+```
+
+The core turns the sentence into text in each interface's language and shows a system notification with your package's name as the title. The response is `{"posted": true}`; the same sentence is pushed at most once every 10 minutes, and a call that is held back gets `{"posted": false}`, which is not an error, so you don't need your own rate limit: just call it when something goes wrong. Without `notify` declared, the call returns `needs_approval`. Details are in the [protocol reference](../reference/extensions.md#noticepost).
+
 ## Don't
 
 - Don't read or write anywhere else in the data root (sessions, other packages, config files, the secrets file): when you need information, ask through the protocol.

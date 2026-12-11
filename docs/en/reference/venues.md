@@ -24,6 +24,8 @@ A venue is where a session happens: either this machine (`local`), or a private 
 - Every other method with a `session` returns `session_not_found`: sending, `command.run`, redo, revert, interrupt, compact, clear, configure, `set_*`, fork, retitle, delete and so on.
 - Extensions and platform bridges aren't affected by this rule: a bridge still reaches only the venue sessions of its own platforms, and that applies to reading too.
 
+Venue sessions aren't in the local session list by default. When the package that connects a platform declares `[connection] sessions` in its manifest, its venue sessions are listed too (`session.list` and the `sessions` stream), with `listed_by`. When the manifest declares both `[connection] sessions` and `[connection] owner` on this platform, the unconfined session among them (the owner's own session) carries `operable: true`, and a person's head can speak and run commands in it like in a local session; the other listed venue sessions stay read-only under the rules above (see [Sessions](sessions.md#sessionlist)).
+
 **Venue ids**: short names that the bridge chooses (1 to 128 bytes, with no control characters), such as `qq:private:10001` and `qq:group:123456`. The core doesn't interpret them, apart from the platform prefix before the first `:`.
 
 **Owner bindings**: the system setting `[external.bindings]`. Every platform identity written there is the owner (because there is only one owner, any value counts; an empty value doesn't):
@@ -35,7 +37,7 @@ A venue is where a session happens: either this machine (`local`), or a private 
 
 In a private chat, this identity is the owner in person; in a group, it is the owner.
 
-The voice assistant's `voice:owner` is the owner without being written into the bindings: this holds only in venues whose platform is `voice`, and a bridge for another platform that reports this identity is treated as an outsider.
+A platform package can also declare an identity on its own platform with `[connection] owner` in its manifest (for example, the voice assistant declares `owner = "voice:owner"`; see [Manifest](../dev/manifest.md) for how to write it). That identity is the owner without being written into the bindings: this holds only in venues on that package's platforms, and a bridge for another platform that reports this identity is treated as an outsider.
 
 ## `venue.session`
 
@@ -71,7 +73,7 @@ Nobody can approve anything in venue sessions: everything that needs approval is
 
 ## `venue.binding`
 
-**Params**: `id`: a platform identity. **Response**: `{"owner": true|false}`: whether the identity is the owner (whether it is in the owner bindings). The core answers from the config at that moment. Bridges use this method when guarding owner-only actions: before acting on someone, check who the target is.
+**Params**: `id`: a platform identity. **Response**: `{"owner": true|false}`: whether the identity is the owner (whether it is in the owner bindings; for an identity declared with a manifest's `[connection] owner`, the answer is `true` only when the bridge for that platform asks). The core answers from the config at that moment. Bridges use this method when guarding owner-only actions: before acting on someone, check who the target is.
 
 ## `venue.plugins`
 
@@ -81,7 +83,7 @@ Each call replaces the whole list. Tools with a `plugin` are only given in this 
 
 ## `as` and `venue` in `session.send`
 
-Venue sessions only accept messages with `as` (a message without it gets `venue_session`); `as` in a local session is `bad_params`.
+Venue sessions only accept messages with `as` (a message without it gets `venue_session`); `as` in a local session is `bad_params`. The exception is a venue session with `operable`: a message from a person's head without `as` counts as said by the owner identity declared in the manifest's `[connection] owner` (see [Sessions](sessions.md#sessionlist)).
 
 **`as`**: `{"external": <platform identity>, "role": "manager" | "member", "trusted": true | false}`. `role` defaults to `member`, and slash commands check it to decide who may use them. The owner isn't recognized by `role` but by the bindings. `trusted` defaults to `false`: set it to `true` when the bridge vouches for this person, for example someone on the bridge's own allowlist. It only decides whether a turn in a confined session runs at the session's permission level (see above); it doesn't give the person anything that only the owner has. Roles on the platform, such as a group's owner or admins, don't count as trusted, so don't set it for them. Only the bridge for this platform can speak into a confined session, so other connections can't fake it; a value that isn't a boolean gets `bad_params`.
 

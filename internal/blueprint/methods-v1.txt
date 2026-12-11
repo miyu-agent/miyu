@@ -95,6 +95,7 @@ model.call
 model.embed
 model.list
 models.changed
+notice.post
 notices.claim
 notices.claimed
 package.call

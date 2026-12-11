@@ -132,8 +132,15 @@
 | `forked` | 只有 fork 子代理的会话才有，值是 `true`：头据此换用另一个图标。普通子代理和主会话没有这个字段 |
 | `archived` | 只有导入的只读存档才有，值是 `true`：头把它排在单独的一段里，并且把输入框换成一行「这是存档」 |
 | `default_workspace` | 这个会话的默认工作区，是绝对路径：主会话使用它自己的 `…/workspace/<会话编号>/`，子会话和分叉出来的会话使用主会话的那一个。如果 `cwd` 和它相同，界面上可以显示为「默认工作区」 |
+| `listed_by` | 只有列进来的场所会话才有：声明列出它的软件包的编号（见下文）。头按照它把这些会话分成一组，组名是 [`package.list`](packages.md#packagelist) 里这个软件包的 `connection.sessions`。本机会话没有这个字段 |
+| `operable` | 只有人的头能直接操作的场所会话才有，值是 `true`（见下文）。头根据它决定输入框是不是只读。只读列出的场所会话和本机会话都没有这个字段 |
 
-这个方法只列出本机的会话，场所会话不在其中（场所会话见 [场所](venues.md) 的 `venue.sessions`）。要一直跟踪最新的列表，就订阅 `sessions` 流（见 [连接](connection.md)）。
+这个方法列出本机的会话。场所会话（通讯平台上的会话，见 [场所](venues.md)）默认不列出；如果接入这个平台的软件包在清单里声明了 `[connection] sessions`，这个平台的场所会话也会列出，并且带 `listed_by`。判断的方法是：场所编号的平台前缀（第一个 `:` 前面的部分）是这个软件包清单里写的 `platform` 之一；装着但是停用的软件包也算；几个软件包声明了同一个平台时，使用软件包编号排在最前的那一个。列出来的场所会话分两种：
+
+- **能操作的**（带 `operable: true`）：软件包的清单同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，并且会话没有关进沙盒（也就是主人本人的那个会话）。人的头（连接核心的界面程序，不包括扩展）可以像本机会话一样操作它：`session.send` 不带 `as` 时，当作清单声明的那个主人身份说的话，和桥带 `as` 报出主人相同；`command.run` 能使用本机会话能用的斜杠命令，带这个会话的 `command.catalog` 照常列出；改名、置顶、删除、导出也可以使用。删除以后，接入的软件包下次用 `venue.session` 找这个场所时找不到原来的会话，会另外创建一个新的会话。`shell` 仍然返回 `shell_not_allowed`，`cwd` 仍然只给本机会话使用。由于软件包订阅着这个会话，例如语音助手，主人在界面上说的话和 AI 的回答也会从音箱念出来。
+- **只读的**：其他列出来的场所会话（例如只声明了 `sessions`、没有声明 `owner` 的平台上的群）只能以只读的方式查看。没有关进沙盒的，人的头往里面发送消息、输入命令、带这个会话调用 `command.catalog` 时返回 `venue_session`；关进沙盒的，按照 [场所](venues.md) 的「主人看场所会话」处理。
+
+扩展向任何场所会话发送消息时，没有带 `as` 仍然返回 `venue_session`。AI 的 `sessions` 工具和 `history` 仍然不列出场所会话。要一直跟踪最新的列表，就订阅 `sessions` 流（见 [连接](connection.md)）。
 
 **出错**：`bad_params`；读取不了会话目录时返回 `internal_error`。
 
@@ -148,7 +155,7 @@
 | `attachments` | 数组 | 附件，按先后排列。每一项是 `blob.put` 的回应里的 `blob`、`name`、`media_type`，还可以另外带 `path`（文件原来在本机的位置）；也可以是只给路径的一项 `{"path", "name", "size"?}`，这种项没有 `blob`（见下面第 3 条） |
 | `urgent` | 布尔，默认 `false` | 急着插话：如果 AI 正在忙，下一步就会看到这句话 |
 | `shell` | 布尔，默认 `false` | 人在输入框里用 `!` 输入的一条命令：`text` 是命令行，核心在会话的工作目录里运行它（见下面第 4 条） |
-| `skills` | 字符串数组 | 人在输入框里用 `$` 点名的技能，按先后排列（名字从 [`command.catalog`](packages.md#commandcatalog) 的 `skills` 里选）：每个技能的正文套上一层 `<skill name=… path=…>` 外壳，排在这句话前面发给 AI；时间线上仍然按 `text` 原样显示。技能不存在或者不许人点名时返回 `unknown_skill`；会话的预设关掉了这个技能时返回 `command_not_allowed`（`data.why` 说明是哪个预设）；同一个技能写了两遍、和 `shell` 一起写、发给场所会话，或者是其他人说的话，都返回 `bad_params` |
+| `skills` | 字符串数组 | 人在输入框里用 `$` 点名的技能，按先后排列（名字从 [`command.catalog`](packages.md#commandcatalog) 的 `skills` 里选）：每个技能的正文套上一层 `<skill name=… path=…>` 外壳，排在这句话前面发给 AI；时间线上仍然按 `text` 原样显示。技能不存在或者不许人点名时返回 `unknown_skill`；会话的预设关掉了这个技能时返回 `command_not_allowed`（`data.why` 说明是哪个预设）；同一个技能写了两遍、和 `shell` 一起写、发给场所会话（带 `operable` 的除外），或者是其他人说的话，都返回 `bad_params` |
 | `prefix` | `"keep"` 或 `"compact"` | 前缀要变时人做的选择：直接发送，或者压缩上下文并发送（见下面「前缀要变」） |
 | `from` | 字符串 | 如果你是其他 agent 程序，就在这里写上你的名字，这句话会记成你说的，而不是本人说的 |
 | `cwd` | 字符串 | 先换到这个工作目录再发送（终端无缝集成：每一轮的工作目录跟着 shell 走）：检查的方法和太宽时的 `wide` 都和 [`session.set_workspace`](#sessionset_workspace) 相同；和现在的目录一样时什么都不记，换了目录时推送 `session.workspace_changed`。场所会话不接受这个参数 |
@@ -183,11 +190,11 @@
 
 | `data.reason` | 什么时候 |
 |---|---|
-| `bad_params`（`-32602`） | 附件缺少字段，或者写法不对；只给路径的附件发给了场所会话；`from` 不是字符串，或者去掉控制字符以后是空的 |
+| `bad_params`（`-32602`） | 附件缺少字段，或者写法不对；只给路径的附件发给了场所会话（带 `operable` 的除外）；`from` 不是字符串，或者去掉控制字符以后是空的 |
 | `empty_message` | 既没有文字，也没有附件 |
 | `unknown_attachment` | 核心里没有附件的 blob |
 | `attachment_too_big` | 附件里有超过上限的图片 |
-| `venue_session` | 对场所会话发送消息，但是没有带 `as` |
+| `venue_session` | 对场所会话发送消息，但是没有带 `as`；人的头向带 `operable` 的场所会话发送时除外 |
 | `shell_not_allowed` | `shell` 不是人在头里输入的：带了 `from` 或 `as`、是扩展发送的，或者是发给场所会话的 |
 | `shell_unavailable` | 使用 `shell` 时，已安装的软件包里没有能运行命令的工具（没有安装，或者已经关闭） |
 

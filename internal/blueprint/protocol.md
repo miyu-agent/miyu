@@ -258,6 +258,7 @@
 | `session.set_meta` | 改标题、置顶（施工 3-8 三补） |
 | `session.retitle` | 让模型照现在的对话重起一个标题（施工 TT-1） |
 | `session.viewing` | 头告诉核心自己开着哪个会话（`null` 是没开），核心照连接记、断了就忘；会话列表那一项照它写 `viewed`（施工 HV-1，`docs/zh/reference/sessions.md`） |
+| `notice.post` | 扩展给人发通知 `{key, fields?}`：那一句写在自己包的 `human/<语言>.json`，要能力 `notify`，同一句 10 分钟一次，回 `{"posted"}`（施工 VL-1，`extensions.md`「给人的通知」） |
 | `notices.claim` | 头认领发后台通知（`{}`，只给人的头）：核心照连接记、断了就放；`notices` 流的订阅回应有人认领时写 `claimed: true`，有没有人认领变了推 `notices.claimed`（施工 TR-1，托盘 `miyu-applet` 用，`docs/zh/reference/connection.md`「`notices.claim`」） |
 | `prefs.get`、`prefs.set` | 界面包自己的设置（皮肤、配色这些），存在数据根里、跟着人走：读整份；照顶层的键并、`null` 删，交回整份，推给别的连接（施工 HP-1，下面「头自己的设置」） |
 | `session.set_workspace` | 换会话在哪个目录干活（施工 9-7 上） |
@@ -333,7 +334,7 @@
 | `dream` | 布尔，可以不写 | 整理会话（施工 D-1 下，设计 41 DS7）：`true` 只要它们，`false` 不要它们，不写都列 |
 | `limit` | 非负整数，可以不写 | 最多几个；不写是全部，`0` 是一个都不要 |
 
-只列本机会话。
+列本机会话，和软件包声明了的平台上的场所会话（施工 VL-1，`venues.md`「会话列表里的场所会话」）。
 
 回应：`{"sessions":[{"busy":true,"cwd":"<工作目录>","last_active":"<时刻>","oneshot":<布尔>,"parent":<编号或 null>,"pinned":true,"session":"<编号>","title":"<标题>"}, …]}`。没有标题、说过话的多一格 `preview`：第一句话的第一行，最多 50 个字，截过的末尾是「…」、连它在内不超过 50 个字（施工 PV-5；命令模板展开成的那一句照人敲的那一行，施工 X-14 上），有标题就不带（施工 9-5，网页的侧边栏照它显示没起名的会话，`store/index.md`「一行记什么」）。`parent` 是子会话的父会话，主会话写 `null`（施工 7-5，`agents.md`）。在等人确认、回答的（这一步有调用在等确认、在问人，或者命令里脚本调的工具在等确认，口径同视图流会话状态的 `state: waiting`）多一格 `waiting: true`，不等的不写；会话列表的推送里那一项一样，变了照 `busy` 那样推（施工 SL-1，终端侧边栏照它画黄色「?」）。至少一个头开着的（`session.viewing`，施工 HV-1）多一格 `viewed: true`，没人开着的不写；变了照 `busy` 那样推，后台会话的通知由开着它的头出，别的头照它不另弹。fork 子代理的会话多一格 `forked: true`（施工 A-F 补，`agents.md`「一补、fork 子代理」），头照它换图标；别的不写，字节不变。`default_workspace` 是这个会话的默认工作区（施工 5-14 中）：主会话是它自己的 `<数据根>/root/workspace/<会话编号>/`，子会话、分叉出来的顺着 `parent` 一路追到主会话的那一个（同 `session.created` 的 `workspace_from`），绝对路径；头拿 `cwd` 和它比，一样的写「默认工作区」（`list/defaults.rs`）。`title`、`pinned` 照日志里的 `session.meta_changed` 算（施工 3-8 三补）：有标题的才写 `title`，置顶的才写 `pinned`（写 `true`），没有的不写；标题是人起的（最后一条写了标题的 `session.meta_changed` 的 `by` 是人，去掉标题的不算；人用 `session.retitle` 要模型重起的也是，施工 TT-2）再写 `named`（写 `true`，施工 3-8 八补：终端只把人用 `/rename` 起的标题写进输入框的边框，切过去时改名那一条常在 `view.page` 的页外）。`cwd`、`last_active` 总有，`busy` 忙的才写（写 `true`）（施工 C-3，`cross-session.md`）。`last_spoken` 是人最后一次发话的时刻（施工 SX-1，2026-11-16 项目主人定：头的会话列表照它排，只切进去不挪，人亲手发了一句话才挪到顶上），写法同 `last_active`；还没人说过话的不写，字节不变。`persona` 是会话用哪个人格（施工 P-1 下，`session.created` 的那一格），`preset` 是用哪个预设（施工 P-2 上，同样照 `session.created`），以前的日志没有的不写。整理会话（施工 D-1 下，设计 41）多 `kind: "dream"` 和 `dream`（`session.created` 的那一格原样：`persona`、`session`、`manual`、`from`；跑完了的再多 `result`，最后一条 `dream.ended` 的 `body` 原样，施工 DR-1），别的会话不写；她的 `sessions` 工具不列它们。会话列表的推送 `sessions.changed` 的一项同样带这些： 终端集成开的会话多一格 `origin: "terminal"`（施工 8-33 四补，`session.created` 的 `origin`），`advisor` 开的顾问会话多一格 `origin: "advisor"`（施工 ADV-1，`tools/advisor.md`，它是子会话、带 `parent`），别的没有。
 
@@ -341,7 +342,7 @@
 {"busy":true,"cwd":"~/src/miyu","last_active":"2026-10-01T06:03:12.345Z","oneshot":false,"parent":null,"session":"0192f3a0-2222-7abc-8def-5566778899aa","title":"修 CI"}
 ```
 
-1. 只列本机会话（通讯平台的场所会话不列，施工 O-3，`venues.md`），从新到旧：照编号倒着排，编号照造的先后。子会话也列，和主会话排在一起。删了的（挪进了回收处）不列。
+1. 列本机会话；通讯平台的场所会话只列软件包在清单里声明了 `[connection] sessions` 的平台上的，那一项多 `listed_by: "<包编号>"`，本机的不写（施工 O-3 起不列，VL-1 起列声明了的，`venues.md`「会话列表里的场所会话」）；人的头能当清单声明的主人操作的再多 `operable: true`（VL-1 补，`venues.md`「主人的头在场所会话里」），只读的不写。从新到旧：照编号倒着排，编号照造的先后。子会话也列，和主会话排在一起。删了的（挪进了回收处）不列。
 2. 读每个会话日志的第一条，只读不写。跳过：目录名不合会话编号写法的、没有日志的（第一行还没写完的也算没有）、第一条读不出来的（记一条运行日志）、第一条不是 `session.created` 的。
 3. 列进去的，再只读地把整份日志读一遍（`store.md` 第 7 条），`session.meta_changed` 一条条盖上去：写了 `title` 的换成它（空的是去掉），写了 `pinned` 的换成它；撤掉的回合里改的也算，改名不是对话的一部分。后面读不下去的（日志坏了）：记一条运行日志，照坏的那一段以前的算（一段查过了才交出来，只有一段的就当没有），照样列。
    - 第 2 到 4 条照日志算的，读会话列表的索引（施工 3-8 七补，`store/index.md`「怎么走」第 3 条）：索引里有这一行、照到的就是日志现在的末尾的，直接用，不读第一条、不整份读；日志比它长的只读多出来的那一截；没有这一行、对不上的（日志比记的短了、段对不上），这一个会话照上面整份读，读完写进索引。结果和整份读的一字不差。
@@ -1446,7 +1447,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 3. 什么时候推：造了会话（主会话、子会话、一次性的）；改名、置顶（人改的、内核起的标题都算）；一轮开始（`busy`、`cwd`、`last_active` 跟着变）；一轮结束、会话空下来（`busy` 去掉，`last_active` 跟着变）；人发了话（`last_spoken` 跟着变，施工 SX-1：开一轮的那一句和 `turn.started` 同一批，回合中途插的一句只有它）；删了。`last_active` 只在这几个时刻跟着走，不是每条事件都推。「未读」由头自己拿 `last_active` 和自己看过的比。
 4. 先后：一项一项照核心里一个排队的任务算，一个接一个；订阅的回应里的列表也由它算。所以回应里的列表包含回应之前的每一次变化，之后推的每一条都比它新，旧的一项盖不住新的。推送和别的命令（例如 `session.create`）的回应之间不保证先后：推的是整项，晚到的照样对。
 5. 读得太慢、掉了队：推 `resync`（`{"stream": "sessions"}`），这个订阅停了，头重新订阅。
-6. 场所会话以后也不进这个流（`18-通讯平台.md` 第十一节）。推给订阅着的全部连接。
+6. 场所会话只推软件包声明了的平台上的，挑法和 `session.list` 第 1 条同一份（施工 VL-1，`list/shown.rs`）；别的不进这个流（`18-通讯平台.md` 第十一节）。推给订阅着的全部连接。
 7. 怎么知道变了（`session/actor.md`「推送和订阅」第 7 条）：会话每送完一批，照这一批推过的事件（`session.created`、`session.meta_changed`、`turn.started`、`turn.ended`、人说的 `message.user`）和忙不忙变没变，经会话表的端口报一声「这个会话的那一项变了」（`SessionPort::listing`）；端点照会话列表的索引只算这一个会话的一项（和 `session.list` 同一个函数）。造会话、删会话由会话表自己报。不靠订阅每个会话的事件流：订阅着就算有头在看着它（`subscribe` 第 8 条）。
 
 **软件包列表的推送**（施工 F-8 三补，0.0.1 差距清单「别的头装卸软件包时推」，主会话定的形状：照会话列表、扩展的状态的推送）
@@ -1499,7 +1500,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 | `sessions.changed` | `{"session": <编号>, "entry": <一项>}`，删了的 `{"session": <编号>, "removed": true}`（施工 9-5） | 订阅着会话列表的：上面「会话列表的推送」第 3 条那几种时刻 |
 | `schedules.changed` | `{"id", "entry": <一项>}`，删了的、一次的跑完了的 `{"id", "removed": true}`（施工 J-1 下，`schedules.md` 第五节） | 订阅着 `schedules` 的：一个任务建了、停了、续了、删了、到点交过了 |
 | `prefs.changed` | `{"package", "values"}`：改好的整份（施工 HP-1） | 订阅着这个界面包的设置的别的连接：「头自己的设置」第 5 条 |
-| `notice` | `{"kind", "at", …}`：`schedule.ran {schedule, session, ok}`、`schedules.reset {}`（施工 J-3 中，`schedules.md` 第七节） | 订阅着 `notices` 的：每次新开会话的定时那一轮结束了、唤醒表坏了换了一份空的 |
+| `notice` | `{"kind", "at", …}`：`schedule.ran {schedule, session, ok}`、`schedules.reset {}`（施工 J-3 中，`schedules.md` 第七节）；`package {package, title, text}`（施工 VL-1，`extensions.md`「给人的通知」：标题、那一句照这个连接的语言） | 订阅着 `notices` 的：每次新开会话的定时那一轮结束了、唤醒表坏了换了一份空的、扩展调了 `notice.post` |
 | `notices.claimed` | `{"claimed"}`：有没有连接认领了发后台通知（`notices.claim`）变了（施工 TR-1） | 订阅着 `notices` 的：第一个认领的来了、最后一个走了 |
 | `config.changed` | 见 `config.md`「推送 `config.changed`」（施工 8-4） | 订阅着配置的：系统配置每变一次 |
 | `models.changed` | `{"providers": [<编号>…]}`，不带条目（施工 V-26，`models.md` 第二条第 10 条） | 订阅着配置的：核心在后台拉到的供应商模型列表和原来的不一样 |

@@ -28,7 +28,7 @@ pub(super) enum Listed {
     Schedules,
     /// 知识库建索引的进度（施工 W-15，`knowledge/progress.rs`）：推 `kb.indexing`、`kb.indexed`。
     Knowledge,
-    /// 通知（施工 J-3 下，`schedules/notices.rs`）：推 `notice`，有没有人认领发后台通知变了推 `notices.claimed`（施工 TR-1）。
+    /// 通知（施工 J-3 下，`notices.rs`）：推 `notice`，有没有人认领发后台通知变了推 `notices.claimed`（施工 TR-1）。
     Notices,
     /// 包推给人的（施工 IM-1 中下二，`backstage/events.rs`）：推 `package.event`，别的包的不推。
     PackageEvents(String),
@@ -76,7 +76,7 @@ impl Listed {
             Listed::Projects => (core.project_changes.subscribe(), None),
             Listed::Schedules => (core.schedules().subscribe(), None),
             Listed::Knowledge => (core.kb_progress.subscribe(), None),
-            Listed::Notices => (core.schedules().notices().subscribe(), None),
+            Listed::Notices => (core.notices.subscribe(), None),
             Listed::PackageEvents(..) => (core.backstage.events.subscribe(), None),
             Listed::Bus => (
                 core.package_changes.subscribe(),
@@ -88,8 +88,10 @@ impl Listed {
     /// 包 `id` 变了推的那一行。扩展的状态里没有这个包的不推；软件包列表里没有了的推 `entry: null`。
     fn line(&self, core: &Core, id: &str, shaken: &Shaken) -> Option<String> {
         let line = match self {
-            // 进度那一行广播时就写好了（施工 W-15）。通知那一行同样广播时就写好了（施工 J-3 下）。
-            Listed::Knowledge | Listed::Notices => return Some(id.to_string()),
+            // 进度那一行广播时就写好了（施工 W-15）。
+            Listed::Knowledge => return Some(id.to_string()),
+            // 通知：写好的照原样，包的通知照这个连接这一刻的语言换成字（施工 VL-1）。
+            Listed::Notices => return crate::notices::line(core, id, shaken.now(core).language),
             Listed::PackageEvents(package) => {
                 return crate::backstage::mine(id, package).map(str::to_string);
             }

@@ -320,6 +320,7 @@ fn capabilities_are_read_in_the_table_order() {
             "audio.record",
             "audio.play",
             "memory.write",
+            "notify",
         ]
     );
     for name in Capability::ALL.map(Capability::as_str) {

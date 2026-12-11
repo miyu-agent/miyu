@@ -56,6 +56,7 @@ mod memory;
 mod meta;
 mod methods;
 mod models;
+mod notices;
 pub mod packages;
 mod personas;
 mod prefs;
@@ -235,6 +236,8 @@ pub struct Core {
     content_rereads: content::Rereads,
     /// 唤醒表（施工 J-1 上，`schedules.rs`）。
     schedules: schedules::Schedules,
+    /// 给人的通知（施工 J-3 下，VL-1 从唤醒表挪出来，`notices.rs`）：唤醒表拿一份克隆。
+    notices: notices::Notices,
     /// 头自己的设置（施工 HP-1，`prefs.rs`）：改的排着做、改了推给别的头。
     prefs: prefs::Prefs,
 }
@@ -296,8 +299,10 @@ impl Core {
         }
         let (knowledge, kb_progress) = knowledge::of_core(&root, home.clone(), &resources, &found);
         let blob_grants = attach::Grants::load(&root);
+        let notices = notices::Notices::default();
         Core {
-            schedules: schedules::Schedules::system(root.clone()),
+            schedules: schedules::Schedules::system(root.clone(), notices.clone()),
+            notices,
             knowledge,
             kb_progress,
             memory,

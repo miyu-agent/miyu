@@ -1633,6 +1633,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
         <li><a class="step review" href="#sQK1"><span class="n">QK-1</span>额度只查官方地址<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sVL1"><span class="n">VL-1</span>场所会话进列表、扩展通知<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
@@ -64359,6 +64360,67 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/QK-1-额度只查官方地址.md</code>；蓝图 <code>models.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sVL1" aria-labelledby="h-sVL1">
+  <div class="sheet-head"><h2 id="h-sVL1"><span class="no">VL-1</span>软件包声明了的场所会话列进会话列表，扩展能发通知</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">语音助手的会话原来在终端、网页里看不到，认主人、标「不用填号」也写死在核心里。现在由包在清单里声明：<code>[connection] sessions</code> 让它平台上的场所会话列进会话列表、带 <code>listed_by</code>、只读；<code>[connection] owner</code> 声明自己平台上天然是主人的号。扩展另能经 <code>notice.post</code> 给人发系统通知，核心限流、照连接的语言换字。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-config/src/package/links.rs　crates/miyu-endpoint/src/list/shown.rs、listing.rs、venues/owners.rs、packages/fill.rs</span><span class="dir-note">VL-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>清单 <code>[connection]</code> 多 <code>sessions</code>（分语言的组名）、<code>owner</code>（自己平台上的号）</li>
+              <li>会话列表、订阅回应、推送照声明了的平台挑场所会话，那一项写 <code>listed_by</code>；她的 <code>sessions</code> 工具不变</li>
+              <li>认主人照清单的 <code>owner</code>，拿掉写死的 <code>voice</code>；<code>package.list</code> 的 <code>connection</code> 带 <code>sessions</code>，<code>owner_builtin</code> 照清单判</li>
+              <li>两样都声明了的，人的头在主人本人的那个场所会话里说话、说命令当那个主人，列表写 <code>operable</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-endpoint/src/notices.rs、notices/post.rs　crates/miyu-config/src/package/capability.rs</span><span class="dir-note">VL-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>通知从唤醒表挪进自己的模块，核心拿着，唤醒表拿克隆</li>
+              <li><code>notice.post</code> 要能力 <code>notify</code>，照包的英文那一份查那一句，同一句 10 分钟一次</li>
+              <li>转发时照连接的语言换字，推 <code>notice {kind: "package", package, title, text, at}</code></li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">会话列表里的场所会话</span><span class="rl">internal/blueprint/venues.md「会话列表里的场所会话」</span></div>
+          <div class="tile new"><span class="nm">主人的头在场所会话里</span><span class="rl">internal/blueprint/venues.md「主人的头在场所会话里」</span></div>
+          <div class="tile new"><span class="nm">清单声明的主人</span><span class="rl">internal/blueprint/venues.md「清单声明的主人」</span></div>
+          <div class="tile new"><span class="nm">给人的通知</span><span class="rl">internal/blueprint/extensions.md「给人的通知」</span></div>
+          <div class="tile"><span class="nm">Q16 重开</span><span class="rl">internal/designs/18-通讯平台.md Q16</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">VL-1</dd></div>
+        <div><dt>名称</dt><dd>场所会话进列表、扩展通知</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-11</dd></div>
+        <div><dt>提交</dt><dd class="mono">VL-1</dd></div>
+        <div><dt>验收</dt><dd>声明了的列、带 listed_by，没声明的不列；声明的主人才是主人；通知照语言、10 分钟一次</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>新测试改前红、改后绿，只退源码再红</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/VL-1-场所会话进列表和扩展通知.md</code>；蓝图 <code>venues.md</code>、<code>packages.md</code>、<code>extensions.md</code>、<code>protocol.md</code>、<code>schedules.md</code>；设计 18 Q16、20 第九节。</li>
       </ul>
     </div>
   </div>

@@ -19,7 +19,7 @@
 
 ## 公认的名字
 
-下面这些名字的形状是固定的：提供它们的软件包按这里写的方式应答，调用的一方按这里写的方式调用。参数和回应都是 JSON 对象，带 `?` 的字段可以不填写；blob 填写编号（也就是 `blob.put` 返回的 `blob`）。出错时按 `method.call` 的错误返回，`code` 是下面列出的字符串，核心把它转成 `method_failed`，并在 `data.code` 里带上这个字符串。遇到不识别的字段时报 `bad_params`。名字没有登记处，谁先安装谁就占用这个名字；没有列在这里的名字，形状要看提供方的文档。
+下面这些名字的形状是固定的：提供它们的软件包按这里写的方式应答，调用的一方按这里写的方式调用。参数和回应都是 JSON 对象，带 `?` 的字段可以不填写；blob 填写编号（也就是 `blob.put` 返回的 `blob`）。出错时按 `method.call` 的错误返回，`code` 是下面列出的字符串，核心把它转成 `method_failed`，并在 `data.code` 里带上这个字符串。调用的一方遇到不认识的 `code` 时，显示 `message` 即可。遇到不识别的字段时报 `bad_params`。名字没有登记处，谁先安装谁就占用这个名字；没有列在这里的名字，形状要看提供方的文档。
 
 | 名字 | 种类 | 方法 | 官方的提供方 |
 |---|---|---|---|
@@ -43,7 +43,7 @@
 - `language`：`zh`、`yue`、`en`、`ja`、`ko`、`auto`；不填写时使用软件包的配置。
 - `clear`：音频短于 0.5 秒，或者有效字少于 2 个时为 `false`，此时 `text` 是空的，不算出错。
 - `speech`：整段音频没有听到说话（最响的一小段也只有底噪）时，回应里多出这一个字段，值只会是 `false`：此时音频没有送去识别，`clear` 是 `false`、`text` 是空的，不算出错；听到了说话时不带这个字段。头根据它提示「没听到说话」，而不是「没听清」。
-- 出错：`bad_audio`、`too_long`、`silent_audio`（整段是数字静音：峰值不超过 2/32768，也就是麦克风静音、没有插上，或者系统默认的输入设备没有声音；头根据它提示「麦克风没有声音」）、`engine_failed`（选择的社区引擎返回了错误，`message` 使用引擎自己的）。
+- 出错：`bad_audio`、`too_long`、`silent_audio`（整段是数字静音：峰值不超过 2/32768，也就是麦克风静音、没有插上，或者系统默认的输入设备没有声音；头根据它提示「麦克风没有声音」）、`engine_failed`（选择的社区引擎返回了错误，`message` 使用引擎自己的）、`quota`（模型供应商的余额或额度用完了，模型供应商是提供方使用的云端服务）。
 
 ### `stt.record`
 
@@ -57,7 +57,7 @@
 - `speech`：和 `stt.transcribe` 相同。`speech` 是 `false` 时回应里还带 `device`：它是打开的那个麦克风给人看的名字（例如 `fifine Microphone Mono`），叫不出名字时不带；头根据它提示「没听到说话，看看麦克风选对没有，现在用的是 …」。
 - 人声停止 `silence_ms`（默认 1200，范围是 300 到 5000）以后停止录音；录音最长 `max_ms`（默认 60000，最多 300000）；调用 `stt.stop` 也能停止录音。`ended` 是 `silence`、`stop`、`max` 之一。
 - 整台机器共用一把麦克风锁：如果其他头或者命令行已经在录音，返回 `mic_busy`。
-- 出错：`mic_busy`、`no_microphone`、`silent_audio`（和 `stt.transcribe` 相同）、`engine_failed`。
+- 出错：`mic_busy`、`no_microphone`、`silent_audio`（和 `stt.transcribe` 相同）、`engine_failed`、`quota`。
 
 ### `stt.stop`
 
@@ -82,7 +82,7 @@
 - `text`：Markdown 格式的文字，提供方先把它转成念得出来的话；最多 5000 字。
 - `persona`：按这个人格挑选音色；不填写，或者没有给这个人格配置音色时，使用默认音色。
 - `format`：`mp3`（默认）、`wav`。
-- 出错：`empty_text`（转换以后没有可以念的内容）、`too_long`、`engine_failed`、`not_configured`。
+- 出错：`empty_text`（转换以后没有可以念的内容）、`too_long`、`engine_failed`、`quota`（模型供应商的余额或额度用完了，模型供应商是提供方使用的云端服务）、`not_configured`。
 
 ### `tts.play`
 
@@ -118,7 +118,7 @@
 ← {"text": "…", "language": "zh"}
 ```
 
-交给引擎的 `audio` 一定是 16 kHz、单声道、16 位 PCM 的 wav，`language` 也一定已经填写。过滤、`clear`、切段都由 `stt` 的提供方负责，引擎只负责转成文字。出错时引擎返回自己的错误，提供方把它包装成 `engine_failed`。
+交给引擎的 `audio` 一定是 16 kHz、单声道、16 位 PCM 的 wav，`language` 也一定已经填写。过滤、`clear`、切段都由 `stt` 的提供方负责，引擎只负责转成文字。出错时引擎返回自己的错误，提供方把它包装成 `engine_failed`；但是引擎返回 `quota`（模型供应商的余额或额度用完了）时，提供方原样转交 `quota`，不包装成 `engine_failed`。
 
 ### `tts.engine.synthesize`
 
@@ -131,6 +131,7 @@
 
 - `text` 已经是念得出来的纯文字，一次一句，最多 500 字；`voice` 是引擎自己的音色编号；`speed` 的范围是 0.5 到 2.0。
 - 如果引擎无法输出 `format` 指定的格式，就交出它能输出的格式，并在 `media_type` 里如实填写。
+- 模型供应商的余额或额度用完时，引擎可以返回 `quota`：`tts` 的提供方原样转交 `quota`，不包装成 `engine_failed`。
 
 ### `tts.engine.voices`
 

@@ -1,5 +1,5 @@
 //! 每次新开会话的定时跑完了（施工 J-3 下）：交进去之前先订阅那个会话，等交进去的那句开的一轮结束，给人推一条
-//! `schedule.ran`（`notices.rs`）。那一轮被别的消息并进去、会话没了、核心在停的，不推。
+//! `schedule.ran`（`crate::notices`）。那一轮被别的消息并进去、会话没了、核心在停的，不推。
 
 use miyu_kernel::event::{Body, EndReason};
 use miyu_kernel::id::{Seq, SessionId, TurnId};
@@ -32,7 +32,7 @@ impl Schedules {
                         Body::TurnEnded(ended) if turn.is_some() && event.turn == turn => {
                             let ok = matches!(ended.reason, EndReason::Completed);
                             let more = json!({"schedule": schedule, "session": session, "ok": ok});
-                            notices.send(super::notices::RAN, clock.now(), more);
+                            notices.send(super::RAN, clock.now(), more);
                             return;
                         }
                         _ => {}

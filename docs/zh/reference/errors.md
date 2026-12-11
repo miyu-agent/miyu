@@ -52,7 +52,7 @@
 | `session_stopped` | 会话已经停止；再发送一次会重新载入会话 | |
 | `session_sealed` | 会话已经封存，修改对话的命令不再接受 | |
 | `restoring` | 撤回还没有完成时收到了命令 | |
-| `venue_session` | 向场所会话发送消息时没有带 `as` | |
+| `venue_session` | 向场所会话发送消息、输入命令时没有带 `as`；人的头操作带 `operable` 的场所会话时除外 | |
 | `shell_not_allowed` | `session.send` 的 `shell` 不是人在头（连接核心的界面程序，例如终端界面、网页界面）里输入的（带了 `from`、`as`，由扩展发送，或者是场所会话） | |
 | `shell_unavailable` | `session.send` 带了 `shell`，但是没有能运行命令的工具 | |
 | `empty_message` | 一句话里一块内容都没有 | |

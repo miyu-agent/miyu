@@ -132,8 +132,15 @@ If you send the same `id` again, the core returns the session it created the fir
 | `forked` | Only on forked subagent sessions, where it is `true`: heads use it to show a different icon. Ordinary subagents and main sessions don't have this field |
 | `archived` | Only on imported read-only archives, where it is `true`: heads list these in their own section and replace the input box with a line saying it is an archive |
 | `default_workspace` | The session's default workspace, an absolute path: a main session uses its own `…/workspace/<session id>/`, and child sessions and forks use their main session's. When `cwd` equals it, the interface can show it as "default workspace" |
+| `listed_by` | Only on listed venue sessions: the id of the package that declared the listing (see below). Heads group these sessions by it, and the group name is this package's `connection.sessions` in [`package.list`](packages.md#packagelist). Local sessions don't have this field |
+| `operable` | Only on venue sessions that a person's head can operate directly, where it is `true` (see below). Heads use it to decide whether the input box is read-only. Venue sessions listed read-only and local sessions don't have this field |
 
-This method lists only local sessions; venue sessions aren't included (for those, see `venue.sessions` in [Venues](venues.md)). To keep the list up to date, subscribe to the `sessions` stream ([Connection](connection.md)).
+This method lists local sessions. Venue sessions (sessions on chat platforms, see [Venues](venues.md)) aren't listed by default; when the package that connects a platform declares `[connection] sessions` in its manifest, that platform's venue sessions are listed too, with `listed_by`. It works like this: the platform prefix of the venue id (the part before the first `:`) is one of the `platform`s in that package's manifest; installed but disabled packages count too; when several packages declare the same platform, the one whose package id sorts first is used. Listed venue sessions come in two kinds:
+
+- **Operable** (with `operable: true`): the package's manifest declares both `[connection] sessions` and `[connection] owner` on this platform, and the session isn't confined (that is, it is the owner's own session). A person's head (an interface program that connects to the core, not an extension) can operate it like a local session: `session.send` without `as` counts as said by the owner identity the manifest declares, the same as a bridge reporting the owner with `as`; `command.run` accepts the slash commands a local session accepts, and `command.catalog` with this session lists them as usual; retitling, pinning, deleting and exporting work too. After a delete, the next time the connecting package looks the venue up with `venue.session` it doesn't find the old session and creates a new one. `shell` still returns `shell_not_allowed`, and `cwd` is still for local sessions only. Because the package subscribes to the session, for example the voice assistant, what the owner says in the interface and the AI's answers are also read aloud through the speakers.
+- **Read-only**: every other listed venue session (for example a group on a platform that declares `sessions` but not `owner`) can only be viewed read-only. For unconfined ones, a person's head that sends a message, runs a command, or calls `command.catalog` with the session gets `venue_session`; confined ones follow "The owner viewing venue sessions" in [Venues](venues.md).
+
+An extension sending to any venue session without `as` still gets `venue_session`. The AI's `sessions` tool and `history` still don't list venue sessions. To keep the list up to date, subscribe to the `sessions` stream ([Connection](connection.md)).
 
 **Errors**: `bad_params`; `internal_error` when the session directory can't be read.
 
@@ -148,7 +155,7 @@ This method lists only local sessions; venue sessions aren't included (for those
 | `attachments` | array | Attachments, in order. Each item is the `blob`, `name` and `media_type` from a `blob.put` response, optionally with `path` (where the file was on this machine); or it is a path-only item `{"path", "name", "size"?}` that has no `blob` (see item 3 below) |
 | `urgent` | boolean, default `false` | Cut in: if the AI is busy, it sees this message at its next step |
 | `shell` | boolean, default `false` | A command the person typed with `!` in the input box: `text` is the command line, and the core runs it in the session's working directory (see item 4 below) |
-| `skills` | array of strings | Skills the person named with `$` in the input box, in order (pick the names from `skills` in [`command.catalog`](packages.md#commandcatalog)): each skill's body is wrapped in `<skill name=… path=…>` and sent to the AI before the message; the timeline still shows `text` as typed. An unknown skill, or one people can't name, returns `unknown_skill`; a skill turned off by the session's preset returns `command_not_allowed` (`data.why` names the preset); a skill listed twice, skills together with `shell`, skills in a venue session, or skills in a message said by someone else return `bad_params` |
+| `skills` | array of strings | Skills the person named with `$` in the input box, in order (pick the names from `skills` in [`command.catalog`](packages.md#commandcatalog)): each skill's body is wrapped in `<skill name=… path=…>` and sent to the AI before the message; the timeline still shows `text` as typed. An unknown skill, or one people can't name, returns `unknown_skill`; a skill turned off by the session's preset returns `command_not_allowed` (`data.why` names the preset); a skill listed twice, skills together with `shell`, skills in a venue session (except one with `operable`), or skills in a message said by someone else return `bad_params` |
 | `prefix` | `"keep"` or `"compact"` | What the person chose when the prefix is changing: send as is, or compact the context and send (see **Prefix changing** below) |
 | `from` | string | If you are another agent program, write your name here; the message is then recorded as yours, not as the person's |
 | `cwd` | string | Move to this working directory first, then send (shell integration: each turn's working directory follows the shell): it is checked the same way as in [`session.set_workspace`](#sessionset_workspace), `wide` for too-wide directories included; the same directory as now records nothing, and a change pushes `session.workspace_changed`. Venue sessions don't accept this parameter |
@@ -183,11 +190,11 @@ A path-only attachment:
 
 | `data.reason` | When |
 |---|---|
-| `bad_params` (`-32602`) | An attachment is missing fields or is malformed; a path-only attachment was sent to a venue session; `from` is not a string, or is empty after control characters are removed |
+| `bad_params` (`-32602`) | An attachment is missing fields or is malformed; a path-only attachment was sent to a venue session (except one with `operable`); `from` is not a string, or is empty after control characters are removed |
 | `empty_message` | There is no text and no attachment |
 | `unknown_attachment` | An attachment's blob isn't in the core |
 | `attachment_too_big` | An attachment is an image over the limits |
-| `venue_session` | A message was sent into a venue session without `as` |
+| `venue_session` | A message was sent into a venue session without `as`, except from a person's head into a venue session with `operable` |
 | `shell_not_allowed` | The `shell` command wasn't typed by the person in a head: it came with `from` or `as`, from an extension, or into a venue session |
 | `shell_unavailable` | With `shell`, no installed package has a tool that runs commands (none is installed, or it is turned off) |
 

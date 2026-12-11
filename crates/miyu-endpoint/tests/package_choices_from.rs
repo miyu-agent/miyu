@@ -1,6 +1,7 @@
 //! 选项由包在运行时给、语音平台主人不用填号（施工 SG-2，`internal/blueprint/packages.md`「配置项」第 1 条、`config.md`「协议」）：
 //! 真核心走一遍。清单写了 `choices_from` 的项，`config.schema` 里带 `{"package", "method"}`，没写的项不带；值照旧是普通
-//! 文字，不在列表里的照样写得进。平台是 `voice` 的包，`package.list` 的 `connection` 带 `owner_builtin`，别的平台不带。
+//! 文字，不在列表里的照样写得进。清单声明了 `[connection] owner` 的包（施工 VL-1 起照清单判，原来认平台 `voice`），
+//! `package.list` 的 `connection` 带 `owner_builtin`，没声明的不带。
 
 use serde_json::{Value, json};
 
@@ -102,14 +103,18 @@ async fn a_value_outside_the_choices_is_still_stored() {
 }
 
 #[tokio::test]
-async fn the_voice_platform_says_its_owner_is_built_in() {
+async fn a_declared_owner_says_it_is_built_in() {
     let home = Home::new();
-    let mine = |id: &str, platform: &str| {
-        home.write(&format!("opt/{id}/package.toml"), &bridge(id, platform));
+    let mine = |id: &str, platform: &str, extra: &str| {
+        home.write(
+            &format!("opt/{id}/package.toml"),
+            &bridge(id, platform).replace("\n\n[process]", &format!("\n{extra}\n[process]")),
+        );
     };
-    mine("ears", "\"voice\"");
-    mine("qbridge", "\"qq\"");
-    mine("both", "[\"voice\", \"tg\"]");
+    mine("ears", "\"voice\"", "owner = \"voice:owner\"\n");
+    mine("plain", "\"voice\"", "");
+    mine("qbridge", "\"qq\"", "");
+    mine("both", "[\"voice\", \"tg\"]", "owner = \"tg:me\"\n");
     let mut client = connected(&home).await;
     let listed = client.call("l1", "package.list", json!({})).await;
     let connection = |id: &str| {
@@ -122,16 +127,21 @@ async fn the_voice_platform_says_its_owner_is_built_in() {
     assert_eq!(
         connection("ears"),
         json!({"platform": "voice", "owner_builtin": true}),
-        "语音的主人不用在对应表里填号"
+        "清单声明了主人的不用在对应表里填号"
+    );
+    assert_eq!(
+        connection("plain"),
+        json!({"platform": "voice"}),
+        "照清单判，不认写死的 voice（施工 VL-1）"
     );
     assert_eq!(
         connection("qbridge"),
         json!({"platform": "qq"}),
-        "别的平台不带这一格，和原来一样"
+        "没声明的不带这一格，和原来一样"
     );
     assert_eq!(
         connection("both"),
         json!({"platform": "voice", "platforms": ["voice", "tg"], "owner_builtin": true}),
-        "照 platform（第一个平台）算"
+        "声明在哪个平台上都算"
     );
 }

@@ -154,6 +154,8 @@ fn a_process_package_reads_its_connection() {
         manifest.connection,
         Some(Connection {
             platforms: vec!["qq".to_string()],
+            sessions: None,
+            owner: None,
         })
     );
     let text = BRIDGE.replace("platform = \"qq\"", "platform = \"QQ\"");
@@ -179,6 +181,43 @@ fn a_connection_lists_several_platforms() {
         let text = BRIDGE.replace("platform = \"qq\"", &format!("platform = {bad}"));
         assert_eq!(wrong(&text), (Code::BadPlatform, Some(14)), "{bad}");
     }
+}
+
+/// 场所会话列进会话列表的组名、清单声明的主人（施工 VL-1）：`sessions` 读成分语言的字；`owner` 只收这个包自己平台上的
+/// 平台身份，别的平台的、没有 `:` 的、冒号后面空的、太长的、有控制字符的、不是字的都是 `bad_platform`，报在那一行。
+#[test]
+fn a_connection_names_its_session_group_and_owner() {
+    let text = BRIDGE.replace(
+        "platform = \"qq\"\n",
+        "platform = [\"voice\", \"tg\"]\nsessions = { en = \"Voice\", zh = \"语音\" }\nowner = \"voice:owner\"\n",
+    );
+    let connection = read(&text).unwrap().connection.expect("有");
+    let sessions = connection.sessions.expect("读了组名");
+    assert_eq!(sessions.get("zh").map(String::as_str), Some("语音"));
+    assert_eq!(sessions.get("en").map(String::as_str), Some("Voice"));
+    assert_eq!(connection.owner.as_deref(), Some("voice:owner"));
+    let plain = read(BRIDGE).unwrap().connection.expect("有");
+    assert_eq!((plain.sessions, plain.owner), (None, None), "不写的没有");
+    let long = format!("\"tg:{}\"", "x".repeat(126));
+    for bad in [
+        "\"qq:owner\"",
+        "\"owner\"",
+        "\"voice:\"",
+        "\"voice:a\\u0007\"",
+        long.as_str(),
+        "1",
+    ] {
+        let text = BRIDGE.replace(
+            "platform = \"qq\"\n",
+            &format!("platform = [\"voice\", \"tg\"]\nowner = {bad}\n"),
+        );
+        assert_eq!(wrong(&text), (Code::BadPlatform, Some(15)), "{bad}");
+    }
+    let text = BRIDGE.replace(
+        "platform = \"qq\"\n",
+        "platform = \"qq\"\nsessions = \"QQ\"\n",
+    );
+    assert_eq!(wrong(&text), (Code::NotPhrases, Some(15)));
 }
 
 /// 组（施工 BS-1 上中）：只有内置包能写；组名照包的编号的写法、不重复；照写的先后。原来的 `required` 删了，写了照不认识的键。

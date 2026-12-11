@@ -33,6 +33,8 @@ fn listed(context: Option<u64>, model: Option<&str>) -> Listed {
         origin: None,
         forked: false,
         archived: false,
+        listed_by: None,
+        operable: false,
         dream_result: None,
     }
 }

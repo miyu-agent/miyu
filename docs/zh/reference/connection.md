@@ -129,7 +129,7 @@
 | `projects` | 有一个项目变化了 | `{"projects": […]}`，包含全部项目 |
 | `bus` | 总线上的名字，或者名字是否可用变化了（[`bus.list`](bus.md#buscallbuslist)） | `{"names": […]}`，包含全部名字 |
 | `schedules` | 定时任务变化了，或者运行了 | `{"schedules": […]}`，包含全部定时任务 |
-| `notices` | 给人的通知：新开会话的定时任务那一次运行完了，或者定时任务表损坏、被换成了空表。头根据它弹出系统通知 | `{}`；这一刻有连接认领了后台通知（[`notices.claim`](#noticesclaim)）时是 `{"claimed": true}`。以前的通知不补发 |
+| `notices` | 给人的通知：新开会话的定时任务那一次运行完了，定时任务表损坏、被换成了空表，或者扩展发来了通知（[`notice.post`](extensions.md#noticepost)，按照这个连接的语言换成文字）。头根据它弹出系统通知 | `{}`；这一刻有连接认领了后台通知（[`notices.claim`](#noticesclaim)）时是 `{"claimed": true}`。以前的通知不补发 |
 | `package` | 带 `package`：那个软件包推送给人的内容，软件包的页面根据它更新，不需要轮询。软件包没有安装时返回 `unknown_package` | `{}`；以前的推送不补发 |
 | `prefs` | 带 `package`：那个界面包自己的设置被其他连接修改了，推送 `prefs.changed`（见[头自己的设置](prefs.md)）。软件包没有安装时返回 `unknown_package`，不是界面包时返回 `not_a_ui_package` | `{"values": {…}}`，是这一刻的完整设置 |
 | `kb` | 知识库建立索引的进度：`kb.indexing`、`kb.indexed` | `{}`：这时的状态从 `kb.list` 获取 |

@@ -35,7 +35,7 @@ fn only_flips_of_viewed_are_reported() {
 #[test]
 fn a_claim_is_pushed_only_when_it_flips() {
     let viewing = Viewing::default();
-    let notices = crate::schedules::notices::Notices::default();
+    let notices = crate::notices::Notices::default();
     let mut pushes = notices.subscribe();
     let claimed = |line: String| -> serde_json::Value {
         let line: serde_json::Value = serde_json::from_str(&line).expect("是 JSON");

@@ -43,9 +43,12 @@ pub(crate) struct CatalogParams {
 
 /// `command.catalog`：交回 `{"commands": [{name, aliases, summary, argument?}], "skills": [{name, summary}]}`，照名字排；能用
 /// `$` 点名的技能另列在 `skills`（施工 SN-1，原来混在命令里带 `"skill": true`）。
+///
+/// `person` 是人的头调的（不是核心拉起的扩展）：场所会话里只有它、只在能当主人操作的会话里列（施工 VL-1 补）。
 pub(crate) async fn catalog(
     core: &Arc<Core>,
     peer: &Peer,
+    person: bool,
     params: CatalogParams,
 ) -> Result<Value, Refusal> {
     // 包没装的命令不列（施工 BS-1 下下）。
@@ -72,10 +75,12 @@ pub(crate) async fn catalog(
             let session = SessionId::parse(&text).map_err(|_| Refusal::BAD_PARAMS)?;
             let found = core.sessions.get(core, &session).await?;
             let handle = &found.handle;
-            if handle.venue().as_str() != LOCAL {
-                return Err(Refusal::VENUE_SESSION);
-            }
-            let by = crate::sessions::person();
+            // 场所会话只读：人的头能当清单声明的主人操作的照那个主人列（施工 VL-1 补），别的 `venue_session`。
+            let by = match (handle.venue().as_str() == LOCAL, person) {
+                (true, _) => crate::sessions::person(),
+                (false, true) => crate::venues::as_owner(core, handle)?,
+                (false, false) => return Err(Refusal::VENUE_SESSION),
+            };
             let listed = all
                 .filter(|slash| allowed(core, slash.as_ref(), handle, &by).is_ok())
                 .collect();

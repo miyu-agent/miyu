@@ -20,12 +20,13 @@ use crate::sessions::Opening;
 
 mod bridge;
 mod message;
+mod owners;
 mod plugins;
 mod records;
 pub(crate) mod sandbox;
 mod sessions;
 pub(crate) use bridge::{bridge, bridge_of};
-pub(crate) use sessions::platforms_of_package;
+pub(crate) use sessions::{platform_of, platforms_of_package};
 
 pub(crate) use message::{VenueMessageParams, platform_id};
 pub(crate) use plugins::plugins;
@@ -113,22 +114,11 @@ pub(crate) fn bound(core: &Core, id: &ExternalId) -> bool {
     owners_ids(core).iter().any(|one| one == id.as_str())
 }
 
-/// 语音助手的平台（施工 VA-1，设计 `20-语音.md` 第九节）：它的主人不用写进对应表（[`voice_owner`]），`package.list` 照它给
-/// 平台接入的包标 `owner_builtin`（施工 SG-2）。认这个平台的各处都用这一个。
-pub(crate) const VOICE: &str = "voice";
-
-/// 平台身份 `id` 是不是语音助手那头说话的主人（施工 VA-1）：平台 [`VOICE`] 上的 `owner`，不用写进对应表。
-fn voice_owner(id: &ExternalId) -> bool {
-    id.as_str().split_once(':') == Some((VOICE, "owner"))
-}
-
-/// 平台身份 `id` 在场所 `venue` 里是不是主人：对应表里的，加上语音助手的（[`voice_owner`]）。后者只在 `voice` 的场所里算：
-/// 别的平台的桥报这个号（场所不是 `voice:` 开头的）不算，照外人。
+/// 平台身份 `id` 在场所 `venue` 里是不是主人：对应表里的，加上清单声明的（施工 VL-1，`owners.rs`）。后者只在它那个平台的
+/// 场所里算：别的平台的桥报这个号不算，照外人。
 fn owner_in(core: &Core, id: &ExternalId, venue: &str) -> bool {
-    if voice_owner(id) {
-        return venue
-            .split_once(':')
-            .is_some_and(|(platform, _)| platform == VOICE);
+    if owners::declared(core, id) {
+        return owners::owner_here(id, venue);
     }
     bound(core, id)
 }
@@ -172,8 +162,8 @@ pub(crate) fn binding(
 ) -> Result<Value, Refusal> {
     let bridge = bridge(core, caller).ok_or_else(bridge::refused)?;
     let id = ExternalId::parse(&params.id).map_err(|_| Refusal::BAD_PARAMS)?;
-    // 语音助手的主人只对 `voice` 平台的桥算（施工 VA-1）。
-    let owner = match voice_owner(&id) {
+    // 清单声明的主人只对接那个平台的桥算（施工 VL-1）。
+    let owner = match owners::declared(core, &id) {
         true => bridge.platforms(core).holds(id.as_str()),
         false => bound(core, &id),
     };
@@ -369,6 +359,27 @@ async fn mains(
         }
         Err(_) => Err(Refusal::INTERNAL),
     }
+}
+
+/// 人的头在场所会话 `handle` 里不带 `as` 说话、说命令（施工 VL-1 补，`venues.md`「主人的头在场所会话里」）：清单既声明了
+/// `[connection] sessions` 又声明了这个平台上的 `owner` 的，没关起来的会话里当成那个主人说的，照 [`speaker`] 对主人那条路记
+/// （本人，带 `via`）。
+///
+/// # Errors
+///
+/// 平台没这样声明的、会话关着的回 `venue_session`：照旧只读。
+pub(crate) fn as_owner(core: &Core, handle: &miyu_session::Handle) -> Result<By, Refusal> {
+    let shown = crate::list::shown::Shown::of(core);
+    let owner = shown
+        .operator(handle.venue().as_str())
+        .filter(|_| !handle.confined())
+        .ok_or(Refusal::VENUE_SESSION)?;
+    let speaking = AsParams {
+        external: owner.as_str().to_string(),
+        role: None,
+        trusted: false,
+    };
+    speaker(core, handle, speaking)
 }
 
 /// `session.send` 的 `as` 记成谁（`venues.md`「`session.send` 的 `as`」）：场所会话 `handle`。没关起来的（主人本人的私聊）里对应表
