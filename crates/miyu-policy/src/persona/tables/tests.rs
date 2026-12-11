@@ -102,3 +102,48 @@ fn background_opacity_and_focus_are_read_and_layered() {
         "没写的是没有"
     );
 }
+
+/// 深色背景图的焦点（施工 P-18）：读成数、两头都收，上一层写了的盖下面的、没写的沿用，和浅色那张的焦点各是各的；写错的照
+/// `background_focus` 报 `bad_background_focus`，键写 `appearance.background_dark_focus`，带第几行。
+#[test]
+fn the_dark_background_focus_is_read_layered_and_checked() {
+    let lower =
+        read_toml("[appearance]\nbackground_focus = [30, 70]\nbackground_dark_focus = [0, 100]\n")
+            .unwrap();
+    assert_eq!(
+        (lower.background_focus, lower.background_dark_focus),
+        (Some([30, 70]), Some([0, 100]))
+    );
+    let upper = read_toml("[appearance]\nbackground_dark_focus = [60, 40]\n").unwrap();
+    let both = upper.over(lower.clone());
+    assert_eq!(
+        both.background_dark_focus,
+        Some([60, 40]),
+        "上一层的盖下面的"
+    );
+    assert_eq!(both.background_focus, Some([30, 70]), "浅色那张的不动");
+    let upper = read_toml("[appearance]\nbackground_focus = [10, 10]\n").unwrap();
+    assert_eq!(
+        upper.over(lower).background_dark_focus,
+        Some([0, 100]),
+        "没写的沿用下面的"
+    );
+    assert_eq!(read_toml("").unwrap().background_dark_focus, None);
+    for text in [
+        "[appearance]\nseed = \"#112233\"\nbackground_dark_focus = [50]\n",
+        "[appearance]\nseed = \"#112233\"\nbackground_dark_focus = [50, 101]\n",
+        "[appearance]\nseed = \"#112233\"\nbackground_dark_focus = [1, 2, 3]\n",
+        "[appearance]\nseed = \"#112233\"\nbackground_dark_focus = \"center\"\n",
+    ] {
+        let problem = read_toml(text).unwrap_err();
+        assert_eq!(
+            (problem.code, problem.detail.as_str(), problem.line),
+            (
+                Code::BadBackgroundFocus,
+                "appearance.background_dark_focus",
+                Some(3)
+            ),
+            "{text:?}"
+        );
+    }
+}

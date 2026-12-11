@@ -132,12 +132,14 @@ assistant: 8640
    - `persona.set` 多两格 `background_opacity`、`background_focus`：值写进你那一层，`{"unset": true}` 删掉那一层的。只改它们的可以不写 `changes`、`prompts`，新建时也可以只写它们。写错的（不是 0 到 100 的整数、焦点不是两个数）、`changes` 里同时改了同一项的 `bad_params`。`changes` 也能改 `appearance.background_opacity`、`appearance.background_focus`（焦点照两个数的数组写）。
    - 文件里写错是 `persona_invalid`，`problem` 的 `code` 是 `bad_background_opacity`、`bad_background_focus`。
    - **模糊多少**（施工 P-7 补，2026-10-19 网页的会话要的）：`[appearance] background_blur` 是 1 到 100 的整数，模糊的程度由头换算；没写的是不模糊（0 不收：不模糊就是不写）。叠法、`persona.set` 的写法、`changes`、`persona.get`、`persona.list` 都同上两项；写错的代码 `bad_background_blur`。
+   - **深色背景图的焦点**（施工 P-18，2026-12-11 项目主人定：浅色、深色两张图各有自己的焦点，透明度、模糊两张共用）：`[appearance] background_dark_focus`，写法、叠法、`persona.set`、`changes`、`persona.get`、`persona.list` 都同 `background_focus`；文件里写错的代码也是 `bad_background_focus`，`detail` 是 `appearance.background_dark_focus`。
    - `persona.list` 的每一格、`persona.get` 多这两格，没有的是 `null`。
 2. **背景图**：同头像的第 1 到 7 条，换成这几处：
    - 文件名 `background.png`、`background.jpg`、`background.webp`；`persona.set` 的 `background`；读 `persona.background {"persona"}`，回应 `{"background": <版本>, "media_type", "data"}`；`persona.list`、`persona.get` 的 `background` 是版本。
    - 最大 5 MiB，宽、高都不超过 4096。5 MiB 是 `blob.put` 收图的上限：再大的传不上来。网页传之前缩到长边 2560。
    - 拒绝是 `background_not_image`、`background_too_big`，`data` 同头像的 `{"bytes", "width", "height", "max_bytes", "max_side"}`。头像、背景图、主题色一起改的，先查两张图，有一张不合规矩的什么都不写。
-3. 只铺对话区、怎么铺、怎么配字的颜色是头的事（网页图纸 `web.md`「主题」）。
+   - **深色背景图**（施工 P-18，2026-12-11 项目主人定）：一个人格可以另有一张深色时用的背景图，可以不设。文件名 `background_dark.png`、`background_dark.jpg`、`background_dark.webp`，照层叠走；`persona.set` 的 `background_dark`（写法同 `background`，可以带 `expect`）；读 `persona.background_dark {"persona"}`，回应 `{"background_dark": <版本>, "media_type", "data"}`，没有的 `null`；`persona.list`、`persona.get` 的 `background_dark` 是版本。上限、格式和背景图的一样，拒绝也是 `background_not_image`、`background_too_big`（给人看的字只说「背景图」，不分浅深）；几张一起改的照头像、背景图、深色背景图的先后查，有一张不合规矩的什么都不写。读图单开一个方法，不在 `persona.background` 上加参数：几种图都是「方法名的后半 = 回应里版本那一格 = `persona.set` 的那一格 = 文件名的开头」（`personas/picture.rs` 的 `Picture::field`）。
+3. 只铺对话区、怎么铺、怎么配字的颜色是头的事（网页图纸 `web.md`「主题」）。照明暗挑哪一张也是头的事，核心照实给两张的版本和焦点，不填退路（施工 P-18）。推荐的挑法：浅色时用 `background`、没有的用 `background_dark`；深色时用 `background_dark`、没有的用 `background`；焦点跟着图走，用了哪张就用哪张的焦点。只设了深色的，浅色时也铺它（和「没设深色的用浅色」对称）。
 4. **头像的候选主色**（施工 P-6 补，2026-10-14 项目主人定：头像取色归核心，壁纸取色归头）：
    - `persona.list` 的每一格、`persona.get`（`persona.set` 的回应同它）多一格 `seeds`：从头像挑的最多 4 个候选，小写的 `#rrggbb`，打分最高的排第一。没有头像的、头像读不了、解不开的是 `null`；全透明的头像是空的列表。
    - 挑法在 `miyu-seeds`（模块层）：照 `image` 的 `thumbnail` 等比缩到边长 128，不透明度不到 200 的像素不算，MD3 的 Celebi 量化成 128 种，Score 挑最多 4 个（太灰、太少见的滤掉，一个都不合格的给 Google 蓝 `#4285f4`）。和终端原来取头像主色的做法一样，同一个头像的第一个候选不变。
@@ -171,6 +173,7 @@ assistant: 8640
 | `crates/miyu-endpoint/tests/persona_seeds.rs`（施工 P-6 补） | 头像挑出的候选和 `miyu-seeds` 算的一样、最多 4 个、`persona.get`、`persona.list` 都带；没有头像的是 `null`；换了头像跟着换（`persona.set` 的回应和再读到的）；只有 PNG 开头、解不开的有版本没有候选 |
 | `crates/miyu-seeds/src/tests.rs`（施工 P-6 补） | 见得多的排第一、最多 4 个、少的也在候选里；透明的不算、全透明的没有候选；灰的给 Google 蓝；图的字节照 `thumbnail` 缩到 128 再挑、同一张图挑的一样、不是图的读不成；`#rrggbb` 小写 |
 | `crates/miyu-endpoint/tests/persona_appearance.rs`（施工 P-6） | 主题色大写写成小写、列出来带着、删了回到下面那一层、写错的和重复改的拒绝且什么都不写、只写主题色能新建；背景图比头像的上限大也收、读回、版本对不上不动、删了回到下面那一层、不合规矩的拒绝（`data` 带量到的和上限）且一起改的主题色也不写 |
+| `crates/miyu-endpoint/tests/persona_dark_background.rs`（施工 P-18） | 深色背景图换上、读回、浅色那张不动、列出来带着、版本对不上不动、删了回到下面那一层、不合规矩的拒绝（代码同背景图）且什么都不写、只设深色能新建；深色焦点写、经 `changes` 改、删，写错的、和 `changes` 撞了的拒绝，文件里写错的照连接的语言说键名；读没有的人格 `unknown_persona` |
 | `crates/miyu-policy/src/persona/tests.rs`、`persona/tables/tests.rs`（施工 K-1 下挪出去的几张表） | `persona.toml` 三种语言、写错的几种写明第几行（`[memory]` 照不认识的表，施工 FH-1）、P-3 上写的 `base` 是不认识的键（施工 AUD-3）、读不成 TOML 也说第几行；`[knowledge] bases` 读得出、空的列表、不写是没有、上一层整格换掉，写错的四种（施工 K-1 下）；逐种语言叠；示范对话照旧版写法读（大小写、冒号后的空格、接着的行、空行）、写错的七种写明第几行；示范对话进请求在 system 后面历史前面、`stable` 数对、软件工程师的快照里没有 `demos` |
 | `crates/miyu-endpoint/tests/persona_set.rs`（施工 P-3 下、补、再补） | 不写编号新建、读原文和版本、一对一对的示范对话、防覆盖、空的字、删提示词、写错的什么都不写还带一句、参数不对、删了挪进回收处（`protocol.md` 测试表）；写错的一项（旧的 `base` 也是，施工 AUD-3）列表里照连接的语言说、带行，改它的整条不收、文件不动 |
 | `crates/miyu-store/src/trash/personas/tests.rs`（施工 P-3 下） | 挪进回收处整个目录不变、多 `deleted_at`、原处没了、同一个编号删两次各是各的、不在的报错；清的时候正好满的删、没满的留、读不出删的时刻的留并报出来、没有回收处什么都不做 |

@@ -60,6 +60,9 @@ pub(crate) struct SetParams {
     /// 背景图（施工 P-6）：同头像。
     #[serde(default)]
     background: Option<PictureParams>,
+    /// 深色背景图（施工 P-18）：同头像。
+    #[serde(default)]
+    background_dark: Option<PictureParams>,
     /// 主题色（施工 P-6）：`#rrggbb`（大小写都认，写成小写），或者 `{"unset": true}` 删掉你那一层的。
     #[serde(default)]
     seed: Option<appearance::SeedParams>,
@@ -72,6 +75,9 @@ pub(crate) struct SetParams {
     /// 背景图模糊多少（施工 P-7 补）：1 到 100 的整数，或者 `{"unset": true}`（不模糊）。
     #[serde(default)]
     background_blur: Option<appearance::NumberParams<i64>>,
+    /// 深色背景图的焦点（施工 P-18）：写法同 `background_focus`。
+    #[serde(default)]
+    background_dark_focus: Option<appearance::NumberParams<Vec<i64>>>,
 }
 
 /// `prompts` 的一份：`text`、`unset`、`pairs`（只给示范对话）正好写一个；`expect` 是 `persona.read` 给的版本，`null` 是
@@ -123,10 +129,12 @@ pub(crate) async fn set(core: &Core, peer: Peer, params: SetParams) -> Result<Js
         && params.prompts.is_empty()
         && params.avatar.is_none()
         && params.background.is_none()
+        && params.background_dark.is_none()
         && params.seed.is_none()
         && params.background_opacity.is_none()
         && params.background_focus.is_none()
-        && params.background_blur.is_none();
+        && params.background_blur.is_none()
+        && params.background_dark_focus.is_none();
     if empty
         || params.persona.as_deref().is_some_and(|id| !valid(id))
         || (params.new && params.persona.is_none())
@@ -140,6 +148,7 @@ pub(crate) async fn set(core: &Core, peer: Peer, params: SetParams) -> Result<Js
         opacity: params.background_opacity,
         focus: params.background_focus,
         blur: params.background_blur,
+        dark_focus: params.background_dark_focus,
     };
     appearance::backdrop(backdrop, &mut wanted)?;
     let prompts = prompts(params.prompts, said.as_ref())?;
@@ -148,11 +157,12 @@ pub(crate) async fn set(core: &Core, peer: Peer, params: SetParams) -> Result<Js
     if params.persona.is_none() && !writes {
         return Err(Refusal::BAD_PARAMS);
     }
-    // 头像、背景图先查：不合规矩的什么都不写（施工 P-5、P-6）。
+    // 头像、背景图、深色背景图先查：不合规矩的什么都不写（施工 P-5、P-6、P-18）。
     let mut pictures = Vec::new();
     for (picture, params) in [
         (Picture::Avatar, params.avatar),
         (Picture::Background, params.background),
+        (Picture::BackgroundDark, params.background_dark),
     ] {
         if let Some(params) = params {
             pictures.push(super::picture::check(core, picture, params).await?);

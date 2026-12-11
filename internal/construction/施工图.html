@@ -1060,6 +1060,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sK-11"><span class="n">K-11</span>列库不等补<span class="st">…</span></a></li>
         <li><a class="step review" href="#sKB-1"><span class="n">KB-1</span>知识库不卡<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCB-1"><span class="n">CB-1</span>慢请求不压连接<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sP-18"><span class="n">P-18</span>深色背景图<span class="st">…</span></a></li>
       </ol>
     </li>
     <li>
@@ -36426,6 +36427,60 @@ section class="sheet" id="sR-23" aria-labelledby="h-sR23">
       <h3>图纸</h3>
       <ul>
         <li><code>internal/construction/CB-1-慢请求不压连接.md</code>；蓝图 <code>protocol.md</code>「在哪」「一个连接」第 1 条、<code>kb.*</code>；协议参考 <code>connection.md</code>「先后」第 1 条的名单。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sP-18" aria-labelledby="h-sP18">
+  <div class="sheet-head"><h2 id="h-sP18"><span class="no">P-18</span>深色背景图</h2><span class="pill review">待合</span></div>
+  <p class="purpose">人格的背景图分浅色、深色两张：浅色就是原来那张，深色那张可以不设；两张各有自己的焦点，透明度、模糊两张共用（项目主人 2026-12-11 定）。核心照实给两张，照明暗挑哪张由头定。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-policy · persona/tables.rs　miyu-store · personas.rs　miyu-endpoint · personas/picture.rs、write.rs、appearance.rs、personas.rs、methods.rs</span><span class="dir-note">P-18</span></div>
+            <ol class="pipe" aria-label="深色背景图">
+              <li>人格目录多 <code>background_dark.png|jpg|webp</code>，照层叠走</li>
+              <li><code>persona.set</code> 的 <code>background_dark</code> 换、删，可带 <code>expect</code>；上限、拒绝同背景图</li>
+              <li><code>persona.background_dark</code> 读图</li>
+              <li><code>[appearance] background_dark_focus</code>，写法同 <code>background_focus</code></li>
+              <li><code>persona.get</code>、<code>persona.list</code> 多 <code>background_dark</code>、<code>background_dark_focus</code></li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">名字一律接 _dark</span><span class="rl">读图单开一个方法，同头像、背景图</span></div>
+          <div class="tile new"><span class="nm">没设的用另一张</span><span class="rl">头的事，核心不填退路</span></div>
+          <div class="tile new"><span class="nm">拒绝不分浅深</span><span class="rl">background_not_image、background_too_big</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">P-18</dd></div>
+        <div><dt>名称</dt><dd>深色背景图</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-11</dd></div>
+        <div><dt>提交</dt><dd class="mono">待合</dd></div>
+        <div><dt>验收</dt><dd>先红后绿的测试 · 门禁 · 网页沙箱实测</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>深色那张换上、读回、浅色那张不动、删了回到下面那一层</span></li>
+        <li><span class="ok">✓</span><span>深色焦点写、改、删，写错的拒、不写盘</span></li>
+        <li><span class="ok">✓</span><span>网页编辑卡片两张小图，换明暗时铺的跟着换</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li><code>internal/construction/P-18-深色背景图.md</code>；蓝图 <code>personas.md</code>「主题色、背景图」、<code>protocol.md</code>；协议参考 <code>personas.md</code>。</li>
       </ul>
     </div>
   </div>

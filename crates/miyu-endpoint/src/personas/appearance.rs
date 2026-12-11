@@ -1,5 +1,6 @@
 //! `persona.set` 里外观的几格（施工 P-6、P-7，从 `write.rs` 挪出来：那一份到了 500 行）：主题色 `seed`、背景图露出多少
-//! `background_opacity`、焦点 `background_focus`、模糊多少 `background_blur`（P-7 补），各改成 `persona.toml` 的 `[appearance]` 里那一项。
+//! `background_opacity`、焦点 `background_focus`、模糊多少 `background_blur`（P-7 补）、深色背景图的焦点 `background_dark_focus`
+//! （P-18），各改成 `persona.toml` 的 `[appearance]` 里那一项。
 
 use serde::Deserialize;
 
@@ -55,25 +56,29 @@ pub(super) enum NumberParams<T> {
     },
 }
 
-/// 背景图露出多少、焦点、模糊多少在 `persona.toml` 里的键（施工 P-7、P-7 补）。
+/// 背景图露出多少、焦点、模糊多少、深色背景图的焦点在 `persona.toml` 里的键（施工 P-7、P-7 补、P-18）。
 const OPACITY: &str = "appearance.background_opacity";
 const FOCUS: &str = "appearance.background_focus";
 const BLUR: &str = "appearance.background_blur";
+const DARK_FOCUS: &str = "appearance.background_dark_focus";
 
-/// `persona.set` 里背景图的三格（施工 P-7、P-7 补）：没写的是不改。
+/// `persona.set` 里背景图的四格（施工 P-7、P-7 补、P-18）：没写的是不改。
 pub(super) struct Backdrop {
     pub(super) opacity: Option<NumberParams<i64>>,
     pub(super) focus: Option<NumberParams<Vec<i64>>>,
     pub(super) blur: Option<NumberParams<i64>>,
+    pub(super) dark_focus: Option<NumberParams<Vec<i64>>>,
 }
 
-/// 查 `background_opacity`、`background_focus`、`background_blur`，改成那三项（施工 P-7、P-7 补）：露出多少不是 0 到 100、
-/// 焦点不是两个数、模糊不是 1 到 100、`unset` 不是 `true`、`changes` 里也改了同一项的 `bad_params`。
+/// 查 `background_opacity`、`background_focus`、`background_blur`、`background_dark_focus`，改成那四项（施工 P-7、P-7 补、
+/// P-18）：露出多少不是 0 到 100、焦点不是两个数、模糊不是 1 到 100、`unset` 不是 `true`、`changes` 里也改了同一项的
+/// `bad_params`。
 pub(super) fn backdrop(backdrop: Backdrop, wanted: &mut Vec<Wanted>) -> Result<(), Refusal> {
     let Backdrop {
         opacity,
         focus,
         blur,
+        dark_focus,
     } = backdrop;
     let mut put = |key: &str, value: Option<Value>| {
         if wanted.iter().any(|want| want.key() == key) {
@@ -86,28 +91,35 @@ pub(super) fn backdrop(backdrop: Backdrop, wanted: &mut Vec<Wanted>) -> Result<(
         put(OPACITY, number(opacity, persona::percent)?)?;
     }
     if let Some(focus) = focus {
-        let value = match focus {
-            NumberParams::Value(numbers) => {
-                let [x, y] = numbers.as_slice() else {
-                    return Err(Refusal::BAD_PARAMS);
-                };
-                let (x, y) = (persona::percent(*x), persona::percent(*y));
-                let (Some(x), Some(y)) = (x, y) else {
-                    return Err(Refusal::BAD_PARAMS);
-                };
-                Some(Value::List(
-                    vec![Value::Int(i64::from(x)), Value::Int(i64::from(y))].into(),
-                ))
-            }
-            NumberParams::Unset { unset: true } => None,
-            NumberParams::Unset { unset: false } => return Err(Refusal::BAD_PARAMS),
-        };
-        put(FOCUS, value)?;
+        put(FOCUS, point(focus)?)?;
     }
     if let Some(blur) = blur {
         put(BLUR, number(blur, persona::blur)?)?;
     }
+    if let Some(focus) = dark_focus {
+        put(DARK_FOCUS, point(focus)?)?;
+    }
     Ok(())
+}
+
+/// 一个焦点 `[x, y]`（各 0 到 100）照两个数的列表交回（`None` 是删掉）；不是两个数、超了范围、`unset` 不是 `true` 的
+/// `bad_params`。浅色、深色两张图的焦点共用（施工 P-18）。
+fn point(params: NumberParams<Vec<i64>>) -> Result<Option<Value>, Refusal> {
+    match params {
+        NumberParams::Value(numbers) => {
+            let [x, y] = numbers.as_slice() else {
+                return Err(Refusal::BAD_PARAMS);
+            };
+            let (Some(x), Some(y)) = (persona::percent(*x), persona::percent(*y)) else {
+                return Err(Refusal::BAD_PARAMS);
+            };
+            Ok(Some(Value::List(
+                vec![Value::Int(i64::from(x)), Value::Int(i64::from(y))].into(),
+            )))
+        }
+        NumberParams::Unset { unset: true } => Ok(None),
+        NumberParams::Unset { unset: false } => Err(Refusal::BAD_PARAMS),
+    }
 }
 
 /// 一个数照 `check` 查过交回（`None` 是删掉）；查不过的、`unset` 不是 `true` 的 `bad_params`。

@@ -24,7 +24,7 @@ methods = [
     "account.avatar", "blob.get", "bus.list", "command.catalog", "config.check", "config.get",
     "config.schema", "content.list", "content.read", "extension.status", "fs.list", "fs.read", "fs.realpath", "human.get",
     "mcp.list", "memory.cards", "memory.list", "package.file", "package.files", "package.list",
-    "package.logo", "package.owns", "persona.avatar", "persona.background", "persona.get", "persona.list",
+    "package.logo", "package.owns", "persona.avatar", "persona.background", "persona.background_dark", "persona.get", "persona.list",
     "persona.read", "port.list", "prefs.get", "preset.get", "preset.list", "project.list",
     "schedule.list", "script.list", "secret.list", "session.context", "session.list", "session.prompts",
     "session.shown", "session.state", "session.terminal", "session.tools", "session.usage_parts",

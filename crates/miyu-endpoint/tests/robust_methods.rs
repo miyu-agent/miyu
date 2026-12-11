@@ -97,6 +97,7 @@ const METHODS: &[&str] = &[
     "package.restart",
     "persona.avatar",
     "persona.background",
+    "persona.background_dark",
     "persona.delete",
     "persona.get",
     "persona.list",

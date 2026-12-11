@@ -10,7 +10,7 @@
 | [`persona.read`](#personaread) | 读取一份提示词的原文和版本 |
 | [`persona.set`](#personaset) | 新建或修改一个人格 |
 | [`persona.delete`](#personadelete) | 删除你自己的那一层 |
-| [`persona.avatar`、`persona.background`](#personaavatarpersonabackground) | 读取头像、背景图 |
+| [`persona.avatar`、`persona.background`、`persona.background_dark`](#personaavatarpersonabackgroundpersonabackground_dark) | 读取头像、背景图、深色背景图 |
 | [`preset.list`、`preset.get`](#presetlistpresetget) | 列出预设；读取一个预设叠好以后的样子 |
 | [`preset.set`](#presetset) | 新建或修改一个预设 |
 | [`preset.delete`](#presetdelete) | 删除你自己的那一层 |
@@ -34,6 +34,9 @@
 | `seeds` | 从头像里挑出的候选主色，最多 4 个，没有头像时是 `null` |
 | `background_opacity`、`background_focus` | 背景图露出多少（0 到 100）、背景图的焦点 `[x, y]`，没有时是 `null` |
 | `background_blur` | 背景图模糊多少（1 到 100），没有时是 `null`，表示不模糊 |
+| `background_dark`、`background_dark_focus` | 深色模式下用的背景图的版本、它的焦点 `[x, y]`，没有时是 `null` |
+
+背景图分浅色、深色两张：`background` 是浅色时用的，`background_dark` 是深色时用的，两张各有自己的焦点，透明度和模糊两张共用。核心只给出两张图各自的情况，界面按明暗挑选：建议浅色时用 `background`，没有时用 `background_dark`；深色时用 `background_dark`，没有时用 `background`；用了哪一张，就用那一张的焦点。
 
 文件写错了的人格只有 `persona`、`problem`（按连接的语言说明哪里写错了）两项，知道错在第几行时另外带上 `line`。
 
@@ -66,10 +69,11 @@
 | `new` | 布尔 | 和 `preset.set` 的这一项相同：编号已经存在时拒绝，返回 `persona_exists` |
 | `changes` | 数组 | 修改 `persona.toml`，写法和 `config.set` 的 `changes` 相同；键是 `persona.name`、`persona.summary`、`persona.subagent`、`appearance.seed` |
 | `prompts` | 对象 | 从提示词名（`persona`、`examples`、`reminders`）映射到 `{"text": <整份>}` 或 `{"unset": true}`；示范对话还可以写成 `{"pairs": [{"user", "assistant"}…]}`；每一份都可以带 `"expect": <版本>` 或 `null`（表示还没有这一份） |
-| `avatar`、`background` | 对象 | `{"blob": <哈希>}` 表示换成上传的那一张图片，`{"unset": true}` 表示删除你那一层的图片；可以带 `expect` |
+| `avatar`、`background`、`background_dark` | 对象 | `{"blob": <哈希>}` 表示换成上传的那一张图片，`{"unset": true}` 表示删除你那一层的图片；可以带 `expect` |
 | `seed` | 字符串或 `{"unset": true}` | 主题色，写法是 `#rrggbb` |
 | `background_opacity` | 0 到 100 或 `{"unset": true}` | 背景图露出多少 |
 | `background_focus` | `[x, y]` 或 `{"unset": true}` | 背景图的焦点，两个值各是 0 到 100 |
+| `background_dark_focus` | `[x, y]` 或 `{"unset": true}` | 深色背景图的焦点，写法和 `background_focus` 相同 |
 | `background_blur` | 1 到 100 或 `{"unset": true}` | 背景图模糊多少，删除这一项就是不模糊 |
 
 **回应**：和 `persona.get` 相同，内容是修改以后叠好的样子。几项修改会一起检查，只要有一项出错，就什么都不写入。和你那一层现在的内容相同的项不会写入。
@@ -81,8 +85,8 @@
 | `bad_params`（`-32602`） | 编号的写法不对；一项都没有填写；提示词名不能识别；一份提示词里 `text`、`unset`、`pairs` 不是正好有一个；示范对话里有一句是空的 |
 | `persona_invalid` | 修改以后的文件有错误：附带 `data.problem`、`data.message`、`data.line` |
 | `persona_conflict` | `expect` 对不上（`data.current` 是现在的样子或版本）；或者写到一半时碰上有人手动修改了文件（这时不带 `data.current`，需要重新读取再试一次） |
-| `avatar_not_image`、`background_not_image` | 图片不是 PNG、JPEG、WebP 格式 |
-| `avatar_too_big`、`background_too_big` | 头像超过 1 MiB 或 1024 像素，背景图超过 5 MiB 或 4096 像素；`data` 里带有量到的大小和上限 |
+| `avatar_not_image`、`background_not_image` | 图片不是 PNG、JPEG、WebP 格式；深色背景图也返回 `background_not_image` |
+| `avatar_too_big`、`background_too_big` | 头像超过 1 MiB 或 1024 像素，背景图（浅色、深色都是）超过 5 MiB 或 4096 像素；`data` 里带有量到的大小和上限 |
 | `unknown_attachment` | `blob` 不存在 |
 | `local_only` | 调用的一方是扩展 |
 
@@ -92,9 +96,9 @@
 
 **出错**：`nothing_to_delete`（你那一层本来就没有这个人格）；`local_only`。
 
-## `persona.avatar`、`persona.background`
+## `persona.avatar`、`persona.background`、`persona.background_dark`
 
-**参数**：`persona`。**回应**：`{"avatar" 或 "background", "media_type", "data"}`：分别是版本、媒体类型、图片的 base64；没有图片时都是 `null`。
+**参数**：`persona`。**回应**：`{"avatar"、"background" 或 "background_dark", "media_type", "data"}`：分别是版本、媒体类型、图片的 base64；没有图片时都是 `null`。
 
 ## `preset.list`、`preset.get`
 

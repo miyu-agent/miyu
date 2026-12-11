@@ -29,6 +29,13 @@ pub const AVATARS: [&str; 3] = ["avatar.png", "avatar.jpg", "avatar.webp"];
 /// 背景图的文件名（施工 P-6，`personas.md`「主题色、背景图」）：同一层有好几张的照这个先后挑。
 pub const BACKGROUNDS: [&str; 3] = ["background.png", "background.jpg", "background.webp"];
 
+/// 深色背景图的文件名（施工 P-18，`personas.md`「主题色、背景图」）：同一层有好几张的照这个先后挑。
+pub const BACKGROUNDS_DARK: [&str; 3] = [
+    "background_dark.png",
+    "background_dark.jpg",
+    "background_dark.webp",
+];
+
 /// 人格目录 `dir` 里的头像：照 [`AVATARS`] 的先后，第一张是普通文件的。
 pub fn avatar_in(dir: &Path) -> Option<PathBuf> {
     picture_in(dir, &AVATARS)
@@ -37,6 +44,11 @@ pub fn avatar_in(dir: &Path) -> Option<PathBuf> {
 /// 人格目录 `dir` 里的背景图：照 [`BACKGROUNDS`] 的先后，第一张是普通文件的（施工 P-6）。
 pub fn background_in(dir: &Path) -> Option<PathBuf> {
     picture_in(dir, &BACKGROUNDS)
+}
+
+/// 人格目录 `dir` 里的深色背景图：照 [`BACKGROUNDS_DARK`] 的先后，第一张是普通文件的（施工 P-18）。
+pub fn background_dark_in(dir: &Path) -> Option<PathBuf> {
+    picture_in(dir, &BACKGROUNDS_DARK)
 }
 
 /// 人格目录 `dir` 里照 `names` 的先后，第一张是普通文件的图。
@@ -72,6 +84,8 @@ pub struct Found {
     pub avatar: Option<PathBuf>,
     /// 背景图（施工 P-6）：有背景图的最上面那一层里的那一张；没有的是没有。
     pub background: Option<PathBuf>,
+    /// 深色背景图（施工 P-18）：有它的最上面那一层里的那一张；没有的是没有。
+    pub background_dark: Option<PathBuf>,
 }
 
 /// 找人格出了错。
@@ -171,6 +185,7 @@ impl Personas {
             reminders_from: None,
             avatar: None,
             background: None,
+            background_dark: None,
         };
         let lost: Vec<usize> = hidden(&self.dirs, |dir| dir.join(id).is_dir());
         for (at, (layer, dir)) in self.dirs.iter().enumerate() {
@@ -194,6 +209,9 @@ impl Personas {
             }
             if let Some(background) = background_in(&dir) {
                 found.background = Some(background);
+            }
+            if let Some(background) = background_dark_in(&dir) {
+                found.background_dark = Some(background);
             }
             if let Some(text) = text_of(persona::TOML)? {
                 let file = persona::read_toml(&text)

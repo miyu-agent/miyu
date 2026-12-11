@@ -88,6 +88,7 @@ A persona is a folder `~/.miyu/root/personas/<id>/` in the data root (`~/.miyu` 
 ├── persona.toml          # name, description, and a few settings
 ├── avatar.png            # avatar, optional
 ├── background.jpg        # background image, optional
+├── background_dark.jpg   # background image for dark mode, optional
 └── prompts/
     ├── persona.md        # persona prompt
     ├── examples.md       # example dialogs
@@ -111,6 +112,7 @@ bases = ["sea-charts"]          # with this persona, only these knowledge bases 
 seed = "#2f6f9f"                # theme color
 background_opacity = 40         # how much of the background image shows, 0 to 100
 background_focus = [50, 30]     # where the background image is centered, horizontal and vertical, each 0 to 100
+background_dark_focus = [50, 60] # the same for the dark background image
 background_blur = 10            # how much the background image is blurred, 1 to 100
 ```
 
@@ -123,6 +125,7 @@ background_blur = 10            # how much the background image is blurred, 1 to
 | `appearance.seed` | In the form `#rrggbb`; the terminal interface and web interface derive their colors from it. If not written, colors are taken from the avatar |
 | `appearance.background_opacity` | An integer from 0 to 100 |
 | `appearance.background_focus` | Two integers, each from 0 to 100 |
+| `appearance.background_dark_focus` | Two integers, each from 0 to 100; the focus of the dark background image |
 | `appearance.background_blur` | An integer from 1 to 100; if not written, there is no blur |
 
 Miyu recognizes only these tables and these fields; writing anything else is an error.
@@ -142,7 +145,7 @@ The files in `prompts/`:
 
 - `reminders.md`: persona reminders, a short passage that reminds the AI not to break character. If the preset has `Persona reminders` on, the AI sees this passage again every 3 turns, and one more sentence is added at the end of the system prompt asking the AI to stay in character even after it has called tools. If you do not want this, delete this file, or turn off `Persona reminders` in the preset (the shipped `Development` and `Minimal` do not have it on).
 
-Put the avatar in `avatar.png`, `avatar.jpg` or `avatar.webp`, and the background image in `background.png`, `background.jpg` or `background.webp`. If you change them in the interface, the avatar can be at most 1 MiB, with width and height at most 1024; the background image can be at most 5 MiB, with width and height at most 4096.
+Put the avatar in `avatar.png`, `avatar.jpg` or `avatar.webp`, and the background image in `background.png`, `background.jpg` or `background.webp`. Another image for dark mode goes in `background_dark.png`, `background_dark.jpg` or `background_dark.webp`. Without a dark image, dark mode uses the light one too; the two share the opacity and the blur. If you change them in the interface, the avatar can be at most 1 MiB, with width and height at most 1024; a background image, light or dark, can be at most 5 MiB, with width and height at most 4096.
 
 After you change a file, new sessions use the new content; a session that is already open switches to the new persona prompt, example dialogs and persona reminders at the start of its next turn. If a file is written wrongly, you can check it with `miyu check`, which says which line of which file is wrong and how; an open session that meets a wrongly written file keeps using the old content.
 
@@ -237,7 +240,7 @@ Personas and presets both have three layers, from the bottom up:
 2. Package-provided: the `personas/` and `presets/` in installed packages.
 3. Yours: `~/.miyu/root/personas/` and `~/.miyu/root/presets/`.
 
-If the same id exists in several layers, the upper layer overrides the lower one: a persona's `persona.toml` and a preset's `[preset]` are overridden field by field, so a field you wrote replaces the one below and a field you did not write keeps the value from below; files in a persona's `prompts/`, the avatar and the background image are replaced whole when the name is the same; a preset's `[features]` and `[software]` are overridden entry by entry. If you delete your own layer, you are back to what the layer below has. Everything and Nothing only use the shipped copy, and a file with the same name in your own layer has no effect. If a package-provided one has the same id as a shipped one, the shipped one is used; if several packages provide the same id, only one of them is used, and `miyu check` reports the ones that were overridden.
+If the same id exists in several layers, the upper layer overrides the lower one: a persona's `persona.toml` and a preset's `[preset]` are overridden field by field, so a field you wrote replaces the one below and a field you did not write keeps the value from below; files in a persona's `prompts/`, the avatar and the background images are replaced whole when the name is the same; a preset's `[features]` and `[software]` are overridden entry by entry. If you delete your own layer, you are back to what the layer below has. Everything and Nothing only use the shipped copy, and a file with the same name in your own layer has no effect. If a package-provided one has the same id as a shipped one, the shipped one is used; if several packages provide the same id, only one of them is used, and `miyu check` reports the ones that were overridden.
 
 Packages can also provide personas and presets; for how to make them, see [Things that work as files](../dev/scripts-skills.md).
 

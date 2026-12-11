@@ -138,7 +138,7 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
         | "login.redeem" | "memory.cards" | "memory.list" | "memory.search" | "memory.turns"
         | "mermaid.render" | "model.call" | "model.embed" | "model.list" | "package.check"
         | "package.emit" | "package.files" | "package.info" | "package.list" | "package.logo" | "package.methods"
-        | "package.owns" | "persona.avatar" | "persona.background" | "persona.get"
+        | "package.owns" | "persona.avatar" | "persona.background" | "persona.background_dark" | "persona.get"
         | "feature.offer" | "persona.list" | "persona.read" | "port.claim" | "port.release" | "preset.get"
         | "preset.list" | "provider.catalog"
         | "provider.detect" | "provider.test" | "driver.check" | "script.list" | "skill.list" | "usage.query"

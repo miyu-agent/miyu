@@ -76,6 +76,8 @@ async fn a_new_persona_is_made_in_one_call_with_its_prompts() {
             "background_opacity": null,
             "background_focus": null,
             "background_blur": null,
+            "background_dark": null,
+            "background_dark_focus": null,
             "remove": "delete",
         }),
         "{made}"

@@ -64,10 +64,12 @@ pub(super) struct Appearance {
     pub(super) background_opacity: Option<u8>,
     pub(super) background_focus: Option<[u8; 2]>,
     pub(super) background_blur: Option<u8>,
+    pub(super) background_dark_focus: Option<[u8; 2]>,
 }
 
 /// `[appearance]`：`seed`（`#` 加六位十六进制，交回小写的），`background_opacity`（0 到 100 的整数），`background_focus`
-/// （两个 0 到 100 的整数，施工 P-7），`background_blur`（1 到 100 的整数，施工 P-7 补）。别的键 `unknown_key`。
+/// （两个 0 到 100 的整数，施工 P-7），`background_blur`（1 到 100 的整数，施工 P-7 补），`background_dark_focus`（深色背景图的
+/// 焦点，写法同 `background_focus`，施工 P-18）。别的键 `unknown_key`。
 pub(super) fn read_appearance(
     item: &Item,
     at: &dyn Fn(&Item) -> Option<usize>,
@@ -106,26 +108,9 @@ pub(super) fn read_appearance(
                 };
                 appearance.background_opacity = Some(percent);
             }
-            "background_focus" => {
-                let focus = item.as_array().and_then(|array| {
-                    let mut numbers = array
-                        .iter()
-                        .map(|value| value.as_integer().and_then(percent));
-                    match (numbers.next(), numbers.next(), numbers.next()) {
-                        (Some(Some(x)), Some(Some(y)), None) => Some([x, y]),
-                        _ => None,
-                    }
-                });
-                let Some(focus) = focus else {
-                    return Err(problem(
-                        at(item),
-                        Code::BadBackgroundFocus,
-                        "appearance.background_focus",
-                        "appearance.background_focus must be [x, y], each from 0 to 100"
-                            .to_string(),
-                    ));
-                };
-                appearance.background_focus = Some(focus);
+            "background_focus" => appearance.background_focus = Some(focus(key, item, at)?),
+            "background_dark_focus" => {
+                appearance.background_dark_focus = Some(focus(key, item, at)?);
             }
             "background_blur" => {
                 let Some(blur) = item.as_integer().and_then(blur) else {
@@ -150,6 +135,28 @@ pub(super) fn read_appearance(
         }
     }
     Ok(appearance)
+}
+
+/// 背景图的焦点 `[x, y]`，各 0 到 100（`background_focus`、`background_dark_focus` 共用，键是 `key`）；别的写法报
+/// `bad_background_focus`。
+fn focus(key: &str, item: &Item, at: &dyn Fn(&Item) -> Option<usize>) -> Result<[u8; 2], Problem> {
+    let focus = item.as_array().and_then(|array| {
+        let mut numbers = array
+            .iter()
+            .map(|value| value.as_integer().and_then(percent));
+        match (numbers.next(), numbers.next(), numbers.next()) {
+            (Some(Some(x)), Some(Some(y)), None) => Some([x, y]),
+            _ => None,
+        }
+    });
+    focus.ok_or_else(|| {
+        problem(
+            at(item),
+            Code::BadBackgroundFocus,
+            &format!("appearance.{key}"),
+            format!("appearance.{key} must be [x, y], each from 0 to 100"),
+        )
+    })
 }
 
 /// 0 到 100 的百分比；别的没有。

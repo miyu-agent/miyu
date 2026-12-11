@@ -10,7 +10,7 @@ A persona is "who the AI is": the character prompt, example dialogue, roleplay r
 | [`persona.read`](#personaread) | Reads one prompt's text and version |
 | [`persona.set`](#personaset) | Creates or changes a persona |
 | [`persona.delete`](#personadelete) | Deletes your layer |
-| [`persona.avatar`, `persona.background`](#personaavatar-personabackground) | Reads the avatar or the background image |
+| [`persona.avatar`, `persona.background`, `persona.background_dark`](#personaavatar-personabackground-personabackground_dark) | Reads the avatar, the background image or the dark background image |
 | [`preset.list`, `preset.get`](#presetlist-presetget) | Lists presets; reads one preset as stacked |
 | [`preset.set`](#presetset) | Creates or changes a preset |
 | [`preset.delete`](#presetdelete) | Deletes your layer |
@@ -34,6 +34,9 @@ A persona is "who the AI is": the character prompt, example dialogue, roleplay r
 | `seeds` | Candidate colors picked from the avatar, at most 4; `null` when there is no avatar |
 | `background_opacity`, `background_focus` | How much of the background image shows (0 to 100) and its focus `[x, y]`; `null` when there is none |
 | `background_blur` | How much the background image is blurred (1 to 100); `null` means no blur |
+| `background_dark`, `background_dark_focus` | The version of the background image used in dark mode and its focus `[x, y]`; `null` when there is none |
+
+The background comes in two images, one for light mode and one for dark mode: `background` is used in light mode and `background_dark` in dark mode. Each has its own focus, and the two share the opacity and the blur. The core only reports each image as it is, and the interface picks one by light or dark mode. We recommend using `background` in light mode, or `background_dark` when there is none, and `background_dark` in dark mode, or `background` when there is none; whichever image is used, use its own focus.
 
 A persona whose files are wrong has only `persona` and `problem` (what's wrong, in the connection's language), plus `line` when the line is known.
 
@@ -66,10 +69,11 @@ An editor edits the text and, when saving, sends `version` back as `expect` in `
 | `new` | boolean | Creates a persona with the ID you wrote (needs `persona`): an ID that already exists (built-in, from a package or yours) is refused with `persona_exists` instead of editing that persona |
 | `changes` | array | Changes to `persona.toml`, written like the `changes` of `config.set`; the keys are `persona.name`, `persona.summary`, `persona.subagent` and `appearance.seed` |
 | `prompts` | object | Maps a prompt name (`persona`, `examples`, `reminders`) to `{"text": <whole>}` or `{"unset": true}`; example dialogue may also be given as `{"pairs": [{"user", "assistant"}…]}`; each one may carry `"expect": <version>` or `null` (the file doesn't exist yet) |
-| `avatar`, `background` | object | `{"blob": <hash>}` switches to the uploaded image, and `{"unset": true}` removes the image in your layer; may carry `expect` |
+| `avatar`, `background`, `background_dark` | object | `{"blob": <hash>}` switches to the uploaded image, and `{"unset": true}` removes the image in your layer; may carry `expect` |
 | `seed` | string or `{"unset": true}` | The theme color, as `#rrggbb` |
 | `background_opacity` | 0 to 100 or `{"unset": true}` | How much of the background image shows |
 | `background_focus` | `[x, y]` or `{"unset": true}` | The focus of the background image, each value from 0 to 100 |
+| `background_dark_focus` | `[x, y]` or `{"unset": true}` | The focus of the dark background image, written like `background_focus` |
 | `background_blur` | 1 to 100 or `{"unset": true}` | How much the background image is blurred; unsetting it means no blur |
 
 **Response**: the same as for `persona.get`, showing the stacked result after the change. All the changes are checked together, and nothing is written if any of them is wrong. Parts that are equal to what your layer already has aren't written.
@@ -81,8 +85,8 @@ An editor edits the text and, when saving, sends `version` back as `expect` in `
 | `bad_params` (`-32602`) | The id is malformed; nothing was given; the prompt name is unknown; a prompt doesn't have exactly one of `text`, `unset` and `pairs`; a line in the example dialogue is empty |
 | `persona_invalid` | The changed files would be wrong; comes with `data.problem`, `data.message` and `data.line` |
 | `persona_conflict` | `expect` doesn't match (`data.current` is the current value or version); or someone edited the files by hand while they were being written (there is no `data.current` then; read again and retry) |
-| `avatar_not_image`, `background_not_image` | The image is not PNG, JPEG or WebP |
-| `avatar_too_big`, `background_too_big` | The avatar is over 1 MiB or 1024 pixels, or the background image is over 5 MiB or 4096 pixels; `data` has the measured size and the limit |
+| `avatar_not_image`, `background_not_image` | The image is not PNG, JPEG or WebP; the dark background image also gets `background_not_image` |
+| `avatar_too_big`, `background_too_big` | The avatar is over 1 MiB or 1024 pixels, or a background image (light or dark) is over 5 MiB or 4096 pixels; `data` has the measured size and the limit |
 | `unknown_attachment` | The `blob` doesn't exist |
 | `local_only` | The caller is an extension |
 
@@ -92,9 +96,9 @@ An editor edits the text and, when saving, sends `version` back as `expect` in `
 
 **Errors**: `nothing_to_delete` (you have no layer of the persona); `local_only`.
 
-## `persona.avatar`, `persona.background`
+## `persona.avatar`, `persona.background`, `persona.background_dark`
 
-**Params**: `persona`. **Response**: `{"avatar" or "background", "media_type", "data"}`: the version, the media type and the image as base64; all of them are `null` when there is no image.
+**Params**: `persona`. **Response**: `{"avatar", "background" or "background_dark", "media_type", "data"}`: the version, the media type and the image as base64; all of them are `null` when there is no image.
 
 ## `preset.list`, `preset.get`
 

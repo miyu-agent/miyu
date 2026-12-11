@@ -1,6 +1,7 @@
-//! 人格的图：头像（施工 P-5，`internal/blueprint/personas.md`「头像」，设计 `16-人格与预设.md` Y13）和背景图（施工 P-6，「主题色、
-//! 背景图」，Y15）。一张 PNG、JPEG、WebP，存在人格目录里，照层叠走。`persona.set` 的 `avatar`、`background` 换、删你那一层的；`persona.avatar`、`persona.background` 读；`persona.list`、`persona.get` 带它们的版本，头照版本换缓存。两种只差
-//! 名字和上限（[`Picture`]）。
+//! 人格的图：头像（施工 P-5，`internal/blueprint/personas.md`「头像」，设计 `16-人格与预设.md` Y13）、背景图（施工 P-6，「主题色、
+//! 背景图」，Y15）和深色背景图（施工 P-18）。一张 PNG、JPEG、WebP，存在人格目录里，照层叠走。`persona.set` 的 `avatar`、
+//! `background`、`background_dark` 换、删你那一层的；`persona.avatar`、`persona.background`、`persona.background_dark` 读；
+//! `persona.list`、`persona.get` 带它们的版本，头照版本换缓存。几种只差名字和上限（[`Picture`]）。
 
 use std::path::Path;
 
@@ -10,7 +11,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use miyu_kernel::id::ContentHash;
-use miyu_store::personas::{AVATARS, BACKGROUNDS, Found, Personas, avatar_in, background_in};
+use miyu_store::personas::{
+    AVATARS, BACKGROUNDS, BACKGROUNDS_DARK, Found, Personas, avatar_in, background_dark_in,
+    background_in,
+};
 
 use crate::Core;
 use crate::refusal::Refusal;
@@ -25,6 +29,8 @@ pub(crate) enum Picture {
     Avatar,
     /// 背景图：最大 5 MiB（`blob.put` 收图的上限），宽、高都不超过 4096。
     Background,
+    /// 深色背景图（施工 P-18）：上限、拒绝都同背景图，只差名字。
+    BackgroundDark,
 }
 
 impl Picture {
@@ -33,6 +39,7 @@ impl Picture {
         match self {
             Picture::Avatar => "avatar",
             Picture::Background => "background",
+            Picture::BackgroundDark => "background_dark",
         }
     }
 
@@ -41,6 +48,7 @@ impl Picture {
         match self {
             Picture::Avatar => AVATARS,
             Picture::Background => BACKGROUNDS,
+            Picture::BackgroundDark => BACKGROUNDS_DARK,
         }
     }
 
@@ -48,7 +56,7 @@ impl Picture {
     fn max_bytes(self) -> usize {
         match self {
             Picture::Avatar => 1024 * 1024,
-            Picture::Background => 5 * 1024 * 1024,
+            Picture::Background | Picture::BackgroundDark => 5 * 1024 * 1024,
         }
     }
 
@@ -56,15 +64,15 @@ impl Picture {
     fn max_side(self) -> u32 {
         match self {
             Picture::Avatar => 1024,
-            Picture::Background => 4096,
+            Picture::Background | Picture::BackgroundDark => 4096,
         }
     }
 
-    /// 不是这三种图。
+    /// 不是这三种图。深色背景图用背景图的那一个（施工 P-18：给人看的字只说「背景图」，不分浅深）。
     fn not_image(self) -> Refusal {
         match self {
             Picture::Avatar => Refusal::AVATAR_NOT_IMAGE,
-            Picture::Background => Refusal::BACKGROUND_NOT_IMAGE,
+            Picture::Background | Picture::BackgroundDark => Refusal::BACKGROUND_NOT_IMAGE,
         }
     }
 
@@ -72,7 +80,7 @@ impl Picture {
     fn too_big(self, measured: Value) -> Refusal {
         match self {
             Picture::Avatar => Refusal::avatar_too_big(measured),
-            Picture::Background => Refusal::background_too_big(measured),
+            Picture::Background | Picture::BackgroundDark => Refusal::background_too_big(measured),
         }
     }
 
@@ -81,6 +89,7 @@ impl Picture {
         match self {
             Picture::Avatar => avatar_in(dir),
             Picture::Background => background_in(dir),
+            Picture::BackgroundDark => background_dark_in(dir),
         }
     }
 
@@ -89,11 +98,12 @@ impl Picture {
         match self {
             Picture::Avatar => found.avatar.as_deref(),
             Picture::Background => found.background.as_deref(),
+            Picture::BackgroundDark => found.background_dark.as_deref(),
         }
     }
 }
 
-/// `persona.set` 的 `avatar`、`background`：`blob`、`unset` 正好写一个；`expect` 是 `persona.get` 给的版本，`null` 是「你那一层
+/// `persona.set` 的 `avatar`、`background`、`background_dark`：`blob`、`unset` 正好写一个；`expect` 是 `persona.get` 给的版本，`null` 是「你那一层
 /// 还没有」。
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -208,7 +218,7 @@ pub(crate) fn version_of(path: &Path) -> Option<String> {
     Some(ContentHash::of(&bytes).hex()[..16].to_string())
 }
 
-/// 读出 `path` 那张图：`{"<avatar|background>": <版本>, "media_type", "data"}`（施工 AV-1 起你的头像也照它）。
+/// 读出 `path` 那张图：`{"<avatar|background|background_dark>": <版本>, "media_type", "data"}`（施工 AV-1 起你的头像也照它）。
 pub(crate) fn encoded(path: &Path, picture: Picture) -> std::io::Result<Value> {
     let bytes = std::fs::read(path)?;
     let media_type = match path.extension().and_then(|extension| extension.to_str()) {
@@ -223,14 +233,15 @@ pub(crate) fn encoded(path: &Path, picture: Picture) -> std::io::Result<Value> {
     }))
 }
 
-/// `persona.avatar`、`persona.background` 的参数。
+/// `persona.avatar`、`persona.background`、`persona.background_dark` 的参数。
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReadParams {
     persona: String,
 }
 
-/// `persona.avatar`、`persona.background`：`{"<avatar|background>": <版本>, "media_type", "data"}`；没有的回 `null`。
+/// `persona.avatar`、`persona.background`、`persona.background_dark`：`{"<avatar|background|background_dark>": <版本>,
+/// "media_type", "data"}`；没有的回 `null`。
 pub(crate) async fn read(
     core: &Core,
     picture: Picture,

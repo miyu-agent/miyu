@@ -89,6 +89,14 @@ pub(crate) fn call<'a>(
             )
             .await
         }),
+        "persona.background_dark" => answer(move || async move {
+            personas::picture::read(
+                core,
+                personas::picture::Picture::BackgroundDark,
+                params(request)?,
+            )
+            .await
+        }),
         // 软件包的几个方法（施工 F-8 中上挪出去：这里放不下了）。
         name if [
             "package.", "mcp.", "widget.", "skill.", "script.", "tool.", "feature.",

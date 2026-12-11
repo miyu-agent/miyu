@@ -169,6 +169,8 @@ pub(crate) async fn list(core: &Core, peer: Peer) -> Result<Value, Refusal> {
                 "background_opacity": found.file.background_opacity,
                 "background_focus": found.file.background_focus,
                 "background_blur": found.file.background_blur,
+                "background_dark": pictures.background_dark,
+                "background_dark_focus": found.file.background_dark_focus,
             }),
             Err(error) => listed_problem(&id, &error, said.as_ref()),
         })
@@ -221,15 +223,18 @@ fn describe(found: &Found, language: &str, state: &std::path::Path) -> Value {
         "background_opacity": found.file.background_opacity,
         "background_focus": found.file.background_focus,
         "background_blur": found.file.background_blur,
+        "background_dark": pictures.background_dark,
+        "background_dark_focus": found.file.background_dark_focus,
         "remove": remove(&found.layers),
     })
 }
 
-/// 一个人格的图片看出来的（施工 V-16）：头像、背景图的版本，头像的候选主色。
+/// 一个人格的图片看出来的（施工 V-16）：头像、背景图、深色背景图（施工 P-18）的版本，头像的候选主色。
 #[derive(Debug, Default)]
 struct Pictures {
     avatar: Option<String>,
     background: Option<String>,
+    background_dark: Option<String>,
     seeds: Option<Vec<String>>,
 }
 
@@ -239,13 +244,17 @@ impl Pictures {
         let avatar = Picture::Avatar
             .of(found)
             .and_then(|path| glance::look(state, path, true));
-        let background = Picture::Background
-            .of(found)
-            .and_then(|path| glance::look(state, path, false));
+        let version = |picture: Picture| {
+            picture
+                .of(found)
+                .and_then(|path| glance::look(state, path, false))
+                .map(|seen| seen.version)
+        };
         Pictures {
             seeds: avatar.as_ref().and_then(|seen| seen.seeds.clone()),
             avatar: avatar.map(|seen| seen.version),
-            background: background.map(|seen| seen.version),
+            background: version(Picture::Background),
+            background_dark: version(Picture::BackgroundDark),
         }
     }
 }

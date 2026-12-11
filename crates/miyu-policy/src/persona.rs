@@ -42,6 +42,9 @@ pub struct PersonaFile {
     pub background_focus: Option<[u8; 2]>,
     /// 背景图模糊多少（`[appearance] background_blur`，施工 P-7 补）：1 到 100；没写的是没有，不模糊。
     pub background_blur: Option<u8>,
+    /// 深色背景图的焦点（`[appearance] background_dark_focus`，施工 P-18）：写法同 `background_focus`。两张图各有自己的焦点，
+    /// 露出多少、模糊多少两张共用；没写的是没有，头照居中画。
+    pub background_dark_focus: Option<[u8; 2]>,
 }
 
 impl PersonaFile {
@@ -56,6 +59,7 @@ impl PersonaFile {
         lower.background_opacity = self.background_opacity.or(lower.background_opacity);
         lower.background_focus = self.background_focus.or(lower.background_focus);
         lower.background_blur = self.background_blur.or(lower.background_blur);
+        lower.background_dark_focus = self.background_dark_focus.or(lower.background_dark_focus);
         lower
     }
 }
@@ -127,7 +131,7 @@ pub enum Code {
     BadSubagent,
     /// `[appearance]` 的 `background_opacity` 不是 0 到 100 的整数（施工 P-7）。
     BadBackgroundOpacity,
-    /// `[appearance]` 的 `background_focus` 不是两个 0 到 100 的整数（施工 P-7）。
+    /// `[appearance]` 的 `background_focus`、`background_dark_focus`（施工 P-18）不是两个 0 到 100 的整数（施工 P-7）。
     BadBackgroundFocus,
     /// `[appearance]` 的 `background_blur` 不是 1 到 100 的整数（施工 P-7 补）。
     BadBackgroundBlur,
@@ -226,6 +230,7 @@ pub fn read_toml(text: &str) -> Result<PersonaFile, Problem> {
             file.background_opacity = appearance.background_opacity;
             file.background_focus = appearance.background_focus;
             file.background_blur = appearance.background_blur;
+            file.background_dark_focus = appearance.background_dark_focus;
             continue;
         }
         if key != "persona" {
