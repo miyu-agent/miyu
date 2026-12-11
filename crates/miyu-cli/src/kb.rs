@@ -239,7 +239,7 @@ async fn act(
             return listing::list(&result, &names, plan, out);
         }
         KbCommand::Search { words } => {
-            let params = json!({"query": words.join(" "), "kb": args.only});
+            let params = json!({"query": words.join(" "), "kb": args.only, "wait": true});
             let result = ask(rpc, "kb.search", params, language, err).await?;
             return listing::search(&result, plan, out);
         }

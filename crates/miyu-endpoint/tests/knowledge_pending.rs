@@ -100,3 +100,52 @@ async fn documents_for_a_stale_base_answer_without_waiting() {
         "块数还是补之前的：{listed}"
     );
 }
+
+#[tokio::test]
+async fn a_search_on_a_stale_base_answers_from_the_index_and_says_partial() {
+    // 施工 KB-1：搜也不等补。要补的多（几千篇）时照现有的索引搜、回应带 `partial`，补的活排后台；补完再搜就全了。
+    let home = Home::new();
+    let notes = home.root.knowledge().join("notes");
+    std::fs::create_dir_all(&notes).expect("建得了");
+    for n in 0..3000 {
+        std::fs::write(
+            notes.join(format!("d{n}.md")),
+            format!("# 笔记 {n}\n\n团子是一只橘猫，每天在窗台上晒太阳。\n"),
+        )
+        .expect("写得进");
+    }
+    let mut client = client(&home).await;
+    client.call("s", "subscribe", json!({"stream": "kb"})).await;
+
+    let request =
+        json!({"jsonrpc": "2.0", "id": "q1", "method": "kb.search", "params": {"query": "团子"}});
+    client.line(&request.to_string()).await;
+    let mut indexed = false;
+    let first = loop {
+        let next: Value = client.next().await.expect("没断开");
+        if next["id"] == "q1" {
+            break next;
+        }
+        indexed |= next["method"] == "kb.indexed";
+    };
+    assert_eq!(first["result"]["partial"], json!(true), "{first}");
+    assert_eq!(
+        first["result"]["hits"],
+        json!([]),
+        "照补之前的索引搜（还是空的）：{first}"
+    );
+    while !indexed {
+        let next: Value = client.next().await.expect("没断开");
+        indexed = next["method"] == "kb.indexed";
+    }
+
+    let again = client
+        .call("q2", "kb.search", json!({"query": "团子"}))
+        .await;
+    assert!(again["result"].get("partial").is_none(), "{again}");
+    assert_eq!(
+        again["result"]["hits"].as_array().map(Vec::len),
+        Some(10),
+        "{again}"
+    );
+}

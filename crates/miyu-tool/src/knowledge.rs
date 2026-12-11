@@ -32,7 +32,7 @@ pub trait KnowledgePort: Send + Sync {
         &'a self,
         query: String,
         kb: Option<String>,
-    ) -> Pending<'a, Result<Vec<KbHit>, KbRefused>>;
+    ) -> Pending<'a, Result<KbFound, KbRefused>>;
 
     /// 读库 `kb` 里的文档 `path` 的第 `page` 页（从 1 起）。
     fn read<'a>(
@@ -93,6 +93,15 @@ pub struct KbTrashed {
     pub path: PathBuf,
     /// 回收站里在哪，各平台自己的写法（同 `trash`）。
     pub trash: String,
+}
+
+/// 搜到的（施工 KB-1：搜不等补）。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct KbFound {
+    /// 搜到的几块。
+    pub hits: Vec<KbHit>,
+    /// 有库还在建索引（正在补、排着、要补的多没等）：结果可能不全。
+    pub partial: bool,
 }
 
 /// 搜到的一块。

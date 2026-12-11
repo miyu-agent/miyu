@@ -3,8 +3,8 @@
 //!
 //! - 列、搜之前先照文件补这个库（`knowledge/catch_up.rs`）：新的、变了的整份重切，没了的拿掉，没变的（指纹一样）不重读。
 //!   一个库一把锁：两个请求同时来，后来的等前面的补完。碰磁盘，调的一方放在阻塞线程里。
-//! - 人经协议列库、列文档不等补（施工 K-11、KB-1，`knowledge/background.rs`）：照索引现有的样子交回，要补的排进后台的
-//!   队列，一个活计挨个补。搜（`knowledge/search.rs`）、测评、自动想起照旧走同步那一路。
+//! - 人经协议列库、搜，她用工具搜，不等补（施工 K-11、KB-1，`knowledge/background.rs`、`knowledge/search.rs`）：照索引
+//!   现有的样子交回，要补的排进后台的队列，一个活计挨个补。测评、自动想起照旧走同步那一路。
 //! - 读照路径直接读目录里的文件（`knowledge/read.rs`），不读索引。
 //! - 挂进来的库（施工 K-4，`knowledge/mount.rs`）：文档在 `kb.toml` 的 `mount` 那个目录里，只读；挂的目录用不了的列出来带
 //!   `error`、搜的时候跳过，索引不动。
@@ -40,6 +40,7 @@ pub use extract::{EXTENSIONS, Kind as DocumentKind, beside as extractor_beside};
 pub use listing::{Document, Listing, PendingListing};
 pub use manage::BaseFields;
 pub use read::Page;
+pub use search::PendingSearch;
 pub use watch::IndexWatch;
 pub use write::Written;
 

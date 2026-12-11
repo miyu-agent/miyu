@@ -1,6 +1,6 @@
 //! `kb_search`（施工 K-1 下）：照关键词搜她查得到的库。一块一段：头一行是哪个库、哪个文档、标题路径（照模板，换进去的转义），
-//! 下面是这一块的字原样（文档是数据，同 `read` 交回文件的内容），段和段之间空一行；什么都没有说一句。查哪几个库、怎么合是
-//! 端口的事，这里只照端口交回的写。
+//! 下面是这一块的字原样（文档是数据，同 `read` 交回文件的内容），段和段之间空一行；什么都没有说一句。有库还在建索引的
+//! （施工 KB-1：搜不等补），末尾空一行再说一句结果可能不全。查哪几个库、怎么合是端口的事，这里只照端口交回的写。
 
 use std::path::Path;
 
@@ -53,12 +53,17 @@ impl Tool for Search {
             let Some(port) = call.knowledge.as_ref() else {
                 return texts.off();
             };
-            let hits = match port.search(args.query, args.kb).await {
-                Ok(hits) => hits,
+            let (hits, partial) = match port.search(args.query, args.kb).await {
+                Ok(found) => (found.hits, found.partial),
                 Err(refused) => return texts.refused(&refused),
             };
+            let tail = if partial {
+                format!("\n\n{}", line(&all.partial, &[]))
+            } else {
+                String::new()
+            };
             // 给头看的那一份（施工 W-11，`internal/blueprint/knowledge.md`「她的工具」）：没有标题的、不是 PDF 的不写那一格。
-            let detail = serde_json::json!({"hits": hits.iter().map(|hit| {
+            let mut detail = serde_json::json!({"hits": hits.iter().map(|hit| {
                 let mut item = serde_json::json!({"kb": hit.kb, "path": hit.path, "snippet": hit.text.trim_end()});
                 if !hit.heading.is_empty() {
                     item["heading"] = serde_json::Value::String(hit.heading.clone());
@@ -68,8 +73,11 @@ impl Tool for Search {
                 }
                 item
             }).collect::<Vec<_>>()});
+            if partial {
+                detail["partial"] = serde_json::Value::Bool(true);
+            }
             if hits.is_empty() {
-                return Done::ok(line(&all.nothing, &[]))
+                return Done::ok(format!("{}{tail}", line(&all.nothing, &[])))
                     .said(said("kb_search/nothing", &[]))
                     .data(detail.clone())
                     .detail(detail);
@@ -101,7 +109,7 @@ impl Tool for Search {
                 })
                 .collect();
             let count = hits.len().to_string();
-            Done::ok(passages.join("\n\n"))
+            Done::ok(format!("{}{tail}", passages.join("\n\n")))
                 .said(said("kb_search/found", &[("hits", &count)]))
                 .data(detail.clone())
                 .detail(detail)

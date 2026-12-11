@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use miyu_kernel::block::Block;
 use miyu_kernel::time::UtcOffset;
 use miyu_tool::{
-    Call, Done, KbHit, KbPage, KbRefused, KbSave, KbTrashed, KbWritten, KnowledgePort, Pending,
-    Progress, Tool,
+    Call, Done, KbFound, KbHit, KbPage, KbRefused, KbSave, KbTrashed, KbWritten, KnowledgePort,
+    Pending, Progress, Tool,
 };
 
 /// 一个假端口：记下她要做的，照预先定好的交回。
@@ -21,6 +21,8 @@ pub struct Fake {
     pub deleted: Mutex<Vec<(String, String)>>,
     pub refuse: Option<KbRefused>,
     pub hits: Vec<KbHit>,
+    /// 搜到的带不带「还在建」（施工 KB-1）。
+    pub partial: bool,
     pub page: Option<KbPage>,
     pub written: Option<KbWritten>,
 }
@@ -30,12 +32,16 @@ impl KnowledgePort for Fake {
         &'a self,
         query: String,
         kb: Option<String>,
-    ) -> Pending<'a, Result<Vec<KbHit>, KbRefused>> {
+    ) -> Pending<'a, Result<KbFound, KbRefused>> {
         self.searched
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push((query, kb));
-        let answer = self.refuse.clone().map_or(Ok(self.hits.clone()), Err);
+        let found = KbFound {
+            hits: self.hits.clone(),
+            partial: self.partial,
+        };
+        let answer = self.refuse.clone().map_or(Ok(found), Err);
         Box::pin(async move { answer })
     }
 

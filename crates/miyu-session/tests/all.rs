@@ -48,6 +48,7 @@ mod kb_eval;
 mod knowledge_formats;
 mod knowledge_meaning;
 mod knowledge_package;
+mod knowledge_partial;
 mod knowledge_recall;
 mod knowledge_tools;
 mod knowledge_write;

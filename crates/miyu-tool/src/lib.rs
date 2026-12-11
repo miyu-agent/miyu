@@ -66,8 +66,8 @@ pub use jobs::{
     RUN_IN_BACKGROUND, SHELL, Text,
 };
 pub use knowledge::{
-    KB_DELETE, KB_EDIT, KB_HITS, KB_READ, KB_SAVE, KB_SEARCH, KbHit, KbPage, KbRefused, KbSave,
-    KbTrashed, KbWritten, KnowledgePort,
+    KB_DELETE, KB_EDIT, KB_HITS, KB_READ, KB_SAVE, KB_SEARCH, KbFound, KbHit, KbPage, KbRefused,
+    KbSave, KbTrashed, KbWritten, KnowledgePort,
 };
 pub use log::{Log, ReadLog};
 pub use memory::{

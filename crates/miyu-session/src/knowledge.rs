@@ -5,7 +5,7 @@
 //! `[knowledge] bases` 的只要列着的、在的那几个（19 N11）。照这一刻的目录和人格文件算：建了库、改了人格，下一次就照新的。
 //! 一个都查不到的会话工具面上没有两件工具（2026-10-12 项目主人定），回合开始照 [`Shelves::listed`] 再判一次。碰磁盘的在阻塞
 //! 线程里做。搜的时候照意思找（施工 K-2，`knowledge.md`「怎么走」第四条）：同记忆，问句照这一轮的配置算向量，搜完在后台补
-//! 搜过的几个库缺的向量。
+//! 搜过的几个库缺的向量。搜不等补索引（施工 KB-1）：照现有的索引搜，要补的多的排后台，结果带「还在建」。
 
 pub(crate) mod recall;
 mod write;
@@ -14,12 +14,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use miyu_policy::preset::KNOWLEDGE;
-use miyu_store::knowledge::{Knowledge, KnowledgeError, Meaning, Skipped};
+use miyu_store::knowledge::{Knowledge, KnowledgeError, Meaning, PendingSearch, Skipped};
 use miyu_store::personas::{PersonaError, Personas};
 use miyu_store::resources::{ResourceRoot, SourceError};
 use miyu_tool::load::{self, say};
 use miyu_tool::{
-    KB_HITS, KbHit, KbPage, KbRefused, KbSave, KbTrashed, KbWritten, KnowledgePort, Pending,
+    KB_HITS, KbFound, KbHit, KbPage, KbRefused, KbSave, KbTrashed, KbWritten, KnowledgePort,
+    Pending,
 };
 
 use crate::TARGET;
@@ -262,7 +263,7 @@ impl KnowledgePort for Port {
         &'a self,
         query: String,
         kb: Option<String>,
-    ) -> Pending<'a, Result<Vec<KbHit>, KbRefused>> {
+    ) -> Pending<'a, Result<KbFound, KbRefused>> {
         let (shelves, using) = (Arc::clone(&self.shelves), self.using.clone());
         Box::pin(async move {
             let near = match &shelves.vectors {
@@ -270,10 +271,10 @@ impl KnowledgePort for Port {
                 None => None,
             };
             let searching = Arc::clone(&shelves);
-            let (hits, searched) =
+            let (found, searched) =
                 blocking(move || search(&searching, &query, kb, near.as_ref())).await?;
             fill(&shelves, &using, searched);
-            Ok(hits)
+            Ok(found)
         })
     }
 
@@ -309,14 +310,14 @@ impl KnowledgePort for Port {
     }
 }
 
-/// 搜：写了 `kb` 的只搜它（她查不到的当没有），没写的搜她查得到的全部；有问句的向量 `near` 的两路合（施工 K-2）。交回搜到的
-/// 和搜过哪几个库。
+/// 搜：写了 `kb` 的只搜它（她查不到的当没有），没写的搜她查得到的全部；有问句的向量 `near` 的两路合（施工 K-2）。不等补
+/// （施工 KB-1）：要补的多的排后台。交回搜到的和搜过哪几个库。
 fn search(
     shelves: &Shelves,
     query: &str,
     kb: Option<String>,
     near: Option<&Query>,
-) -> Result<(Vec<KbHit>, Vec<String>), KbRefused> {
+) -> Result<(KbFound, Vec<String>), KbRefused> {
     let bases = shelves.bases().map_err(KbRefused::Failed)?;
     let only = match kb {
         Some(kb) if bases.contains(&kb) => vec![kb],
@@ -327,11 +328,17 @@ fn search(
         model: &near.model,
         vector: &near.vector,
     });
-    let (hits, skipped) = shelves
+    let PendingSearch {
+        hits,
+        skipped,
+        pending,
+        partial,
+    } = shelves
         .knowledge
-        .search(query, Some(&only), KB_HITS, meaning)
+        .search_pending(query, Some(&only), KB_HITS, meaning)
         .map_err(|error| failed(&error))?;
     report(&skipped);
+    later(&shelves.knowledge, &pending);
     let hits = hits
         .into_iter()
         .map(|hit| KbHit {
@@ -342,7 +349,24 @@ fn search(
             text: hit.text,
         })
         .collect();
-    Ok((hits, only))
+    Ok((KbFound { hits, partial }, only))
+}
+
+/// 要补的 `ids` 排进后台的队列，起一个阻塞线程补（已经有活计在跑的当场退，那一个会看见新排的）；同协议那一头
+/// （`miyu-endpoint` 的 `knowledge.rs`）。跳过的记一行，补不了的记原因码：库名、路径不进日志。
+fn later(knowledge: &Arc<Knowledge>, ids: &[String]) {
+    if ids.is_empty() {
+        return;
+    }
+    knowledge.schedule(ids);
+    let running = Arc::clone(knowledge);
+    tokio::task::spawn_blocking(move || {
+        let (skipped, problems) = running.run_running();
+        report(&skipped);
+        for reason in problems {
+            tracing::warn!(target: TARGET, reason, "knowledge background catch-up failed");
+        }
+    });
 }
 
 /// 几个库在后台补缺的向量：搜过的（施工 K-2，同记忆的「搜的时候补」）、自动想起的（K-6 下）。一个库同一时刻只有一个在补，

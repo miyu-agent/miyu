@@ -1,6 +1,6 @@
 //! 人经协议查知识库（施工 K-1 上，`internal/blueprint/knowledge.md`「对外的样子」，`protocol.md` 的 `kb.*`）：列、搜、读。怎么补
 //! 索引、怎么搜在 `miyu_store::knowledge`，这里只管读参数、在阻塞线程里调、写回应、把跳过的文档记一行运行日志。
-//! 列库、列文档走不等补的那一路（`list_pending`/`listing_pending`，施工 K-11、KB-1）：回应先出，要补的
+//! 列库、列文档、搜走不等补的那一路（`list_pending`/`listing_pending`/`search_pending`，施工 K-11、KB-1）：回应先出，要补的
 //! 排后台补（`run_running`，进度照 `IndexWatch` 推 `kb.indexing`/`kb.indexed`，同一刻只有一个活计在跑）。参数写了
 //! `wait: true` 的（命令行：人建完库立刻看的数要对）照旧走同步那一路，补完再回。
 //! 不看知识库这个软件包装没装：文件是人的，人随时看得到。
@@ -17,7 +17,8 @@ use serde_json::{Value, json};
 
 use miyu_recall::associate::Thresholds;
 use miyu_store::knowledge::{
-    Base, Document, Hit, Knowledge, KnowledgeError, Meaning, PendingList, PendingListing, Skipped,
+    Base, Document, Hit, Knowledge, KnowledgeError, Meaning, PendingList, PendingListing,
+    PendingSearch, Skipped,
 };
 use miyu_store::layers::valid;
 use miyu_store::packages::Found;
@@ -130,6 +131,9 @@ struct Search {
     kb: Option<String>,
     #[serde(default)]
     limit: Option<usize>,
+    /// 补完再搜（施工 KB-1）。
+    #[serde(default)]
+    wait: bool,
 }
 
 /// `kb.list` 的参数（施工 KB-1）：`wait` 补完再列。
@@ -196,29 +200,51 @@ pub(crate) async fn call(core: &Arc<Core>, method: &str, params: &Value) -> Resu
                 None => None,
             };
             let searching = Arc::clone(&knowledge);
-            let (hits, skipped, searched) = blocking(move || {
+            let (found, searched) = blocking(move || {
                 let only = search.kb.map(|kb| vec![kb]);
                 let meaning = near.as_ref().map(|near| Meaning {
                     model: &near.model,
                     vector: &near.vector,
                 });
-                let (hits, skipped) =
-                    searching.search(&search.query, only.as_deref(), limit, meaning)?;
+                let found = if search.wait {
+                    let (hits, skipped) =
+                        searching.search(&search.query, only.as_deref(), limit, meaning)?;
+                    PendingSearch {
+                        hits,
+                        skipped,
+                        pending: Vec::new(),
+                        partial: false,
+                    }
+                } else {
+                    searching.search_pending(&search.query, only.as_deref(), limit, meaning)?
+                };
                 let searched = match only {
                     Some(only) => only,
                     None => searching.ids()?,
                 };
-                Ok((hits, skipped, searched))
+                Ok((found, searched))
             })
             .await?;
+            let PendingSearch {
+                hits,
+                skipped,
+                pending,
+                partial,
+            } = found;
             report(&skipped);
+            background_ids(&knowledge, &pending);
             if let Some(vectors) = vectors {
                 for id in searched {
                     let index = knowledge.index_of(&id);
                     vectors.fill_knowledge(&using, format!("kb {id}"), index);
                 }
             }
-            Ok(json!({ "hits": hits.iter().map(shown).collect::<Vec<Value>>() }))
+            let mut answer = json!({ "hits": hits.iter().map(shown).collect::<Vec<Value>>() });
+            // 施工 KB-1：有库还在建（正在补、排着、要补的多没等），结果可能不全。
+            if partial {
+                answer["partial"] = Value::Bool(true);
+            }
+            Ok(answer)
         }
         "kb.documents" => {
             let Documents { kb, wait } = read(params)?;

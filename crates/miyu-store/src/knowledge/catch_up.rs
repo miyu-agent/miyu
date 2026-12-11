@@ -78,7 +78,7 @@ impl Knowledge {
     }
 
     /// 拿着补的锁、照这一趟已经扫好比完指纹的 `scanned` 重建，交回补完的样子（[`Caught`]）：只扫一遍，
-    /// 后台的活计、同步这一路（`caught`）都照它，不重复走目录。
+    /// 后台的活计、不等补的搜、同步这一路（`caught`）都照它，不重复走目录。
     pub(super) fn caught_scanned(
         &self,
         id: &str,

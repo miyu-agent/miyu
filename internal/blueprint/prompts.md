@@ -3126,6 +3126,17 @@ There is no page {page}.
 Nothing found.
 ```
 
+#### `software/knowledge/kb_search/partial.txt`
+
+- 什么时候加进来：`kb_search` 搜的库里有还在建索引的（正在补、排着、要补的多没等），空一行接在结果末尾
+- token：13（2026-12-11 照 o200k 估）
+- 为什么加：搜不等补以后结果可能不全，不说的话她会当「库里没有」（施工 KB-1）
+- 指纹：`d3415993`
+
+```text
+The index is still being built, so results may be incomplete.
+```
+
 #### `software/knowledge/kb_read/more.txt`
 
 - 什么时候加进来：`kb_read` 不止一页的，接在那一页的字后面（字段按 `2`、`3` 填）
