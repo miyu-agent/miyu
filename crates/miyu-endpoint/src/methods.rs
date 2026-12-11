@@ -114,12 +114,6 @@ pub(crate) fn call<'a>(
         "view.page" => {
             answer(move || async move { crate::view::page(core, peer, params(request)?).await })
         }
-        "session.import" => {
-            answer(move || async move { crate::import::import(core, params(request)?).await })
-        }
-        "session.export" => {
-            answer(move || async move { crate::export::export(core, peer, params(request)?).await })
-        }
         "session.prompts" => {
             answer(move || async move { crate::asked::prompts(core, params(request)?).await })
         }
@@ -184,9 +178,6 @@ pub(crate) fn call<'a>(
         "events.append" => answer(move || async move {
             crate::appending::append(core, caller, request, params(request)?).await
         }),
-        "model.embed" => {
-            answer(move || async move { crate::embedding::embed(core, params(request)?).await })
-        }
         "content.list" => {
             answer(move || async move { crate::content::list(core, caller, params(request)?) })
         }
@@ -252,7 +243,6 @@ pub(crate) fn call<'a>(
         }
         "session.answer" => answer(move || session::answer_question(core, request)),
         "session.clear" => answer(move || session::clear(core, request)),
-        "session.recap" => answer(move || session::recap(core, request)),
         // 包的会话状态（施工 TW-1）：只给扩展。
         "session.set_state" => answer(move || async move {
             crate::sessions::state::set(core, caller, &request.id, params(request)?).await
@@ -266,9 +256,6 @@ pub(crate) fn call<'a>(
         "session.usage_parts" => answer(move || async move {
             crate::session_context::usage_parts(core, peer, params(request)?).await
         }),
-        "session.quota" => {
-            answer(move || async move { crate::quota::quota(core, peer, params(request)?).await })
-        }
         "session.context" => answer(move || async move {
             crate::session_context::context(core, peer, params(request)?).await
         }),
@@ -322,31 +309,9 @@ pub(crate) fn call<'a>(
             answer(move || async move { secrets::delete(core, peer, request, params(request)?) })
         }
         "secret.list" => answer(move || async move { Ok(secrets::list(core)) }),
-        "model.list" => {
-            answer(move || async move { models::list(core, peer.language, params(request)?).await })
-        }
-        "provider.detect" => answer(move || async move { providers::detect(core).await }),
-        "provider.catalog" => {
-            answer(move || async move { providers::catalog(core, peer, params(request)?).await })
-        }
         "provider.rename" => answer(move || async move {
             providers::rename(core, peer, &request.id, params(request)?).await
         }),
-        // 查扩展驱动的编码稳不稳（施工 MD-3）：会重启那个扩展。
-        "driver.check" => {
-            answer(move || async move { models::check::check(core, peer, params(request)?).await })
-        }
-        "provider.test" => {
-            answer(move || async move { providers::test(core, peer, params(request)?).await })
-        }
-        "usage.query" => answer(move || async move {
-            crate::usage::query(core, peer.language, params(request)?).await
-        }),
-        "usage.convert" => {
-            answer(
-                move || async move { crate::usage::convert::convert(core, params(request)?).await },
-            )
-        }
         "blob.put" => answer(move || async move {
             let by = caller.package.as_deref();
             attach::put(core, by, params(request)?).await

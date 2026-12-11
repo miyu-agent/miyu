@@ -1,0 +1,73 @@
+# 照顺序答的方法和为什么（施工 CB-1，`internal/blueprint/protocol.md`「一个连接」第 1 条）。
+#
+# 一条连接上的请求照顺序答：上一条回了才读下一条，一个慢的压住这条连接后面的所有请求（网页整页只有一条连接）。代码里分发的
+# 每个方法都要有归属：可能慢的（碰大量磁盘、网络、外部进程，或者要等别的活）写进同一个目录的 `later.rs`，在后台答；照顺序答的
+# 登记在这里的一组，`why` 写明为什么不会压住连接。两边都没写的，门禁的「文档」一项报（`xtask/src/pace.rs`）。
+# `later.rs` 里照参数分的（`kb.list` 带 `wait` 的在后台）不在这里再写。
+
+[[quick]]
+why = "核心发出去的反向调用和推送：头、扩展不会当请求发来；发来了当场回 unknown_method"
+methods = [
+    "command.call", "driver.call", "driver.cancel", "driver.encode", "driver.models", "guard.cancel",
+    "method.call", "package.progress", "schedule.fired", "search.query", "tool.after", "tool.call",
+    "tool.cancel", "tool.guard", "user.append", "view.add", "view.append", "view.hidden", "view.remove",
+    "view.update", "widget.unwatch", "widget.watch",
+]
+
+[[quick]]
+why = "不经这条路：driver.delta 是通知、不回应；driver.approve 由 connection.rs 单独交后台等人确认；link.preview 登记成在后台答的查询（queries.rs 的 register_background）"
+methods = ["driver.approve", "driver.delta", "link.preview"]
+
+[[quick]]
+why = "读内存里的状态、配置快照，或者读一两个小文件、分块读的一块，不碰网络、不拉起程序"
+methods = [
+    "account.avatar", "blob.get", "bus.list", "command.catalog", "config.check", "config.get",
+    "config.schema", "content.list", "content.read", "extension.status", "fs.list", "fs.read", "fs.realpath", "human.get",
+    "mcp.list", "memory.cards", "memory.list", "package.file", "package.files", "package.list",
+    "package.logo", "package.owns", "persona.avatar", "persona.background", "persona.get", "persona.list",
+    "persona.read", "port.list", "prefs.get", "preset.get", "preset.list", "project.list",
+    "schedule.list", "script.list", "secret.list", "session.context", "session.list", "session.prompts",
+    "session.shown", "session.state", "session.terminal", "session.tools", "session.usage_parts",
+    "skill.list", "venue.records", "venue.sessions", "view.detail", "view.page",
+]
+
+[[quick]]
+why = "搜：在本机的索引里查；照意思那一路算问句的向量最多等 1 秒（miyu-session 的 memory/vectors.rs），算不到照关键词"
+methods = ["memory.search", "memory.turns"]
+
+[[quick]]
+why = "改会话：交给会话、落了盘就回（回合、压缩在会话里接着跑，不等它跑完）；照顺序答是协议要的，后面的请求看得到它改完的样子"
+methods = [
+    "events.append", "session.answer", "session.clear", "session.compact", "session.configure",
+    "session.create", "session.delete", "session.fork", "session.interrupt", "session.note",
+    "session.redo", "session.respond", "session.retitle", "session.revert", "session.send",
+    "session.set_meta", "session.set_permission_level", "session.set_state", "session.set_terminal",
+    "session.set_workspace", "session.unrevert", "session.viewing", "session.withdraw", "system.append",
+    "venue.binding", "venue.delivered", "venue.recalled", "venue.session",
+]
+
+[[quick]]
+why = "写一两个小文件、记忆库的几行：几毫秒；照顺序答是协议要的，后面的请求读得到新的"
+methods = [
+    "account.logout", "account.set_avatar", "account.setup", "account.setup_code", "blob.close",
+    "blob.open", "blob.write", "config.set", "config.trust", "core.stop", "feature.offer", "feature.set",
+    "kb.add", "kb.create", "kb.remove", "kb.update", "login.redeem", "login.ticket", "memory.card_forget",
+    "memory.card_update", "memory.dream_stop", "memory.forget", "memory.remember", "memory.restore",
+    "memory.update", "notices.claim", "package.emit", "package.methods", "persona.delete", "persona.set",
+    "port.claim", "port.release", "prefs.set", "preset.delete", "preset.set", "project.create",
+    "project.delete", "project.update", "provider.rename", "schedule.add", "schedule.cancel",
+    "schedule.pause", "schedule.resume", "schedule.update", "secret.delete", "secret.set",
+    "skill.remove", "venue.plugins", "widget.clear", "widget.set",
+]
+
+[[quick]]
+why = "进程里渲染一张图：只算，不碰磁盘、网络"
+methods = ["mermaid.render"]
+
+[[quick]]
+why = "没量过、可能慢，暂时照顺序答（施工 CB-1 待定）：开、关、重启扩展和 MCP 服务要等进程退出再起，一两秒；package.page 头一回要起本机服务；blob.put 读一个本机文件存成附件，没有大小上限；memory.import 一批记忆的条数没有上限。开关之后头紧跟着读状态，改成在后台答前要核对头"
+methods = [
+    "blob.put", "extension.disable", "extension.enable", "extension.restart", "extension.start",
+    "extension.stop", "mcp.logout", "mcp.remove", "mcp.restart", "mcp.set",
+    "memory.import", "package.disable", "package.enable", "package.page", "package.restart",
+]

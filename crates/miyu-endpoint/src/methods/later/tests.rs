@@ -60,3 +60,72 @@ fn package_changes_are_answered_in_the_background_and_outlive_the_connection() {
     assert!(!answered_later(&core, &preview), "看一眼照旧按顺序答");
     assert!(!super::outlives_connection(&request("job.stop", json!({}))));
 }
+
+/// 要等补索引、会碰网络的在后台答（施工 CB-1）；列库、列文档、搜只有带 `wait: true` 的在后台答，不带的照顺序答。
+#[test]
+fn slow_knowledge_and_network_methods_are_answered_in_the_background() {
+    let (root, _dir) = temp_root("later-slow");
+    let core = Core::new(
+        root,
+        ResourceRoot::at(resources()),
+        Arc::new(Script::new([])),
+        Catalog::default(),
+        None,
+        "token".to_string(),
+    );
+    let request = |method: &str, params: serde_json::Value| Request {
+        id: CommandId::parse("c1").expect("合写法"),
+        method: method.to_string(),
+        params,
+    };
+    for method in ["kb.reindex", "kb.mount", "kb.delete", "kb.read"] {
+        assert!(
+            answered_later(&core, &request(method, json!({"kb": "a"}))),
+            "{method}"
+        );
+    }
+    for method in ["kb.list", "kb.documents", "kb.search"] {
+        let waiting = request(method, json!({"kb": "a", "query": "q", "wait": true}));
+        assert!(answered_later(&core, &waiting), "{method}");
+        let glance = request(method, json!({"kb": "a", "query": "q"}));
+        assert!(
+            !answered_later(&core, &glance),
+            "{method} 不带 wait 的照顺序答"
+        );
+        let not_waiting = request(method, json!({"kb": "a", "query": "q", "wait": false}));
+        assert!(!answered_later(&core, &not_waiting), "{method}");
+    }
+    for method in [
+        "package.info",
+        "package.search",
+        "package.sync",
+        "package.upgrades",
+        "package.check",
+        "package.clean",
+        "model.list",
+        "model.embed",
+        "provider.detect",
+        "provider.catalog",
+        "provider.test",
+        "session.quota",
+        "session.recap",
+        "driver.check",
+        "usage.query",
+        "usage.convert",
+        "session.export",
+        "session.import",
+        "mcp.login",
+        "mcp.login_finish",
+    ] {
+        let asked = request(method, json!({}));
+        assert!(answered_later(&core, &asked), "{method}");
+        assert!(
+            !super::outlives_connection(&asked),
+            "{method} 连接断了跟着停"
+        );
+    }
+    assert!(!answered_later(
+        &core,
+        &request("kb.add", json!({"kb": "a"}))
+    ));
+}

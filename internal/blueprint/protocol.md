@@ -42,6 +42,7 @@
 | `crates/miyu-endpoint/src/asked.rs`、`asked/tests.rs`（施工 SP-2） | `session.prompts`：一个会话里主人问过的话，照有效历史，只读日志、一遍读完（「`session.prompts`」）；新旧对照平时 300 份，`MIYU_ASKED_FULL` 三千份（CI 的 randomized 那一项设，施工 CI-2） |
 | `crates/miyu-store/src/sweep.rs`、`sweep/bones.rs`（施工 V-39 上起头，SP-2 挪出来，V-43 挪到 `miyu-store`、端点照旧叫它 `crate::sweep`，`store.md` 第 7 条） | 读一遍、边读边过有效历史：事件照先后交给真的 `History::whole`，谁都碰不到的那一截交给调的一方收下就放；放早了的照骨架算的下界再读一遍，认不得的调的一方整份读。判官的记录、问话列表、记忆抽取、`history` 工具（施工 V-45）共用 |
 | `crates/miyu-endpoint/src/subscriptions.rs` | 订阅：每个订阅一个转发任务，先写补发的（施工 3-8 六补；读的时候照 `event_lines` 写好的行，施工 V-37 下），再推 `event`、`resync`；换掉一个订阅时等它写完 |
+| `crates/miyu-endpoint/src/methods/later.rs`、`methods/pace.toml` | 哪些请求在后台答、怎么办（`answered_later`、`call_later`，「一个连接」第 1 条）；照顺序答的每个方法登记在 `pace.toml` 的一组里、写明为什么不会压住连接，门禁 `xtask/src/pace.rs` 查代码里分发的每个方法两边至少有一处（施工 CB-1） |
 | `crates/miyu-endpoint/src/subscriptions/later.rs` | 在后台答的回应照办完那一刻的会话订阅走（施工 R-7 补）：会话订阅交回应的通道由它开、开时记下弱引用，换订阅、取消订阅不等它 |
 | `crates/miyu-endpoint/src/subscriptions/config.rs` | 配置的订阅（施工 8-4，`config.md`「协议」）：推 `config.changed`、掉队推 `resync`，`config.set` 的回应排在推送后面 |
 | `crates/miyu-endpoint/src/knowledge.rs` | `kb.list`、`kb.search`、`kb.read`（施工 K-1 上，「`kb.*`」）、`kb.documents`（施工 K-10）：读参数、在阻塞线程里调 `miyu_store::knowledge`、写回应，跳过的文档记一行 |
@@ -986,7 +987,7 @@
 
 **`kb.*`**（施工 K-1 上，`knowledge.md`「对外的样子」）
 
-数据根 `root/kb/` 下的全部知识库。不看知识库这个软件包装没装：文件是人的，人随时看得到。查询四个（`kb.documents` 施工 K-10），按顺序答；管理的七个是命令（施工 K-7 上）。`kb.` 开头的别的方法 `unknown_method`。
+数据根 `root/kb/` 下的全部知识库。不看知识库这个软件包装没装：文件是人的，人随时看得到。查询四个（`kb.documents` 施工 K-10），按顺序答，带 `wait: true` 的 `kb.list`、`kb.documents`、`kb.search` 和要拉起抽字小程序的 `kb.read` 在后台答（施工 CB-1）；管理的七个是命令（施工 K-7 上），要补索引、等补索引的 `kb.reindex`、`kb.mount`、`kb.delete` 在后台答（施工 CB-1）。`kb.` 开头的别的方法 `unknown_method`。
 
 | 方法 | 参数 | 回应 |
 |---|---|---|
@@ -1513,7 +1514,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 
 **一个连接**
 
-1. 请求一条条办：上一条的回应放进了写队列（订阅着的会话的，交给了它的转发任务，下面「先见结果，后见回应」），才读下一行。要等的（`session.send` 等落盘，撤销等改完文件，载入会话）等着的时候，这个连接上的下一条也等着。例外是在后台答的：登记成在后台答的查询（现在只有 `link.preview`，施工 W-7），和自带的 `model.call`（要等模型说完，施工 8-20 补）、`memory.dream`、`command.run` 的 `/dream`（几秒到十几秒，施工 R-7 补）、`job.stop`（停子代理要等它连它派的停下、回报落了盘，几秒；一下子停上百个不能排成一队，施工 7-4 修，2026-10-26；`command.run` 的照命令表问，别的命令照旧按顺序答）、装卸软件包的 `package.install`（看一眼 `preview` 的除外）、`package.remove`、`package.upgrade`（下载、解包几秒到几分钟，原来装包时网页点开别的包看详情一直在等，施工 PK-9；几个装包之间照旧由 `Core::packaging` 排队），由 `methods.rs` 的 `answered_later` 认：交给这个连接的一个后台任务，接着读下一行；办完了回应照 `id` 对上，照办完那一刻的订阅走「先见结果，后见回应」第 1 条（`/dream` 的回应排在它那条 `command.ran` 后面，和按顺序答的命令一样；`subscriptions/later.rs`），别的直接放进写队列；连接断了，这些任务一起停，装卸软件包的例外（`outlives_connection`）：它不进这个连接的任务组，办完为止，回应发不出去就丢掉，免得刷新、断网砍在下载、解包的中途留下装了一半的目录。
+1. 请求一条条办：上一条的回应放进了写队列（订阅着的会话的，交给了它的转发任务，下面「先见结果，后见回应」），才读下一行。要等的（`session.send` 等落盘，撤销等改完文件，载入会话）等着的时候，这个连接上的下一条也等着。例外是在后台答的：登记成在后台答的查询（现在只有 `link.preview`，施工 W-7），和自带的 `model.call`（要等模型说完，施工 8-20 补）、`memory.dream`、`command.run` 的 `/dream`（几秒到十几秒，施工 R-7 补）、`job.stop`（停子代理要等它连它派的停下、回报落了盘，几秒；一下子停上百个不能排成一队，施工 7-4 修，2026-10-26；`command.run` 的照命令表问，别的命令照旧按顺序答）、装卸软件包的 `package.install`（看一眼 `preview` 的除外）、`package.remove`、`package.upgrade`（下载、解包几秒到几分钟，原来装包时网页点开别的包看详情一直在等，施工 PK-9；几个装包之间照旧由 `Core::packaging` 排队），施工 CB-1 补全的：要连网的（软件源的索引、模型目录、试一家、额度、回顾、算向量、查驱动的编码、查用量补日志和汇率、MCP 的浏览器登录：`package.info`、`package.search`、`package.sync`、`package.upgrades`、`model.list`、`model.embed`、`provider.detect`、`provider.catalog`、`provider.test`、`session.quota`、`session.recap`、`driver.check`、`usage.query`、`usage.convert`、`mcp.login`、`mcp.login_finish`），碰大量磁盘的（`package.check`、`package.clean`、`session.export`、`session.import`），知识库要补索引、等补索引、拉起抽字小程序的（`kb.reindex`、`kb.mount`、`kb.delete`、`kb.read`，带 `wait: true` 的 `kb.list`、`kb.documents`、`kb.search`），由 `methods/later.rs` 的 `answered_later` 认：交给这个连接的一个后台任务，接着读下一行；办完了回应照 `id` 对上，照办完那一刻的订阅走「先见结果，后见回应」第 1 条（`/dream` 的回应排在它那条 `command.ran` 后面，和按顺序答的命令一样；`subscriptions/later.rs`），别的直接放进写队列；连接断了，这些任务一起停，装卸软件包的例外（`outlives_connection`）：它不进这个连接的任务组，办完为止，回应发不出去就丢掉，免得刷新、断网砍在下载、解包的中途留下装了一半的目录。照顺序答的每个方法都登记在 `methods/pace.toml` 的一组里，写明为什么不会压住连接；两边都没登记的新方法，门禁的「文档」一项报（`xtask/src/pace.rs`，施工 CB-1）。
 2. 读和写分开：写的一头从写队列里一行行写出去，队列最多攒 256 行。这时已经排在队列里的几行一起写、只冲一次（施工 V-22，`connection/outbox.rs`）：不等后面的，一次最多攒 256 KiB；写出去的字节、先后和一行行写的一模一样（回应、推送都从这一个队列出来）。流式时一个字一条推送，以前每条两次写、一次冲。写不出去就停；读的一头往写队列放回应、放不进去时发现，断开（交给转发任务的那一条放得进，要到再下一条）。
 3. 断开：`protocol_mismatch`、`bad_token` 回完；对方关了、读出错。一行太长的只回 `line_too_long`（施工 YC-5），不断开（施工 FX-1）。
 4. 断开以后，这个连接的订阅都停了。会话照常跑：头走了，在跑的那一轮照样跑完。
@@ -2009,6 +2010,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `crates/miyu-endpoint/tests/models_effort.rs`（施工 8-18；8-18（补）去掉会话那一层；SM-1 加回来） | `session.configure` 的 `effort` 记一条、一样的不记、`null` 回到跟着配置、和模型一起换的照换成的查、池上设的拒（SM-1 补），不在档位里的、空字、8-18 那种对象 `bad_params`（`data.field` 是 `effort`）、什么都不记；一格都没写的 `bad_params`；重启以后订阅说 `from: session`；`subscribe` 的 `model` 多 `effort`，`from` 是会话或者配置的哪一层；`model.list` 的 `facts.effort`、多一格 `key`；配置里写错的 `unknown_effort`（`models.md`「守着它的」） |
 | `crates/miyu-endpoint/tests/providers.rs`、`providers_test.rs`、`providers_log.rs`（施工 8-11） | `provider.detect`、`provider.catalog`、`provider.test` 的形状、参数不对、`unknown_provider`，`{value}` 的 key 不进回应和运行日志（`models.md`「守着它的」） |
 | `crates/miyu-endpoint/tests/provider_rename.rs`（施工 8-34） | 表连同子表、密钥的引用换名，引用、池的成员都换，别处的字照原样；改名记进模型资料；新编号已有、旧编号没有、写法不对的拒，什么都不写 |
+| `crates/miyu-endpoint/tests/slow_first.rs`、`src/methods/later/tests.rs` 的 `slow_knowledge_and_network_methods_are_answered_in_the_background`、`xtask/src/pace/tests.rs`（施工 CB-1） | 同一条连接上先发带 `wait` 的 `kb.list`（1500 篇没建过索引）、`kb.reindex`，紧跟着的 `secret.list` 先回、慢的补完再回；要等补索引、会连网、碰大量磁盘的在后台答，`kb.list`、`kb.documents`、`kb.search` 只有带 `wait: true` 的；代码里分发的方法两边都没登记的、登记了两遍的、没写理由的门禁报 |
 | `crates/miyu-endpoint/tests/memory_dream.rs`、`src/commands/tests.rs` 的 `only_dream_is_answered_later`、`src/subscriptions/later/tests.rs`（施工 R-7 补） | `memory.dream` 的回应、再叫一次是零、`memory_busy`、`memory_not_installed`、在后台答（同一个连接后面的请求先回）；`/dream` 的回执、命令表里列、在后台答，订阅着的 `command.ran` 先到；在后台答的命令只有 `/dream`；在后台答的回应照办完那一刻的订阅走：订阅着的交给转发任务，没订阅的、不是给会话的、放下了的直接写，换了的交给新的，只拿弱的一头、转发任务退得了，放下了的下一次开通道时清掉（细节见 `memory.md`「守着它的」） |
 | `crates/miyu-endpoint/tests/memory_dream.rs` 的 `slash_stop_stops_the_sessions_dream`、`slash_dream_stop_stops_only_the_dream`（施工 R-22） | `/stop`、`/dream stop` 叫停这个会话的整理：`/dream` 照样回应、回执说中断了，记忆流推 `merge_failed`（`stopped`）；`/dream stop` 的回执，没在整理的 `not_dreaming`，跟别的字的 `bad_params` |
 | `crates/miyu-endpoint/tests/memory_dream_stop.rs`（施工 R-23） | `memory.dream_stop`：照人格叫停同一条连接上在后台答的 `memory.dream`，两条回应都带 `stopped`，记忆流推 `stopped`；叫之前、整理回了以后都是 `not_dreaming`；下次接着合 |

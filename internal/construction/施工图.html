@@ -1059,6 +1059,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step done" href="#sK-10"><span class="n">K-10</span>列出库里的文档<span class="st">✓</span></a></li>
         <li><a class="step review" href="#sK-11"><span class="n">K-11</span>列库不等补<span class="st">…</span></a></li>
         <li><a class="step review" href="#sKB-1"><span class="n">KB-1</span>知识库不卡<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sCB-1"><span class="n">CB-1</span>慢请求不压连接<span class="st">…</span></a></li>
       </ol>
     </li>
     <li>
@@ -36370,6 +36371,59 @@ section class="sheet" id="sR-23" aria-labelledby="h-sR23">
       <h3>图纸</h3>
       <ul>
         <li><code>internal/construction/KB-1-知识库不卡.md</code>；蓝图 <code>knowledge.md</code>「对外的样子」「建索引的进度」「怎么走」第三条第 7、8 款、她的工具、施工步子；<code>protocol.md</code>、<code>log.md</code>、提示词登记簿。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sCB-1" aria-labelledby="h-sCB1">
+  <div class="sheet-head"><h2 id="h-sCB1"><span class="no">CB-1</span>慢请求不压连接</h2><span class="pill review">待合</span></div>
+  <p class="purpose">网页整页只有一条连接，连接上的请求照顺序答，一个慢请求压住整个界面。这一步把要等补索引、连网、碰大量磁盘的方法补进在后台答的名单，再加一道门禁：每个方法都要有归属，照顺序答的写明为什么不会压住连接（KB-1 待定的方案 A）。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · methods/later.rs、methods/pace.toml、methods.rs　xtask · pace.rs</span><span class="dir-note">CB-1</span></div>
+            <ol class="pipe" aria-label="慢请求不压连接">
+              <li>知识库：<code>kb.reindex</code>、<code>kb.mount</code>、<code>kb.delete</code>、<code>kb.read</code> 在后台答；<code>kb.list</code>、<code>kb.documents</code>、<code>kb.search</code> 带 <code>wait: true</code> 的在后台答</li>
+              <li>连网的：模型目录、试一家、额度、回顾、算向量、查驱动的编码、查用量、MCP 浏览器登录；软件源的看详情、搜、拿索引、盘点升级</li>
+              <li>碰大量磁盘的：查包的哈希、清缓存、导出导入会话</li>
+              <li>照顺序答的每个方法登记在 <code>pace.toml</code> 的一组里、写明为什么快；门禁「文档」一项查两边至少有一处</li>
+              <li>开关扩展和 MCP 服务、起后台页服务、存本机文件、成批导记忆单列一组待定，照旧照顺序答</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步加的</p>
+          <div class="tile new"><span class="nm">pace.toml</span><span class="rl">照顺序答的方法和理由</span></div>
+          <div class="tile new"><span class="nm">pace.rs</span><span class="rl">门禁：每个方法都有归属</span></div>
+          <div class="tile new"><span class="nm">slow_first.rs</span><span class="rl">慢的在前、快的先回</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">CB-1</dd></div>
+        <div><dt>名称</dt><dd>慢请求不压连接</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-11</dd></div>
+        <div><dt>提交</dt><dd class="mono">待合</dd></div>
+        <div><dt>验收</dt><dd>先红后绿的测试 · 门禁</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>同一条连接上先发带 <code>wait</code> 的 <code>kb.list</code>、<code>kb.reindex</code>（1500 篇没建过索引），紧跟着的 <code>secret.list</code>：修之前排在慢的后面，修之后先回</span></li>
+        <li><span class="ok">✓</span><span>登记表里拿掉 <code>secret.list</code>，门禁报它没有归属</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li><code>internal/construction/CB-1-慢请求不压连接.md</code>；蓝图 <code>protocol.md</code>「在哪」「一个连接」第 1 条、<code>kb.*</code>；协议参考 <code>connection.md</code>「先后」第 1 条的名单。</li>
       </ul>
     </div>
   </div>

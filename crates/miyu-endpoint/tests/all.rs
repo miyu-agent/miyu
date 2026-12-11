@@ -341,6 +341,7 @@ mod skills;
 mod slash_extension;
 mod slash_owners;
 mod slash_templates;
+mod slow_first;
 mod socket;
 mod spawn;
 mod spawn_choice;

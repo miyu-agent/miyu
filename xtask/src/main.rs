@@ -28,6 +28,7 @@ mod linux_packages;
 mod logs;
 mod notices;
 mod order;
+mod pace;
 mod packaging;
 mod perf;
 mod privacy;
@@ -204,12 +205,13 @@ fn check() -> ExitCode {
     ];
     println!("\n── 文档：登记簿 {} 第十节 ──", ledger::PATH);
     println!(
-        "── 文档：{} 和资源、登记簿；蓝图里的样本块；{}；{} 和代码里的方法、页里的锚点；{} 扩展能调什么的表；{} 协议 1 冻结的方法 ──",
+        "── 文档：{} 和资源、登记簿；蓝图里的样本块；{}；{} 和代码里的方法、页里的锚点；{} 扩展能调什么的表；{} 协议 1 冻结的方法；{} 方法的快慢 ──",
         prompts::PATH,
         heads::PATH,
         reference::PATH,
         rights::PATH,
-        frozen::PATH
+        frozen::PATH,
+        pace::PATH
     );
     if let Some(docs) = outcomes.last_mut() {
         docs.problems.extend(ledger::check(&root));
@@ -220,6 +222,7 @@ fn check() -> ExitCode {
         docs.problems.extend(anchors::check(&root));
         docs.problems.extend(rights::check(&root));
         docs.problems.extend(frozen::check(&root));
+        docs.problems.extend(pace::check(&root));
     }
     outcomes.extend(gates(&cargo, &root));
     println!(

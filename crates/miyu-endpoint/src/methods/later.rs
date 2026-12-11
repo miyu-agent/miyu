@@ -12,7 +12,8 @@ use crate::{Core, backstage, commands, files, job_output, memory, models};
 
 /// 在后台答的自带请求（施工 8-20 补，`protocol.md`「一个连接」第 1 条）：`model.call` 要等模型说完，几秒到几分钟；现在就整理
 /// 记忆（`memory.dream`，`command.run` 的 `/dream`，施工 R-7 补）几秒到十几秒。同一个连接后面的请求不等它，回应照 `id`
-/// 对上。`command.run` 的照命令表问（[`commands::answered_later`]），别的命令照旧按顺序答。
+/// 对上。`command.run` 的照命令表问（[`commands::answered_later`]），别的命令照旧按顺序答。施工 CB-1 补全了要连网、碰大量
+/// 磁盘、等补索引的；照顺序答的每个方法登记在同一个目录的 `pace.toml` 里、写明为什么快，门禁查两边至少有一处。
 pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
     match request.method.as_str() {
         // 停子代理要等它停下、回报落了盘（连它派的一起，几秒），一下子停上百个的不能排成一队（施工 7-4 修，网页 10-26 报）。
@@ -26,6 +27,23 @@ pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
         // 发消息）都等它装完。看一眼（`preview`）很快，照旧按顺序答。几个装包之间照旧由 `Core::packaging` 排队。
         "package.install" => request.params.get("preview").and_then(Value::as_bool) != Some(true),
         "package.remove" | "package.upgrade" => true,
+        // 施工 CB-1：要连网、碰大量磁盘的。软件源的索引超过 24 小时要先拿（看包的详情、搜、盘点升级）；查包要一个个比哈希，
+        // 清缓存要和装包同一把锁；模型目录头一回最多等 20 秒，`model.list` 带 `refresh` 的挨家拉列表，试一家要真发一句；额度最多等 10 秒；
+        // 回顾要叫一次模型；算向量每条最多等 30 秒；查驱动的编码要重启那个扩展；查用量先补没记进去的日志、缺的汇率最多等 2 秒。
+        "package.info" | "package.search" | "package.sync" | "package.upgrades"
+        | "package.check" | "package.clean" | "model.list" | "model.embed" | "provider.detect"
+        | "provider.catalog" | "provider.test" | "session.quota" | "session.recap"
+        | "driver.check" | "usage.query" | "usage.convert" => true,
+        // 施工 CB-1：MCP 服务的浏览器登录要先找授权服务器、动态注册，贴回来的地址要换令牌，都要连外面。
+        "mcp.login" | "mcp.login_finish" => true,
+        // 施工 CB-1：导出、导入会话要读写整个会话连同后代的日志和附件，大的几秒以上。
+        "session.export" | "session.import" => true,
+        // 施工 CB-1：知识库要补索引、等补索引的（上万篇要几分钟）：重建、挂目录当场补完；删库要等这个库后台那一趟补完；读 PDF、
+        // 网页要拉起抽字的小程序。列库、列文档、搜带 `wait: true` 的补完再回，不带的不等补、照顺序答（施工 K-11、KB-1）。
+        "kb.reindex" | "kb.mount" | "kb.delete" | "kb.read" => true,
+        "kb.list" | "kb.documents" | "kb.search" => {
+            request.params.get("wait").and_then(Value::as_bool) == Some(true)
+        }
         _ => false,
     }
 }
@@ -75,8 +93,26 @@ pub(crate) async fn call_later(
         "job.output" => job_output::read(core, params(request)?).await,
         "shell.output" => crate::shell_output::read(core, params(request)?).await,
         "job.stop" => super::session::stop_job(core, request).await,
-        "package.install" | "package.remove" | "package.upgrade" => {
+        "package.install" | "package.remove" | "package.upgrade" | "package.info"
+        | "package.search" | "package.sync" | "package.upgrades" | "package.check"
+        | "package.clean" | "mcp.login" | "mcp.login_finish" => {
             crate::packages::methods::call(core, peer, caller, request).await
+        }
+        "model.list" => models::list(core, peer.language, params(request)?).await,
+        "model.embed" => crate::embedding::embed(core, params(request)?).await,
+        "provider.detect" => crate::providers::detect(core).await,
+        "provider.catalog" => crate::providers::catalog(core, peer, params(request)?).await,
+        "provider.test" => crate::providers::test(core, peer, params(request)?).await,
+        "session.quota" => crate::quota::quota(core, peer, params(request)?).await,
+        "session.recap" => super::session::recap(core, request).await,
+        "session.export" => crate::export::export(core, peer, params(request)?).await,
+        "session.import" => crate::import::import(core, params(request)?).await,
+        "usage.query" => crate::usage::query(core, peer.language, params(request)?).await,
+        "usage.convert" => crate::usage::convert::convert(core, params(request)?).await,
+        // 查扩展驱动的编码稳不稳（施工 MD-3）：会重启那个扩展。
+        "driver.check" => models::check::check(core, peer, params(request)?).await,
+        method if method.starts_with("kb.") => {
+            crate::knowledge::call(core, method, &request.params).await
         }
         _ => Err(Refusal::UNKNOWN_METHOD),
     }
