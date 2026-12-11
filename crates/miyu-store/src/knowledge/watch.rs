@@ -66,13 +66,6 @@ impl<'a> Progress<'a> {
         }
     }
 
-    /// 补完了：重建过的报一声建好了。
-    pub(super) fn finish(&self) {
-        if let (Some(watcher), true) = (self.watcher, self.total > 0) {
-            watcher.0.indexed(self.kb);
-        }
-    }
-
     /// 这一趟有没有重建过。
     pub(super) fn rebuilt(&self) -> bool {
         self.total > 0

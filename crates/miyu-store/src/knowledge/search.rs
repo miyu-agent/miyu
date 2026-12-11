@@ -113,7 +113,7 @@ impl Knowledge {
     /// （排着的一起拿出队列），多的没排过的记进 `found.pending`。没补完的都让 `found.partial`。
     fn caught_if_small(&self, id: &str, found: &mut PendingSearch) -> Result<(), KnowledgeError> {
         let shelf = self.shelf(id);
-        let Some(_only_one) = patient_lock(&shelf.catching_up) else {
+        let Some(only_one) = patient_lock(&shelf.catching_up) else {
             self.documents(id)?.usable()?;
             found.partial = true;
             return Ok(());
@@ -121,7 +121,10 @@ impl Knowledge {
         let scanned = self.scanned(id, &shelf)?;
         if scanned.changed.len() <= SMALL {
             let caught = self.caught_scanned(id, &shelf, scanned)?;
+            drop(only_one);
             self.unschedule(id);
+            // 放下补的锁、拿出队列以后才报建好了（施工 KB-2）。
+            self.announce(id, caught.rebuilt);
             found.skipped.extend(caught.skipped);
             return Ok(());
         }

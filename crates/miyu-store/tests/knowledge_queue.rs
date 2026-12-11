@@ -141,3 +141,62 @@ fn a_failed_background_catch_up_names_no_base_and_no_path() {
         "日志照它记，库名、路径都不能有：{problems:?}"
     );
 }
+
+/// 收到「建好了」那一刻照头的做法重读一遍列库，记下读到的在建没有（施工 KB-2：macOS CI 上头读到过「建好了还在建」）。
+struct Rereader {
+    knowledge: OnceLock<Weak<Knowledge>>,
+    seen: Mutex<Vec<bool>>,
+}
+
+impl IndexWatch for Rereader {
+    fn indexing(&self, _kb: &str, _done: usize, _total: usize) {}
+
+    fn indexed(&self, _kb: &str) {
+        let knowledge = self.knowledge.get().and_then(Weak::upgrade).expect("还在");
+        let PendingList(bases, _, _) = knowledge.list_pending().expect("列得出");
+        self.seen
+            .lock()
+            .expect("拿得到锁")
+            .push(bases.iter().any(|base| base.indexing));
+    }
+}
+
+fn rereading(root: &DataRoot) -> (Arc<Knowledge>, Arc<Rereader>) {
+    let rereader = Arc::new(Rereader {
+        knowledge: OnceLock::new(),
+        seen: Mutex::new(Vec::new()),
+    });
+    let knowledge =
+        Arc::new(Knowledge::new(root).with_watch(Arc::clone(&rereader) as Arc<dyn IndexWatch>));
+    rereader
+        .knowledge
+        .set(Arc::downgrade(&knowledge))
+        .expect("头一回");
+    (knowledge, rereader)
+}
+
+#[test]
+fn a_base_said_indexed_no_longer_lists_as_indexing() {
+    let scratch = Scratch::new("kb-queue-announce");
+    let root = root_in(&scratch);
+    let notes = kb(&root, "notes");
+    write(&notes, "cat.md", "# 猫\n\n团子是一只橘猫\n");
+    let (knowledge, rereader) = rereading(&root);
+
+    // 后台那一路。
+    let PendingList(_, _, pending) = knowledge.list_pending().expect("列得出");
+    knowledge.schedule(&pending);
+    let (_, problems) = knowledge.run_running();
+    assert!(problems.is_empty(), "{problems:?}");
+    // 不等补的搜、当场补完的那一路。
+    write(&notes, "dog.md", "# 狗\n\n阿黄是一只土狗\n");
+    knowledge
+        .search_pending("阿黄", None, 5, None)
+        .expect("搜得了");
+    // 同步那一路。
+    write(&notes, "fish.md", "# 鱼\n\n小红是一条金鱼\n");
+    knowledge.list().expect("补得了");
+
+    let seen = rereader.seen.lock().expect("拿得到锁").clone();
+    assert_eq!(seen, [false, false, false], "报了建好了，重读不该还在建");
+}

@@ -38,6 +38,8 @@ pub(super) struct Caught {
     pub(super) base: Base,
     pub(super) skipped: Vec<Skipped>,
     pub(super) documents: Vec<Document>,
+    /// 这一趟重建过：放下补的锁、拿出队列以后照它报「建好了」（[`Knowledge::announce`]）。
+    pub(super) rebuilt: bool,
 }
 
 /// 扫完一个库、比完指纹，还没重建的（`scanned`）：文档、读不了的子目录、指纹没变照记的原因跳过的、
@@ -67,14 +69,25 @@ impl Knowledge {
     /// 补完的拿出后台的队列（施工 KB-1）：已经补完，不用再排着，也不再报在建。
     pub(super) fn caught(&self, id: &str) -> Result<Caught, KnowledgeError> {
         let shelf = self.shelf(id);
-        let _only_one = shelf
-            .catching_up
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let scanned = self.scanned(id, &shelf)?;
-        let caught = self.caught_scanned(id, &shelf, scanned)?;
+        let caught = {
+            let _only_one = shelf
+                .catching_up
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let scanned = self.scanned(id, &shelf)?;
+            self.caught_scanned(id, &shelf, scanned)?
+        };
         self.unschedule(id);
+        self.announce(id, caught.rebuilt);
         Ok(caught)
+    }
+
+    /// 报库 `id` 建好了（这一趟重建过的才报）。调的一方先放下补的锁、拿出队列再报：头收到 `kb.indexed` 紧跟着重读
+    /// `kb.list`，读到的得是不在建（施工 KB-2，macOS CI 上报过「建好了还在建」）。
+    pub(super) fn announce(&self, id: &str, rebuilt: bool) {
+        if let (Some(watcher), true) = (self.watcher.as_ref(), rebuilt) {
+            watcher.0.indexed(id);
+        }
     }
 
     /// 拿着补的锁、照这一趟已经扫好比完指纹的 `scanned` 重建，交回补完的样子（[`Caught`]）：只扫一遍，
@@ -111,7 +124,6 @@ impl Knowledge {
         if progress.rebuilt() {
             shelf.index.set_meta(INDEXED_AT, &now().to_string())?;
         }
-        progress.finish();
         let mut base = self.counted(id, None)?;
         // 刚补完（`counted` 试拿补的锁拿不到、照排着的算，都是这一趟自己）：不在建（施工 KB-1）。
         base.indexing = false;
@@ -119,6 +131,7 @@ impl Knowledge {
             base,
             skipped: folder_skips(&scanned.folders, skipped),
             documents: scanned.documents,
+            rebuilt: progress.rebuilt(),
         })
     }
 

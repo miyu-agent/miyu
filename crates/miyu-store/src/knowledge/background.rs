@@ -90,7 +90,10 @@ impl Knowledge {
     pub fn catch_up_one(&self, id: &str) -> Result<Vec<Skipped>, KnowledgeError> {
         let done = self.caught_if_needed(id);
         self.unschedule(id);
-        done
+        let (skipped, rebuilt) = done?;
+        // 放下补的锁、拿出队列以后才报建好了（施工 KB-2）。
+        self.announce(id, rebuilt);
+        Ok(skipped)
     }
 
     /// 后台的活计：队列里还有的挨个补，补光了退。已经有活计在跑的当场退（那一个会看见新排进来的）。阻塞，调的一方放在
@@ -151,8 +154,8 @@ impl Knowledge {
         self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// 拿补的锁扫一遍，有活的照这一份扫的补（只扫一遍），交回跳过的。
-    fn caught_if_needed(&self, id: &str) -> Result<Vec<Skipped>, KnowledgeError> {
+    /// 拿补的锁扫一遍，有活的照这一份扫的补（只扫一遍），交回跳过的、重建过没有。
+    fn caught_if_needed(&self, id: &str) -> Result<(Vec<Skipped>, bool), KnowledgeError> {
         let shelf = self.shelf(id);
         let _only_one = shelf
             .catching_up
@@ -160,9 +163,10 @@ impl Knowledge {
             .unwrap_or_else(PoisonError::into_inner);
         let scanned = self.scanned(id, &shelf)?;
         if !scanned.has_work() {
-            return Ok(folder_skips(&scanned.folders, scanned.skipped));
+            return Ok((folder_skips(&scanned.folders, scanned.skipped), false));
         }
-        Ok(self.caught_scanned(id, &shelf, scanned)?.skipped)
+        let caught = self.caught_scanned(id, &shelf, scanned)?;
+        Ok((caught.skipped, caught.rebuilt))
     }
 }
 
