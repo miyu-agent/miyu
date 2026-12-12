@@ -52,7 +52,7 @@ pub(super) fn fetch_all(work: &Path, pins: &[Pin], version: &str) -> Result<Chec
                 heads::PATH
             )
         })?;
-    // 头的版本照核心的（施工 RL-6）：演练号的临时盖上，正式号的要一样。
+    // 核对头的版本自洽与最低核心版本要求（施工 IR-0）：不再强制与核心同号。
     for (pin, dir) in pins.iter().zip([&tui, &web, &applet]) {
         say(&format!("对 {} 的版本", pin.id));
         stamp::head(&pin.id, dir, version)?;
