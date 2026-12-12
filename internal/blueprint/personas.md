@@ -113,11 +113,11 @@ assistant: 8640
 1. **在哪**：人格目录里的 `avatar.png`、`avatar.jpg`、`avatar.webp` 之一，和 `persona.toml` 放在一起。照人格的层叠走：哪一层有就用最上面那一层的，同一层有好几张的照 `png`、`jpg`、`webp` 的先后挑一张，记一条警告。
 2. **什么样的图**：PNG、JPEG、WebP，照内容认（同 `blob.put` 第 4 条），不照扩展名；最大 1 MiB，宽、高都不超过 1024。头传之前自己缩到 512 以内。SVG 不收：它能带脚本。
 3. **换**：`persona.set` 多一格 `avatar`：
-   - `{"blob": "<内容哈希>"}`：先 `blob.put` 传上来，再交它的哈希。核心照内容再认一遍，合规矩的写进你那一层，名字照类型起，那一层原来的头像删掉。
+   - `{"blob": "<内容哈希>"}`：先 `blob.put` 传上来，再交它的哈希。核心照内容再认一遍，合规矩的先完整拷到人格目录的临时文件并改名就位，同扩展名直接覆盖，不同扩展名在就位后再删旧名字（施工 P-21）；拷贝或改名失败时删掉临时文件，旧图原样留着；下一次写或删时顺手清掉上次中断留下的 `.<字段>.<扩展名>.tmp`。
    - `{"unset": true}`：删掉你那一层的，回到下面那一层的；下面没有的就是没有头像。
    - 可以带 `"expect": "<版本>" | null`，同提示词的：对不上 `persona_conflict`。
    - 只改头像的 `persona.set` 可以不写 `changes`、`prompts`。
-4. **拒绝**：blob 不在存处里 `unknown_attachment`；不是这三种图 `avatar_not_image`；太大、太宽太高 `avatar_too_big`，`data` 带 `{"bytes", "width", "height", "max_bytes", "max_side"}`；`blob`、`unset` 不是正好一个的 `bad_params`。先查头像再写别的：拒了的什么都不写。写的时候先写临时文件再改名。
+4. **拒绝**：blob 不在存处里 `unknown_attachment`；不是这三种图 `avatar_not_image`；太大、太宽太高 `avatar_too_big`，`data` 带 `{"bytes", "width", "height", "max_bytes", "max_side"}`；`blob`、`unset` 不是正好一个的 `bad_params`。先查完所有图的格式、大小和 `expect` 再写盘：任何一项拒了或版本冲突，设置、提示词和前面的图都不动（施工 P-21）。写的时候先拷进临时文件、改名就位，再删旧扩展名。
 5. **读**：`persona.avatar {"persona"}`，回应 `{"avatar": <版本>, "media_type", "data": <base64>}`；没有头像的回 `null`；没有这个人格 `unknown_persona`。
 6. **列出来**：`persona.list` 的每一格、`persona.get` 多一格 `avatar`：头像的版本，图的字节的 SHA-256 前 16 位十六进制；没有的是 `null`。头照版本换缓存。
 7. 删人格（`persona.delete`）连头像一起挪进回收处。
@@ -178,6 +178,7 @@ assistant: 8640
 | `crates/miyu-seeds/src/tests.rs`（施工 P-6 补） | 见得多的排第一、最多 4 个、少的也在候选里；透明的不算、全透明的没有候选；灰的给 Google 蓝；图的字节照 `thumbnail` 缩到 128 再挑、同一张图挑的一样、不是图的读不成；`#rrggbb` 小写 |
 | `crates/miyu-endpoint/tests/persona_appearance.rs`（施工 P-6） | 主题色大写写成小写、列出来带着、删了回到下面那一层、写错的和重复改的拒绝且什么都不写、只写主题色能新建；背景图比头像的上限大也收、读回、版本对不上不动、删了回到下面那一层、不合规矩的拒绝（`data` 带量到的和上限）且一起改的主题色也不写 |
 | `crates/miyu-endpoint/tests/persona_big_background.rs`（施工 P-20） | 只有带 `purpose` 的上传能过 20 MiB（正好 100 MiB 的能开、多一个字节拒，写别的用途 `bad_params`）；22 MiB 的视频只在人格目录里，暂存用掉就删，读回的 `blob` 经 `blob.get` 读得回原样、共用存处里没有；换三次只剩最新的一个、换掉的读不到；塞进存处的 100 MiB 多一个字节的拒 |
+| `crates/miyu-endpoint/tests/persona_picture_atomic.rs`、`crates/miyu-endpoint/src/personas/picture/tests.rs`（施工 P-21） | 换图时源文件缺失或改名失败（如目标是非空目录）不丢旧图、不留 `.tmp`（背景图、头像、`account.set_avatar` 均测）；两张图一起写第二张 `expect` 冲突时第一张图、设置、人设正文都不动；换不同扩展名后只剩新图、哈希一致，并清掉上次中断留下的 `.tmp` |
 | `crates/miyu-endpoint/tests/persona_motion_background.rs`（施工 P-19）、`crates/miyu-tool/src/picture/motion/tests.rs` | 大过 5 MiB 的 GIF、MP4、WebM 存成浅色、深色，文件名照格式；读回的 `blob`、`size`、`media_type` 对，`blob.get` 读得回原样，视频、超过 5 MiB 的不带 `data`，小的静态图带；文字、MKV、截断的 MP4 头拒 `background_not_image`；动图边长超了拒 `background_too_big`（上限 20 MiB）；头像交 GIF 照旧拒；认动图（两帧的 GIF、动态 WebP、APNG，一帧的、截断的不算）、认视频（MKV 不算）；`miyu-tool` 的 `attachment/tests.rs`：6 MiB 的动图原样存、一帧的照静态图的上限 |
 | `crates/miyu-endpoint/tests/persona_dark_background.rs`（施工 P-18） | 深色背景图换上、读回、浅色那张不动、列出来带着、版本对不上不动、删了回到下面那一层、不合规矩的拒绝（代码同背景图）且什么都不写、只设深色能新建；深色焦点写、经 `changes` 改、删，写错的、和 `changes` 撞了的拒绝，文件里写错的照连接的语言说键名；读没有的人格 `unknown_persona` |
 | `crates/miyu-policy/src/persona/tests.rs`、`persona/tables/tests.rs`（施工 K-1 下挪出去的几张表） | `persona.toml` 三种语言、写错的几种写明第几行（`[memory]` 照不认识的表，施工 FH-1）、P-3 上写的 `base` 是不认识的键（施工 AUD-3）、读不成 TOML 也说第几行；`[knowledge] bases` 读得出、空的列表、不写是没有、上一层整格换掉，写错的四种（施工 K-1 下）；逐种语言叠；示范对话照旧版写法读（大小写、冒号后的空格、接着的行、空行）、写错的七种写明第几行；示范对话进请求在 system 后面历史前面、`stable` 数对、软件工程师的快照里没有 `demos` |

@@ -23,7 +23,7 @@ use miyu_store::layers::valid;
 use miyu_store::personas::{Edits, Found, PERSONA_MD, Personas, REMINDERS_MD};
 
 use super::appearance;
-use super::picture::{Picture, PictureParams};
+use super::picture::{Checked, Picture, PictureParams};
 use super::{TARGET, describe, personas, told};
 use crate::Core;
 use crate::config::methods::words;
@@ -175,8 +175,8 @@ pub(crate) async fn set(core: &Core, peer: Peer, params: SetParams) -> Result<Js
     tokio::task::spawn_blocking(move || {
         let found = match params.persona {
             Some(id) if params.new && personas.ids().contains(&id) => Err(Refusal::PERSONA_EXISTS),
-            Some(id) => write(&personas, &id, &wanted, &prompts, said.as_ref()),
-            None => create(&personas, &wanted, &prompts, said.as_ref()),
+            Some(id) => write(&personas, &id, &wanted, &prompts, &pictures, said.as_ref()),
+            None => create(&personas, &wanted, &prompts, &pictures, said.as_ref()),
         }?;
         if pictures.is_empty() {
             return Ok(describe(&found, language, &state));
@@ -200,6 +200,7 @@ fn create(
     personas: &Personas,
     wanted: &[Wanted],
     prompts: &[Prompt],
+    pictures: &[Checked],
     said: Option<&Human>,
 ) -> Result<Found, Refusal> {
     for _ in 0..3 {
@@ -219,7 +220,7 @@ fn create(
                 return Err(Refusal::INTERNAL);
             }
         }
-        let written = write(personas, &id, wanted, prompts, said);
+        let written = write(personas, &id, wanted, prompts, pictures, said);
         if written.is_err()
             && let Err(error) = std::fs::remove_dir_all(&dir)
         {
@@ -297,6 +298,7 @@ fn write(
     id: &str,
     wanted: &[Wanted],
     prompts: &[Prompt],
+    pictures: &[Checked],
     said: Option<&Human>,
 ) -> Result<Found, Refusal> {
     let mut edits = Edits::new();
@@ -343,11 +345,14 @@ fn write(
         edits.insert(prompt.file, prompt.text.clone());
     }
     if pending.is_empty() {
-        return personas.find(id).map_err(|error| told(&error, said));
+        let found = personas.find(id).map_err(|error| told(&error, said))?;
+        super::picture::check_expect(personas, id, pictures)?;
+        return Ok(found);
     }
     let found = personas
         .find_with(id, &edits)
         .map_err(|error| told(&error, said))?;
+    super::picture::check_expect(personas, id, pictures)?;
     for one in &pending {
         match apply(one) {
             Ok(()) => {}
