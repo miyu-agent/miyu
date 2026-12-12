@@ -140,21 +140,18 @@ async fn previews_follow_a_changed_prompt_override_and_preset_at_once() {
             .unwrap_or_else(|| panic!("{preset} 带 tokens：{list}"))
     };
     // 改了提示词的覆盖：不等，下一次列就是新的。
-    let rule = "Relative paths in links and embeds in a reply resolve against the session working \
-                directory, and every other path in a reply is written out in full from the root.\n"
-        .repeat(8);
-    home.write("root/prompts/core/local-paths-rule.txt", &rule);
+    // 施工 SF-1 起核心的几行不在 system 里，盖一份还在 system 里的：调工具的程序那一段。
+    let rule =
+        "You can write programs that call tools, and every program prints only the answer.\n"
+            .repeat(8);
+    home.write("root/prompts/core/clicall.txt", &rule);
     let longer = client.call("l2", "preset.list", json!({})).await;
     assert!(
         tokens(&longer, "full") > tokens(&before, "full"),
         "覆盖长了，token 跟着多：{before} {longer}"
     );
-    std::fs::remove_file(
-        home.root
-            .prompt_overrides()
-            .join("core/local-paths-rule.txt"),
-    )
-    .expect("删得了覆盖");
+    std::fs::remove_file(home.root.prompt_overrides().join("core/clicall.txt"))
+        .expect("删得了覆盖");
     let back = client.call("l3", "preset.list", json!({})).await;
     assert_eq!(
         tokens(&back, "full"),

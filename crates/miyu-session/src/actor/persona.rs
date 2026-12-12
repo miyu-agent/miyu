@@ -382,6 +382,8 @@ fn look(
         // 步数上限照这一刻的预设重算（施工 AE-1）：改了 `[limits]` 下一轮生效。
         steps: steps::restepped(old, refresh.child, &preset),
         search: hosted,
+        // 摆法照旧快照的（施工 SF-1）：旧会话重拼也不换成新摆法。
+        layout: old.layout,
     };
     let mut new = match build(&refresh.resources, parts) {
         Ok(new) => new,
@@ -407,6 +409,18 @@ fn look(
         || reappended
         || reprojected;
     if !edited && !old.swappable(&new) && new.tools == old.tools {
+        return Seen::Same;
+    }
+    // 旧摆法的会话（施工 SF-1）：没人改什么、只有 system 不一样的，是升级换了核心的几行（本机文件的路径那一句删了、版本变了），
+    // 照旧，不为它换一次快照、断一次缓存。
+    let only_system = || {
+        let unchanged = Snapshot {
+            system: old.system.clone(),
+            ..new.clone()
+        };
+        **old == unchanged
+    };
+    if !edited && old.layout == 0 && only_system() {
         return Seen::Same;
     }
     if dry {

@@ -67,6 +67,7 @@ fn setup_with(
         local: true,
         steps: miyu_policy::steps::StepLimits::of(miyu_policy::steps::Watched::Attended, None),
         search: None,
+        layout: miyu_policy::LAYOUT,
     };
     let snapshot = build(&resources, parts).expect("拼得成");
     let refresh = Refresh {
@@ -143,7 +144,7 @@ fn a_swap_keeps_the_profile_it_was_made_with() {
     assert!(
         snapshot
             .system
-            .starts_with(&format!("You are Miyu, softly.\n\n{block}\n\n")),
+            .starts_with(&format!("You are Miyu, softly.\n\n{block}")),
         "{}",
         snapshot.system
     );

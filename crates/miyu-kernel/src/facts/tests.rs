@@ -4,6 +4,7 @@
 
 mod channel;
 mod gates;
+mod host;
 mod model;
 mod permission;
 mod preset;

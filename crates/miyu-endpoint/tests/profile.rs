@@ -58,13 +58,11 @@ async fn a_written_profile_joins_the_system_of_new_sessions() {
     let with = snapshot(&home, &open(&home, "c2").await);
     let block = BLOCK;
     assert_eq!(with.profile.as_deref(), Some(block));
-    assert!(
-        with.system.contains(&format!("{block}\n\n")),
-        "接在人设后面、核心的几行前面：{}",
-        with.system
-    );
+    assert!(with.system.contains(block), "接在人设后面：{}", with.system);
     assert_eq!(
-        with.system.replace(&format!("{block}\n\n"), ""),
+        with.system
+            .replace(&format!("\n\n{block}"), "")
+            .replace(block, ""),
         plain.system,
         "别的一字不变"
     );

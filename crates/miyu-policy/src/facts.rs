@@ -49,6 +49,13 @@ pub struct FactTexts {
     /// 会话不注入这一块；没有的不写，旧快照的字节不变。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub channel: Option<ChannelTexts>,
+    /// 本机和 harness 那一块拼好的原文（施工 SF-1，`compose.rs` 的 [`crate::Snapshot::with_core_lines`]）：`layout` 是 1 起的
+    /// 快照才有，照开关取舍过；以前造的、两句都不带的没有，不写，旧快照的字节不变。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// 权限规则那一块的原文（施工 SF-1，`core/permission-rule.txt` 照放）：同上，工具面空的、`env-permission` 关了的没有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_rule: Option<String>,
 }
 
 /// 这一轮的话从哪来那几句的原文（施工 VN-1，`miyu_kernel::facts::Channels`）。
@@ -89,6 +96,7 @@ impl FactTexts {
         .and_then(|templates| {
             templates.with_gates(gates, self.env_time.as_deref(), self.env_cwd.as_deref())
         })
+        .map(|templates| templates.with_statics(self.host.clone(), self.permission_rule.clone()))
         .map_err(|error| BuildError::Texts {
             which: "fact templates",
             error,

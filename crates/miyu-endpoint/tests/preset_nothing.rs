@@ -43,13 +43,13 @@ fn seen(request: &Request) -> Vec<&'static str> {
     .filter(|(mark, _)| all.contains(mark))
     .map(|(_, name)| name)
     .collect();
+    // 核心的几行施工 SF-1 起是事实，在消息里；本机文件的路径那一句删了。
     for (name, label) in [
         ("permission-rule.txt", "permission-rule"),
-        ("local-paths-rule.txt", "local-paths-rule"),
         ("machine.txt", "machine"),
         ("agent-version.txt", "agent-version"),
     ] {
-        if request.system.contains(&line(name)) {
+        if all.contains(&line(name)) {
             seen.push(label);
         }
     }
@@ -103,7 +103,6 @@ async fn the_old_no_tools_session_still_carries_the_eight() {
             "permission",
             "session",
             "memories",
-            "local-paths-rule",
             "agent-version",
         ],
         "以前的无工具照旧（权限规则、本机系统跟着工具面，一件工具都没有就不拼）：{}",
@@ -141,6 +140,36 @@ async fn nothing_on_carries_none_of_the_eight() {
         Shown::of(Some(&all_off)),
         "环境那几块全关，模型那一块在内"
     );
+}
+
+/// 「无功能」的新会话第一次请求里，核心一个字都不加（施工 SF-1）：system 是空的，消息只有一条 user，除了人的原话只有
+/// `channel` 那一句（它没有开关，归哪个功能等项目主人定，见施工单 SF-1「拿不准的」第 1 条）。
+#[tokio::test]
+async fn nothing_on_sends_only_the_user_s_words() {
+    let home = Home::new();
+    home.write("etc/config.toml", PROFILE);
+    let cwd = home.work.to_string_lossy().into_owned();
+    let (_, request) = opened(
+        &home,
+        json!({"cwd": cwd, "persona": null, "preset": "none"}),
+    )
+    .await;
+    assert_eq!(request.system, "", "system 是空的");
+    assert!(request.tools.is_empty());
+    assert_eq!(request.messages.len(), 1, "{request:?}");
+    let miyu_kernel::request::Message::User { blocks } = &request.messages[0] else {
+        panic!("第一条是 user：{request:?}");
+    };
+    let texts: Vec<&str> = blocks
+        .iter()
+        .map(|block| match block {
+            miyu_kernel::block::Block::Text(text) => text.text.as_str(),
+            other => panic!("只有字：{other:?}"),
+        })
+        .collect();
+    let channel = std::fs::read_to_string(default_resources().join("core/facts/channel/other.txt"))
+        .expect("读得出");
+    assert_eq!(texts, [channel.as_str(), "hi"], "{request:?}");
 }
 
 /// 量尺（施工 P-17）：无人格、无工具的会话第一次请求里，system 和消息一块块写进 `MIYU_P17_OUT`，拿 o200k 逐段数。

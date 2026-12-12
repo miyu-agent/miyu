@@ -19,8 +19,6 @@ fn child_at(depth: u32) -> Lines {
 #[tokio::test]
 async fn only_local_sessions_below_the_depth_limit_can_spawn() {
     let persona = "You are a helpful software engineer.";
-    let lines = core_lines();
-    let lines = lines.trim_end();
     // 主会话：有 `subagent`、没有以前的名字 `agent`（施工 7-5 再补），system 是人设和核心的几行（施工 2-7 补）；出厂的工具面有
     // `shell` 和脚本里能调的，再跟一段什么时候写成程序（施工 M-4）；有 `show`，再跟 show 的那一句（施工 D-5 补二）。
     let table = Arc::new(Table::default());
@@ -29,20 +27,16 @@ async fn only_local_sessions_below_the_depth_limit_can_spawn() {
     assert!(!names(&request).contains(&"agent"), "{:?}", names(&request));
     let clicall = clicall_line();
     let show = include_str!("../../../../resources/software/basesystem/show/system.txt").trim_end();
-    assert_eq!(
-        request.system,
-        format!("{persona}\n\n{lines}\n\n{clicall}\n\n{show}")
-    );
+    assert_eq!(request.system, format!("{persona}\n\n{clicall}\n\n{show}"));
+    carries_core_facts(&request);
     // 第 1 层：还能派孙代理；场所说明接在人设后面，核心的几行在最后。
     let (request, _) = first_request(child_at(1), &table).await;
     assert!(names(&request).contains(&"subagent"));
     assert_eq!(
         request.system,
-        format!(
-            "{persona}\n\n{}\n\n{lines}\n\n{clicall}\n\n{show}",
-            VENUE.trim_end()
-        )
+        format!("{persona}\n\n{}\n\n{clicall}\n\n{show}", VENUE.trim_end())
     );
+    carries_core_facts(&request);
     assert_eq!(table.made().len(), 2);
     assert_eq!(table.made()[1].lineage.depth, 2, "孙代理是第 2 层");
 
@@ -163,4 +157,34 @@ async fn a_child_numbers_its_jobs_under_its_own() {
         .map(|child| child.command.as_str().to_string())
         .collect();
     assert_eq!(commands, [format!("{id}/j2.1"), format!("{id}/j2.2")]);
+}
+
+/// 第一条 user 里的字块：两块核心的事实各在里面，system 里没有它们。
+fn carries_core_facts(request: &Request) {
+    let (host, rule) = core_lines();
+    let miyu_kernel::request::Message::User { blocks } = &request.messages[0] else {
+        panic!("第一条是 user：{:?}", request.messages[0]);
+    };
+    let texts: Vec<&str> = blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Text(text) => Some(text.text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        texts.iter().filter(|text| **text == host).count(),
+        1,
+        "{texts:?}"
+    );
+    assert_eq!(
+        texts.iter().filter(|text| **text == rule).count(),
+        1,
+        "{texts:?}"
+    );
+    assert!(
+        !request.system.contains(rule.trim_end()),
+        "{}",
+        request.system
+    );
 }

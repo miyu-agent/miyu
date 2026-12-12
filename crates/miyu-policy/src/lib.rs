@@ -55,7 +55,7 @@ mod test_support;
 
 pub use appended::APPEND_MAX;
 pub use attached_path::AttachedPathTexts;
-pub use compose::{CoreLines, PersonaTexts, Sources, Wrap, compose};
+pub use compose::{CoreLines, LAYOUT, PersonaTexts, Sources, Wrap, compose};
 pub use drivers::DriverPlaceholders;
 pub use facts::{ChannelTexts, FactTexts};
 pub use forward::ForwardTexts;

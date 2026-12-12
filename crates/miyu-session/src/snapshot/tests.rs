@@ -33,6 +33,7 @@ fn built(local: bool) -> Snapshot {
         local,
         steps: StepLimits::of(Watched::Attended, None),
         search: None,
+        layout: miyu_policy::LAYOUT,
     };
     build(&resources, parts).expect("拼得成")
 }

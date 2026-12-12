@@ -1726,6 +1726,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sRL14"><span class="n">RL-14</span>安装文档、发版手册照三种体验改写<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRL15"><span class="n">RL-15</span>桌面安装包真装真卸<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPKH1"><span class="n">PK-H1</span>软件包的工具在时间线上有给人看的字<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sSF1"><span class="n">SF-1</span>核心的事实出 system<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69321,6 +69322,55 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/PK-H1-包工具给人看的字.md</code>；蓝图 <code>providers.md</code>、<code>view.md</code>、<code>protocol.md</code>、<code>store/resources.md</code>、<code>client.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sSF1" aria-labelledby="h-sSF1">
+  <div class="sheet-head"><h2 id="h-sSF1"><span class="no">SF-1</span>核心的事实出 system</h2><span class="pill review">待合</span></div>
+  <p class="purpose">system 只留人格那一侧的字：核心的几行（本机系统、harness 版本、权限规则）改成回合开始的事实，本机路径那一句删掉；旧会话照快照原样发。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-policy/src/compose.rs、facts.rs、snapshot.rs</span><span class="dir-note">快照</span></div>
+            <ol class="pipe" aria-label="快照怎么拼">
+              <li>新会话的快照写 layout 1，换人格、换预设照旧快照的</li>
+              <li>with_core_lines：layout 0 拼进 system；1 起拼成 core.facts 的 host、permission_rule</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-kernel/src/facts/host.rs</span><span class="dir-note">事实</span></div>
+            <ol class="pipe" aria-label="事实怎么注入">
+              <li>边界上照 host、env、permission_rule、permission、session、model 的先后</li>
+              <li>和内核记的同类最近一块比原文，一样的不注入；压缩、清空、撤销以后重带</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">快照多一格 layout，0 不写</span><span class="rl">internal/blueprint/policy.md「快照」第 12 条</span></div>
+          <div class="tile new"><span class="nm">两类新事实 host、permission_rule</span><span class="rl">internal/blueprint/kernel/request.md「事实」第 1、2 条</span></div>
+          <div class="tile new"><span class="nm">local-paths-rule.txt 删掉</span><span class="rl">internal/designs/26-提示词.md 第四节、登记簿</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">SF-1</dd></div>
+        <div><dt>名称</dt><dd>核心的事实出 system</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-12</dd></div>
+        <div><dt>提交</dt><dd class="mono">SF-1</dd></div>
+        <div><dt>验收</dt><dd>old_layout：旧快照照原样发、不加新事实；新会话两块各一次；无功能的只剩 channel</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/SF-1-事实出system.md</code>；蓝图 <code>kernel/request.md</code>、<code>policy.md</code>、<code>store/resources.md</code>、<code>store.md</code>、<code>protocol.md</code>；设计 <code>26-提示词.md</code>。</li>
       </ul>
     </div>
   </div>

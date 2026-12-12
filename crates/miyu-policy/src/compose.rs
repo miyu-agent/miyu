@@ -20,6 +20,14 @@ use crate::snapshot::{
 };
 use crate::steps::{StepLimits, Watched};
 
+/// 新造的快照用哪一种摆法（[`Snapshot::layout`]，施工 SF-1）：核心的几行走事实，不进 system。
+pub const LAYOUT: u8 = 1;
+
+/// 快照的 `layout` 是 0 的不写（旧快照的字节不变）。
+pub(crate) fn is_zero(layout: &u8) -> bool {
+    *layout == 0
+}
+
 /// 有计划的重启打断了一轮，再起来时连着接着干几次：`02-内核.md` 第六节「载入、崩溃、重启」的初值。
 const RESUMES: u32 = 3;
 
@@ -107,6 +115,7 @@ pub fn compose(persona: Option<&str>, sources: Sources, attended: bool) -> Snaps
         bare: false,
         plugin_tools: Vec::new(),
         provider_search: None,
+        layout: 0,
     }
     // 步数上限照有没有人看着给出厂的（施工 AE-1）：子代理、预设写了的由造会话的一方再盖（[`Snapshot::with_steps`]）。
     .with_steps(StepLimits::of(Watched::of(attended), None))
@@ -132,13 +141,11 @@ fn reminder(text: &str, wrap: &Wrap) -> Option<String> {
 }
 
 /// 核心的几行（`26-提示词.md` 第四节第 3 块，施工 2-7 补）和风格锁（第 7 块，施工 P-1 补）：执行器从资源目录读好交进来，
-/// 造会话时拼进 system。
+/// 造会话时拼进 system；`layout` 是 1 起的快照里核心的几行改成事实（施工 SF-1）。本机文件的路径那一句施工 SF-1 删了。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoreLines {
     /// `<permission>` 那一块怎么读、每一级能做什么、只有人能切（`core/permission-rule.txt`）。没有工具的会话不带。
     pub permission: String,
-    /// 回答里提到本机的文件写绝对路径（`core/local-paths-rule.txt`）。
-    pub local_paths: String,
     /// 本机是什么系统（`core/machine.txt`，施工 2-7 再补）：`{os}` 换成系统的名字。没有工具的会话不带。
     pub machine: String,
     /// 跑在哪个 harness 里、哪一版（`core/agent-version.txt`，施工 E-M，2026-10-22 项目主人定）：读的时候 `{version}` 已经换好。
@@ -155,26 +162,40 @@ pub struct CoreLines {
 }
 
 impl Snapshot {
-    /// 带上核心的几行（施工 2-7 补）：system 的第三块，接在人设、场所说明后面，所以在 [`Snapshot::with_tools`]、
-    /// [`Snapshot::with_venue`] 以后最后调。块里一行一句，先权限、再本机文件的路径、最后本机是什么系统 `os`（施工 2-7 再补）；
-    /// 工具面是空的会话用不上权限、系统那两句，不带（26 第十节）。以前造的快照 system 里没有这一块（施工 2-7 再补以前造的
-    /// 没有系统那一句），载入照快照发，前缀一字不变。预设关了的那几行不带（施工 C-11，[`Shown`]）：权限那句跟着权限级别，
-    /// 本机文件的路径跟着工作目录。
+    /// 带上核心的几行（施工 2-7 补）：权限规则、本机是什么系统 `os`（施工 2-7 再补）、跑在哪个 harness 的哪一版。工具面是空的
+    /// 会话用不上权限、系统那两句，不带（26 第十节）；预设关了的不带（施工 C-11，[`Shown`]）。在 [`Snapshot::with_tools`] 以后调。
+    ///
+    /// - `layout` 是 0 的（以前的摆法）：一行一句拼成 system 的第三块，接在人设、场所说明后面，所以也在 [`Snapshot::with_venue`]
+    ///   以后。施工 2-7 再补以前造的快照 system 里没有系统那一句，载入照快照发，前缀一字不变。
+    /// - 1 起（施工 SF-1）：system 一字不加。本机、版本两句去掉行尾空白、一句一行、每行以换行结尾，拼成事实 `host` 的原文；权限
+    ///   规则原文照放，是事实 `permission_rule` 的原文。两样记进 `core.facts`，内核在边界上比着注入（`miyu_kernel::facts` 的
+    ///   `host.rs`）；没有的是 `None`。
     #[must_use]
     pub fn with_core_lines(mut self, lines: &CoreLines, os: &str, shown: Shown) -> Snapshot {
         let tooled = !self.tools.is_empty();
         let machine = lines.machine.replace("{os}", os);
-        let block = (tooled && shown.facts.permission)
-            .then_some(lines.permission.as_str())
-            .into_iter()
-            .chain(shown.facts.workdir.then_some(lines.local_paths.as_str()))
-            .chain((tooled && shown.machine).then_some(machine.as_str()))
-            .chain(shown.harness.then_some(lines.harness.as_str()))
-            .map(str::trim_end)
-            .filter(|line| !line.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n");
-        self.system = system(&[&self.system, &block]);
+        let rule = (tooled && shown.facts.permission).then_some(lines.permission.as_str());
+        let host = [
+            (tooled && shown.machine).then_some(machine.as_str()),
+            shown.harness.then_some(lines.harness.as_str()),
+        ];
+        let lines = || {
+            host.into_iter()
+                .flatten()
+                .map(str::trim_end)
+                .filter(|line| !line.is_empty())
+        };
+        if self.layout == 0 {
+            let block = rule.map(str::trim_end).into_iter().chain(lines());
+            let block = block.filter(|line| !line.is_empty()).collect::<Vec<_>>();
+            self.system = system(&[&self.system, &block.join("\n")]);
+            return self;
+        }
+        let host: String = lines().map(|line| format!("{line}\n")).collect();
+        self.core.facts.host = (!host.is_empty()).then_some(host);
+        self.core.facts.permission_rule = rule
+            .filter(|rule| !rule.trim().is_empty())
+            .map(str::to_string);
         self
     }
 

@@ -22,11 +22,13 @@ use std::collections::BTreeMap;
 
 mod channel;
 mod gates;
+mod host;
 mod model;
 mod preset;
 
 pub use channel::{CHANNEL, Channels};
 pub use gates::Gates;
+pub use host::{HOST, PERMISSION_RULE};
 pub use model::Identity;
 pub use preset::PRESET;
 
@@ -71,6 +73,8 @@ pub struct FactTemplates {
     gated: gates::Gated,
     /// 这一轮的话从哪来那几句（施工 VN-1，`facts/channel.rs`）。场所会话、以前造的快照没有，不注入这一块。
     channels: Option<Channels>,
+    /// 本机和 harness、权限规则两块常量事实（施工 SF-1，`facts/host.rs`）。以前造的快照没有。
+    statics: host::Statics,
 }
 
 /// 角色扮演提示这一类的名字。组装照它把回合开始时注入的这一块排在触发的那句后面（`08-上下文投影.md` C2 唯一的例外）。
@@ -122,6 +126,7 @@ impl FactTemplates {
             quiet: false,
             gated: gates::Gated::default(),
             channels: None,
+            statics: host::Statics::default(),
         };
         templates.env.render(&env_fields("", "", ""))?;
         templates.permission.render(&permission_fields(""))?;
@@ -135,7 +140,7 @@ impl FactTemplates {
         Ok(templates)
     }
 
-    /// 一个边界上该注入的几块，照注入的先后：环境、权限、会话编号（没有这份模板的不查）。每一块和有效历史里内核记的同一类
+    /// 一个边界上该注入的几块，照注入的先后：本机和 harness、环境、权限规则、权限、会话编号、模型（没有的不查，施工 SF-1）。每一块和有效历史里内核记的同一类
     /// 最近一块比：环境、编号比原文，一样的不注入（[`changed`]）；权限比级别，变了的照有没有上一块挑模板（施工 2-7 补）。
     /// 时刻取边界上那条输入的，环境、权限、编号取会话现在的（`kernel/request.md`「事实」第 2 到 4 条）。
     pub fn boundary(
@@ -152,7 +157,9 @@ impl FactTemplates {
         let fresh = |fact: ContextInjected| unseen(history, &By::Kernel, &fact).then_some(fact);
         let on = self.gated.gates;
         [
+            self.host_due(history),
             self.env_due(now, environment).and_then(fresh),
+            self.rule_due(history),
             on.permission
                 .then(|| self.permission_due(history, permission))
                 .flatten(),

@@ -54,11 +54,13 @@ async fn the_first_turn_carries_the_session_id_and_loading_does_not_send_it_agai
             other => panic!("都是字：{other:?}"),
         })
         .collect();
-    // 环境、权限、编号、这一轮的话从哪来（施工 VN-1：测试里说话的是没报头的种类的人，是「别的头」那一句），再是人那一句。
-    assert_eq!(texts.len(), 5, "{texts:?}");
-    assert_eq!(texts[2], block(&session));
-    assert!(texts[3].starts_with("<channel>"), "{texts:?}");
-    assert_eq!(texts[4], "hi");
+    // 本机和 harness（施工 SF-1，测试的工具面是空的：只有版本那句）、环境、权限、编号、这一轮的话从哪来（施工 VN-1：测试里说话的是
+    // 没报头的种类的人，是「别的头」那一句），再是人那一句。
+    assert_eq!(texts.len(), 6, "{texts:?}");
+    assert!(texts[0].starts_with("You run in miyu-agent "), "{texts:?}");
+    assert_eq!(texts[3], block(&session));
+    assert!(texts[4].starts_with("<channel>"), "{texts:?}");
+    assert_eq!(texts[5], "hi");
     stop(&handle).await;
 
     let after = Script::new([Play::Says("再见。")]);

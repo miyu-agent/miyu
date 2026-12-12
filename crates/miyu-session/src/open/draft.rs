@@ -114,6 +114,8 @@ pub(super) async fn draft(
             preset.and_then(|chosen| chosen.file.unattended_steps),
         ),
         search: None,
+        // 新会话用现在的摆法（施工 SF-1）。
+        layout: miyu_policy::LAYOUT,
     };
     let parts = blocking(move || -> Result<Parts, CreateError> {
         let skills =

@@ -42,17 +42,17 @@ mod read_only;
 
 /// 场所说明的原文。
 const VENUE: &str = include_str!("../../../resources/core/jobs/subagent-venue.txt");
-/// 核心的几行（施工 2-7 补）：权限那一句、本机文件的路径那一句、本机是什么系统那一句（施工 2-7 再补），一行一句。
-fn core_lines() -> String {
-    let machine = include_str!("../../../resources/core/machine.txt");
-    concat!(
-        include_str!("../../../resources/core/permission-rule.txt"),
-        include_str!("../../../resources/core/local-paths-rule.txt"),
+/// 核心的几行（施工 2-7 补）：施工 SF-1 起是两块事实，交回 `host`（本机是什么系统、跑的是哪一版，一句一行）和
+/// `permission_rule`（权限规则原文）。
+fn core_lines() -> (String, String) {
+    let machine = include_str!("../../../resources/core/machine.txt")
+        .replace("{os}", miyu_store::env::os_name());
+    let version = include_str!("../../../resources/core/agent-version.txt")
+        .replace("{version}", env!("CARGO_PKG_VERSION"));
+    (
+        format!("{}\n{}\n", machine.trim_end(), version.trim_end()),
+        include_str!("../../../resources/core/permission-rule.txt").to_string(),
     )
-    .to_string()
-        + &machine.replace("{os}", miyu_store::env::os_name())
-        + &include_str!("../../../resources/core/agent-version.txt")
-            .replace("{version}", env!("CARGO_PKG_VERSION"))
 }
 
 /// 工具面上有 `shell`、有脚本里能调的工具的会话，system 里核心的几行后面单成一段的那一句（施工 M-4）。

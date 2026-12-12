@@ -59,7 +59,8 @@ fn an_unchanged_session_is_laid_out_block_by_block() {
     let parts: Vec<&SystemPart> = layout.iter().map(|(part, _)| part).collect();
     assert_eq!(parts[0], &SystemPart::Persona, "{parts:?}");
     assert_eq!(&system[layout[0].1.clone()], "You are Miyu.");
-    assert!(parts.contains(&&SystemPart::Core), "{parts:?}");
+    // 施工 SF-1 起新会话的核心的几行是事实，system 里没有这一块。
+    assert!(!parts.contains(&&SystemPart::Core), "{parts:?}");
 }
 
 /// 旧核心造的会话（施工 CX-2，真数据里撞见的）：核心说明那段和现在的不一样，照现在的料重拼对不上。逐块到快照里找原文：
@@ -68,6 +69,8 @@ fn an_unchanged_session_is_laid_out_block_by_block() {
 fn an_older_session_is_still_laid_out_block_by_block() {
     let (_scratch, _root, mut refresh) = setup("context-older", "");
     refresh.snapshot.skills = Some("技能：写周报。\n".to_string());
+    // 旧核心造的会话是旧摆法（施工 SF-1）：核心的几行在 system 里。
+    refresh.snapshot.layout = 0;
     let parts = parts_of(&refresh).expect("有料");
     *refresh.snapshot = build(&refresh.resources, parts).expect("拼得成");
     let fresh = relaid(&refresh).expect("对得上");

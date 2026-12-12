@@ -134,7 +134,8 @@ async fn extensions_append_to_the_system_prompt_and_change_it_next_turn() {
         .map(|(_, request)| request.system.clone())
         .collect();
     assert!(
-        systems[0].ends_with("\n\n<alpha>A1</alpha>\n\n<bravo>B</bravo>"),
+        // 无人格、施工 SF-1 起核心的几行不在 system 里：扩展的两段就是整段。
+        systems[0].ends_with("<alpha>A1</alpha>\n\n<bravo>B</bravo>"),
         "接在最后、照编号排：{}",
         systems[0]
     );
@@ -149,7 +150,9 @@ async fn extensions_append_to_the_system_prompt_and_change_it_next_turn() {
     );
     assert_eq!(
         systems[2],
-        systems[0].replace("\n\n<alpha>A1</alpha>", ""),
+        systems[0]
+            .replace("<alpha>A1</alpha>\n\n", "")
+            .replace("\n\n<alpha>A1</alpha>", ""),
         "去掉了和没放过的逐字节相同"
     );
     core.stop_extensions().await;

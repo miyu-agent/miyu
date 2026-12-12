@@ -187,5 +187,6 @@ fn parts_for(refresh: &super::Refresh, old: &Snapshot) -> Option<Parts> {
         local: old.core.facts.channel.is_some(),
         steps: old.steps(),
         search: old.provider_search.clone(),
+        layout: old.layout,
     })
 }

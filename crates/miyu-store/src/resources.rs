@@ -205,9 +205,9 @@ impl ResourceRoot {
         self.read(&["models", "featured.toml"])
     }
 
-    /// 核心的几行（施工 2-7 补，`26-提示词.md` 第四节第 3 块）：`core/permission-rule.txt`、`core/local-paths-rule.txt`、
-    /// `core/machine.txt`（施工 2-7 再补）的原文，造会话时拼进 system（`Snapshot::with_core_lines`）。只在造会话时读：以前造的
-    /// 快照 system 里没有它们。风格锁 `core/style-lock.txt` 一起读（第 7 块，施工 P-1 补，`Snapshot::with_style_lock`）。
+    /// 核心的几行（施工 2-7 补，`26-提示词.md` 第四节第 3 块）：`core/permission-rule.txt`、`core/machine.txt`（施工 2-7 再补）、
+    /// `core/agent-version.txt` 的原文，造会话时交给 `Snapshot::with_core_lines`：旧摆法拼进 system，施工 SF-1 起拼成事实
+    /// `host`、`permission_rule`。只在造会话时读。风格锁 `core/style-lock.txt` 一起读（第 7 块，施工 P-1 补，`Snapshot::with_style_lock`）。
     ///
     /// # Errors
     ///
@@ -215,7 +215,6 @@ impl ResourceRoot {
     pub fn core_lines(&self) -> Result<CoreLines, SourceError> {
         Ok(CoreLines {
             permission: self.read(&["core", "permission-rule.txt"])?,
-            local_paths: self.read(&["core", "local-paths-rule.txt"])?,
             machine: self.read(&["core", "machine.txt"])?,
             // 跑的是哪一版（施工 E-M）：照这一份核心编进去的版本。
             harness: self
@@ -265,6 +264,9 @@ impl ResourceRoot {
                 env_cwd: Some(fact("env-cwd.txt")?),
                 preset_changed: Some(fact("preset-changed.txt")?),
                 channel: Some(self.channels()?),
+                // 两块常量事实由拼快照的一步写（施工 SF-1，`Snapshot::with_core_lines`）。
+                host: None,
+                permission_rule: None,
             },
             tool_results: ToolResultTexts {
                 unknown: result("unknown.txt")?,

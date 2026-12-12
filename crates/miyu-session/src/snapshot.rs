@@ -52,6 +52,8 @@ pub(crate) struct Parts {
     /// 供应商自己的联网工具的判断结果（设计 72，快照里那一格的原样）：换成的那几件有说明的，说明拼进 system（施工
     /// DSR-4补）。造会话时没有，第一轮开始才判断。
     pub(crate) search: Option<SearchPin>,
+    /// 核心的字摆在哪（施工 SF-1，`miyu_policy::Snapshot::layout`）：造会话时是 [`miyu_policy::LAYOUT`]，换快照照旧快照的。
+    pub(crate) layout: u8,
 }
 
 /// 照 `parts` 拼一份快照，随核心附带的字从 `resources` 读这一刻的。
@@ -84,6 +86,7 @@ pub(crate) fn laid(
     snapshot.foreground = parts.foreground;
     snapshot.no_show_hint = !parts.show_hint;
     snapshot.plugin_tools = parts.plugin_tools;
+    snapshot.layout = parts.layout;
     if !parts.local {
         snapshot.core.facts.channel = None;
     }

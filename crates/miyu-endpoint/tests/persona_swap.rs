@@ -79,7 +79,7 @@ async fn an_edited_persona_takes_over_on_the_next_turn() {
     client.say("s3", &session, "还在吗").await;
     home.until_turns(&session, 3).await;
     let requests = script.requests();
-    assert!(requests[0].1.system.starts_with("You are Miyu.\n\n"));
+    assert!(requests[0].1.system.starts_with("You are Miyu."));
     assert!(
         requests[1]
             .1

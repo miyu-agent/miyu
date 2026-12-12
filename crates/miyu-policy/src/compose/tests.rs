@@ -22,14 +22,13 @@ fn the_venue_note_follows_the_persona_after_a_blank_line() {
     assert_eq!(blank.system, persona, "空的说明不留空行");
 }
 
-/// 核心的几行（施工 2-7 补）：三句，一行一句，排在人设、场所说明后面，空一行；本机是什么系统那一句的 `{os}` 换成系统的名字
-/// （施工 2-7 再补）。
+/// 核心的几行（施工 2-7 补）：旧摆法一行一句，排在人设、场所说明后面，空一行；本机是什么系统那一句的 `{os}` 换成系统的名字
+/// （施工 2-7 再补）。版本那句照真文件没有行尾换行。
 fn lines() -> CoreLines {
     CoreLines {
         permission: "Permission rule.\n".to_string(),
-        local_paths: "Local paths rule.\n".to_string(),
         machine: "Runs {os}.\n".to_string(),
-        harness: String::new(),
+        harness: "You run in v1.".to_string(),
         style_lock: String::new(),
         clicall: String::new(),
         show: String::new(),
@@ -52,7 +51,7 @@ fn the_core_lines_come_after_the_persona_and_the_venue() {
         .with_core_lines(&lines(), "Arch Linux", Shown::default());
     assert_eq!(
         main.system,
-        format!("{persona}\n\nPermission rule.\nLocal paths rule.\nRuns Arch Linux.")
+        format!("{persona}\n\nPermission rule.\nRuns Arch Linux.\nYou run in v1.")
     );
     let child = crate::test_support::engineer()
         .with_tools(vec![a_tool()])
@@ -61,7 +60,7 @@ fn the_core_lines_come_after_the_persona_and_the_venue() {
     assert_eq!(
         child.system,
         format!(
-            "{persona}\n\nYou are a subagent.\n\nPermission rule.\nLocal paths rule.\nRuns Arch Linux."
+            "{persona}\n\nYou are a subagent.\n\nPermission rule.\nRuns Arch Linux.\nYou run in v1."
         )
     );
 }
@@ -71,7 +70,77 @@ fn a_session_without_tools_has_no_permission_or_machine_line() {
     let persona = crate::test_support::engineer().system;
     let bare =
         crate::test_support::engineer().with_core_lines(&lines(), "Arch Linux", Shown::default());
-    assert_eq!(bare.system, format!("{persona}\n\nLocal paths rule."));
+    assert_eq!(bare.system, format!("{persona}\n\nYou run in v1."));
+}
+
+/// 施工 SF-1 的摆法（`layout` 1）：system 一字不加；本机、版本两句一句一行、每行以换行结尾拼成 `host`，权限规则原样是
+/// `permission_rule`；造的策略第一轮照 `host`、`env`、`permission_rule`、`permission` 的先后注入。
+#[test]
+fn the_new_layout_moves_the_core_lines_into_facts() {
+    let mut fresh = crate::test_support::engineer().with_tools(vec![a_tool()]);
+    fresh.layout = crate::LAYOUT;
+    let persona = fresh.system.clone();
+    let main = fresh.with_core_lines(&lines(), "Arch Linux", Shown::default());
+    assert_eq!(main.system, persona, "system 一字不加");
+    assert_eq!(
+        main.core.facts.host.as_deref(),
+        Some("Runs Arch Linux.\nYou run in v1.\n")
+    );
+    assert_eq!(
+        main.core.facts.permission_rule.as_deref(),
+        Some("Permission rule.\n")
+    );
+    let facts = main.policy().unwrap().facts.boundary(
+        &miyu_kernel::history::History::default(),
+        miyu_kernel::time::Timestamp::parse("2026-12-12T00:00:00.000Z").unwrap(),
+        &miyu_kernel::facts::Environment {
+            offset: miyu_kernel::time::UtcOffset::from_minutes(0).unwrap(),
+            cwd: "~".to_string(),
+            dirs: Vec::new(),
+        },
+        &miyu_kernel::event::Permission {
+            level: miyu_kernel::event::Level::Full,
+            read_only: false,
+        },
+        (
+            &miyu_kernel::id::SessionId::parse("01a0f233-cfec-7023-8ed5-2a037a1d5ec8").unwrap(),
+            None,
+        ),
+    );
+    let kinds: Vec<&str> = facts.iter().map(|fact| fact.kind.as_str()).collect();
+    assert_eq!(kinds[..4], ["host", "env", "permission_rule", "permission"]);
+    assert_eq!(facts[0].text, "Runs Arch Linux.\nYou run in v1.\n");
+}
+
+/// 新摆法里无工具的只有版本那句；开关关了的不带，两句都没有的没有 `host`；旧摆法的不写这两格，快照字节和以前一样。
+#[test]
+fn the_new_layout_follows_the_tools_and_the_switches() {
+    let mut fresh = crate::test_support::engineer();
+    fresh.layout = crate::LAYOUT;
+    let bare = fresh
+        .clone()
+        .with_core_lines(&lines(), "Arch Linux", Shown::default());
+    assert_eq!(bare.core.facts.host.as_deref(), Some("You run in v1.\n"));
+    assert_eq!(bare.core.facts.permission_rule, None, "无工具不带权限规则");
+    let off = Shown {
+        harness: false,
+        machine: false,
+        ..Shown::default()
+    };
+    let mut tooled = fresh.with_tools(vec![a_tool()]);
+    tooled.core.facts.permission_rule = None;
+    let quiet = tooled.with_core_lines(&lines(), "Arch Linux", off);
+    assert_eq!(quiet.core.facts.host, None, "两句都关了没有这一块");
+    let old = crate::test_support::engineer()
+        .with_tools(vec![a_tool()])
+        .with_core_lines(&lines(), "Arch Linux", Shown::default());
+    let bytes = String::from_utf8(old.to_bytes()).unwrap();
+    for absent in ["\"layout\"", "\"host\"", "\"permission_rule\""] {
+        assert!(!bytes.contains(absent), "旧摆法不写 {absent}");
+    }
+    let back = Snapshot::from_bytes(&old.to_bytes()).unwrap();
+    assert_eq!(back.to_bytes(), old.to_bytes(), "读回来写出去一字不差");
+    assert_eq!(back.layout, 0);
 }
 
 /// 带角色扮演提示的人格：快照里是拼好的一块（包装、去掉末尾空白的原文、换行、收尾），造出的策略第一轮就注入它。
@@ -127,7 +196,7 @@ fn the_style_lock_ends_the_system_of_a_persona_with_a_reminder_only() {
         .with_style_lock(lock);
     assert!(
         main.system
-            .ends_with("Local paths rule.\nRuns Arch Linux.\n\n<style-lock>Stay.</style-lock>"),
+            .ends_with("Runs Arch Linux.\nYou run in v1.\n\n<style-lock>Stay.</style-lock>"),
         "{}",
         main.system
     );
@@ -204,7 +273,6 @@ fn without_the_core_lines_the_system_is_as_before() {
     assert_eq!(tooled.system, "You are a helpful software engineer.");
     let empty = CoreLines {
         permission: "\n".to_string(),
-        local_paths: String::new(),
         machine: String::new(),
         harness: String::new(),
         style_lock: String::new(),
@@ -289,7 +357,7 @@ fn the_show_line_is_its_own_paragraph_only_with_show() {
 
 use miyu_kernel::facts::Gates;
 
-/// 预设关了的那几行不带（施工 C-11）：权限那句跟着权限级别，本机文件的路径跟着工作目录，系统、harness 各自一个开关。
+/// 预设关了的那几行不带（施工 C-11）：权限那句跟着权限级别，系统、harness 各自一个开关；工作目录关了不再管 system（本机文件的路径那一句施工 SF-1 删了）。
 #[test]
 fn a_preset_can_leave_out_each_core_line() {
     let persona = crate::test_support::engineer().system;
@@ -303,7 +371,7 @@ fn a_preset_can_leave_out_each_core_line() {
             .with_core_lines(&with_harness, "Arch Linux", shown)
             .system
     };
-    let all = "Permission rule.\nLocal paths rule.\nRuns Arch Linux.\nRuns in miyu.";
+    let all = "Permission rule.\nRuns Arch Linux.\nRuns in miyu.";
     assert_eq!(compose(Shown::default()), format!("{persona}\n\n{all}"));
     let off = Shown {
         facts: Gates {
@@ -322,10 +390,7 @@ fn a_preset_can_leave_out_each_core_line() {
         harness: false,
         ..Shown::default()
     };
-    assert_eq!(
-        compose(off),
-        format!("{persona}\n\nPermission rule.\nLocal paths rule.")
-    );
+    assert_eq!(compose(off), format!("{persona}\n\nPermission rule."));
     // 时间、会话编号、模型不管 system。
     let off = Shown {
         facts: Gates {

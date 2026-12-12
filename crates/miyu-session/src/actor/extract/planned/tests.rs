@@ -1,5 +1,4 @@
-//! 从一处读起拼的和整份读拼的一个字节不差（施工 E-5 补）：群会话里新话少、名字只在更早的日志里出现过、换人格、压缩、读起的那
-//! 一处跨段、核心刚起（还没接上）都一样；读起以后有撤销的整份读。名字、群名、群号都是编的。
+//! 从一处读起拼的和整份读拼的一个字节不差（施工 E-5 补）：新话少、名字只在旧日志里、换人格、压缩、跨段、刚起、撤销都一样；名字是编的。
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -80,6 +79,7 @@ fn assembler(scratch: &Scratch, group: bool) -> Arc<dyn Assembler + Send + Sync>
         local: true,
         steps: miyu_policy::steps::StepLimits::of(miyu_policy::steps::Watched::Unattended, None),
         search: None,
+        layout: miyu_policy::LAYOUT,
     };
     let snapshot = build(&resources, parts).expect("拼得成");
     snapshot.policy().expect("造得出策略").assembler

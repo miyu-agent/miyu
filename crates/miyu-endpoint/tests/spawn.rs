@@ -80,7 +80,8 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
     };
     assert_eq!(turn.trigger, Some(log[1].seq));
 
-    // 快照：没挑人格的无人格（施工 P-4 上），有人能确认照父会话的，system 接上场所说明、再接核心的几行（施工 2-7 补），工具面照核心的目录。
+    // 快照：没挑人格的无人格（施工 P-4 上），有人能确认照父会话的，system 接上场所说明；核心的几行施工 SF-1 起是事实、在快照的
+    // `core.facts` 里，工具面照核心的目录。
     let bytes = Blobs::new(home.root.blobs()).get(&created.policy).unwrap();
     let snapshot = Snapshot::from_bytes(&bytes).unwrap();
     assert_eq!(snapshot.persona, None);
@@ -89,15 +90,24 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
     let venue = read("core/jobs/subagent-venue.txt");
     let machine = read("core/machine.txt").replace("{os}", miyu_store::env::os_name());
     let version = read("core/agent-version.txt").replace("{version}", env!("CARGO_PKG_VERSION"));
-    let lines =
-        read("core/permission-rule.txt") + &read("core/local-paths-rule.txt") + &machine + &version;
     // 后面接着出厂技能那一段（施工 X-13 下）。
     assert!(
         snapshot
             .system
-            .contains(&format!("{}\n\n{}\n\n", venue.trim_end(), lines.trim_end())),
+            .contains(&format!("{}\n\n", venue.trim_end())),
         "{}",
         snapshot.system
+    );
+    let rule = read("core/permission-rule.txt");
+    assert!(
+        !snapshot.system.contains(rule.trim_end()),
+        "{}",
+        snapshot.system
+    );
+    assert_eq!(snapshot.core.facts.permission_rule, Some(rule));
+    assert_eq!(
+        snapshot.core.facts.host,
+        Some(format!("{}\n{}\n", machine.trim_end(), version.trim_end()))
     );
     assert!(
         snapshot.tools.iter().any(|tool| tool.name == "subagent"),

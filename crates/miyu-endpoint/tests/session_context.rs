@@ -51,9 +51,14 @@ async fn a_session_tells_its_context_part_by_part() {
         .sum();
     assert_eq!(result["used"], total, "核心照用量摊好了：{fresh}");
     assert!(result["estimated_total"].as_u64() > Some(0), "{fresh}");
-    let core =
-        part(&system["children"], "system.core").unwrap_or_else(|| panic!("system 全拆：{fresh}"));
-    assert_ne!(core["label"], "system.core", "名字照语言：{fresh}");
+    // 施工 SF-1 起核心的几行是事实，不在 system 里：拿调工具的程序那一段看。
+    assert!(
+        part(&system["children"], "system.core").is_none(),
+        "核心的几行不在 system 里：{fresh}"
+    );
+    let clicall = part(&system["children"], "system.clicall")
+        .unwrap_or_else(|| panic!("system 全拆：{fresh}"));
+    assert_ne!(clicall["label"], "system.clicall", "名字照语言：{fresh}");
 
     // 不写会话的照新会话会拿到的算，和真造出来的一样（施工 CX-1 下）。
     let preview = client.call("x0", "session.context", json!({})).await;

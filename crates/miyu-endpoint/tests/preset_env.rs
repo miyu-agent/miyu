@@ -28,15 +28,12 @@ async fn everything_on_keeps_every_block_and_line() {
     for block in ["<env time=", "cwd=", "<permission level=", "<session id="] {
         assert!(all.contains(block), "少了 {block}：{all}");
     }
-    for name in [
-        "permission-rule.txt",
-        "local-paths-rule.txt",
-        "machine.txt",
-        "agent-version.txt",
-    ] {
+    // 核心的几行施工 SF-1 起是事实，不在 system 里（本机文件的路径那一句删了）。
+    for name in ["permission-rule.txt", "machine.txt", "agent-version.txt"] {
+        assert!(all.contains(&line(name)), "少了 {name}：{all}");
         assert!(
-            request.system.contains(&line(name)),
-            "少了 {name}：{}",
+            !request.system.contains(&line(name)),
+            "{name} 不该在 system：{}",
             request.system
         );
     }
@@ -64,17 +61,8 @@ async fn a_preset_turns_the_blocks_and_their_lines_off() {
     ] {
         assert!(!all.contains(gone), "关了的 {gone} 还在：{all}");
     }
-    for name in [
-        "permission-rule.txt",
-        "local-paths-rule.txt",
-        "machine.txt",
-        "agent-version.txt",
-    ] {
-        assert!(
-            !request.system.contains(&line(name)),
-            "关了的 {name} 还在：{}",
-            request.system
-        );
+    for name in ["permission-rule.txt", "machine.txt", "agent-version.txt"] {
+        assert!(!all.contains(&line(name)), "关了的 {name} 还在：{all}");
     }
     // 时间也关了：环境那一块整块没有。
     home.write(

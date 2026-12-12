@@ -15,10 +15,10 @@ use crate::prompt_override::latest_system;
 use crate::support::*;
 
 /// 改的那一份覆盖。
-const RULE: &str = "root/prompts/core/local-paths-rule.txt";
+const RULE: &str = "root/prompts/core/agent-version.txt";
 
 /// 问人时给人看的写法：相对你那一层（`root/`）。
-const SHOWN: &str = "prompts/core/local-paths-rule.txt";
+const SHOWN: &str = "prompts/core/agent-version.txt";
 
 /// 握手：令牌对，中文，能输入，会问「前缀要变」。
 async fn hello_asking(client: &mut Client) -> Value {
@@ -80,7 +80,7 @@ async fn an_edited_prefix_is_asked_before_the_next_turn() {
     assert_eq!(reason(&first), "ok", "没改过的不问：{first}");
     home.until_turns(&session, 1).await;
 
-    edit(&home, &core, "Mine about local paths.\n").await;
+    edit(&home, &core, "Mine about {version}.\n").await;
     let refused = asking.say("s2", &session, "在吗").await;
     assert_eq!(reason(&refused), "prefix_changing", "{refused}");
     let files = &refused["error"]["data"]["files"];
@@ -100,17 +100,14 @@ async fn an_edited_prefix_is_asked_before_the_next_turn() {
     assert_eq!(reason(&kept), "ok", "{kept}");
     home.until_turns(&session, 2).await;
     let text = latest_system(&home, &session);
-    assert!(
-        text.contains("Mine about local paths."),
-        "这一轮照新的拼：{text}"
-    );
+    assert!(text.contains("Mine about "), "这一轮照新的拼：{text}");
     // 照新的拼过了，没有新的改动不再问。
     let again = asking.say("s3b", &session, "好").await;
     assert_eq!(reason(&again), "ok", "{again}");
     home.until_turns(&session, 3).await;
 
     // 开新一轮的另外两个入口：重做、开轮的命令。
-    edit(&home, &core, "Second about local paths.\n").await;
+    edit(&home, &core, "Second about {version}.\n").await;
     let redo = asking
         .call("r1", "session.redo", json!({"session": session}))
         .await;
@@ -132,22 +129,22 @@ async fn an_edited_prefix_is_asked_before_the_next_turn() {
         .await;
     assert_eq!(reason(&run), "ok", "{run}");
     home.until_turns(&session, 4).await;
-    assert!(latest_system(&home, &session).contains("Second about local paths."));
+    assert!(latest_system(&home, &session).contains("Second about "));
 
     // 没声明的头照旧直接发；照新的拼过了，声明了的头也不再问。
-    edit(&home, &core, "Fourth about local paths.\n").await;
+    edit(&home, &core, "Fourth about {version}.\n").await;
     let mut plain = Client::connect(Arc::clone(&core));
     plain.hello().await;
     let said = plain.say("p1", &session, "还在吗").await;
     assert_eq!(reason(&said), "ok", "老的头不问：{said}");
     home.until_turns(&session, 5).await;
-    assert!(latest_system(&home, &session).contains("Fourth about local paths."));
+    assert!(latest_system(&home, &session).contains("Fourth about "));
     let quiet = asking.say("s3c", &session, "嗯").await;
     assert_eq!(reason(&quiet), "ok", "{quiet}");
     home.until_turns(&session, 6).await;
 
     // 先压缩再说：压缩那一轮完了才开这一句的那一轮。
-    edit(&home, &core, "Third about local paths.\n").await;
+    edit(&home, &core, "Third about {version}.\n").await;
     let refused = asking.say("s4", &session, "再说一句").await;
     assert_eq!(reason(&refused), "prefix_changing", "{refused}");
     let compacted = asking
@@ -177,7 +174,7 @@ async fn an_edited_prefix_is_asked_before_the_next_turn() {
         })
         .expect("开了那一轮");
     assert!(done < opened, "压完了才说");
-    assert!(latest_system(&home, &session).contains("Third about local paths."));
+    assert!(latest_system(&home, &session).contains("Third about "));
 }
 
 /// 改技能不问（施工 PT-2 上，原来是误报）：技能那一块钉在快照里、中途变了走尾巴注入，system 不变、前缀缓存不断，问人「前缀要
@@ -238,7 +235,7 @@ async fn an_override_in_a_new_folder_is_asked_too() {
     home.until_turns(&session, 1).await;
     assert!(!home.root.prompt_overrides().join("core").exists());
 
-    edit(&home, &core, "Mine about local paths.\n").await;
+    edit(&home, &core, "Mine about {version}.\n").await;
     let refused = asking.say("s2", &session, "好").await;
     assert_eq!(reason(&refused), "prefix_changing", "{refused}");
     assert!(

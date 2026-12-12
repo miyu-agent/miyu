@@ -17,6 +17,7 @@ mod flood;
 mod foreground;
 mod forged;
 mod harness;
+mod host_facts;
 mod isolate;
 mod kickoff;
 mod manual;

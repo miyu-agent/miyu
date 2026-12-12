@@ -19,10 +19,11 @@ pub const SUMMARIZE: &str = concat!(
 /// 子代理的场所说明（施工 7-5）：出厂的原文，子会话的 system 接在人设后面。
 pub const VENUE: &str = include_str!("../../../../resources/core/jobs/subagent-venue.txt");
 
-/// 核心的几行（施工 2-7 补）：出厂的两句，一行一句，system 的最后一块。探针的工具面不是空的，权限那一句也带。
+/// 核心的几行（施工 2-7 补）：出厂的两句，一行一句，system 的最后一块。探针的工具面不是空的，权限那一句也带。探针的存档是
+/// 旧摆法的会话（施工 SF-1 以前造的）：本机文件的路径那一句的资源删了，这里照当时的原文写死，存档一个字节不变。
 pub const LINES: &str = concat!(
     include_str!("../../../../resources/core/permission-rule.txt"),
-    include_str!("../../../../resources/core/local-paths-rule.txt"),
+    "Relative paths in links and embeds in a reply resolve against the session working directory.\n",
 );
 
 /// 出厂的英文，资源目录里的真文件。

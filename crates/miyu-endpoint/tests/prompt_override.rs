@@ -10,7 +10,22 @@ use miyu_store::blob::Blobs;
 
 use crate::support::*;
 
-/// 会话 `session` 造的时候的 system。
+/// 快照里拼好、进前缀的核心的字：system，和施工 SF-1 起挪成事实的 `host`、`permission_rule` 两块的原文。
+fn prompted(snapshot: &Snapshot) -> String {
+    let facts = &snapshot.core.facts;
+    [
+        Some(&snapshot.system),
+        facts.host.as_ref(),
+        facts.permission_rule.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .map(String::as_str)
+    .collect::<Vec<_>>()
+    .join("\n")
+}
+
+/// 会话 `session` 造的时候拼好的字（[`prompted`]）。
 fn system(home: &Home, session: &str) -> String {
     let policy = home
         .log(session)
@@ -23,35 +38,24 @@ fn system(home: &Home, session: &str) -> String {
     let bytes = Blobs::new(home.root.blobs())
         .get(&policy)
         .expect("快照在 blob 里");
-    Snapshot::from_bytes(&bytes).expect("读得懂").system
+    prompted(&Snapshot::from_bytes(&bytes).expect("读得懂"))
 }
 
 #[tokio::test]
 async fn prompt_overrides_go_into_new_sessions_and_bad_ones_are_reported() {
     let home = Home::new();
     home.write(
-        "root/prompts/core/local-paths-rule.txt",
-        "Always write absolute paths for local files.\n",
-    );
-    home.write(
         "root/prompts/core/agent-version.txt",
-        "No placeholder here.\n",
+        "Always mine {version}.\n",
     );
+    home.write("root/prompts/core/machine.txt", "No placeholder here.\n");
     let mut client = Client::connect(home.core(&Script::new([])));
     client.hello().await;
     let session = client.create("c1", "~").await;
     let text = system(&home, &session);
+    assert!(text.contains("Always mine "), "自己的：{text}");
     assert!(
-        text.contains("You run in miyu-agent "),
-        "自己的占位不对，照出厂的：{text}"
-    );
-    assert!(!text.contains("No placeholder here."), "{text}");
-    assert!(
-        text.contains("Always write absolute paths for local files."),
-        "自己的：{text}"
-    );
-    assert!(
-        !text.contains("When a reply links or embeds"),
+        !text.contains("You run in miyu-agent"),
         "出厂的被盖掉了：{text}"
     );
 
@@ -64,10 +68,10 @@ async fn prompt_overrides_go_into_new_sessions_and_bad_ones_are_reported() {
         .filter_map(|one| one["file"].as_str())
         .collect();
     assert_eq!(bad.len(), 1, "{checked}");
-    assert!(bad[0].ends_with("agent-version.txt"), "{bad:?}");
+    assert!(bad[0].ends_with("machine.txt"), "{bad:?}");
 }
 
-/// 会话 `session` 现在的快照（最后一次换上的）的 system。
+/// 会话 `session` 现在的快照（最后一次换上的）拼好的字（[`prompted`]）。
 pub(crate) fn latest_system(home: &Home, session: &str) -> String {
     let policy = home
         .log(session)
@@ -82,7 +86,7 @@ pub(crate) fn latest_system(home: &Home, session: &str) -> String {
     let bytes = Blobs::new(home.root.blobs())
         .get(&policy)
         .expect("快照在 blob 里");
-    Snapshot::from_bytes(&bytes).expect("读得懂").system
+    prompted(&Snapshot::from_bytes(&bytes).expect("读得懂"))
 }
 
 /// 载入的会话（核心重启以后）换快照时也照你的覆盖拼：预设的文件改了，下一轮重拼的 system 用上你写的那一份。
@@ -97,10 +101,10 @@ async fn a_loaded_session_rebuilds_with_the_owner_s_overrides() {
             .create_with("c1", json!({"cwd": "~", "preset": "p"}))
             .await
     };
-    assert!(!latest_system(&home, &session).contains("Mine about local paths."));
+    assert!(!latest_system(&home, &session).contains("Mine about "));
     home.write(
-        "root/prompts/core/local-paths-rule.txt",
-        "Mine about local paths.\n",
+        "root/prompts/core/agent-version.txt",
+        "Mine about {version}.\n",
     );
     home.write("root/presets/p.toml", "[preset]\nname = { en = \"P2\" }\n");
     let mut client =
@@ -109,5 +113,5 @@ async fn a_loaded_session_rebuilds_with_the_owner_s_overrides() {
     client.say("s1", &session, "在吗").await;
     home.until_turns(&session, 1).await;
     let text = latest_system(&home, &session);
-    assert!(text.contains("Mine about local paths."), "{text}");
+    assert!(text.contains("Mine about "), "{text}");
 }

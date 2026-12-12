@@ -193,6 +193,7 @@ fn a_session_without_a_preset_follows_the_catalog_too() {
         local: true,
         steps: miyu_policy::steps::StepLimits::of(miyu_policy::steps::Watched::Attended, None),
         search: None,
+        layout: miyu_policy::LAYOUT,
     };
     *refresh.snapshot = build(&refresh.resources, parts).expect("拼得成");
     assert!(matches!(look_now(&refresh), Seen::Same), "没换代的不换");

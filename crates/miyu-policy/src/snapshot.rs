@@ -140,6 +140,11 @@ pub struct Snapshot {
     /// 的没有：不写，字节和以前一样。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_search: Option<crate::provider_search::SearchPin>,
+    /// 核心的字摆在哪（施工 SF-1，[`crate::LAYOUT`]）：0 是以前的摆法，核心的几行拼在 system 里；1 起核心的几行走事实
+    /// （`core.facts` 的 `host`、`permission_rule`）。造会话时定，换人格、换预设重拼照旧快照的，压缩、载入、撤销都不碰：旧会话
+    /// 一直是旧摆法。0 不写，旧快照的字节不变。
+    #[serde(default, skip_serializing_if = "crate::compose::is_zero")]
+    pub layout: u8,
 }
 
 /// 随核心附带的字（`resources/core/`），原文照抄，行尾的换行也算（`26-提示词.md` 第八节）。

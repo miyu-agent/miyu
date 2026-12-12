@@ -41,6 +41,8 @@ pub(crate) fn core() -> CoreTexts {
                 include_str!("../../../resources/core/facts/preset-changed.txt").to_string(),
             ),
             channel: None,
+            host: None,
+            permission_rule: None,
         },
         tool_results: ToolResultTexts {
             unknown: include_str!("../../../resources/core/tool-results/unknown.txt").to_string(),

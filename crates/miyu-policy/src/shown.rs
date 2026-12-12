@@ -5,12 +5,12 @@
 //! | 功能 | 事实 | system 那一行 |
 //! |---|---|---|
 //! | `env-time` | 环境那一块的时间、时区 | |
-//! | `env-workdir` | 环境那一块的工作目录 | 本机文件写绝对路径（`local-paths-rule.txt`） |
-//! | `env-permission` | 权限级别 | 每一级能做什么（`permission-rule.txt`） |
+//! | `env-workdir` | 环境那一块的工作目录 | |
+//! | `env-permission` | 权限级别；施工 SF-1 起还有权限规则（`permission_rule`） | 旧摆法：每一级能做什么（`permission-rule.txt`） |
 //! | `env-session` | 会话编号 | |
 //! | `env-model` | 模型 | |
-//! | `env-harness` | | 跑在哪个 harness 里（`agent-version.txt`） |
-//! | `env-machine` | | 本机是什么系统（`machine.txt`） |
+//! | `env-harness` | 施工 SF-1 起：`host` 里版本那句 | 旧摆法：跑在哪个 harness 里（`agent-version.txt`） |
+//! | `env-machine` | 施工 SF-1 起：`host` 里本机那句 | 旧摆法：本机是什么系统（`machine.txt`） |
 //! | `env-profile` | | 「关于你」那一块（`profile.txt`，造会话时拼） |
 //!
 //! 开着的是装着并且没被关的（施工 ENV-1）：快照里记的没开的（`PresetPin::off`）、没装的（`PresetPin::absent`，`env` 包整个关掉、

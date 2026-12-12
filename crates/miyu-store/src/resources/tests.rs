@@ -459,18 +459,14 @@ fn the_group_chat_texts_are_their_own_files() {
     }
 }
 
-/// 核心的几行（施工 2-7 补）：读的是 `core/permission-rule.txt`、`core/local-paths-rule.txt`、`core/machine.txt`（施工 2-7
-/// 再补）的原文；没有的说是哪一份。
+/// 核心的几行（施工 2-7 补）：读的是 `core/permission-rule.txt`、`core/machine.txt`（施工 2-7 再补）的原文；没有的说是哪一份。
+/// 本机文件的路径那一句施工 SF-1 删了。
 #[test]
 fn the_core_lines_are_their_own_files() {
     let lines = repo().core_lines().unwrap();
     assert_eq!(
         lines.permission,
         include_str!("../../../../resources/core/permission-rule.txt")
-    );
-    assert_eq!(
-        lines.local_paths,
-        include_str!("../../../../resources/core/local-paths-rule.txt")
     );
     assert_eq!(
         lines.machine,

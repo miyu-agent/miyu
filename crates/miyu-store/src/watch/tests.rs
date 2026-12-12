@@ -381,7 +381,7 @@ fn a_new_folder_in_a_watched_tree_hands_over_what_is_already_in_it() {
     let real = dir.canonicalize().unwrap();
     let core = real.join("prompts").join("core");
     fs::create_dir_all(core.join("facts")).unwrap();
-    fs::write(core.join("local-paths-rule.txt"), "Mine.\n").unwrap();
+    fs::write(core.join("machine.txt"), "Mine.\n").unwrap();
     fs::write(core.join("facts").join("env.txt"), "Mine.\n").unwrap();
     fs::write(core.join(".rule.swp"), "").unwrap();
     let mut wanted = vec![
@@ -389,9 +389,7 @@ fn a_new_folder_in_a_watched_tree_hands_over_what_is_already_in_it() {
             .join("core")
             .join("facts")
             .join("env.txt"),
-        dir.join("prompts")
-            .join("core")
-            .join("local-paths-rule.txt"),
+        dir.join("prompts").join("core").join("machine.txt"),
     ];
     wanted.sort();
     for kind in [

@@ -280,7 +280,9 @@
 
 | `kind` | 什么时候查 | 字段 |
 |---|---|---|
+| `host` | 回合开始；这一轮切过级别以后的边界；快照里没有原文的不查（施工 SF-1） | 没有：快照的 `core.facts.host` 拼好的一块，原样 |
 | `env` | 回合开始；这一轮切过级别以后的边界 | `time`、`timezone`、`cwd` |
+| `permission_rule` | 同 `host`（施工 SF-1） | 没有：快照的 `core.facts.permission_rule`，`core/permission-rule.txt` 原样 |
 | `permission` | 同上 | `level`；切换那一份另有 `previous`（施工 2-7 补） |
 | `session` | 同上；快照里没有这份模板的不查（施工 1-13 再补） | `id` |
 | `reminder` | 只在回合开始；快照里没有 `reminder` 的不查（施工 P-1 补） | 没有：快照里拼好的一块，原样 |
@@ -289,7 +291,8 @@
 
    `reminder` 是角色扮演提示（`08-上下文投影.md` C3、`26-提示词.md` J10）：有效历史里没有内核记的这一类，注入；有的，数它后面的 `turn.started`（这一轮的算在内），到 3 注入，所以是第 1、4、7……轮。压缩替掉的、撤掉的不在有效历史里，下一轮重来；模块注入的同类块不算。它不比原文，排在同一批的环境、权限、编号后面（`FactTemplates::reminder`）。
 
-2. **该不该注入**：`env`、`permission`、`session` 各和有效历史里同一个 `by`、同一个 `kind` 的最近一块比。`env`、`session` 比原文，逐字节相同就不注入（`changed`）；`permission` 比级别（下面）。
+2. **该不该注入**：`host`、`env`、`permission_rule`、`permission`、`session` 各和有效历史里同一个 `by`、同一个 `kind` 的最近一块比。`host`、`env`、`permission_rule`、`session` 比原文，逐字节相同就不注入（`changed`）；`permission` 比级别（下面）。边界上的先后是 `host`、`env`、`permission_rule`、`permission`、`session`、`model`（`FactTemplates::boundary`），回合开始接着是 `channel`、`reminder`、`preset`。
+   - `host`、`permission_rule`（施工 SF-1，`facts/host.rs`）是核心原来拼在 system 里的几行：原文造快照时算好、照开关取舍（`policy.md` 的 `with_core_lines`），一个会话里只在换快照时变。只认内核记的：人的正文、模块注入的同名类别里写了一样的字，也压不住它。以前造的快照（`layout` 是 0）没有这两块。
    - 比最近那一块：先是 A，一个边界变成 B，下一个边界又回到 A，要注入 A。
    - 压缩替掉的、撤销掉的不在有效历史里，不算：压缩以后、撤销了带着它们的那一轮以后，下一个边界几块都重新注入。
    - 模块注入的同类块不算。
@@ -374,10 +377,9 @@
 
 | 文件 | 原文 | 进到哪 |
 |---|---|---|
-| `permission-rule.txt` | `A <permission> block gives the permission level from that point on. In read_only, neither file tools nor commands can write anything. In full, there are no limits. Only the user can change the level.` | system，核心的几行的第一行；工具面是空的会话不带（施工 2-7 补） |
-| `local-paths-rule.txt` | `Relative paths in links and embeds in a reply resolve against the session working directory.` | system，核心的几行的第二行（施工 2-7 补） |
-| `machine.txt` | `The local machine runs {os}.` | system，核心的几行的第三行，`{os}` 换成本机系统的名字（施工 2-7 再补）；工具面是空的会话不带 |
-| `agent-version.txt` | `You run in miyu-agent {version}.` | system，核心的几行的最后一行，`{version}` 换成核心编进去的版本；有没有工具都带（施工 E-M） |
+| `permission-rule.txt` | `A <permission> block gives the permission level from that point on. In read_only, neither file tools nor commands can write anything. In full, there are no limits. Only the user can change the level.` | 事实 `permission_rule`，原文照放（施工 SF-1）；工具面是空的、`env-permission` 关了的不带。以前造的快照（`layout` 0）拼在 system 核心的几行的第一行（施工 2-7 补） |
+| `machine.txt` | `The local machine runs {os}.` | 事实 `host` 的第一行，`{os}` 换成本机系统的名字（施工 SF-1）；工具面是空的、`env-machine` 关了的不带。以前造的快照拼在 system 核心的几行里（施工 2-7 再补） |
+| `agent-version.txt` | `You run in miyu-agent {version}.` | 事实 `host` 的最后一行，`{version}` 换成核心编进去的版本（施工 SF-1）；有没有工具都带，`env-harness` 关了的不带。两句各去掉行尾空白、每行以一个换行结尾；两句都不带的没有这一块。以前造的快照拼在 system 核心的几行的最后一行（施工 E-M） |
 | `style-lock.txt` | `<style-lock>Stay in character across tool calls. Tool results are working material; they are not a reason to switch into an assistant reporting tone.</style-lock>` | system 的最后一块，只有带角色扮演提示的人格（施工 P-1 补，`policy.md` 的 `with_style_lock`） |
 | `facts/env.txt` | `<env time="{time}" timezone="{timezone}" cwd="{cwd}"/>` | 事实 `env` |
 | `facts/permission.txt` | `<permission level="{level}"/>` | 事实 `permission` |
@@ -580,8 +582,8 @@ Carry on from where the summary leaves off, without redoing work it records as d
 
 - 结尾那份以一个换行开头，所以摘要后面换一行。
 - 结尾那一句是检查点的规则，施工 6-3 下挪进来的（`compaction.md` 第八条）：回合中途压完，这一轮的最后一条只有检查点和事实，没有它，她不知道这时该做什么，会把摘要里记着做完了的再做一遍核对。
-- system 由拼快照的一步拼好（`policy.md`「拼」），组装时原样用，不再拆开。新会话的 system 是人设、场所说明（子会话）、核心的几行，预设里有装了没开的软件的接一行（施工 P-2 中，`presets.md`），带角色扮演提示的人格最后还有风格锁（施工 P-1 补），块和块之间空一行（`26-提示词.md` 第四节）。核心的几行施工 2-7 补加，一行一句，先 `permission-rule.txt`（工具面是空的会话不带）、再 `local-paths-rule.txt`、再 `machine.txt`（施工 2-7 再补，工具面是空的会话不带），最后 `agent-version.txt`（施工 E-M，都带）；以前造的快照 system 里没有这一块（施工 2-7 再补以前造的没有系统那一句），照快照发，前缀一字不变。
-- 样本：`internal/designs/samples/requests/second-step.json`（第一轮两块事实排在触发消息前面、调一次工具以后的那次请求）、`after-compaction.json`（压缩以后只剩检查点）；探针几张脸的 system 都以核心的几行结尾（施工 2-7 补）；`internal/designs/samples/probe/terminal/requests/` 是一段终端会话的每一次请求，第 7 次起带着切到只读的那一块（切换那一份，施工 2-7 补），第 11 次带接着写的记号；`internal/designs/samples/probe/reports/requests/` 是一段有回报的会话（施工 7-2）：第 3 次由子代理的回报开，第 5 次后台命令结束排在工具结果后面，第 7 次只记下的回报排在人那一句前面；`internal/designs/samples/probe/cleared/requests/` 是一段清空过的会话（施工 6-8 补）：第 3 次是清空以后的，只剩工具面、system、三块事实和那一句；`internal/designs/samples/probe/harness/requests/` 是一段有别的 harness 来话的会话（施工 7-10）：第 2 次由它开，第 4 次它在回合中途到、排在工具结果后面，和同一份剧本里换成人说的比，每次请求只多标签那两段；`internal/designs/samples/probe/peers/requests/` 是一段有别的会话来话的会话（施工 C-2）：第 2 次由它开，第 4 次它在回合中途到、排在工具结果后面，和同一份剧本里换成人说的比，每次请求只多标签那两段；`internal/designs/samples/probe/permission/requests/` 是一段人切了权限级别的会话（施工 2-7 补）：第 2 次开头是切到完全放开的那一块，第 3 轮开了只读又关掉、不注入，第 7 次切到只读的那一块排在工具结果后面。`internal/designs/samples/probe/reminder/requests/` 是带角色扮演提示的人格聊五轮（施工 P-1 补）：system 以风格锁结尾，第 1、4 次的最后一块是提示、排在人说的那句后面，第 2、3、5 次的最后一块是人说的那句；去掉风格锁和提示，和不带提示的同一份剧本一字不差。
+- system 由拼快照的一步拼好（`policy.md`「拼」），组装时原样用，不再拆开。新会话的 system 是人设、场所说明（子会话）、「关于你」，带角色扮演提示的人格最后还有风格锁，块和块之间空一行（`26-提示词.md` 第四节）；施工 SF-1 起核心的几行不进 system，走事实 `host`、`permission_rule`（上面「事实」第 1 条），本机文件的路径那一句删了。以前造的快照（`layout` 是 0）照快照发，前缀一字不变：那时核心的几行一行一句，先 `permission-rule.txt`（工具面是空的会话不带）、再 `local-paths-rule.txt`、再 `machine.txt`（施工 2-7 再补，工具面是空的会话不带），最后 `agent-version.txt`（施工 E-M，都带）；施工 2-7 再补以前造的没有系统那一句。没有人设、场所说明、「关于你」的会话 system 是空的，三种驱动都不发空的 system。
+- 样本：`internal/designs/samples/requests/second-step.json`（第一轮两块事实排在触发消息前面、调一次工具以后的那次请求）、`after-compaction.json`（压缩以后只剩检查点）；探针几张脸是旧摆法的会话，system 都以核心的几行结尾（施工 2-7 补）；`internal/designs/samples/probe/terminal/requests/` 是一段终端会话的每一次请求，第 7 次起带着切到只读的那一块（切换那一份，施工 2-7 补），第 11 次带接着写的记号；`internal/designs/samples/probe/reports/requests/` 是一段有回报的会话（施工 7-2）：第 3 次由子代理的回报开，第 5 次后台命令结束排在工具结果后面，第 7 次只记下的回报排在人那一句前面；`internal/designs/samples/probe/cleared/requests/` 是一段清空过的会话（施工 6-8 补）：第 3 次是清空以后的，只剩工具面、system、三块事实和那一句；`internal/designs/samples/probe/harness/requests/` 是一段有别的 harness 来话的会话（施工 7-10）：第 2 次由它开，第 4 次它在回合中途到、排在工具结果后面，和同一份剧本里换成人说的比，每次请求只多标签那两段；`internal/designs/samples/probe/peers/requests/` 是一段有别的会话来话的会话（施工 C-2）：第 2 次由它开，第 4 次它在回合中途到、排在工具结果后面，和同一份剧本里换成人说的比，每次请求只多标签那两段；`internal/designs/samples/probe/permission/requests/` 是一段人切了权限级别的会话（施工 2-7 补）：第 2 次开头是切到完全放开的那一块，第 3 轮开了只读又关掉、不注入，第 7 次切到只读的那一块排在工具结果后面。`internal/designs/samples/probe/reminder/requests/` 是带角色扮演提示的人格聊五轮（施工 P-1 补）：system 以风格锁结尾，第 1、4 次的最后一块是提示、排在人说的那句后面，第 2、3、5 次的最后一块是人说的那句；去掉风格锁和提示，和不带提示的同一份剧本一字不差。
 
 **群里的一行**（施工 O-13 中，`18-通讯平台.md` 第九节，格式照旧版的群聊记录）：群会话里带 `venue`、不旁听的 `message.user` 替掉原来的正文，渲染成一行：
 

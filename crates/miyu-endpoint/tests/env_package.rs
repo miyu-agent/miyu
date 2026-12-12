@@ -65,7 +65,7 @@ async fn switching_the_package_off_is_byte_for_byte_like_turning_all_eight_off()
         .await;
     let full = opened(&mut client, &home, "c1", "full").await;
     assert!(
-        full.system.contains(&format!("{BLOCK}\n\n")),
+        full.system.contains(BLOCK),
         "开着的有关于你：{}",
         full.system
     );
@@ -73,12 +73,16 @@ async fn switching_the_package_off_is_byte_for_byte_like_turning_all_eight_off()
     assert_eq!(noprofile.profile, None, "只关用户身份");
     assert_eq!(
         noprofile.system,
-        full.system.replace(&format!("{BLOCK}\n\n"), ""),
+        // 施工 SF-1 起核心的几行不在 system 里，关于你是最后一块。
+        full.system
+            .replace(&format!("\n\n{BLOCK}"), "")
+            .replace(BLOCK, ""),
         "只少关于你那一块，别的一字不变"
     );
     let all_off = opened(&mut client, &home, "c3", "noenv").await;
     assert!(!all_off.system.contains("<user>"), "{}", all_off.system);
-    assert_ne!(all_off.system, noprofile.system, "环境那几行也不拼");
+    // 施工 SF-1 起环境那几行是事实，不在 system 里：八项都关和只关用户身份的 system 一样。
+    assert_eq!(all_off.system, noprofile.system, "环境那几行不在 system 里");
 
     let disabled = client
         .call(
