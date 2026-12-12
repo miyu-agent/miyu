@@ -1,5 +1,5 @@
 //! `package.list` 每一项的 `provides`（施工 PV-2）：带了哪几样，形状同软件源索引那一格（种类到名字）。装上的带技能、脚本、MCP
-//! 服务、人格的各自对；出厂的 base-* 也带；`package.changed` 推的那一项、装的回应同样有。
+//! 服务、人格、词（RW-1 补）的各自对；出厂的 base-*、运行状态行的词也带；`package.changed` 推的那一项、装的回应同样有。
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -93,6 +93,16 @@ async fn each_listed_package_says_what_it_provides() {
             "crew",
             json!({"personas": ["cat"]}),
         ),
+        (
+            folder(
+                &home,
+                "quips",
+                "\n[status_words]\nzh = [\"左右求索\"]\n\n[[status_words.tiers]]\nafter = 30\nen = [\"Still pondering\"]\n",
+                &[],
+            ),
+            "quips",
+            json!({"status_words": ["en", "zh"]}),
+        ),
     ];
     for (path, id, provides) in &cases {
         let installed = acting
@@ -118,6 +128,11 @@ async fn each_listed_package_says_what_it_provides() {
     assert_eq!(
         item(&listed, "base-shell")["provides"]["features"],
         json!(["shell"])
+    );
+    // 词包（施工 RW-1 补）：带了哪几种语言的词，头照它标「词包」；出厂的那一包也一样。
+    assert_eq!(
+        item(&listed, "status-words")["provides"]["status_words"],
+        json!(["en", "ja", "zh"])
     );
     core.stop_extensions().await;
 }

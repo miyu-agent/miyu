@@ -2,7 +2,8 @@
 //! `package.list` 每一项（施工 PV-2：「已安装」里也分得出技能、脚本）都调 [`of`]，同一份规则、同一个形状。
 //!
 //! - 清单里写的：子命令（`command`）、功能（`features`，只算清单写明的，照包算的那一个不算）、MCP 服务（`mcp`）、给哪几个包带了
-//!   内容（`content`，照被带的包的编号，施工 G-9）、斜杠命令（`slash`）。
+//!   内容（`content`，照被带的包的编号，施工 G-9）、斜杠命令（`slash`）、运行状态行的词（`status_words`，照带了词的语言，
+//!   施工 RW-1 补：头照它把只带词的包标成「词包」）。
 //! - 包文件夹里放的：技能（`skills/<名>/SKILL.md` 在的）、脚本（`scripts/` 下那一层的文件）、人格（`personas/` 下的目录）、预设
 //!   （`presets/` 下的 `.toml`，去掉后缀）、知识库（`knowledge`，施工 PV-3：`kb/` 下编号写法对的目录，`kb.toml` 可以没有，
 //!   同核心认包里的库，`internal/blueprint/knowledge.md` K-8、`miyu_store::knowledge::carried`）。
@@ -59,6 +60,19 @@ pub fn of(manifest: &Manifest, folder: &Path) -> BTreeMap<String, Vec<String>> {
             .slash
             .iter()
             .map(|slash| slash.name.clone())
+            .collect(),
+    );
+    put(
+        "status_words",
+        manifest
+            .status_words
+            .iter()
+            .flat_map(|words| {
+                let tiers = words.tiers.iter().map(|tier| &tier.words);
+                std::iter::once(&words.every)
+                    .chain(tiers)
+                    .flat_map(|lexicon| lexicon.keys().cloned())
+            })
             .collect(),
     );
     put(

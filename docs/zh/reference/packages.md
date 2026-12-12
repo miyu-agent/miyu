@@ -64,7 +64,7 @@
 | `widgets` | 声明的界面块：`id`、`place`、`title`、`scope`、`command` |
 | `command`、`commands` | 给 `miyu` 添加的子命令：`command` 是第一个 `{"name", "program", "about"}`，`commands` 是全部子命令，按清单写的先后排列（一个软件包可以添加几个子命令） |
 | `contents` | 给哪几个软件包带了内容（清单里 `[content.<包>]` 的编号）；没有带内容时没有这一格 |
-| `provides` | 带了哪几样内容，写法和 `package.search` 每一行的 `provides` 相同：从种类映射到名字，种类有 `command`（子命令）、`features`（清单写明的功能）、`mcp`（MCP 服务）、`slash`（斜杠命令）、`content`（带了内容的软件包）、`skills`、`scripts`（脚本的文件名）、`personas`、`presets`、`knowledge`（知识库的编号：软件包文件夹 `kb/` 下编号写法正确的目录），每一种按名字排列，没有带的种类不写，什么都没有带时是 `{}`。出厂的、系统加装的、安装的软件包，以及卸载了的出厂包都有这一格，由核心根据软件包文件夹当场计算；头根据它在「已安装」里标出「技能」「脚本」 |
+| `provides` | 带了哪几样内容，写法和 `package.search` 每一行的 `provides` 相同：从种类映射到名字，种类有 `command`（子命令）、`features`（清单写明的功能）、`mcp`（MCP 服务）、`slash`（斜杠命令）、`content`（带了内容的软件包）、`skills`、`scripts`（脚本的文件名）、`personas`、`presets`、`knowledge`（知识库的编号：软件包文件夹 `kb/` 下编号写法正确的目录）、`status_words`（运行状态行的词，名字是带了词的语言，例如 `zh`），每一种按名字排列，没有带的种类不写，什么都没有带时是 `{}`。出厂的、系统加装的、安装的软件包，以及卸载了的出厂包都有这一格，由核心根据软件包文件夹当场计算；头根据它在「已安装」里标出「技能」「脚本」，把只带词的软件包标成「词包」 |
 | `removed` | 表示这是一个已经卸载的出厂包 |
 
 写错的、名字冲突的、无法读取的软件包，这一项只有 `package`、`layer`、`code`、`problem`（使用连接的语言）和 `line`。要一直获得最新的列表，就订阅 `packages` 流。

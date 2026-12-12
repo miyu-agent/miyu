@@ -33,6 +33,12 @@
 - 旧键的名字、出厂词包的编号放 `resources/core/status-line-moved.json`。
 - 词包的词不退回别的语言。
 
+### 补：软件包列表标出词包（2026-12-12）
+
+- 项目主人验收时看到网页把只带词的包标成「技能包」，定名「词包」。
+- 核心在 `provides` 里加一种 `status_words`，名字是带了词的语言；网页照它标「词包」。
+- 验收：`cargo test -p miyu-endpoint --test all packages_provides`，退回实现报红。
+
 ### 不做什么
 
 - 不做示范词包。
