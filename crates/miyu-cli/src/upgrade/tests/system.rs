@@ -284,10 +284,7 @@ fn rpm_goes_to_dnf_then_zypper_then_rpm_and_pacman_to_pacman() {
         assert!(host.queried.borrow()[0].starts_with("/usr/bin/rpm -q --qf %{NAME}\n"));
     }
     let pacman = names(&["miyu-agent-desktop"], Channel::Pacman);
-    assert_eq!(
-        pacman[0],
-        "miyu-agent-desktop-1.0.0-linux-x86_64.pkg.tar.zst"
-    );
+    assert_eq!(pacman[0], "miyu-agent-desktop-1.0.0-linux-any.pkg.tar.zst");
     let (setup, temp) = published("sys-pacman", "pacman", &pacman);
     // `pacman -Q` 也认「提供」的名字：桌面版提供 miyu-core、miyu-webui、miyu-applet，问这几个都报出桌面版那一行（核心 RL-9 的 CI
     // 实测）。照每行的包名本身认，只算桌面版一个，不当成装了核心。
@@ -375,4 +372,49 @@ fn nothing_is_installed_when_something_is_off() {
         Said::UpToDate("0.9.0".to_string())
     );
     assert!(host.ran.borrow().is_empty());
+}
+#[test]
+fn independent_component_versions_and_desktop_meta_migration_are_resolved() {
+    // 施工 IR-4：组件包版本号与核心不同时，按 SHA256SUMS 里的实际文件名解析；
+    // 旧版桌面一体包升级到元包时自动补齐核心、网页、托盘三个依赖包。
+    let files = vec![
+        "miyu-core-1.0.0-linux-x86_64.deb".to_string(),
+        "miyu-tui-1.0.5-linux-x86_64.deb".to_string(),
+        "miyu-webui-1.0.3-linux-x86_64.deb".to_string(),
+        "miyu-applet-1.0.0-linux-x86_64.deb".to_string(),
+        "miyu-agent-1.0.0-linux-any.deb".to_string(),
+        "miyu-agent-desktop-1.0.0-linux-any.deb".to_string(),
+    ];
+    let (setup, temp) = published("sys-ir4", "deb", &files);
+    let host = Packages::new("miyu-agent-desktop\tinstalled\nmiyu-tui\tinstalled\n");
+    let said = upgrade(&setup, &host, &temp, plain(), Answer::Yes);
+    assert_eq!(
+        said,
+        Said::Installed {
+            from: "0.9.0".to_string(),
+            to: "1.0.0".to_string(),
+            packages: vec![
+                "miyu-core".to_string(),
+                "miyu-tui".to_string(),
+                "miyu-webui".to_string(),
+                "miyu-applet".to_string(),
+                "miyu-agent-desktop".to_string(),
+            ],
+        }
+    );
+    let ran = host.ran.borrow();
+    let installed: Vec<&str> = ran[0][3..]
+        .iter()
+        .map(|file| file.rsplit(['/', '\\']).next().unwrap())
+        .collect();
+    assert_eq!(
+        installed,
+        vec![
+            "miyu-core-1.0.0-linux-x86_64.deb",
+            "miyu-tui-1.0.5-linux-x86_64.deb",
+            "miyu-webui-1.0.3-linux-x86_64.deb",
+            "miyu-applet-1.0.0-linux-x86_64.deb",
+            "miyu-agent-desktop-1.0.0-linux-any.deb",
+        ]
+    );
 }

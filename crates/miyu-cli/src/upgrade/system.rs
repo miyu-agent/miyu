@@ -26,8 +26,11 @@ pub(crate) const PACKAGES: [&str; 6] = [
     "miyu-agent-desktop",
 ];
 
-/// 不分架构的包：终端版是只有依赖的虚包（`linux-any`）。
-const ANY_ARCH: &str = "miyu-agent";
+/// 不分架构的包：终端版与桌面版都是只有依赖的无载荷元包（`linux-any`，施工 IR-4/IR-5）。
+const ANY_ARCH: [&str; 2] = ["miyu-agent", "miyu-agent-desktop"];
+
+/// 桌面元包依赖的三个零件：旧一体版桌面用户升级到元包时，如清单里有对应零件则一并拉齐。
+const DESKTOP_DEPS: [&str; 3] = ["miyu-core", "miyu-webui", "miyu-applet"];
 
 /// 提权的程序。
 const PKEXEC: &str = "/usr/bin/pkexec";
@@ -65,15 +68,27 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>, channel: Channel) -> Sa
         return Said::UnknownSystem(found::download_page());
     };
     let version = verified.release.version.to_string();
-    let names: Vec<String> = installed
-        .iter()
-        .map(|package| file_name(package, &version, arch, channel))
-        .collect();
-    if let Some(name) = names
-        .iter()
-        .find(|name| super::plan::hash_of(&verified.sums, name).is_none())
-    {
-        return Said::MissingAsset(format!("SHA256SUMS: {name}"));
+    let mut targets: Vec<&'static str> = installed;
+    if targets.contains(&"miyu-agent-desktop") {
+        for dep in DESKTOP_DEPS {
+            if !targets.contains(&dep)
+                && resolve_asset(&verified.sums, dep, &version, arch, channel).is_some()
+            {
+                targets.push(dep);
+            }
+        }
+        // 保持 PACKAGES 定义的先后顺序（核心、零件在前，元包在后）。
+        targets.sort_by_key(|pkg| PACKAGES.iter().position(|p| p == pkg).unwrap_or(usize::MAX));
+    }
+    let mut names = Vec::with_capacity(targets.len());
+    for package in &targets {
+        match resolve_asset(&verified.sums, package, &version, arch, channel) {
+            Some(name) => names.push(name),
+            None => {
+                let expected = file_name(package, &version, arch, channel);
+                return Said::MissingAsset(format!("SHA256SUMS: {expected}"));
+            }
+        }
     }
     if let Some(said) = confirmed(args, world, &verified.release.version) {
         return said;
@@ -105,7 +120,7 @@ pub(crate) fn run(args: &Upgrade, world: &mut World<'_>, channel: Channel) -> Sa
         Ok(Some(0)) => Said::Installed {
             from: world.current.to_string(),
             to: version,
-            packages: installed.iter().map(|one| (*one).to_string()).collect(),
+            packages: targets.iter().map(|one| (*one).to_string()).collect(),
         },
         Ok(Some(126)) => Said::AuthCancelled,
         Ok(Some(127)) => Said::AuthFailed,
@@ -153,13 +168,66 @@ fn installed(host: &dyn Host, channel: Channel) -> Result<Vec<&'static str>, Str
 /// Release 里这个包的文件名（打包施工单 v2 第一节第 2 条）：`<包>-<版本>-linux-<架构>.<后缀>`，终端版的虚包是 `linux-any`。版本照
 /// 原样（`2026.11.0-rc.6`），不用各家的写法：`miyu upgrade` 照名字拼地址。
 pub(crate) fn file_name(package: &str, version: &str, arch: &str, channel: Channel) -> String {
-    let arch = if package == ANY_ARCH { "any" } else { arch };
+    let arch = if ANY_ARCH.contains(&package) {
+        "any"
+    } else {
+        arch
+    };
     let suffix = match channel {
         Channel::Deb => "deb",
         Channel::Rpm => "rpm",
         _ => "pkg.tar.zst",
     };
     format!("{package}-{version}-linux-{arch}.{suffix}")
+}
+
+/// 在 `SHA256SUMS` 里找这个包对应的文件名（施工 IR-4）：
+/// 先找与核心同版本的精确文件名；若组件独立发版（自身版本号与核心不同），
+/// 则按 `<包>-<任意版本号>-linux-<架构>.<后缀>` 唯一匹配。
+pub(crate) fn resolve_asset(
+    sums: &str,
+    package: &str,
+    version: &str,
+    arch: &str,
+    channel: Channel,
+) -> Option<String> {
+    let exact = file_name(package, version, arch, channel);
+    if super::plan::hash_of(sums, &exact).is_some() {
+        return Some(exact);
+    }
+    let effective_arch = if ANY_ARCH.contains(&package) {
+        "any"
+    } else {
+        arch
+    };
+    let suffix = match channel {
+        Channel::Deb => "deb",
+        Channel::Rpm => "rpm",
+        _ => "pkg.tar.zst",
+    };
+    let prefix = format!("{package}-");
+    let tail = format!("-linux-{effective_arch}.{suffix}");
+    let mut matched = None;
+    for line in sums.lines() {
+        let Some((_, rest)) = line.trim().split_once(char::is_whitespace) else {
+            continue;
+        };
+        let name = rest.trim_start().trim_start_matches('*');
+        let Some(ver) = name
+            .strip_prefix(&prefix)
+            .and_then(|s| s.strip_suffix(&tail))
+        else {
+            continue;
+        };
+        if ver.is_empty() || ver.contains('/') || ver.contains("-linux-") {
+            continue;
+        }
+        if matched.is_some() {
+            return None;
+        }
+        matched = Some(name.to_string());
+    }
+    matched
 }
 
 /// 下载每一个、对 SHA-256，写进 `stage`（建成别人也能进的目录：apt 照 `_apt` 用户读本地的包）。交回写下的文件。

@@ -80,6 +80,37 @@ packages() {
 }
 
 # 装系统包：$1 是包管理器，$2 是这台的系统（linux-x86_64 这样）。
+# 从已核验的 SHA256SUMS 里找这个包对应的文件名（施工 IR-4）：
+# 优先匹配与核心同版本；组件独立发版时按 <包>-<任意版本>-linux-<架构>.<后缀> 匹配。
+resolve_system_file() {
+  name="$1"
+  version="$2"
+  arch="$3"
+  suffix="$4"
+  case "${name}" in
+    miyu-agent | miyu-agent-desktop) eff_arch="any" ;;
+    *) eff_arch="${arch}" ;;
+  esac
+  exact="${name}-${version}-linux-${eff_arch}.${suffix}"
+  if awk -v f="${exact}" '{ n=$2; sub(/^\*/, "", n); if (n == f) found=1 } END { exit !found }' "${WORK}/SHA256SUMS" 2>/dev/null; then
+    echo "${exact}"
+    return 0
+  fi
+  found=$(awk -v p="${name}-" -v s="-linux-${eff_arch}.${suffix}" '
+    {
+      n=$2; sub(/^\*/, "", n);
+      if (index(n, p) == 1 && length(n) > length(p) + length(s) && substr(n, length(n) - length(s) + 1) == s) {
+        print n; exit 0
+      }
+    }
+  ' "${WORK}/SHA256SUMS" 2>/dev/null)
+  if [ -n "${found}" ]; then
+    echo "${found}"
+  else
+    echo "${exact}"
+  fi
+}
+
 install_system() {
   pm="$1"
   arch="${2#linux-}"
@@ -109,7 +140,8 @@ install_system() {
   fetch "${BASE}/${tag}/SHA256SUMS.sig" "${WORK}/SHA256SUMS.sig"
   verify_signature "${WORK}/SHA256SUMS" "${WORK}/SHA256SUMS.sig" strict
 
-  # 桌面版已经带了核心（打包施工单 v2 第四节：终端和桌面同一版）：只送终端和虚包；桌面版不是这一版的一起换成这一版。
+  # 桌面版已改为无载荷元包，与终端版共享 miyu-core（施工 IR-4/IR-5）；
+  # 若旧版桌面一体包在机且不是这一版，顺带一起升级到这一版元包与分包。
   desktop=$(installed_version "${pm}" miyu-agent-desktop)
   names="miyu-core miyu-tui miyu-agent"
   what=$(pick 终端版 'terminal edition')
@@ -118,11 +150,14 @@ install_system() {
     what=$(pick 核心 'core only')
   fi
   brings=""
-  if [ -n "${desktop}" ]; then
-    brings=$(pick "（已安装的桌面版 ${desktop} 带着核心，不再单独安装 miyu-core）" " (the desktop edition ${desktop} is installed and brings the core; not installing miyu-core separately)")
-    # shellcheck disable=SC2086
-    names=$(printf '%s\n' ${names} | grep -v '^miyu-core$' | tr '\n' ' ')
-    [ "${desktop}" = "${version}" ] || names="${names} miyu-agent-desktop"
+  if [ -n "${desktop}" ] && [ "${desktop}" != "${version}" ]; then
+    brings=$(pick "（顺带将已安装的桌面版 ${desktop} 升至 ${version}）" " (also upgrading installed desktop edition ${desktop} to ${version})")
+    for extra in miyu-core miyu-webui miyu-applet miyu-agent-desktop; do
+      case " ${names} " in
+        *" ${extra} "*) ;;
+        *) names="${names} ${extra}" ;;
+      esac
+    done
   fi
   if [ -z "$(printf '%s' "${names}" | tr -d ' ')" ]; then
     done_step "$(pick 安装 Install)" "$(pick "没有要安装的${brings}" "nothing to install${brings}")"
@@ -133,18 +168,17 @@ install_system() {
   step 下载 Download
   suffix=$(package_suffix "${pm}")
   files=""
+  resolved=""
   for name in ${names}; do
-    file="${name}-${version}-linux-${arch}.${suffix}"
-    [ "${name}" = miyu-agent ] && file="${name}-${version}-linux-any.${suffix}"
+    file=$(resolve_system_file "${name}" "${version}" "${arch}" "${suffix}")
     download "${BASE}/${tag}/${file}" "${WORK}/${file}"
     files="${files} ${WORK}/${file}"
+    resolved="${resolved} ${file}"
   done
   # shellcheck disable=SC2086
   done_step "$(pick 下载 Download)" "$(pick "${what}（$(size ${files})）" "${what} ($(size ${files}))")"
   step 核对签名和哈希 "Check"
-  for name in ${names}; do
-    file="${name}-${version}-linux-${arch}.${suffix}"
-    [ "${name}" = miyu-agent ] && file="${name}-${version}-linux-any.${suffix}"
+  for file in ${resolved}; do
     checksum "${WORK}/${file}" "${file}"
     chmod 644 "${WORK}/${file}"
   done
