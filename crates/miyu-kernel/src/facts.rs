@@ -72,7 +72,7 @@ pub struct FactTemplates {
     /// 预设关了哪几块（施工 C-11，`facts/gates.rs`），和环境拆开以后的两份写法。
     gated: gates::Gated,
     /// 这一轮的话从哪来那几句（施工 VN-1，`facts/channel.rs`）。场所会话、以前造的快照没有，不注入这一块。
-    channels: Option<Channels>,
+    channels: channel::Channel,
     /// 本机和 harness、权限规则两块常量事实（施工 SF-1，`facts/host.rs`）。以前造的快照没有。
     statics: host::Statics,
 }
@@ -125,7 +125,7 @@ impl FactTemplates {
             preset_changed: None,
             quiet: false,
             gated: gates::Gated::default(),
-            channels: None,
+            channels: channel::Channel::default(),
             statics: host::Statics::default(),
         };
         templates.env.render(&env_fields("", "", ""))?;

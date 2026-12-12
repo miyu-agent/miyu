@@ -103,6 +103,17 @@ impl Session {
             .collect()
     }
 
+    /// 回合中途自动压缩以后，照这一轮真正的触发来源补「对话场合」（施工 SF-1 补）：手动压缩不补，权限刷新不走这里。
+    pub(super) fn refill_channel(&mut self, at: Timestamp) -> Option<Event> {
+        let turn = self.turn.as_ref().filter(|turn| turn.manual.is_none())?;
+        let cause = turn.cause.clone();
+        let fact = self
+            .policy
+            .facts
+            .channel_after_compaction(&self.history, turn.asked.as_ref())?;
+        Some(self.record(at, By::Kernel, cause, Body::ContextInjected(fact)))
+    }
+
     /// 实际生效的是不是只读。
     pub(super) fn read_only_now(&self) -> bool {
         rank(&self.effective) == 0

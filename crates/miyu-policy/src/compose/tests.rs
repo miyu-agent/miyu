@@ -403,3 +403,37 @@ fn a_preset_can_leave_out_each_core_line() {
     };
     assert_eq!(compose(off), format!("{persona}\n\n{all}"));
 }
+
+#[test]
+fn only_the_new_layout_refills_channel_after_compaction() {
+    let mut old = crate::test_support::engineer();
+    old.layout = 0;
+    old.core.facts.channel = Some(crate::ChannelTexts {
+        heads: std::collections::BTreeMap::from([("tui".to_string(), "<c>tui</c>".to_string())]),
+        other: "<c>other</c>".to_string(),
+        nobody: "<c>nobody</c>".to_string(),
+    });
+    let tui: miyu_kernel::origin::By =
+        serde_json::from_str(r#"{"kind":"person","head":"tui"}"#).unwrap();
+    let empty = miyu_kernel::history::History::default();
+    assert_eq!(
+        old.policy()
+            .unwrap()
+            .facts
+            .channel_after_compaction(&empty, Some(&tui)),
+        None,
+        "旧摆法快照（layout 0）压缩后不补 channel"
+    );
+    let mut fresh = old;
+    fresh.layout = crate::LAYOUT;
+    assert_eq!(
+        fresh
+            .policy()
+            .unwrap()
+            .facts
+            .channel_after_compaction(&empty, Some(&tui))
+            .map(|fact| fact.text),
+        Some("<c>tui</c>".to_string()),
+        "新摆法快照压缩后补 channel"
+    );
+}

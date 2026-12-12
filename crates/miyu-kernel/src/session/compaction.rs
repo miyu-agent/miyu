@@ -467,6 +467,7 @@ impl Session {
             turn.id
         });
         events.extend(self.refresh_facts(at));
+        events.extend(self.refill_channel(at));
         let request = self.policy.assembler.assemble(&self.history);
         let done = self.used(&request).map(|after| Transient {
             at,
