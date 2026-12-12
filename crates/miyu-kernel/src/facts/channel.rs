@@ -29,6 +29,13 @@ pub struct Channels {
     pub nobody: String,
 }
 
+/// 策略里持有的对话场合模板和压缩后是否补发的开关（施工 SF-1 补：只对新摆法启用，旧摆法逐字节不变）。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Channel {
+    pub(super) texts: Option<Channels>,
+    pub(super) refill: bool,
+}
+
 impl Channels {
     /// 开这一轮的那句话的 `by` 该挑哪一句：本机的头上的人照头的种类，到点叫醒的是没人在场；别的不挑。
     fn said_by(&self, by: &By) -> Option<&str> {
@@ -51,7 +58,17 @@ impl FactTemplates {
     /// 带上这几句（施工 VN-1）：`None` 的不注入这一块。
     #[must_use]
     pub fn with_channels(mut self, channels: Option<Channels>) -> FactTemplates {
-        self.channels = channels;
+        self.channels = Channel {
+            texts: channels,
+            refill: true,
+        };
+        self
+    }
+
+    /// 回合中途自动压缩以后要不要补这一块（施工 SF-1 补）：只给新摆法开，旧摆法关着。
+    #[must_use]
+    pub fn with_channel_refill(mut self, on: bool) -> FactTemplates {
+        self.channels.refill = on;
         self
     }
 
@@ -59,7 +76,7 @@ impl FactTemplates {
     /// 一块一样的不注入。没有这几句的（场所会话、以前造的快照）、安静的不注入。
     pub fn channel(&self, history: &History, asked: Option<&By>) -> Option<ContextInjected> {
         let on = self.gated.gates.channel && !self.quiet;
-        let channels = self.channels.as_ref().filter(|_| on)?;
+        let channels = self.channels.texts.as_ref().filter(|_| on)?;
         let text = channels.said_by(asked?)?;
         let fact = ContextInjected {
             refs: Vec::new(),
@@ -68,5 +85,17 @@ impl FactTemplates {
             text: text.to_string(),
         };
         unseen(history, &By::Kernel, &fact).then_some(fact)
+    }
+
+    /// 回合中途自动压缩以后该不该补这一块（施工 SF-1 补）：旧摆法关着不补，新摆法照 [`FactTemplates::channel`] 的规矩。
+    pub fn channel_after_compaction(
+        &self,
+        history: &History,
+        asked: Option<&By>,
+    ) -> Option<ContextInjected> {
+        self.channels
+            .refill
+            .then(|| self.channel(history, asked))
+            .flatten()
     }
 }
