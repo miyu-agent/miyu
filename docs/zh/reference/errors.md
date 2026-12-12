@@ -131,6 +131,7 @@
 | `reason` | 什么时候 | `data` |
 |---|---|---|
 | `unknown_package` | 没有这个软件包 | |
+| `already_installed` | `package.install` 只写编号时，这个出厂的或者系统加装的软件包没有卸载过，仍然安装着 | `layer` |
 | `package_invalid` | 清单写错了 | `problem`、`line` |
 | `no_provider`、`package_required` | `bus.call`：总线上没有软件包提供这个名字；`plugs` 的名字没有写明选哪一家 | |
 | `package_conflict`、`package_exists` | 软件包带的名字和已有的冲突；和出厂的软件包编号相同 | |

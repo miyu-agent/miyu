@@ -131,6 +131,7 @@ The errors of this kind are `protocol_mismatch`, `bad_token`, `bad_code`, `bad_l
 | `reason` | When | `data` |
 |---|---|---|
 | `unknown_package` | There is no such package | |
+| `already_installed` | `package.install` with only an id: that shipped or system-installed package was never removed and is still installed | `layer` |
 | `package_invalid` | The manifest is wrong | `problem`, `line` |
 | `no_provider`, `package_required` | `bus.call`: no package on the bus provides the name; a `plugs` name comes without `package`, so it doesn't say which provider to pick | |
 | `package_conflict`, `package_exists` | A name the package brings clashes with an existing one; the package has the same id as a built-in one | |

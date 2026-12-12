@@ -259,11 +259,11 @@ pub(super) async fn from_path(
     Ok(answer)
 }
 
-/// 把卸掉的出厂的包 `id` 装回来：删掉 `etc/removed/` 里记的那一笔。
+/// 把卸掉的出厂的包 `id` 装回来：删掉 `etc/removed/` 里记的那一笔。没卸过的照 [`not_removed`] 拒。
 pub(super) async fn bring_back(core: &Arc<Core>, peer: Peer, id: &str) -> Result<Value, Refusal> {
     let places = packages(core);
     if !places.removed().iter().any(|removed| removed == id) {
-        return Err(Refusal::UNKNOWN_PACKAGE);
+        return Err(not_removed(core, id));
     }
     restored_clear_of_conflicts((core, peer), id).await?;
     let markers = places.removed_markers();
@@ -294,6 +294,17 @@ pub(super) async fn bring_back(core: &Arc<Core>, peer: Peer, id: &str) -> Result
         peer.language,
         false,
     ))
+}
+
+/// 装回 `id`、它却没卸过时的拒绝（施工 PK-13）：核心手里有它的，它就装着，`already_installed` 说装着的那一份在哪一层；
+/// 没有的（出厂、系统加装那一层的文件夹没了这类）照旧 `unknown_package`。
+pub(super) fn not_removed(core: &Core, id: &str) -> Refusal {
+    core.system_packages()
+        .iter()
+        .find(|one| one.id == id)
+        .map_or(Refusal::UNKNOWN_PACKAGE, |one| {
+            Refusal::already_installed(one.layer)
+        })
 }
 
 /// 要装的包（编号 `id`、清单 `manifest`、文件夹 `dir`）和装着的别的包、核心内置的斜杠命令（施工 X-14 上补）重了名的

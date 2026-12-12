@@ -63,11 +63,11 @@ pub(super) async fn looked(
     Ok((answer, manifest))
 }
 
-/// 把卸掉的出厂的、系统加装的包装回来：编号、版本、带了什么，`restores: true`。没卸过的 `unknown_package`。看的是装回来的那一份
-/// （两层都有的取系统加装的，施工 SD-1补）。
+/// 把卸掉的出厂的、系统加装的包装回来：编号、版本、带了什么，`restores: true`。没卸过的同真装回来那一路拒（`already_installed`，
+/// 施工 PK-13）。看的是装回来的那一份（两层都有的取系统加装的，施工 SD-1补）。
 pub(crate) async fn restoring(core: &Arc<Core>, peer: Peer, id: &str) -> Result<Value, Refusal> {
     if !packages(core).removed().iter().any(|removed| removed == id) {
-        return Err(Refusal::UNKNOWN_PACKAGE);
+        return Err(super::manage::not_removed(core, id));
     }
     restored_clear_of_conflicts((core, peer), id).await?;
     let removed = packages(core).read_removed();

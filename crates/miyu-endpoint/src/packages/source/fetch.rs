@@ -99,7 +99,7 @@ impl SourceParams {
 }
 
 /// 这一条 `package.install` 是不是从软件源装：写了 `source` 的；只写了 `package`、那个编号出厂、系统加装两层都没有的（这两层
-/// 的编号照旧是装回来：卸掉了的装回来，没卸的 `unknown_package`；施工 SD-1补 加上系统加装的）。
+/// 的编号照旧是装回来：卸掉了的装回来，没卸的 `already_installed`；施工 SD-1补 加上系统加装的，施工 PK-13 改了没卸的原因）。
 pub(crate) fn wanted(core: &Core, params: &Value) -> bool {
     if params.get("source").is_some() {
         return true;

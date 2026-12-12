@@ -2,6 +2,7 @@
 //! （`package-pages.md`「开关」「程序不在就当没装」）。扩展带数据的几种（工具规格不对、能力没批、没导出、embedding 算不出）施工
 //! X-19 时 `refusal.rs` 又到了 500 行，也挪到这里。
 
+use miyu_store::packages::Layer;
 use miyu_store::packages::conflicts::Holder;
 
 use super::{REFUSED, Refusal};
@@ -210,6 +211,16 @@ impl Refusal {
     /// （带下限的是 `<编号>>=<版本>`）。
     pub(crate) fn depends_missing(missing: &[String]) -> Refusal {
         Refusal::with("depends_missing", "missing", serde_json::json!(missing))
+    }
+
+    /// 只写编号装（`package.install {"package"}`）的、出厂或系统加装那一层有、又没卸过的（施工 PK-13）：它装着，没什么可装回来的。
+    /// `data.layer` 是装着的那一份在哪一层：`shipped`、`distro`；同编号你装的那份盖住了它的是 `home`。
+    pub(crate) fn already_installed(layer: Layer) -> Refusal {
+        Refusal::with(
+            "already_installed",
+            "layer",
+            serde_json::Value::from(layer.as_str()),
+        )
     }
 
     /// 卸的包被别的装着的包依赖着（施工 F-11）：`data.by` 是依赖它的那几个，照编号。

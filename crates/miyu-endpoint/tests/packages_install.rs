@@ -219,7 +219,11 @@ async fn a_shipped_package_is_removed_by_a_note_and_comes_back() {
     let reply = client
         .call("i2", "package.install", json!({"package": "base-roleplay"}))
         .await;
-    assert_eq!(reason(&reply), Some("unknown_package"), "没卸的装不回来");
+    assert_eq!(
+        reply["error"]["data"],
+        json!({"reason": "already_installed", "layer": "shipped"}),
+        "没卸的装不回来，说它已安装（施工 PK-13）：{reply}"
+    );
 }
 
 #[tokio::test]

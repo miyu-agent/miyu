@@ -87,7 +87,7 @@
 | 方法 | 参数 | 回应 |
 |---|---|---|
 | `package.install` | `path`：本机一个软件包文件夹的绝对路径（文件夹名就是编号），或者其中那份 `package.toml` 的路径，或者一个包文件 `.miyu` 的路径 | 和 `package.list` 的一项相同；包里的工具说明有不是各家模型供应商都收的参数写法时，多一个 `warnings`：`[{"code": "tool_not_portable", "level": "warning", "message"}]`，一份工具说明一条，软件包照样安装（见 [写扩展](../dev/extensions.md)） |
-| `package.install` | `package`：如果是出厂的、系统加装的编号，就是把卸载的软件包装回来；其他编号和 `source` 相同，从软件源安装 | 同上 |
+| `package.install` | `package`：如果是出厂的、系统加装的编号，就是把卸载的软件包装回来（没有卸载过时返回 `already_installed`）；其他编号和 `source` 相同，从软件源安装 | 同上 |
 | `package.install` | `source`：从软件源安装这个编号的软件包（缺少的依赖一起安装，先安装依赖；依赖写了版本下限时按下限挑选版本，已安装的版本不够时一起升级）；先全部下载完，再逐个核对，再逐个安装，每一个阶段都向这个连接推送 `package.progress`（见下文）。`from`（可以不写）：从哪个软件源安装（`official` 或者配置里加的源的名字），不写时按先后查找 | 同上；一起安装了依赖时多一个 `with` |
 | `package.install` | `package`：如果是组名（`package.list` 顶层的 `groups`，例如 `basesystem`），就是把组里卸载了的出厂包一起装回来 | `{"group", "packages": [<同 `package.list` 的一项>…]}`，一个都没有卸载过时是空的 |
 | `package.remove` | `package`；`purge`（可以不写，默认 `false`）：为 `true` 时连配置目录 `etc/<编号>/`、系统配置里它的设置项一起删除；不写时保留它们，重新安装同编号的软件包时仍然使用（和 pacman 相同）。已经卸载、但还留着这几样的编号也接受 `purge: true`：此时只删除留下的内容；不带 `purge` 时仍然返回 `unknown_package` | `{"package", "removed": true, "layer"}`（对没有安装的编号使用 `purge` 时不带 `layer`） |
@@ -120,7 +120,8 @@
 | `wrong_target` | 不支持当前系统：清单写了 `targets`，但其中没有本机这一种；或者写了 `systems`，但其中没有本机的系统。从软件源安装时，核心根据索引就会拒绝，不会下载 |
 | `depends_missing` | 依赖的软件包没有安装，或者已安装的版本比清单写的下限低；`data.missing` 是缺少的那几个，按清单写的原样（带下限的写成 `"onebot>=1.2.0"`） |
 | `package_depended` | 其他已安装的软件包依赖它，见 `data.by` |
-| `unknown_package` | 软件包没有安装，或者没有卸载过 |
+| `unknown_package` | 软件包没有安装 |
+| `already_installed` | `package.install` 只写了 `package`，这个编号是出厂的或者系统加装的，没有卸载过，现在仍然安装着；`data.layer` 是安装着的那一份在哪一层：`shipped`（出厂）、`distro`（系统的包管理器安装），你自己安装的同编号软件包覆盖了它时是 `home` |
 | `unknown_source` | `from` 写的软件源不存在（没有添加，或者写错了） |
 
 ## `package.sync`

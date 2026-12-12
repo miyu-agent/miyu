@@ -72,6 +72,8 @@ pub(super) fn of(reason: &str) -> (&'static str, &'static str) {
         "preset_invalid" => ("预设文件有误。", "Invalid preset file."),
         "not_a_directory" => ("不是目录。", "Not a directory."),
         "unknown_package" => ("软件包不存在。", "Package not found."),
+        // 施工 PK-13：只写编号装回、却没卸过的。
+        "already_installed" => ("软件包已安装。", "Package is already installed."),
         "unknown_source" => ("软件源不存在。", "No such package source."),
         "unknown_project" => ("项目不存在。", "Project not found."),
         "not_a_ui_package" => ("不是界面软件包。", "Not a UI package."),

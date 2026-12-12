@@ -154,3 +154,47 @@ async fn a_confined_session_cannot_change_packages() {
         eprintln!("临时目录没删掉：{error}");
     }
 }
+
+/// 她只写编号装出厂那一层装着、没卸过的包（施工 PK-13）：同 `package.install {"package"}`，不去软件源另装一份，看一眼、真装都拒
+/// `already_installed`。软件源指到连不上的地方：走了软件源的拒的就不是它。
+#[tokio::test]
+async fn she_does_not_fetch_a_shipped_package_that_is_there() {
+    let (root, dir) = temp_root("port-there");
+    std::fs::create_dir_all(root.config_file().parent().expect("有上一级")).expect("建得了");
+    std::fs::write(
+        root.config_file(),
+        "[packages]\nsource = \"https://source.invalid/\"\nmirrors = []\n",
+    )
+    .expect("写得了");
+    let core = Arc::new(Core::new(
+        root.clone(),
+        ResourceRoot::at(resources()),
+        Arc::new(Script::new([])),
+        Catalog::default(),
+        None,
+        "token".to_string(),
+    ));
+    let owner = Port {
+        core: Arc::downgrade(&core),
+        confined: false,
+    };
+    let reason =
+        |got: Result<serde_json::Value, PackageRefusal>| got.err().map(|refusal| refusal.reason);
+    let id = "base-roleplay".to_string();
+    assert_eq!(
+        reason(owner.fetching(id.clone()).await).as_deref(),
+        Some("already_installed")
+    );
+    assert_eq!(
+        reason(owner.fetch(id, None, Value::Null).await).as_deref(),
+        Some("already_installed")
+    );
+    assert!(
+        !root.packages().join("base-roleplay").exists(),
+        "什么都没装"
+    );
+    drop(core);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("临时目录没删掉：{error}");
+    }
+}

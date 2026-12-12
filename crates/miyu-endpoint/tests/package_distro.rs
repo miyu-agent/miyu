@@ -219,14 +219,43 @@ async fn a_removed_distro_package_comes_back_by_its_id() {
         "{dkit:?}"
     );
 
-    // 没卸过的再装：同出厂的没卸过的，`unknown_package`，不去软件源。
+    // 装回来以后再装：它装着了，`already_installed`，不去软件源（施工 PK-13）。
     let again = client
         .call("i2", "package.install", json!({"package": "dkit"}))
         .await;
     assert_eq!(
-        again["error"]["data"]["reason"], "unknown_package",
+        again["error"]["data"],
+        json!({"reason": "already_installed", "layer": "distro"}),
         "{again}"
     );
+}
+
+/// 系统加装那一层装着、从没卸过的（施工 PK-13）：只写编号装的，看一眼、真装都说它已安装、在哪一层，不说没有这个包，什么都不动。
+#[tokio::test]
+async fn a_distro_package_never_removed_is_already_installed() {
+    let home = Home::new();
+    let at = distro(&home);
+    put(&at, "dkit/package.toml", &ui("dkit", "1.2.0"));
+    let mut client = Client::connect(core(&home));
+    client.hello().await;
+    for (n, preview) in [("p1", true), ("i1", false)] {
+        let again = client
+            .call(
+                n,
+                "package.install",
+                json!({"package": "dkit", "preview": preview}),
+            )
+            .await;
+        assert_eq!(
+            again["error"]["data"],
+            json!({"reason": "already_installed", "layer": "distro"}),
+            "{again}"
+        );
+        assert_eq!(again["error"]["message"], "软件包已安装。", "{again}");
+    }
+    assert!(!home.root.removed_markers().join("dkit").exists());
+    let listed = client.call("l1", "package.list", json!({})).await;
+    assert_eq!(only(&listed, "dkit").len(), 1, "{listed}");
 }
 
 #[tokio::test]

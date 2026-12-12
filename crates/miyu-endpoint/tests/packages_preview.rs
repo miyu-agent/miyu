@@ -330,15 +330,16 @@ async fn restoring_a_shipped_package_shows_it() {
     );
     let removed = home.root.removed_markers().join("base-net");
     assert!(removed.exists(), "什么都不动");
-    let unknown = call(
+    let there = call(
         &mut client,
         "package.install",
         json!({"package": "base-memory", "preview": true}),
     )
     .await;
     assert_eq!(
-        unknown["error"]["data"]["reason"], "unknown_package",
-        "没卸过的：{unknown}"
+        there["error"]["data"],
+        json!({"reason": "already_installed", "layer": "shipped"}),
+        "没卸过的（施工 PK-13）：{there}"
     );
 }
 

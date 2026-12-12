@@ -20,6 +20,7 @@ mod memory;
 mod opening;
 mod pkg_approve;
 mod pkg_info_path;
+mod pkg_installed;
 mod pkg_page;
 mod pkg_source;
 mod pkg_stages;

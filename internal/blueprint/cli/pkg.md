@@ -31,7 +31,7 @@
 | 子命令 | 做什么 | 发什么 |
 |---|---|---|
 | `list`（不写子命令也是它） | 列出来，照编号 | `package.list` |
-| `install <包目录\|包文件\|编号>` | 带 `/`、`\`，是 `.`、`..`，或者以 `.toml`、`.miyu`（包文件，施工 G-1）结尾的是一个包目录（或它里面的 `package.toml`）、包文件的路径，相对的照现在的目录换成绝对的，`.`、`..` 照字面去掉（施工 F-8 上）；别的是编号：出厂包的把卸掉的装回来，别的从软件源装（施工 G-4 下，核心判断）。从软件源装的照 pacman 分阶段印（施工 IN-3，设计 `49-装包照pacman.md` 第二节，见「怎么走」第 2、3 步）；装好了一起装的依赖各印一行「已安装 <编号>」，要的那个印「已安装 <编号> <版本>」（没写版本的不接） | `package.install`，带 `path` 或者 `package` |
+| `install <包目录\|包文件\|编号>` | 带 `/`、`\`，是 `.`、`..`，或者以 `.toml`、`.miyu`（包文件，施工 G-1）结尾的是一个包目录（或它里面的 `package.toml`）、包文件的路径，相对的照现在的目录换成绝对的，`.`、`..` 照字面去掉（施工 F-8 上）；别的是编号：出厂包的把卸掉的装回来，别的从软件源装（施工 G-4 下，核心判断）；出厂、系统加装那一层装着、没卸过的（核心拒 `already_installed`，施工 PK-13）不是出错：标准输出印一行「'<编号>' 已由系统的包管理器安装」（`data.layer` 是 `distro`）、「'<编号>' 已随 Miyu 安装」（`shipped`），别的「'<编号>' 已安装」，什么都不动，退出码 0（同组里没有要动的）。从软件源装的照 pacman 分阶段印（施工 IN-3，设计 `49-装包照pacman.md` 第二节，见「怎么走」第 2、3 步）；装好了一起装的依赖各印一行「已安装 <编号>」，要的那个印「已安装 <编号> <版本>」（没写版本的不接） | `package.install`，带 `path` 或者 `package` |
 | `remove <编号>` | 写组名的（`basesystem`，施工 BS-1 下中）照组卸：印「将卸载 <组>」「包含：<编号>、…」、问「卸载 '<组>'？[Y/n]」，一个一行「已卸载 <编号>」；`install <组名>` 同样装回组里卸掉的；组里没有要动的印「<组> 中没有需要处理的软件包」、退出码 0。卸掉：数据根里装的删掉，出厂的记一笔；它的状态一并删掉，从软件源下的、装着的那一版的包文件也删（施工 BO-1），配置目录 `etc/<编号>/`、配置里它的设置项照 pacman 留下，写了 `--purge` 的一起删（施工 PK-5、PK-5补，`packages.md`「装卸」第 7 条；写组名的照样传给组里每个包）。已经卸掉、还留着这几样的编号写 `--purge` 的只删留下的，印法同卸包 | `package.remove`，写了 `--purge` 的看一眼、真卸都带 `purge: true`（不写的不带：旧的核心不认这一格） |
 | `enable <编号>…` | 启用（施工 PK-12，2026-12-03 项目主人定，同网页「软件包」页上的开关）：照写的先后一个一个启用，做成一个印一行「已启用 <编号>」；要的能力还有没批的照「怎么走」第 2¾ 步列出来、问。没有这个包的（`unknown_package`）报「未找到软件包 '<编号>'」，别的被拒的照第 4 步说（程序不在的、出厂的包开不开得了，都照核心），退出码 1，后面写的不做。`--format json` 一个印一行回应（同 `package.list` 的一项） | `package.enable`；要批的再发一次带 `approve`，能力的名字先问 `package.info {package, source: false}` |
 | `disable <编号>…` | 停用（施工 PK-12）：同 `enable` 一个一个来，做成一个印一行「已停用 <编号>」，不问。出厂的内置包停用就是卸掉、以后 `enable` 装回来，被别的包依赖的停不了，都照核心（`packages.md`「开关」）；报错、`--format json` 同 `enable` | `package.disable` |
@@ -288,7 +288,7 @@ pudding：多出 cache.db
 
 | 码 | 什么时候 |
 |---|---|
-| 0 | 做成了 |
+| 0 | 做成了；`install <编号>` 要装的已经装着（`already_installed`，施工 PK-13） |
 | 1 | 找不到数据根、连不上核心；被拒绝（没有这个包、必需的、清单装不上、和出厂的撞了……）；核心断开；`owns` 哪个包都没有；`check` 查出改了、少了的；装、卸之前问了答不、没得答 |
 | 2 | 参数不对：子命令写错、少了清单或编号（`cli/main.md`）；`-Qi`、`-Si` 接的是路径（施工 IN-4） |
 
@@ -307,6 +307,7 @@ pudding：多出 cache.db
 | `info` 看包目录、包文件时读不成的（施工 IN-4） | 无法读取 | Unreadable |
 | `-Qi`、`-Si` 接了路径（报错，施工 IN-4） | {flag} 只接软件包编号；提示：运行 'miyu pkg info <路径>' 查看软件包目录或文件 | {flag} takes a package id; hint: run 'miyu pkg info <path>' to look at a package folder or file |
 | `info` 的来源 | 出厂、官方、社区，没有经过官方审核、软件源、本地；{origin}（官方）、{origin}（社区，没有经过官方审核）、{origin}（软件源） | shipped、official、community, not officially reviewed、repository、local；{origin} (official)、{origin} (community, not officially reviewed)、{origin} (repository) |
+| 已经装着（施工 PK-13） | '{id}' 已由系统的包管理器安装、'{id}' 已随 Miyu 安装、'{id}' 已安装 | '{id}' is already installed by the system package manager, '{id}' is already installed with Miyu, '{id}' is already installed |
 | `info` 哪儿都没有（报错） | 未找到软件包 '{id}' | package '{id}' not found |
 | 大小 | {size}，{n} 个文件 | {size}, {n} files（一个的写 1 file） |
 | 出厂的 | 出厂自带 | shipped with Miyu |
@@ -376,6 +377,7 @@ pudding：多出 cache.db
 | `crates/miyu-cli/src/pkg/upgrade/tests.rs` 的 `a_package_needing_a_newer_miyu_is_said_and_skipped`（施工 FX-7） | 盘点里新版要更新的 Miyu 的，标准错误上一个一句（软件源里的版本、要的 Miyu），中英两种，跟在别的几种警告后面 |
 | `crates/miyu-cli/tests/pkg_approve.rs`（施工 PK-3 下） | 在进程里起的核心：从包文件夹装要能力的扩展，确认屏照核心的字中英逐字对，答「是」的带上 `approve`、开关文件记下、输出列出批了哪些，答「否」的不装不批；`--noconfirm` 不问照样批；升级 2.0 新要联网的列在「将升级」下面、问「并批准」，答「否」不批，`-Su --yes` 批了、列出来；推荐的要能力的另印一段，答「是」另装另批 |
 | `crates/miyu-cli/tests/pkg_switch.rs`、`crates/miyu-cli/src/pkg/switch/tests.rs`（施工 PK-12） | 在进程里起的核心：`disable`、`enable` 中英各印一行、开关的文件记下、`list` 标「已停用」，`--format json` 印回应；几个一个一个来，没装的报「未找到软件包」、后面的不做；要能力的扩展启用时列出没批的（名字照 `package.info`、先后照核心拒的）、问「并批准」，标准输入关着的不批、照核心的回应报，答「是」、`--yes` 的批了、说批了哪些；只有 `needs_approval` 才问 |
+| `crates/miyu-cli/tests/pkg_installed.rs`、`crates/miyu-cli/src/pkg/install/tests.rs`（施工 PK-13） | 在进程里起的核心：`install`、`install --yes` 一个出厂的、没卸过的包，标准输出说「已随 Miyu 安装」、退出码 0、什么都不动，英文逐字对；卸掉以后再装照旧装回来；系统加装的、你那份盖住了的各说一句，别的拒绝不归它说 |
 | `crates/miyu-cli/src/pkg/progress/tests.rs`（施工 IN-3） | 一行进度条照终端宽度排（最后一格留着、越宽条越长）、百分比、窄终端不画条再截掉；终端里刷新同一行、管道里一个一行、没写阶段的当下载 |
 | `crates/miyu-cli/tests/pkg_page.rs`、`crates/miyu-cli/src/pkg/page/tests.rs`（施工 BP-2） | 在进程里起的核心：目录里的后台页印宿主页的地址；程序自己起服务、程序没在跑的说一句、退出码 1；没装的照核心的原话、退出码 1（都带 `--print`）；片段是 JSON 的 base64url、不带 `=` |
 | `crates/miyu-cli/tests/pkg_info_path.rs`（施工 IN-4） | 在进程里起的核心：`info ./包目录`、`info 包目录/` 照现在的目录换成绝对的，中英文的「键 : 值」逐字对、什么都不装，`--format json` 原样印、带绝对路径；写错的清单照真装那样报「无法安装 ./broken：package.toml:5: …」，退出码 1；`-Qi`、`-Si` 接路径的报用法错，退出码 2 |

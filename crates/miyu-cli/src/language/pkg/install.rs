@@ -4,6 +4,20 @@
 use super::super::Language;
 
 impl Language {
+    /// 只写编号装的包出厂或系统加装那一层装着、没卸过（施工 PK-13）：`layer` 是核心说的那一层（`distro`、`shipped`，别的只说已安装）。
+    pub(crate) fn already_installed(&self, id: &str, layer: &str) -> String {
+        match (self, layer) {
+            (Language::Chinese, "distro") => format!("'{id}' 已由系统的包管理器安装"),
+            (Language::Chinese, "shipped") => format!("'{id}' 已随 Miyu 安装"),
+            (Language::Chinese, _) => format!("'{id}' 已安装"),
+            (Language::English, "distro") => {
+                format!("'{id}' is already installed by the system package manager")
+            }
+            (Language::English, "shipped") => format!("'{id}' is already installed with Miyu"),
+            (Language::English, _) => format!("'{id}' is already installed"),
+        }
+    }
+
     /// 看一眼之前：正在解析依赖。
     pub(crate) fn resolving(&self) -> &'static str {
         match self {

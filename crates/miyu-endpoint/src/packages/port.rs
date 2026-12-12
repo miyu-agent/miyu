@@ -207,7 +207,7 @@ impl PackagesPort for Port {
     fn fetching(&self, package: String) -> Looking<'_> {
         Box::pin(async move {
             let core = self.core()?;
-            // 卸掉的出厂包、组名（施工 BS-1 中下修）：看一眼装回来的那一份，不走软件源。
+            // 出厂、系统加装那一层的包、组名（施工 BS-1 中下修）：看一眼装回来的那一份，不走软件源；没卸过的拒（施工 PK-13）。
             self.managing()?;
             match back(&core, &package) {
                 Some(Back::Group) => {
@@ -216,7 +216,7 @@ impl PackagesPort for Port {
                         .await
                         .map_err(refused);
                 }
-                Some(Back::Removed) => {
+                Some(Back::Underneath) => {
                     return super::preview::restoring(&core, self.peer(), &package)
                         .await
                         .map_err(refused);
@@ -232,7 +232,7 @@ impl PackagesPort for Port {
     fn fetch(&self, package: String, preset: Option<String>, looked: Value) -> Looking<'_> {
         Box::pin(async move {
             let core = self.core()?;
-            // 卸掉的出厂包、组名（施工 BS-1 中下修）：装回来，不走软件源；装回一个的照旧在会话用的预设里打开。
+            // 出厂、系统加装那一层的包、组名（施工 BS-1 中下修）：装回来，不走软件源；装回一个的照旧在会话用的预设里打开。
             self.managing()?;
             match back(&core, &package) {
                 Some(Back::Group) => {
@@ -245,7 +245,7 @@ impl PackagesPort for Port {
                     done["package"] = json!(package);
                     return Ok(done);
                 }
-                Some(Back::Removed) => {
+                Some(Back::Underneath) => {
                     let entry = super::manage::bring_back(&core, self.peer(), &package)
                         .await
                         .map_err(refused)?;
@@ -290,10 +290,12 @@ impl PackagesPort for Port {
     }
 }
 
-/// 她装的编号是要装回来的（施工 BS-1 中下修）：组名，或者卸掉了的出厂包、系统加装的包（施工 SD-1补）；都不是的走软件源。
+/// 她装的编号是要装回来的（施工 BS-1 中下修）：组名，或者出厂、系统加装那一层的包（施工 SD-1补）；都不是的走软件源。同
+/// `package.install` 只写编号的那一路（`source::fetch::wanted`）：那两层的包没卸过的不去软件源另装一份，`already_installed`
+/// （施工 PK-13）。
 enum Back {
     Group,
-    Removed,
+    Underneath,
 }
 
 /// `package` 装回来走哪一路；不是装回来的没有。
@@ -301,11 +303,11 @@ fn back(core: &Core, package: &str) -> Option<Back> {
     if super::group::is_group(core, package) {
         return Some(Back::Group);
     }
-    super::packages(core)
+    let removed = super::packages(core)
         .removed()
         .iter()
-        .any(|removed| removed == package)
-        .then_some(Back::Removed)
+        .any(|removed| removed == package);
+    (removed || super::underneath(core, package)).then_some(Back::Underneath)
 }
 
 /// 在会话用的预设 `preset` 里打开她装的包 `package`（施工 F-10 下下，16 第三节）：预设不开没列出来的软件、也没写这个包的，往

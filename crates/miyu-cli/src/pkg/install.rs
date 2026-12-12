@@ -39,9 +39,22 @@ pub(super) async fn run(
         say(err, language.resolving());
         say(err, language.looking_for_conflicts());
     }
-    // 看一眼：没写 `--yes` 的印出来、问一句；要的能力装好以后打开时一并批（作者说明第九节第 1 条）。
-    let preview = ("package.install", previewed(&params), Some(what));
-    let shown = ask_about(rpc, preview, language, err).await?;
+    // 看一眼：没写 `--yes` 的印出来、问一句；要的能力装好以后打开时一并批（作者说明第九节第 1 条）。出厂、系统加装那一层装着、
+    // 没卸过的（施工 PK-13）：说一句它已经装着、是谁装的，没什么可做，退出码 0（同 pacman 的 nothing to do、组里没有要动的）。
+    let shown =
+        match link::answer(rpc, "package.install", previewed(&params), language, err).await? {
+            Ok(shown) => shown,
+            Err(error) => {
+                if let Some(line) = already(&error, what, language) {
+                    say(out, &line);
+                    return Ok(());
+                }
+                for problem in refused(&error, Some(what), language) {
+                    diagnostic::error(err, *language, &problem);
+                }
+                return Err(exit::ERROR);
+            }
+        };
     // 写的是组名的（施工 BS-1 下中）：组里卸掉了的一起装回来。
     if super::group::is_group(&shown) {
         return super::group::run(
@@ -106,6 +119,14 @@ pub(super) async fn run(
         done.extend(installed);
     }
     Ok(())
+}
+
+/// 核心拒了 `already_installed`（施工 PK-13）时说的那一句：照 `data.layer` 说是系统的包管理器装的、随 Miyu 装的，别的（你装的
+/// 那份盖住了它）只说已安装。别的拒绝没有。
+fn already(error: &Value, what: &str, language: &Language) -> Option<String> {
+    let data = &error["data"];
+    (data["reason"] == "already_installed")
+        .then(|| language.already_installed(what, data["layer"].as_str().unwrap_or_default()))
 }
 
 /// 真装一次，照看一眼的 `shown` 印进度；装好了印一行、印批了哪些（`said`），问要不要打开。交回这一次装上的编号（连一起装的
@@ -173,3 +194,6 @@ async fn watching(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

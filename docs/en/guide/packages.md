@@ -309,7 +309,7 @@ If the same id is in several layers, the one you installed takes priority, then 
 
 - A package with the same id as a shipped package cannot be installed, and the command reports `Id conflicts with a built-in package`.
 - When you remove a shipped package or one installed by the system package manager, the files are not deleted; only a note is made in `~/.miyu/etc/removed/<id>`, and the package is no longer loaded. To delete the files of a package installed by the system package manager, you need to use the system's package manager.
-- To install it back, run `miyu pkg install <id>`. The switch in the web interface and `Space` under `Installed` in the terminal interface also put it back.
+- To install it back, run `miyu pkg install <id>`. The switch in the web interface and `Space` under `Installed` in the terminal interface also put it back. If the package was never removed, `miyu pkg install <id>` only says that it is already installed and who installed it, and changes nothing.
 - For a whole group: `miyu pkg remove tasks` removes the whole `Tasks and schedules` group, and `miyu pkg install tasks` installs back the packages removed from the group. At the group level, the web interface has `Uninstall all` and `Reinstall all`.
 
 ## Shipped packages
