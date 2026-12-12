@@ -261,6 +261,7 @@ mod persona_big_background;
 mod persona_dark_background;
 mod persona_delete_memory;
 mod persona_motion_background;
+mod persona_picture_atomic;
 mod persona_recast;
 mod persona_seeds;
 mod persona_set;

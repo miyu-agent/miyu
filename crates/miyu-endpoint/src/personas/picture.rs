@@ -24,6 +24,8 @@ use crate::refusal::Refusal;
 
 mod format;
 mod source;
+#[cfg(test)]
+mod tests;
 
 /// 运行日志的目标。
 const TARGET: &str = "miyu::personas";
@@ -171,45 +173,90 @@ pub(crate) fn consumed(blobs: &Blobs, pictures: &[Checked]) {
     }
 }
 
-/// 把查过的写进人格 `id` 在你那一层的目录：先删那一层原来的，再写新的（先写临时文件再改名）。`expect` 对不上的
-/// `persona_conflict`，什么都不动。
-pub(crate) fn apply(personas: &Personas, id: &str, checked: &Checked) -> Result<(), Refusal> {
-    let picture = checked.picture;
+/// 写之前统一对照所有图的 `expect`（施工 P-21）：多张图一起写时，有一张对不上什么都不动。
+pub(crate) fn check_expect(
+    personas: &Personas,
+    id: &str,
+    pictures: &[Checked],
+) -> Result<(), Refusal> {
     let dir = personas.home_dir(id);
+    for checked in pictures {
+        check_one_expect(&dir, checked)?;
+    }
+    Ok(())
+}
+
+/// 对照单张图的 `expect`。
+fn check_one_expect(dir: &Path, checked: &Checked) -> Result<(), Refusal> {
     if let Some(expect) = &checked.expect {
-        let current = picture.in_dir(&dir).as_deref().and_then(version_of);
+        let current = checked.picture.in_dir(dir).as_deref().and_then(version_of);
         if &current != expect {
             return Err(Refusal::conflict("persona_conflict", Some(json!(current))));
         }
     }
+    Ok(())
+}
+
+/// 把查过的写进人格 `id` 在你那一层的目录：先拷进临时文件、改名就位，再删旧扩展名。`expect` 对不上的
+/// `persona_conflict`，什么都不动。
+pub(crate) fn apply(personas: &Personas, id: &str, checked: &Checked) -> Result<(), Refusal> {
+    let picture = checked.picture;
+    let dir = personas.home_dir(id);
+    check_one_expect(&dir, checked)?;
     replace(&dir, checked).map_err(|error| {
         tracing::warn!(target: TARGET, persona = id, picture = picture.field(), kind = ?error.kind(), "persona picture not written");
         Refusal::INTERNAL
     })
 }
 
-/// 把查过的写进目录 `dir`（施工 AV-1 从 [`apply`] 挪出来，你的头像同一个写法）：先删这一种图原来的几个名字，再写新的（先写
-/// 临时文件再改名）；删掉的不写。
+/// 把查过的写进目录 `dir`（施工 AV-1 从 [`apply`] 挪出来，你的头像同一个写法；施工 P-21 改成先拷进临时文件再就位）：
+/// 删掉（`source` 为空）时删这一种图原有的文件和残留临时文件；换图时先清掉上一次中断留下的临时文件，完整拷进
+/// 临时文件并改名就位，不同扩展名在就位后再删旧名字；拷贝或改名失败时删掉临时文件，旧图原样留着。
 pub(crate) fn replace(dir: &Path, checked: &Checked) -> std::io::Result<()> {
     let picture = checked.picture;
-    if checked.source.is_some() {
-        std::fs::create_dir_all(dir)?;
+    let Some((found, extension)) = &checked.source else {
+        for name in picture.names() {
+            remove_if_exists(&dir.join(name))?;
+            discard_temp(&dir.join(format!(".{name}.tmp")));
+        }
+        return Ok(());
+    };
+    std::fs::create_dir_all(dir)?;
+    for name in picture.names() {
+        discard_temp(&dir.join(format!(".{name}.tmp")));
+    }
+    // 照文件拷（施工 P-20）：几十 MiB 的视频不经内存
+    let field = picture.field();
+    let target_name = format!("{field}.{extension}");
+    let temporary = dir.join(format!(".{target_name}.tmp"));
+    if let Err(error) = std::fs::copy(&found.path, &temporary)
+        .and_then(|_| std::fs::rename(&temporary, dir.join(&target_name)))
+    {
+        discard_temp(&temporary);
+        return Err(error);
     }
     for name in picture.names() {
-        match std::fs::remove_file(dir.join(name)) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error),
+        if *name != target_name {
+            remove_if_exists(&dir.join(name))?;
         }
     }
-    if let Some((found, extension)) = &checked.source {
-        // 照文件拷（施工 P-20）：几十 MiB 的视频不经内存
-        let field = picture.field();
-        let temporary = dir.join(format!(".{field}.{extension}.tmp"));
-        std::fs::copy(&found.path, &temporary)?;
-        std::fs::rename(&temporary, dir.join(format!("{field}.{extension}")))?;
-    }
     Ok(())
+}
+
+/// 删掉 `path`；本来就不在的不算错。
+fn remove_if_exists(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+/// 清掉临时文件；本来就不在的忽略，删不掉的记一条警告。
+fn discard_temp(path: &Path) {
+    if let Err(error) = remove_if_exists(path) {
+        tracing::warn!(target: TARGET, kind = ?error.kind(), "persona picture temp not removed");
+    }
 }
 
 impl Checked {

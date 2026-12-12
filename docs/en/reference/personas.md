@@ -76,7 +76,7 @@ An editor edits the text and, when saving, sends `version` back as `expect` in `
 | `background_dark_focus` | `[x, y]` or `{"unset": true}` | The focus of the dark background image, written like `background_focus` |
 | `background_blur` | 1 to 100 or `{"unset": true}` | How much the background image is blurred; unsetting it means no blur |
 
-**Response**: the same as for `persona.get`, showing the stacked result after the change. All the changes are checked together, and nothing is written if any of them is wrong. Parts that are equal to what your layer already has aren't written.
+**Response**: the same as for `persona.get`, showing the stacked result after the change. All the changes (including `expect` across multiple pictures) are checked together, and nothing is written if any of them fails or conflicts; replacing a picture writes to a temporary file first before replacing the old one, so a failure keeps the old picture intact. Parts that are equal to what your layer already has aren't written.
 
 **Errors**
 
