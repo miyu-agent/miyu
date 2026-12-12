@@ -63,7 +63,7 @@ zh = ["还在蹲"]
 2. **只挑这一种语言**：词包的词就是那种语言的内容，没写这种语言的包不加词，不退回别的语言。自定义词不分语言。
 3. **开着的包**照 `Core::packages_of`：停用、卸掉的不算，出厂的停用了也不算。
 4. **推送**（`push.rs`、`subscriptions/config.rs`）：订阅配置时照这一刻算一份记着。推完一条 `config.changed` 以后、收到「哪个包变了」（装卸的 `package_changes`、开关的扩展广播）时，照这一刻的配置和这个连接的语言再算一次，和上一次不一样才推。换了界面语言也是配置变了，照新语言算出来的不一样就推。读得慢漏掉的不补，算的总是这一刻的整份；`resync` 以后头重新 `status.words`。
-5. **以前两个头各自的那几项**（`moved.rs`）：项目主人 2026-12-12 定，`web.status_words`、`tui.status_words` 的并集（去重、照先后，接在 `ui.status_words` 已有的后面）并进 `ui.status_words`；以前 `web.status_words_only` 或 `tui.status_words_only` 开着、并完又有词的，停用出厂词包，效果不变（开着却没有词的，以前照旧用出厂词，不停）。旧键（四个）一次删掉，走 `config.set` 那一条写盘、推 `config.changed`，改的人记成主人。核心每次起来都看一眼，没有旧键的一个字节不动；资源读不出来、写不进的记一行，不拦起来。头的清单同时去掉这几项，所以并完以后配置里不再留着不认识的键。
+5. **以前两个头各自的那几项**（`moved.rs`）：项目主人 2026-12-12 定，`web.status_words`、`tui.status_words` 的并集（去重、照先后，接在 `ui.status_words` 已有的后面）并进 `ui.status_words`；以前 `web.status_words_only` 或 `tui.status_words_only` 开着、并完又有词的，停用出厂词包，效果不变（开着却没有词的，以前照旧用出厂词，不停）。走 `config.set` 那一条写盘、推 `config.changed`，改的人记成主人，保留配置文件里的注释和其他键；需要停用出厂词包时，合法的 `*_only` 旧键留到停包真的生效后再删（施工 RW-2），停包失败或进程中途退出后下次启动能续上并收敛，迁移完成后用户重新打开出厂词包的不再被关掉。类型不对的旧值（词列表不是纯字符串数组、开关不是布尔值）不导入、原样留着不删，打一行不含用户内容的 `WARN` 日志。核心每次起来都看一眼，没有旧键（或只剩类型不对的旧键）的一个字节不动；资源读不出来、写不进的记一行，不拦起来。头的清单同时去掉这几项，所以并完以后配置里不再留着不认识的键。
 
 ### 守着它的
 
@@ -73,8 +73,8 @@ zh = ["还在蹲"]
 | `crates/miyu-config/src/package/fields/tests.rs` | 中英作者文档里有 `[status_words]` 一节、写着每一格 |
 | `crates/miyu-endpoint/src/status_words/merge/tests.rs` | 先后、去重、只挑这种语言、分档放哪一档、都没有时是空的 |
 | `crates/miyu-endpoint/src/status_words/tests.rs` | 出厂的节奏读得懂；出厂词包读得成，档对得上节奏，三种语言每档都有词 |
-| `crates/miyu-endpoint/src/status_words/moved/tests.rs` | 并集照先后、旧键全删、开着「只用」又有词的才停出厂词包、没有旧键的不动、点号和行内表的写法也认 |
-| `crates/miyu-endpoint/tests/status_words.rs` | 真核心：出厂词、自定义词、语言；只带词的包接在后面，停用、卸掉就没了，推的和问的一样；都关了是空的；不相干的配置不推；起来时并进旧键、停出厂词包 |
+| `crates/miyu-endpoint/src/status_words/moved/tests.rs` | 并集照先后、合法 `only` 旧键在停包生效后再清、开着「只用」又有词的才停出厂词包、类型不对的旧值原样留着并报出、没有旧键的不动、点号和行内表的写法也认 |
+| `crates/miyu-endpoint/tests/status_words.rs` | 真核心：出厂词、自定义词、语言；只带词的包接在后面，停用、卸掉就没了，推的和问的一样；都关了是空的；不相干的配置不推；起来时并进旧键（双头重合保注释、单头、空词不停包、类型不对留原样且日志不含用户内容）、停包失败重启收敛且幂等、迁完重开出厂词包重启保持开启 |
 
 ### 出处
 

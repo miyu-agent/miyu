@@ -23,12 +23,17 @@ fn the_shipped_plan_names_both_heads_and_the_shipped_pack() {
 #[test]
 fn both_lists_join_in_order_and_the_old_keys_go() {
     let text = "#:schema x\n[ui]\nlanguage = \"zh\"\n\n[web]\nstatus_words = [\"甲\", \" 乙 \", \"\"]\nstatus_words_only = false\ntheme = \"night\"\n\n[tui]\nstatus_words = [\"乙\", \"丙\"]\n";
-    let Moved { text, stop_shipped } = moved(text, &plan()).expect("并了");
+    let Moved {
+        text,
+        stop_shipped,
+        wrong_type,
+    } = moved(text, &plan()).expect("并了");
     assert_eq!(
         text,
         "#:schema x\n[ui]\nlanguage = \"zh\"\nstatus_words = [\"甲\", \"乙\", \"丙\"]\n\n[web]\ntheme = \"night\"\n"
     );
     assert!(!stop_shipped, "没开只用自定义词");
+    assert!(wrong_type.is_empty());
 }
 
 #[test]
@@ -43,7 +48,15 @@ fn only_custom_words_with_words_stops_the_shipped_pack() {
     let text = "[web]\nstatus_words = [\"甲\"]\n\n[tui]\nstatus_words_only = true\n";
     let moved = moved(text, &plan()).expect("并了");
     assert!(moved.stop_shipped);
-    assert_eq!(moved.text, "[ui]\nstatus_words = [\"甲\"]\n");
+    assert_eq!(
+        moved.text,
+        "[tui]\nstatus_words_only = true\n\n[ui]\nstatus_words = [\"甲\"]\n"
+    );
+    // 停包生效后再清掉合法的 `only` 旧键。
+    assert_eq!(
+        clear_only(&moved.text, &plan()),
+        "[ui]\nstatus_words = [\"甲\"]\n"
+    );
     // 开着却一个词都没有：以前照旧用出厂词，现在也不停；旧键照样删掉。
     let empty = moved_of("[web]\nstatus_words_only = true\nstatus_words = []\n");
     assert!(!empty.stop_shipped);
@@ -66,15 +79,31 @@ fn nothing_old_changes_nothing() {
 fn dotted_and_inline_writings_are_found() {
     let dotted = moved_of("tui.status_words = [\"点\"]\nweb = { status_words_only = true }\n");
     assert!(dotted.stop_shipped);
-    assert!(
-        !dotted.text.contains("status_words_only"),
-        "{}",
-        dotted.text
-    );
     assert!(dotted.text.contains("\"点\""), "{}", dotted.text);
     assert!(!dotted.text.contains("tui."), "{}", dotted.text);
+    assert!(dotted.text.contains("status_words_only"), "{}", dotted.text);
+    let after = clear_only(&dotted.text, &plan());
+    assert!(!after.contains("status_words_only"), "{after}");
+}
+
+#[test]
+fn wrong_type_old_values_are_left_untouched_and_reported() {
+    let text = "[web]\nstatus_words = [\"甲\", 123]\nstatus_words_only = \"true\"\n\n[tui]\nstatus_words = \"单个\"\n";
+    let got = moved_of(text);
+    assert!(!got.stop_shipped);
+    assert_eq!(got.text, text);
+    assert_eq!(
+        got.wrong_type,
+        [
+            "web.status_words",
+            "tui.status_words",
+            "web.status_words_only"
+        ]
+    );
+    assert_eq!(clear_only(text, &plan()), text);
 }
 
 fn moved_of(text: &str) -> Moved {
     moved(text, &plan()).expect("并了")
 }
+use super::clear_only;

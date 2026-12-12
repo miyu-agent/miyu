@@ -241,3 +241,202 @@ async fn the_old_head_words_move_in_when_the_core_starts() {
         .unwrap_or_else(|| panic!("{listed}"));
     assert_eq!(shipped["enabled"], false, "{shipped}");
 }
+
+/// 查出厂词包 `status-words` 在 `package.list` 里的 `enabled`。
+async fn shipped_enabled(client: &mut Client) -> bool {
+    let listed = client.call("l", "package.list", json!({})).await;
+    listed["result"]["packages"]
+        .as_array()
+        .expect("列得出")
+        .iter()
+        .find(|item| item["package"] == "status-words")
+        .and_then(|item| item["enabled"].as_bool())
+        .unwrap_or_else(|| panic!("{listed}"))
+}
+
+#[tokio::test]
+async fn two_heads_overlap_preserves_comments_and_other_keys() {
+    let home = Home::new();
+    home.write(
+        "etc/config.toml",
+        "# 顶部注释\n[ui]\nlanguage = \"zh\"\n\n# 网页配置\n[web]\nstatus_words = [\"甲\", \"乙\"]\nstatus_words_only = false\ntheme = \"night\" # 保留行尾注释\n\n[tui]\nstatus_words = [\"乙\", \"丙\"]\n",
+    );
+    let core = home.core(&Script::new([]));
+    core.move_status_words().await;
+    let text = std::fs::read_to_string(home.root.path().join("etc/config.toml")).expect("在");
+    assert_eq!(
+        text,
+        "# 顶部注释\n[ui]\nlanguage = \"zh\"\nstatus_words = [\"甲\", \"乙\", \"丙\"]\n\n# 网页配置\n[web]\ntheme = \"night\" # 保留行尾注释\n"
+    );
+    let mut client = Client::connect(core);
+    client.hello().await;
+    assert!(shipped_enabled(&mut client).await, "没开只用自定义词");
+}
+
+#[tokio::test]
+async fn only_one_head_has_words() {
+    let home = Home::new();
+    home.write("etc/config.toml", "[tui]\nstatus_words = [\"独苗\"]\n");
+    let core = home.core(&Script::new([]));
+    core.move_status_words().await;
+    let text = std::fs::read_to_string(home.root.path().join("etc/config.toml")).expect("在");
+    assert_eq!(text, "[ui]\nstatus_words = [\"独苗\"]\n");
+    let mut client = Client::connect(core);
+    client.hello().await;
+    assert!(shipped_enabled(&mut client).await);
+    let got = words(&mut client, json!({})).await;
+    assert_eq!(tiers(&got)[0].last().map(String::as_str), Some("独苗"));
+}
+
+#[tokio::test]
+async fn only_custom_words_with_empty_words_keeps_shipped_pack() {
+    let home = Home::new();
+    home.write(
+        "etc/config.toml",
+        "[web]\nstatus_words = []\nstatus_words_only = true\n",
+    );
+    let core = home.core(&Script::new([]));
+    core.move_status_words().await;
+    let text = std::fs::read_to_string(home.root.path().join("etc/config.toml")).expect("在");
+    assert_eq!(text, "");
+    let mut client = Client::connect(core);
+    client.hello().await;
+    assert!(shipped_enabled(&mut client).await, "没词时不停出厂词包");
+    let got = words(&mut client, json!({})).await;
+    assert!(!tiers(&got)[0].is_empty(), "照旧有出厂词");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn wrong_type_old_values_stay_untouched_and_warn_without_user_content() {
+    let memory = miyu_log::Memory::new();
+    let _logging = tracing::subscriber::set_default(miyu_log::subscriber(
+        memory.clone(),
+        miyu_log::LevelFilter::INFO,
+        None,
+    ));
+    let home = Home::new();
+    let secret = "秘词_DO_NOT_LOG_991";
+    let initial = format!(
+        "# 注释保留\n[web]\nstatus_words = \"{secret}\"\nstatus_words_only = \"yes\"\ntheme = \"night\"\n\n[tui]\nstatus_words = [\"合法词\"]\n"
+    );
+    home.write("etc/config.toml", &initial);
+    let core = home.core(&Script::new([]));
+    core.move_status_words().await;
+    let after = std::fs::read_to_string(home.root.path().join("etc/config.toml")).expect("在");
+    // 类型不对的旧键原样留着不删；合法的照常并进 `ui.status_words` 并删掉旧键。
+    assert!(
+        after.contains(&format!("status_words = \"{secret}\"")),
+        "类型不对的旧词原样留着：{after}"
+    );
+    assert!(
+        after.contains("status_words_only = \"yes\""),
+        "类型不对的开关原样留着：{after}"
+    );
+    assert!(after.contains("# 注释保留"), "注释还在：{after}");
+    assert!(after.contains("theme = \"night\""), "别的键还在：{after}");
+    assert!(
+        after.contains("[ui]\nstatus_words = [\"合法词\"]"),
+        "合法词并进去了：{after}"
+    );
+    assert!(!after.contains("[tui]"), "合法旧键删了：{after}");
+    // 打了告警日志，且不含用户写的具体内容。
+    let lines = memory.lines();
+    assert!(
+        lines.iter().any(|line| line.contains("WARN")
+            && line.contains("web.status_words")
+            && !line.contains(secret)),
+        "应记一条不含用户内容的告警：{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|line| line.contains("WARN")
+            && line.contains("web.status_words_only")
+            && !line.contains("yes")),
+        "应记一条不含用户内容的告警：{lines:?}"
+    );
+    assert!(
+        lines.iter().all(|line| !line.contains(secret)),
+        "任何日志都不许带用户内容：{lines:?}"
+    );
+    // 再启动一次：配置文件字节不变。
+    let second = home.core(&Script::new([]));
+    second.move_status_words().await;
+    let again = std::fs::read_to_string(home.root.path().join("etc/config.toml")).expect("在");
+    assert_eq!(again, after, "重复跑字节不变");
+}
+
+#[tokio::test]
+async fn failed_switch_off_converges_on_restart_and_stays_idempotent() {
+    let home = Home::new();
+    home.write(
+        "etc/config.toml",
+        "# 注释\n[web]\nstatus_words = [\"甲\", \"乙\"]\nstatus_words_only = true\ntheme = \"night\"\n",
+    );
+    // 第一次启动：让停包写 `etc/extensions.json` 失败。
+    let switches = home.root.extensions_file();
+    std::fs::create_dir_all(switches.join("blocked")).expect("建得了");
+    let first = home.core(&Script::new([]));
+    first.move_status_words().await;
+    drop(first);
+
+    // 解除阻塞，第二次启动：出厂词包应当被停用，旧键清干净。
+    std::fs::remove_dir_all(&switches).expect("删得掉");
+    let second = home.core(&Script::new([]));
+    second.move_status_words().await;
+    let after_second = std::fs::read(home.root.path().join("etc/config.toml")).expect("在");
+    let text = String::from_utf8(after_second.clone()).expect("UTF-8");
+    assert_eq!(
+        text,
+        "# 注释\n[web]\ntheme = \"night\"\n\n[ui]\nstatus_words = [\"甲\", \"乙\"]\n"
+    );
+    let mut client = Client::connect(second);
+    client.hello().await;
+    assert!(
+        !shipped_enabled(&mut client).await,
+        "重启后出厂词包应已停用"
+    );
+    let got = words(&mut client, json!({})).await;
+    assert_eq!(
+        tiers(&got),
+        vec![vec!["甲".to_string(), "乙".to_string()]; 3]
+    );
+    drop(client);
+
+    // 第三次启动：配置文件字节一字不变。
+    let third = home.core(&Script::new([]));
+    third.move_status_words().await;
+    let after_third = std::fs::read(home.root.path().join("etc/config.toml")).expect("在");
+    assert_eq!(after_third, after_second, "再重启配置字节不变");
+}
+
+#[tokio::test]
+async fn re_enabling_shipped_pack_after_migration_survives_restart() {
+    let home = Home::new();
+    home.write(
+        "etc/config.toml",
+        "[web]\nstatus_words = [\"甲\"]\nstatus_words_only = true\n",
+    );
+    // 第一次启动完成迁移，出厂词包停用。
+    let first = home.core(&Script::new([]));
+    first.move_status_words().await;
+    let mut client = Client::connect(first);
+    client.hello().await;
+    assert!(!shipped_enabled(&mut client).await);
+
+    // 用户自己重新打开出厂词包。
+    let toggled = client
+        .call("e", "package.enable", json!({"package": "status-words"}))
+        .await;
+    assert!(toggled.get("error").is_none(), "{toggled}");
+    assert!(shipped_enabled(&mut client).await);
+    drop(client);
+
+    // 再重启核心：出厂词包必须保持打开，不能被迁移再关掉。
+    let second = home.core(&Script::new([]));
+    second.move_status_words().await;
+    let mut client = Client::connect(second);
+    client.hello().await;
+    assert!(
+        shipped_enabled(&mut client).await,
+        "用户重新打开出厂词包后重启不许再关掉"
+    );
+}
