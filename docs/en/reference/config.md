@@ -159,9 +159,11 @@ All secrets are kept in one file: `secrets.toml`.
 
 ## `model.list`
 
-**Params**: `provider` (only this provider), `refresh` (boolean; fetch the providers' model lists first, then answer) and `models` (array; only these `<provider>/<model>`).
+**Params**: `provider` (only this provider), `refresh` (boolean; fetch the model catalog and the providers' model lists first, then answer) and `models` (array; only these `<provider>/<model>`).
 
 Without `refresh`, the core answers from the lists it already has and fetches in the background: without `models`, each provider is fetched at most once a minute; with `models`, only providers that have no list yet, or a list older than a day, are fetched. If a fetched list changed, connections subscribed to the `config` stream get [`models.changed`](pushes.md).
+
+With `refresh: true`, the core first fetches the model catalog once, however old the copy on hand is compared with `models.catalog.every`, and waits up to 20 seconds for it before answering. It does not fetch when the last successful fetch was less than a minute ago, when the last attempt failed less than five minutes ago, or when `models.catalog.update` is `false`. If the fetch fails or the wait times out, the core answers from the catalog it has, without an error.
 
 **Response**
 

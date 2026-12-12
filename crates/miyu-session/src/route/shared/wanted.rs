@@ -20,6 +20,9 @@ pub enum CatalogWant {
     /// 配置里写的这几个模型（`<供应商>/<模型>`，照字排好）在目录里查不到（认不出的本机的服务不算，施工 LW-39 补）：
     /// 同一批没为它取过的补取一次，取过的记在缓存的 `meta` 里，重启也不再取。
     Missing(Vec<String>),
+    /// 人点了刷新（`model.list` 带 `refresh`，施工 LW-39 补）：不看 `every` 取一次，上次取到不到一分钟的不取（防连点）。
+    /// 要的一方等这一次处理完再答（[`ModelData::want_catalog_now`]）。
+    Now,
 }
 
 /// 手里一份目录都没有时，打开模型列表、第一次接入最多等后台取多久（施工 LW-39）：取一次的总时限是 60 秒，等不了那么久；
@@ -52,12 +55,16 @@ impl ModelData {
     }
 
     /// 同 [`ModelData::want_catalog`]；手里一份目录都没有的（全新安装、一直离线，施工 LW-39 起安装包不带目录）再等这一次处理完
-    /// （取到了、取不到、不该取），最多等 `limit`：打开模型列表、第一次接入时有目录可列。有目录的、没装的不等。
+    /// （取到了、取不到、不该取），最多等 `limit`：打开模型列表、第一次接入时有目录可列。人点了刷新的（[`CatalogWant::Now`]，
+    /// 施工 LW-39 补）有目录也等，答的就是新取的。别的有目录的、没装的不等。
+    ///
+    /// 等的是后台更新处理完下一件：它一件件照说的先后处理，前面还排着别的（起来时的补取）时可能早一件醒，照手里的答。
     pub async fn want_catalog_now(&self, want: CatalogWant, limit: Duration) {
         let Some(Listener(port, handled)) = self.wanted.get() else {
             return;
         };
-        if self.has_catalog() {
+        let asked = want == CatalogWant::Now;
+        if self.has_catalog() && !asked {
             port(want);
             return;
         }
@@ -65,6 +72,11 @@ impl ModelData {
         let mut catalog = self.catalog.subscribe();
         port(want);
         let waited = tokio::time::timeout(limit, async {
+            // 点了刷新的不看手里有没有：有目录时 `wait_for` 当场就回。
+            if asked {
+                drop(handled.changed().await);
+                return;
+            }
             tokio::select! {
                 _ = handled.changed() => {}
                 _ = catalog.wait_for(present) => {}

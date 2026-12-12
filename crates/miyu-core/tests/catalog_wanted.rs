@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use tokio::sync::{mpsc, watch};
 
 use miyu_core::models::catalog::Meta;
-use miyu_core::models::refresh::{RETRY, RETRY_MISSING, Schedule, due};
+use miyu_core::models::refresh::{AGAIN_NOW, RETRY, RETRY_MISSING, Schedule, due};
 use miyu_http::testkit::Server;
 use miyu_session::CatalogWant;
 
@@ -185,4 +185,87 @@ async fn the_same_lacking_batch_is_not_fetched_again_after_a_restart() {
     wider.push("relay/gpt-6.3-astra".to_string());
     run_once(vec![CatalogWant::Missing(wider)]).await;
     assert_eq!(server.received().len(), 2, "新的一批取一次");
+}
+
+/// 刷新模型列表时要目录（施工 LW-39 补）：不看 `every`，上次取到不到一分钟的不取（防连点），失败了五分钟内不再试。
+#[test]
+fn due_now_ignores_every_but_not_a_fetch_a_minute_ago() {
+    let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let day = Duration::from_secs(86_400);
+    let at = |ago: Duration| Some((now - ago, &[][..]));
+    let asked = CatalogWant::Now;
+    assert!(due(now, &asked, None, day, None), "没有一份：取");
+    assert!(
+        due(now, &asked, at(Duration::from_secs(3600)), day, None),
+        "一小时前取的，没旧过一天：也取"
+    );
+    assert!(due(now, &asked, at(AGAIN_NOW), day, None));
+    assert!(
+        !due(now, &asked, at(Duration::from_secs(30)), day, None),
+        "半分钟前取到过：不取"
+    );
+    let old = at(Duration::from_secs(3600));
+    assert!(
+        !due(now, &asked, old, day, Some(now - Duration::from_secs(60))),
+        "一分钟前失败过：五分钟内不再试"
+    );
+    assert!(due(now, &asked, old, day, Some(now - RETRY_MISSING)));
+}
+
+/// 刷新模型列表时目录也取一次：没旧也取，一分钟内再点不取，`update` 关着不取。
+#[tokio::test]
+async fn refreshing_the_list_fetches_the_catalog_even_when_fresh() {
+    let dir = Dir::new();
+    let data = data();
+    let server = Server::start(vec![
+        ok(&catalog("first"), "\"v1\""),
+        ok(&catalog("second"), "\"v2\""),
+    ])
+    .await;
+    let settings = |update: bool| Schedule {
+        update,
+        url: Some(format!("{}/api.json", server.base_url)),
+        every: Duration::from_secs(86_400),
+    };
+    // 缓存里有一份一小时前取的：没旧过一天。
+    crate::catalog::put_compact(
+        &dir.at("cache"),
+        &catalog("cached"),
+        Some(
+            &miyu_kernel::time::Timestamp::from_unix_millis(
+                i64::try_from(
+                    (SystemTime::now() - Duration::from_secs(3600))
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .expect("在纪元以后")
+                        .as_millis(),
+                )
+                .expect("放得下"),
+            )
+            .expect("在范围里")
+            .to_string(),
+        ),
+    );
+    let refresher = refresher(&dir, &data);
+    let (sender, receiver) = watch::channel(settings(false));
+    let (wanted, wants) = mpsc::unbounded_channel();
+    let running = tokio::spawn(refresher.run(receiver, wants));
+    let settle = || tokio::time::sleep(Duration::from_millis(300));
+    wanted.send(CatalogWant::Now).expect("收得到");
+    settle().await;
+    assert!(server.received().is_empty(), "关掉 update 不取");
+    sender.send_replace(settings(true));
+    wanted.send(CatalogWant::Fresh).expect("收得到");
+    settle().await;
+    assert!(server.received().is_empty(), "没旧过一天：要新的不取");
+    wanted.send(CatalogWant::Now).expect("收得到");
+    settle().await;
+    assert_eq!(server.received().len(), 1, "刷新：没旧也取");
+    wanted.send(CatalogWant::Now).expect("收得到");
+    settle().await;
+    assert_eq!(server.received().len(), 1, "一分钟内再点不取");
+    drop(sender);
+    tokio::time::timeout(Duration::from_secs(60), running)
+        .await
+        .expect("配置没了就停")
+        .expect("没有 panic");
 }

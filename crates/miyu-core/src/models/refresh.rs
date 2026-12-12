@@ -4,13 +4,14 @@
 //! - 只在用得到的时候取（施工 LW-39，照 LiteMiyu2 帮手一百一十八第三步）：核心起来、平时说话都不因为目录旧了去取。用得到的
 //!   地方经 `miyu_session::ModelData::want_catalog` 说一声（[`due`] 判取不取）：打开模型列表、走供应商设置和第一次接入的，
 //!   缓存旧过 `every`（缓存里没有读得了的一份的当最旧）才取；配置里写的模型在目录里查不到的（认不出的本机的服务
-//!   不算，施工 LW-39 补），这一批没为它取过才补取一次（取过的记在 `meta` 的 `missing`，重启也照它，同一批不再取）。
+//!   不算，施工 LW-39 补），这一批没为它取过才补取一次（取过的记在 `meta` 的 `missing`，重启也照它，同一批不再取）；
+//!   人点了刷新的（`model.list` 带 `refresh`，施工 LW-39 补）不看 `every`，上次取到不到一分钟的不取。
 //! - 请求压缩（施工 LW-39，`miyu_http::get_streamed`）：回 `gzip` 的边收边解，正文一块块交给阻塞线程边读边抽出用得上的
 //!   格，整份原文不进内存（压缩的、解开的各数 32 MiB 的上限）。
 //! - 200：至少有一家供应商才算好的；缓存目录里只写整理好的一份（[`super::catalog::compact`]，临时文件再改名，`meta` 一起），
 //!   不留原文，以前的程序留下的原文、快照整理好的那一份（施工 LW-39 起不带快照）、别的写法版本的一并删掉；换上新的，记
 //!   `INFO catalog refreshed`。目录不常驻的（施工 V-25 下）：照新目录把记下的键全部重算、原子地换上、写盘，新目录随后放掉。304：只改 `meta` 的 `fetched`，记 `INFO catalog not modified`。
-//! - 别的、读不了的、写不进的：记 `WARN catalog refresh failed`；要新的一小时内、补取的五分钟内不再试。
+//! - 别的、读不了的、写不进的：记 `WARN catalog refresh failed`；要新的一小时内、补取和点了刷新的五分钟内不再试。
 //! - 配置改了（当场生效）照新的算。缓存目录算不出来的不拉。
 //! - `url` 可以是环境变量的引用（施工 8-8，[`Schedule`]）：照核心的环境取，没设、设成空的到点了照失败算，记一行 `WARN`。
 
@@ -38,6 +39,9 @@ pub const RETRY: Duration = Duration::from_secs(60 * 60);
 
 /// 补取（[`CatalogWant::Missing`]）失败了多久以后再试（施工 LW-39）。
 pub const RETRY_MISSING: Duration = Duration::from_secs(5 * 60);
+
+/// 人点了刷新（[`CatalogWant::Now`]，施工 LW-39 补）：上次取到（连同 304）不到这么久的不再取，防连点。
+pub const AGAIN_NOW: Duration = Duration::from_secs(60);
 
 /// 整个最多多久。
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -118,6 +122,7 @@ pub type Cached<'a> = (SystemTime, &'a [String]);
 ///
 /// - 要新的：上次失败一小时内不取；没有一份的取；旧过 `every` 的取。
 /// - 补取：上次失败五分钟内不取；没有一份的取；这一批里有没为它取过的取（不都在 `copy` 记的那一批里）。
+/// - 点了刷新（施工 LW-39 补）：不看 `every`；上次失败五分钟内不取；上次取到不到一分钟（[`AGAIN_NOW`]）的不取。
 /// - 手里一份都没有的（全新安装、一直离线，施工 LW-39 起安装包不带目录）：哪一种都照五分钟再试，联上网以后很快就取得到。
 pub fn due(
     now: SystemTime,
@@ -134,6 +139,10 @@ pub fn due(
         CatalogWant::Missing(missing) => (
             RETRY_MISSING,
             copy.is_none_or(|(_, tried)| !missing.iter().all(|model| tried.contains(model))),
+        ),
+        CatalogWant::Now => (
+            RETRY_MISSING,
+            copy.is_none_or(|(fetched, _)| fetched + AGAIN_NOW <= now),
         ),
     };
     let retry = if copy.is_none() { RETRY_MISSING } else { retry };

@@ -189,11 +189,13 @@ pub(crate) async fn list(core: &Core, language: &str, params: Value) -> Result<V
     let data = Arc::clone(&core.model_data);
     data.wait().await;
     // 打开模型列表算用得到目录（施工 LW-39）：旧过 `every` 的在后台取，这一次照手里的答；手里一份都没有的等这一次取完。
-    data.want_catalog_now(
-        miyu_session::CatalogWant::Fresh,
-        miyu_session::FIRST_CATALOG_WAIT,
-    )
-    .await;
+    // 点了刷新的（带 `refresh`，施工 LW-39 补）不看 `every` 取一次，等取完再答，取不到、等超了照手里的答。
+    let want = match params.refresh {
+        Some(true) => miyu_session::CatalogWant::Now,
+        _ => miyu_session::CatalogWant::Fresh,
+    };
+    data.want_catalog_now(want, miyu_session::FIRST_CATALOG_WAIT)
+        .await;
     let snapshot = snapshot(core);
     let values = snapshot.resolved.values();
     let configured = miyu_config::key::names(values.keys(), "providers.<id>", &[]);

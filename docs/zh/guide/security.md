@@ -64,7 +64,7 @@ Miyu 会挡住下面这些情况：
 | 网页所在的网站 | 一次普通的访问。 | AI 抓取网页时；时间线里的链接显示成卡片时。 | 和上一行相同。 |
 | 远程的 MCP 服务 | AI 调用它的工具时传入的参数。 | 调用的时候。 | 不接入，或者在预设里关掉。 |
 | 软件源 `https://miyu-agent.github.io/packages/` | 获取索引、下载软件包文件。 | 运行 `miyu pkg update` 时；搜索、安装、升级时本机的索引已经超过 24 小时。 | 不使用软件源。 |
-| models.dev | 获取模型目录和各家的图标。 | 目录：打开模型列表、设置供应商时手上那份比 `models.catalog.every`（默认 `24h`）旧，或者配置里的模型在目录里找不到时；缓存里还没有目录时（全新安装）第一次用得到就拉取。图标：核心在后台运行，并且手上那份比 `models.catalog.every` 旧时。 | 运行 `miyu config set models.catalog.update false`。 |
+| models.dev | 获取模型目录和各家的图标。 | 目录：打开模型列表、设置供应商时手上那份比 `models.catalog.every`（默认 `24h`）旧，在模型列表里点刷新时（一分钟内最多一次），或者配置里的模型在目录里找不到时；缓存里还没有目录时（全新安装）第一次用得到就拉取。图标：核心在后台运行，并且手上那份比 `models.catalog.every` 旧时。 | 运行 `miyu config set models.catalog.update false`。 |
 | 汇率服务（Frankfurter，备用的是 open.er-api.com） | 币种和日期，不带用量。 | 用量的金额需要换算成其他币种时。 | 不查看换算后的金额。 |
 | GitHub | 查询最新的发行版、下载。 | 你运行 `miyu upgrade`、运行安装脚本时。 | 不运行它们。 |
 | 通讯平台 | AI 的回复和它发送的文件。 | 接入了通讯平台时。 | 不安装 `im`。 |

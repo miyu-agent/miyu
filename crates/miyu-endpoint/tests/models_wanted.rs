@@ -57,6 +57,15 @@ fn config(home: &Home, text: &str) -> Config {
 
 /// 不常驻、记好了配置里写的；说过的「要目录」攒在 `heard` 里。
 fn data(home: &Home, heard: &Arc<Mutex<Vec<CatalogWant>>>) -> Arc<ModelData> {
+    answering(home, heard, None)
+}
+
+/// 同 [`data`]；给了 `after` 的，每次说过以后过这么久说处理完了（后台更新的替身，目录不换：取不到）。
+fn answering(
+    home: &Home,
+    heard: &Arc<Mutex<Vec<CatalogWant>>>,
+    after: Option<std::time::Duration>,
+) -> Arc<ModelData> {
     let profiles = Profiles::parse(&json!({
         "npm": {"@ai-sdk/openai-compatible": "openai-chat"},
         "providers": {"deepseek": {"driver": "openai-chat", "base_url": "https://api.deepseek.com"}}
@@ -76,11 +85,22 @@ fn data(home: &Home, heard: &Arc<Mutex<Vec<CatalogWant>>>) -> Arc<ModelData> {
         config(home, CONFIG).resolved(),
     );
     data.recalled(filled, Observed::default(), reader);
+    let data = Arc::new(data);
     let hearing = Arc::clone(heard);
+    let handling = Arc::downgrade(&data);
     data.on_catalog_wanted(Arc::new(move |want| {
         hearing.lock().expect("锁得上").push(want);
+        if let Some(after) = after {
+            let handling = handling.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(after);
+                if let Some(data) = handling.upgrade() {
+                    data.catalog_want_handled();
+                }
+            });
+        }
     }));
-    Arc::new(data)
+    data
 }
 
 #[test]
@@ -106,15 +126,12 @@ fn a_configured_model_the_catalog_lacks_is_handed_out() {
     assert!(heard.lock().expect("锁得上").is_empty(), "查一遍不说话");
 }
 
-#[tokio::test]
-async fn opening_the_model_list_or_provider_setup_wants_a_fresh_catalog() {
-    let home = Home::new();
-    let heard = Arc::new(Mutex::new(Vec::new()));
-    let data = data(&home, &heard);
+/// 照 `data` 起一个核心、连上、打过招呼。
+async fn connected(home: &Home, data: &Arc<ModelData>) -> Client {
     let models: Arc<dyn Models> = Arc::new(Routes {
         client: miyu_http::client(miyu_http::Proxy::Off).expect("造得出客户端"),
         direct: miyu_http::client(miyu_http::Proxy::Off).expect("造得出客户端"),
-        data: Arc::clone(&data),
+        data: Arc::clone(data),
         idle: std::time::Duration::from_secs(60),
     });
     let core = Core::new(
@@ -126,11 +143,20 @@ async fn opening_the_model_list_or_provider_setup_wants_a_fresh_catalog() {
         TOKEN.to_string(),
     );
     let core = Arc::new(
-        core.with_config(config(&home, CONFIG))
-            .with_model_data(Arc::clone(&data)),
+        core.with_config(config(home, CONFIG))
+            .with_model_data(Arc::clone(data)),
     );
     let mut client = Client::connect(core);
     client.hello().await;
+    client
+}
+
+#[tokio::test]
+async fn opening_the_model_list_or_provider_setup_wants_a_fresh_catalog() {
+    let home = Home::new();
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let data = data(&home, &heard);
+    let mut client = connected(&home, &data).await;
     client.call("l", "model.list", json!({})).await;
     assert_eq!(*heard.lock().expect("锁得上"), [CatalogWant::Fresh]);
     client
@@ -199,5 +225,41 @@ async fn with_no_catalog_the_first_look_waits_for_the_fetch() {
     assert!(
         started.elapsed() < std::time::Duration::from_millis(200),
         "有目录不等"
+    );
+}
+
+/// 带 `refresh` 的 `model.list`（刷新按钮，施工 LW-39 补）：目录也要一次（`Now`），手里有目录也等这一次处理完再答；取不到
+/// （处理完了、目录没换）照手里的答，不报错。
+#[tokio::test]
+async fn refreshing_the_model_list_waits_for_the_catalog() {
+    let home = Home::new();
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let data = answering(&home, &heard, Some(std::time::Duration::from_millis(400)));
+    let mut client = connected(&home, &data).await;
+    let started = std::time::Instant::now();
+    let refreshed = client
+        .call(
+            "r",
+            "model.list",
+            json!({"provider": "deepseek", "refresh": true}),
+        )
+        .await;
+    let waited = started.elapsed();
+    assert_eq!(*heard.lock().expect("锁得上"), [CatalogWant::Now]);
+    assert!(
+        waited >= std::time::Duration::from_millis(350),
+        "等到处理完：{waited:?}"
+    );
+    assert!(refreshed["error"].is_null(), "取不到照旧答：{refreshed}");
+    assert_eq!(refreshed["result"]["providers"][0]["id"], "deepseek");
+    // 不带 `refresh` 的照旧：要新的，有目录不等。
+    let started = std::time::Instant::now();
+    client
+        .call("l", "model.list", json!({"provider": "deepseek"}))
+        .await;
+    assert!(started.elapsed() < std::time::Duration::from_millis(350));
+    assert_eq!(
+        *heard.lock().expect("锁得上"),
+        [CatalogWant::Now, CatalogWant::Fresh]
     );
 }
