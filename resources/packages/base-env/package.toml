@@ -20,7 +20,7 @@ summary = { en = "Tell the AI the current time and time zone at the start of eac
 
 [features.env-workdir]
 name = { en = "Working directory", zh = "工作目录", ja = "作業ディレクトリ" }
-summary = { en = "Tell the AI the working directory, and to write local files as absolute paths", zh = "告诉 AI 工作目录，提到本机文件时写绝对路径", ja = "作業ディレクトリを AI に伝え、ローカルのファイルは絶対パスで書かせます" }
+summary = { en = "Tell the AI the working directory", zh = "告诉 AI 工作目录", ja = "作業ディレクトリを AI に伝えます" }
 
 [features.env-permission]
 name = { en = "Permission level", zh = "权限级别", ja = "権限レベル" }
@@ -41,6 +41,10 @@ summary = { en = "Tell the AI which version of miyu-agent it runs in", zh = "告
 [features.env-machine]
 name = { en = "Operating system", zh = "本机系统", ja = "OS" }
 summary = { en = "Tell the AI which operating system this computer runs", zh = "告诉 AI 这台电脑是什么系统", ja = "このコンピューターの OS を AI に伝えます" }
+
+[features.env-channel]
+name = { en = "Conversation setting", zh = "对话场合", ja = "会話の場" }
+summary = { en = "Tell the AI where you are talking to it from, such as the terminal UI, the web UI or a schedule", zh = "告诉 AI 你是在哪和它说话，比如终端界面、网页或者定时任务", ja = "ターミナル UI、ウェブ UI、スケジュールなど、どこから話しかけているかを AI に伝えます" }
 
 [features.env-profile]
 name = { en = "User identity", zh = "用户身份", ja = "ユーザー情報" }

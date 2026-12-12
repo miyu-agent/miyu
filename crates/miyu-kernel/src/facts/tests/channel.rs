@@ -153,3 +153,21 @@ fn without_the_lines_or_when_quiet_there_is_none() {
     );
     assert_eq!(told(&with_channels().quiet(), &log, Some(WEB)), None);
 }
+
+/// 预设关了「对话场合」（`env-channel`，施工 SF-1）：哪一句都不挑。
+#[test]
+fn the_switch_turns_the_channel_off() {
+    let log = Log::new();
+    let off = with_channels()
+        .with_gates(
+            Gates {
+                channel: false,
+                ..Gates::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+    assert_eq!(told(&off, &log, Some(WEB)), None);
+    assert_eq!(told(&off, &log, Some(LOOP)), None);
+}

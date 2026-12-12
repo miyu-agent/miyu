@@ -193,7 +193,7 @@ The feature ids are:
 | What | Id |
 |---|---|
 | Shipped tools | Mostly the same as the tool name, for example `read`, `shell`, `subagent`. The ones that differ: `web_search` is `web-search`, `web_fetch` is `web-fetch`, `send_message` and `sessions` are one feature, `sessions`; `remember`, `memory_search` and `forget` are `memory`; the five `kb_*` tools are `knowledge`; the three `cron_*` tools are `schedule`; `schedule_next` is `loop`. For the full table, see [Tools the AI can use](tools.md) |
-| Shipped features without tools | The environment info items `env-time`, `env-workdir`, `env-permission`, `env-session`, `env-model`, `env-harness`, `env-machine`, `env-profile`; automatic injection of AGENTS docs `project-docs`; calling tools from the command line `clicall`; persona reminders `roleplay` |
+| Shipped features without tools | The environment info items `env-time`, `env-workdir`, `env-permission`, `env-session`, `env-model`, `env-harness`, `env-machine`, `env-profile`, `env-channel`; automatic injection of AGENTS docs `project-docs`; calling tools from the command line `clicall`; persona reminders `roleplay` |
 | Skills | `skill-<skill name>` |
 | Scripts | `script-<tool name>` |
 | MCP servers | `mcp-<server name>` |

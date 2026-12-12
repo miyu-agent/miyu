@@ -241,6 +241,7 @@ fn the_shipped_presets_read_cleanly() {
             .map(|(id, on)| (id.as_str(), *on))
             .collect::<Vec<_>>(),
         [
+            ("env-channel", true),
             ("env-harness", true),
             ("env-machine", true),
             ("env-model", true),

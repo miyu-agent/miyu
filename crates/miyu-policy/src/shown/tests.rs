@@ -18,7 +18,9 @@ fn every_switch_is_read_from_the_preset() {
         Shown::of(Some(&pin(&["memory", "shell"]))),
         Shown::default()
     );
-    let all = pin(&[TIME, WORKDIR, PERMISSION, SESSION, MODEL, HARNESS, MACHINE]);
+    let all = pin(&[
+        TIME, WORKDIR, PERMISSION, SESSION, MODEL, HARNESS, MACHINE, CHANNEL,
+    ]);
     let shown = Shown::of(Some(&all));
     assert_eq!(
         shown.facts,
@@ -28,6 +30,7 @@ fn every_switch_is_read_from_the_preset() {
             permission: false,
             session: false,
             model: false,
+            channel: false,
         }
     );
     assert!(!shown.harness && !shown.machine);
@@ -77,7 +80,9 @@ fn absent_ones_are_those_not_installed() {
     let some = Features::new(vec![feature(TIME), feature(PROFILE)]);
     assert_eq!(
         absent(&some),
-        [WORKDIR, PERMISSION, SESSION, MODEL, HARNESS, MACHINE]
+        [
+            WORKDIR, PERMISSION, SESSION, MODEL, HARNESS, MACHINE, CHANNEL
+        ]
     );
     let all = Features::new(ALL.iter().map(|id| feature(id)).collect());
     assert!(absent(&all).is_empty(), "都装着的不记");

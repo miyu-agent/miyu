@@ -58,7 +58,8 @@ impl FactTemplates {
     /// 回合开始时该不该注入这一块：`asked` 是开这一轮的那句话的 `by`（没有的不注入）。挑出的那一句和有效历史里内核记的最近
     /// 一块一样的不注入。没有这几句的（场所会话、以前造的快照）、安静的不注入。
     pub fn channel(&self, history: &History, asked: Option<&By>) -> Option<ContextInjected> {
-        let channels = self.channels.as_ref().filter(|_| !self.quiet)?;
+        let on = self.gated.gates.channel && !self.quiet;
+        let channels = self.channels.as_ref().filter(|_| on)?;
         let text = channels.said_by(asked?)?;
         let fact = ContextInjected {
             refs: Vec::new(),

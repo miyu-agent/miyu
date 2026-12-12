@@ -27,6 +27,8 @@ pub struct Gates {
     pub session: bool,
     /// 模型。
     pub model: bool,
+    /// 这一轮的话从哪来（`channel`，施工 SF-1）。
+    pub channel: bool,
 }
 
 impl Default for Gates {
@@ -37,6 +39,7 @@ impl Default for Gates {
             permission: true,
             session: true,
             model: true,
+            channel: true,
         }
     }
 }

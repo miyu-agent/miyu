@@ -38,6 +38,7 @@ async fn a_preset_without_memory_drops_it() {
     assert_eq!(
         pin.off,
         [
+            "env-channel",
             "env-harness",
             "env-machine",
             "env-model",

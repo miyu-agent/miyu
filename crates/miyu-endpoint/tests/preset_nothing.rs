@@ -142,8 +142,8 @@ async fn nothing_on_carries_none_of_the_eight() {
     );
 }
 
-/// 「无功能」的新会话第一次请求里，核心一个字都不加（施工 SF-1）：system 是空的，消息只有一条 user，除了人的原话只有
-/// `channel` 那一句（它没有开关，归哪个功能等项目主人定，见施工单 SF-1「拿不准的」第 1 条）。
+/// 「无功能」的新会话第一次请求里，核心一个字都不加（施工 SF-1）：system 是空的，消息只有一条 user，里面只有人的原话；
+/// `channel` 那一句跟着「对话场合」（`env-channel`）一起关着。
 #[tokio::test]
 async fn nothing_on_sends_only_the_user_s_words() {
     let home = Home::new();
@@ -167,9 +167,7 @@ async fn nothing_on_sends_only_the_user_s_words() {
             other => panic!("只有字：{other:?}"),
         })
         .collect();
-    let channel = std::fs::read_to_string(default_resources().join("core/facts/channel/other.txt"))
-        .expect("读得出");
-    assert_eq!(texts, [channel.as_str(), "hi"], "{request:?}");
+    assert_eq!(texts, ["hi"], "{request:?}");
 }
 
 /// 量尺（施工 P-17）：无人格、无工具的会话第一次请求里，system 和消息一块块写进 `MIYU_P17_OUT`，拿 o200k 逐段数。
