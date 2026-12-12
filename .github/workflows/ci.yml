@@ -38,6 +38,9 @@ jobs:
   # main 上的这个提交在分支上已经整套跑绿过（照 main 快进合的，同一个 sha）：下面三项缓存正好命中的就不再跑一遍，只在缓存
   # 没命中时照跑，顺带把这一份缓存存上（只有 main 存缓存，分支照它取）。别的分支、手动跑的照旧全跑。
   tested:
+    # 本仓库自己的分支提的 PR 不再跑这一趟（2026-12-13 项目主人同意）：推 step/** 时已经照同一个提交跑过，合的时候是快进，
+    # 再跑只是排队；别人从分叉提的 PR 推不了 step/**，照旧在这里跑。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     permissions:
       actions: read
