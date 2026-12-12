@@ -4551,6 +4551,7 @@ name = "xtask"
 version = "2026.12.0"
 dependencies = [
  "flate2",
+ "miyu-config",
  "miyu-store",
  "rustc-demangle",
  "serde_json",

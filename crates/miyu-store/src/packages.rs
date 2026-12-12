@@ -31,6 +31,7 @@ pub mod install;
 mod launch;
 pub mod leftovers;
 pub mod local;
+mod overlay;
 pub mod settings_left;
 
 pub use launch::{Launch, first_line, launcher};
@@ -207,6 +208,7 @@ impl Packages {
             (&one.id, std::cmp::Reverse(one.layer))
                 .cmp(&(&other.id, std::cmp::Reverse(other.layer)))
         });
+        overlay::settle(&self.local, &mut found);
         covered(&mut found);
         reserved(&mut found);
         taken(&mut found);

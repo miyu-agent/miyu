@@ -52,6 +52,9 @@ pub(crate) struct SourceParams {
     /// 装的时候就批的能力（施工 PK-3 上，`approve.rs`）：编号到能力名，要装的、一起装的依赖各写各的。
     #[serde(default)]
     approve: Option<Approve>,
+    /// 本次是经官方软件源升级出厂组件时写下的受管覆盖副本（施工 IR-2，不从协议参数读）。
+    #[serde(skip)]
+    managed_overlay: bool,
 }
 
 impl SourceParams {
@@ -62,6 +65,7 @@ impl SourceParams {
             from: None,
             preview: false,
             approve: None,
+            managed_overlay: false,
         }
     }
 
@@ -72,6 +76,7 @@ impl SourceParams {
             from: Some(feed.to_string()),
             preview: false,
             approve: None,
+            managed_overlay: false,
         }
     }
 
@@ -87,6 +92,12 @@ impl SourceParams {
         self
     }
 
+    /// 标记为受管覆盖升级（施工 IR-2）：只在升级出厂组件时使用。
+    pub(crate) fn managed(mut self) -> SourceParams {
+        self.managed_overlay = true;
+        self
+    }
+
     /// 看一眼编号是 `id` 的（她的工具问人之前，施工 G-6）。
     pub(crate) fn looking(id: &str) -> SourceParams {
         SourceParams {
@@ -94,6 +105,7 @@ impl SourceParams {
             from: None,
             preview: true,
             approve: None,
+            managed_overlay: false,
         }
     }
 }
@@ -188,6 +200,7 @@ pub(crate) async fn install(
         let arrival = Arrival {
             approve: params.approve.as_ref(),
             came: Some(&came),
+            managed_overlay: params.managed_overlay && step.entry.id == params.source,
         };
         answer = super::super::archive::install(
             core,

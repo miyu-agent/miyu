@@ -29,6 +29,7 @@ pub(super) fn record(
     id: &str,
     version: Option<String>,
     (source, came): (&str, Option<&Came>),
+    managed_overlay: bool,
 ) -> std::io::Result<()> {
     let home = places
         .home_dir()
@@ -47,6 +48,7 @@ pub(super) fn record(
             (None, false) => Some(Kind::File),
             (None, true) => None,
         },
+        managed_overlay,
     };
     local::write(&places.local_root(), &desc, &files)
 }
@@ -115,7 +117,7 @@ pub(crate) fn backfill(places: &Packages, found: &[Found]) {
         if one.layer != Layer::Home || known.contains(&one.id) {
             continue;
         }
-        match record(places, &one.id, manifest.version.clone(), ("", None)) {
+        match record(places, &one.id, manifest.version.clone(), ("", None), false) {
             Ok(()) => tracing::info!(target: TARGET, package = one.id.as_str(), "package recorded"),
             Err(error) => {
                 tracing::warn!(target: TARGET, package = one.id.as_str(), error = %error, "package not recorded");

@@ -78,6 +78,28 @@ pub(super) async fn disable(
     Ok(())
 }
 
+/// `miyu pkg reset <编号>`（施工 IR-2）：移除 `home` 层受管覆盖副本，恢复出厂版。
+pub(super) async fn reset(
+    rpc: &mut Rpc,
+    plan: &PkgPlan,
+    id: &str,
+    (out, err): (&mut dyn Write, &mut dyn Write),
+) -> Result<(), u8> {
+    let language = &plan.language;
+    let params = json!({"package": id});
+    match link::answer(rpc, "package.reset", params, language, err).await? {
+        Ok(result) => {
+            let line = match language {
+                Language::Chinese => format!("已恢复 {id} 到出厂版本"),
+                Language::English => format!("reset {id} to shipped version"),
+            };
+            done(out, plan, &result, line);
+            Ok(())
+        }
+        Err(error) => Err(report(&error, id, language, err)),
+    }
+}
+
 /// 做成了一个：`text` 的印 `line`，`json` 的印回应 `result`。
 fn done(out: &mut dyn Write, plan: &PkgPlan, result: &Value, line: String) {
     match plan.args.format {

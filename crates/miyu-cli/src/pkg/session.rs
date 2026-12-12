@@ -91,6 +91,7 @@ pub(super) fn calls(
         // 她的工具不收 `purge`（施工 PK-5）：连配置一起删要人在终端里自己敲。
         PkgCommand::Remove { purge: true, .. } => Err("remove --purge".to_string()),
         PkgCommand::Remove { package, .. } => one(PACKAGE, json!({"remove": package})),
+        PkgCommand::Reset { .. } => Err("reset".to_string()),
         // 启用照装那样一个一次（施工 PK-12）；她的工具没有停用。
         PkgCommand::Enable { packages } => Ok(packages
             .iter()

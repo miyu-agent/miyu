@@ -23,6 +23,7 @@ fn desc(origin: Option<&str>, feed: Option<&str>) -> Desc {
         origin: origin.map(str::to_string),
         feed: feed.map(str::to_string),
         kind: None,
+        managed_overlay: false,
     }
 }
 

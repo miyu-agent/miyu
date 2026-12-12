@@ -250,3 +250,148 @@ fn an_mcp_server_name_is_taken_by_whoever_is_read_first() {
         ("mcp-github", Some(4))
     );
 }
+
+/// 记一笔本地库 `desc`，标明是否受管覆盖（施工 IR-2）。
+fn mark_managed(places: &Places, id: &str, version: &str, managed_overlay: bool) {
+    let desc = local::Desc {
+        id: id.to_string(),
+        version: Some(version.to_string()),
+        installed: "2026-12-12T00:00:00.000Z".to_string(),
+        source: "official".to_string(),
+        size: 1,
+        origin: Some(format!("github.com/miyu-agent/miyu-{id}")),
+        feed: None,
+        kind: Some(local::Kind::Official),
+        managed_overlay,
+    };
+    local::write(&places.packages.local_root(), &desc, &[]).expect("写本地库");
+}
+
+/// 给 `home` 层的包放好声明的可执行文件。
+fn put_bin(places: &Places, id: &str, program: &str) {
+    let suffix = if cfg!(windows) { ".exe" } else { "" };
+    places.write(Layer::Home, &format!("{id}/bin/{program}{suffix}"), "bin");
+}
+
+/// 受管覆盖（施工 IR-2）：比出厂新且程序齐全时胜出；同版、更旧、缺程序、坏清单或存在 `distro` 层时自动退让。
+#[test]
+fn managed_overlay_rules_respect_version_completeness_and_distro() {
+    // 1. 受管覆盖比出厂新且程序齐全：home 胜出。
+    let places = Places::new();
+    places.write(
+        Layer::Shipped,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.0"),
+    );
+    places.write(
+        Layer::Home,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.2"),
+    );
+    put_bin(&places, "tui", "miyu-tui");
+    mark_managed(&places, "tui", "2026.12.2", true);
+    let found = places.packages.read();
+    assert_eq!(found[0].layer, Layer::Home, "更新且完整的受管覆盖胜出");
+    assert!(found[0].read.is_ok());
+
+    // 2. 缺 bin 时整包回退出厂版。
+    let places = Places::new();
+    places.write(
+        Layer::Shipped,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.0"),
+    );
+    places.write(
+        Layer::Home,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.2"),
+    );
+    mark_managed(&places, "tui", "2026.12.2", true);
+    let found = places.packages.read();
+    assert_eq!(found[0].layer, Layer::Shipped, "缺程序时回退出厂版");
+    assert!(matches!(
+        found[1].read,
+        Err(Issue::Covered {
+            by: Layer::Shipped,
+            ..
+        })
+    ));
+
+    // 3. 出厂升级到同版或新版后，旧受管覆盖自动退让。
+    for shipped_ver in ["2026.12.2", "2027.1.0"] {
+        let places = Places::new();
+        places.write(
+            Layer::Shipped,
+            "tui/package.toml",
+            &versioned("tui", shipped_ver),
+        );
+        places.write(
+            Layer::Home,
+            "tui/package.toml",
+            &versioned("tui", "2026.12.2"),
+        );
+        put_bin(&places, "tui", "miyu-tui");
+        mark_managed(&places, "tui", "2026.12.2", true);
+        let found = places.packages.read();
+        assert_eq!(
+            found[0].layer,
+            Layer::Shipped,
+            "shipped={shipped_ver} 时受管覆盖退让"
+        );
+    }
+
+    // 4. 受管覆盖清单损坏时回退出厂版。
+    let places = Places::new();
+    places.write(
+        Layer::Shipped,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.0"),
+    );
+    places.write(Layer::Home, "tui/package.toml", "not valid toml [[[");
+    mark_managed(&places, "tui", "2026.12.2", true);
+    let found = places.packages.read();
+    assert_eq!(found[0].layer, Layer::Shipped, "坏清单回退出厂版");
+    assert!(found[0].read.is_ok());
+
+    // 5. 存在 distro 层时，受管覆盖不参与竞争。
+    let places = Places::new();
+    places.write(
+        Layer::Shipped,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.0"),
+    );
+    places.write(
+        Layer::Distro,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.1"),
+    );
+    places.write(
+        Layer::Home,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.5"),
+    );
+    put_bin(&places, "tui", "miyu-tui");
+    mark_managed(&places, "tui", "2026.12.5", true);
+    let found = places.packages.read();
+    assert_eq!(found[0].layer, Layer::Distro, "distro 层永远压过受管覆盖");
+
+    // 6. 非受管（用户主动安装）的 home 包仍保留原有无条件覆盖语义。
+    let places = Places::new();
+    places.write(
+        Layer::Shipped,
+        "tui/package.toml",
+        &versioned("tui", "2027.1.0"),
+    );
+    places.write(
+        Layer::Home,
+        "tui/package.toml",
+        &versioned("tui", "2026.12.0"),
+    );
+    mark_managed(&places, "tui", "2026.12.0", false);
+    let found = places.packages.read();
+    assert_eq!(
+        found[0].layer,
+        Layer::Home,
+        "用户主动安装的 home 仍无条件覆盖"
+    );
+}

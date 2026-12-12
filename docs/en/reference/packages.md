@@ -157,6 +157,12 @@ These two methods upgrade packages from the package source. They only touch pack
 | `package.upgrades` | None | `{"upgrades": [{"package", "from", "to"}], "moved": [{"package", "was", "now"}], "gone", "blocked": [{"package", "reason"}], "held", "needs_newer_miyu": [{"package", "to", "miyu"}], "generated", "stale"?}`: in order, the packages that can be upgraded; those whose origin repository changed and that are therefore not upgraded; those gone from the package source; those blocked; those skipped by the system config's `packages.hold`; those whose new version needs a newer Miyu and that are therefore not upgraded (`to` is the version in the index, `miyu` is the Miyu version it needs) |
 | `package.upgrade` | `packages` (optional; when given, only these are upgraded), `preview`, `approve` (as for `package.install`) | A preview returns `{"upgrades", "download", "with", "notice"?}`: each item of `upgrades` also has `source`, `feed` and `capabilities` (the capabilities the new version declares, with `held`), and `with` lists the new dependencies installed along with it (shaped as in the `package.install` preview); a real upgrade returns `{"upgraded": [{"package", "from", "to"}]}` and pushes progress while downloading, as `package.install {"source"}` does |
 
+Shipped components (in the `shipped` layer with no `distro` layer copy) that are listed as official in the official package source with a strictly newer version can also be upgraded into the data root as a managed overlay (never auto-downgraded; when the shipped version catches up or surpasses it, the core automatically falls back to shipped).
+
+## `package.reset`
+
+**Params**: `package`. Removes the managed overlay copy of that package from the data root so the shipped version takes over again, keeping user configuration, state and switches; returns the active package item (same shape as an item of `package.list`). Returns `bad_params` if the package has no managed overlay.
+
 ## `package.enable`, `package.disable`, `package.restart`
 
 **Params**: `package`; `enable` also takes `approve`, which approves the capabilities the package declares (see "Capabilities" in [Extensions](extensions.md)). **Response**: the same as an item of `package.list`.

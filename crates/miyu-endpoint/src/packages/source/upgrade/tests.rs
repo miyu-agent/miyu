@@ -12,6 +12,8 @@ fn installed(id: &str, version: Option<&str>, origin: Option<&str>) -> Installed
         version: version.map(str::to_string),
         origin: origin.map(str::to_string),
         feed: None,
+        managed_overlay: false,
+        has_distro: false,
     }
 }
 
@@ -149,4 +151,80 @@ fn distro_packages_are_left_alone_and_a_newer_miyu_is_skipped_not_failed() {
         );
         assert!(surveyed.needs_newer_miyu.is_empty(), "{running}");
     }
+}
+
+/// 出厂组件受管覆盖升级（施工 IR-2）：仅对官方源中 `official = true` 且版本严格更新的条目生效；绝不降级；`distro` 层存在时跳过。
+#[test]
+fn managed_shipped_components_upgrade_strictly_forward_and_skip_distro() {
+    let file = json!([{"url": "https://example.invalid/x", "sha256": "ab", "size": 1}]);
+    let index: Index = serde_json::from_value(json!({
+        "version": 1,
+        "generated": "2026-12-12T00:00:00Z",
+        "packages": [
+            {"id": "tui", "version": "2026.12.2", "origin": "github.com/miyu-agent/miyu-tui", "official": true, "miyu": "2026.12.0", "files": file},
+            {"id": "webui", "version": "2026.12.0", "origin": "github.com/miyu-agent/miyu-web", "official": true, "miyu": "2026.12.0", "files": file},
+            {"id": "applet", "version": "2026.12.5", "origin": "github.com/miyu-agent/miyu-applet", "official": true, "miyu": "2027.1.0", "files": file},
+            {"id": "community", "version": "2026.12.9", "origin": "github.com/other/community", "official": false, "files": file},
+        ],
+    }))
+    .expect("读得成");
+    let all = [
+        Installed {
+            layer: Layer::Shipped,
+            ..installed("tui", Some("2026.12.0"), None)
+        },
+        // webui 受管覆盖已是 2026.12.1，索引是更旧的 2026.12.0：绝不降级。
+        Installed {
+            layer: Layer::Home,
+            managed_overlay: true,
+            ..installed(
+                "webui",
+                Some("2026.12.1"),
+                Some("github.com/miyu-agent/miyu-web"),
+            )
+        },
+        // applet 需要更新核心：进 needs_newer_miyu。
+        Installed {
+            layer: Layer::Shipped,
+            ..installed("applet", Some("2026.12.0"), None)
+        },
+        // 非 official 条目不触发出厂组件受管升级。
+        Installed {
+            layer: Layer::Shipped,
+            ..installed("community", Some("2026.12.0"), None)
+        },
+    ];
+    let indexes = Indexes::from([(OFFICIAL.to_string(), index.clone())]);
+    let surveyed = survey(&all, &indexes, &[], "2026.12.0");
+    assert_eq!(
+        surveyed.upgrades,
+        [(
+            "tui".to_string(),
+            Some("2026.12.0".to_string()),
+            "2026.12.2".to_string()
+        )]
+    );
+    assert!(surveyed.managed.contains("tui"));
+    assert_eq!(
+        surveyed.needs_newer_miyu,
+        [(
+            "applet".to_string(),
+            "2026.12.5".to_string(),
+            "2027.1.0".to_string()
+        )]
+    );
+
+    // 存在 distro 层时，哪怕是受管覆盖也不参与升级。
+    let distro_tui = [Installed {
+        layer: Layer::Home,
+        managed_overlay: true,
+        has_distro: true,
+        ..installed(
+            "tui",
+            Some("2026.12.0"),
+            Some("github.com/miyu-agent/miyu-tui"),
+        )
+    }];
+    let surveyed = survey(&distro_tui, &indexes, &[], "2026.12.0");
+    assert!(surveyed.upgrades.is_empty());
 }

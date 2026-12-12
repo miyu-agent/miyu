@@ -223,8 +223,15 @@ pub(super) async fn from_path(
         file.unwrap_or(&folder).display().to_string(),
     );
     let came = arrival.came.cloned();
+    let managed = arrival.managed_overlay;
     if let Err(refusal) = blocking(move || {
-        super::local::record(&record_places, &record_id, version, (&from, came.as_ref()))
+        super::local::record(
+            &record_places,
+            &record_id,
+            version,
+            (&from, came.as_ref()),
+            managed,
+        )
     })
     .await
     {

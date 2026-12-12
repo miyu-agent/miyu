@@ -13,7 +13,8 @@
 //! - 照装的时候记的软件源找（施工 U23 下下，本地库的 `feed`，没记的是官方的）：那个源从配置里删了的、用不了的进 `gone`，
 //!   不换到别的源上同名的包（换源就是换信任的对象）；升也照那个源装。
 
-use std::collections::BTreeMap;
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -42,6 +43,10 @@ struct Installed {
     version: Option<String>,
     origin: Option<String>,
     feed: Option<String>,
+    /// 这一份家目录包是不是受管覆盖副本（施工 IR-2）。
+    managed_overlay: bool,
+    /// 同编号是否存在系统加装（`distro`）层（存在时绝不走受管覆盖升级）。
+    has_distro: bool,
 }
 
 /// 这一层用得上的几个源的索引：名字到索引（施工 U23 下下）。
@@ -62,6 +67,8 @@ struct Survey {
     held: Vec<String>,
     /// 新版要更新的 Miyu、不升的（施工 FX-7）：编号、索引里的版本、要的 Miyu。
     needs_newer_miyu: Vec<(String, String, String)>,
+    /// 本次升级中属于出厂组件受管覆盖的编号（施工 IR-2）：升级安装时写入 `managed_overlay = true`。
+    managed: BTreeSet<String>,
 }
 
 /// `package.upgrade` 的参数。
@@ -153,6 +160,11 @@ pub(crate) async fn upgrade(
             Some(feed) => SourceParams::from(id, &feed),
             None => SourceParams::of(id),
         };
+        let one = if survey.managed.contains(id) {
+            one.managed()
+        } else {
+            one
+        };
         let one = one.approving(params.approve.clone());
         fetch::install(core, peer, caller, one).await?;
     }
@@ -235,27 +247,40 @@ async fn survey_core(
     core: &Arc<Core>,
     indexes: &Indexes,
 ) -> Result<(Survey, BTreeMap<String, Option<String>>), Refusal> {
-    let found: Vec<(String, Layer, Option<String>)> = core
-        .system_packages()
+    let all = core.system_packages();
+    let mut has_distro: BTreeSet<String> = BTreeSet::new();
+    for one in all.iter() {
+        if one.layer == Layer::Distro {
+            has_distro.insert(one.id.clone());
+        }
+    }
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let found: Vec<(String, Layer, Option<String>, bool)> = all
         .iter()
+        .filter(|one| seen.insert(one.id.clone()))
         .map(|found| {
             let version = found.read.as_ref().ok().and_then(|m| m.version.clone());
-            (found.id.clone(), found.layer, version)
+            let distro = has_distro.contains(&found.id);
+            (found.id.clone(), found.layer, version, distro)
         })
         .collect();
     let root = packages(core).local_root();
     let installed = tokio::task::spawn_blocking(move || {
         found
             .into_iter()
-            .map(|(id, layer, version)| {
+            .map(|(id, layer, version, has_distro)| {
                 let desc = miyu_store::packages::local::read(&root, &id).map(|(desc, _)| desc);
-                let (origin, feed) = desc.map_or((None, None), |desc| (desc.origin, desc.feed));
+                let (origin, feed, managed_overlay) = desc.map_or((None, None, false), |desc| {
+                    (desc.origin, desc.feed, desc.managed_overlay)
+                });
                 Installed {
                     id,
                     layer,
                     version,
                     origin,
                     feed,
+                    managed_overlay,
+                    has_distro,
                 }
             })
             .collect::<Vec<_>>()
@@ -277,6 +302,13 @@ async fn survey_core(
 fn survey(installed: &[Installed], indexes: &Indexes, hold: &[String], running: &str) -> Survey {
     let mut survey = Survey::default();
     for one in installed {
+        if one.has_distro || one.layer == Layer::Distro {
+            continue;
+        }
+        if one.layer == Layer::Shipped || (one.layer == Layer::Home && one.managed_overlay) {
+            survey_managed(one, indexes, hold, running, &mut survey);
+            continue;
+        }
         let (Layer::Home, Some(origin)) = (one.layer, &one.origin) else {
             continue;
         };
@@ -316,6 +348,59 @@ fn survey(installed: &[Installed], indexes: &Indexes, hold: &[String], running: 
         }
     }
     survey
+}
+
+/// 盘点出厂组件或其受管覆盖副本（施工 IR-2）：只查官方源、要求 `entry.official` 且版本严格高于当前有效版本，绝不降级。
+fn survey_managed(
+    one: &Installed,
+    indexes: &Indexes,
+    hold: &[String],
+    running: &str,
+    survey: &mut Survey,
+) {
+    let Some(index) = indexes.get(OFFICIAL) else {
+        return;
+    };
+    let Some(entry) = index.entry(&one.id).filter(|entry| entry.official) else {
+        return;
+    };
+    if let Some(blocked) = index.blocked(&one.id, &entry.origin) {
+        survey
+            .blocked
+            .push((one.id.clone(), blocked.reason.clone()));
+        return;
+    }
+    if one.managed_overlay
+        && let Some(origin) = &one.origin
+        && entry.origin != *origin
+    {
+        survey
+            .moved
+            .push((one.id.clone(), origin.clone(), entry.origin.clone()));
+        return;
+    }
+    let Some(current) = one.version.as_deref() else {
+        return;
+    };
+    if miyu_config::package::version_cmp(&entry.version, current) != Some(Ordering::Greater) {
+        return;
+    }
+    if hold.contains(&one.id) {
+        survey.held.push(one.id.clone());
+    } else if let Some(miyu) = entry
+        .miyu
+        .as_ref()
+        .filter(|miyu| miyu_config::package::needs_newer(running, miyu))
+    {
+        survey
+            .needs_newer_miyu
+            .push((one.id.clone(), entry.version.clone(), miyu.clone()));
+    } else {
+        survey.managed.insert(one.id.clone());
+        survey
+            .upgrades
+            .push((one.id.clone(), one.version.clone(), entry.version.clone()));
+    }
 }
 
 /// 盘点写成回应。
