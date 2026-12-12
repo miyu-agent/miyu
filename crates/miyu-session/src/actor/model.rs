@@ -226,7 +226,11 @@ impl Actor {
             laps.extensions.run(extensions),
             laps.project.run(docs)
         );
-        let skills = self.skills_take(skills);
+        let (skills, policy) = match self.skills_take(skills) {
+            Some(super::skills::Listed::Now(now)) => (None, self.reskill(now, policy).await),
+            Some(super::skills::Listed::Tail(tail)) => (tail, policy),
+            None => (None, policy),
+        };
         injected.extend(extended);
         injected.extend(skills);
         injected.extend(docs);

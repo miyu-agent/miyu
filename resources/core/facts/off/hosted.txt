@@ -1,0 +1,1 @@
+<hosted-tools>Provider-side tools are turned off.</hosted-tools>

@@ -15,6 +15,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+use miyu_kernel::session::Said;
 use miyu_session::{Context, SystemPart};
 
 use crate::Core;
@@ -65,7 +66,8 @@ async fn of(core: &Arc<Core>, peer: Peer, preset: &str) -> Option<u64> {
     Some(fixed(&context))
 }
 
-/// 不随人格、场所变的：system 去掉人设、场所说明、群聊格式，加上工具。
+/// 不随人格、场所变的：system 去掉人设、场所说明、群聊格式，加上工具，再加上第一轮开头核心自己带的常量事实（施工 SF-1：原来
+/// 在 system 里的核心的几行、几段说明，预估照 `miyu_session::preview_parts` 交的算）。
 fn fixed(context: &Context) -> u64 {
     let system: u64 = context
         .system
@@ -84,7 +86,14 @@ fn fixed(context: &Context) -> u64 {
         .iter()
         .map(|(_, tokens)| tokens)
         .sum();
-    system.saturating_add(tools)
+    let facts: u64 = context
+        .breakdown
+        .said
+        .iter()
+        .filter(|(said, _)| matches!(said, Said::Fact { module: None, .. }))
+        .map(|(_, tokens)| tokens)
+        .sum();
+    system.saturating_add(tools).saturating_add(facts)
 }
 
 #[cfg(test)]

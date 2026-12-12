@@ -36,6 +36,28 @@ impl ResourceRoot {
     }
 }
 
+impl ResourceRoot {
+    /// 几段说明关了以后说的那一句和技能目录变了的外壳（施工 SF-1 第二步，`miyu_policy::OffTexts`）：`core/facts/off/` 下四份、
+    /// `core/skills/` 下三份。
+    ///
+    /// # Errors
+    ///
+    /// 读不了其中一份，写明是哪一份。
+    pub fn off_texts(&self) -> Result<miyu_policy::OffTexts, SourceError> {
+        let off = |name: &str| self.read(&["core", "facts", "off", name]);
+        let skills = self.skill_texts()?;
+        Ok(miyu_policy::OffTexts {
+            clicall: off("clicall.txt")?,
+            show: off("show.txt")?,
+            hosted: off("hosted.txt")?,
+            knowledge: off("knowledge.txt")?,
+            skills_open: skills.changed_open,
+            skills_close: skills.changed_close,
+            skills_none: skills.none,
+        })
+    }
+}
+
 /// 人点名用一个技能（施工 PT-2 下；SN-1 起用 `$名字`）时套在正文外面的字（[`ResourceRoot::invoked_texts`]），都在 `core/skills/` 下。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvokedTexts {

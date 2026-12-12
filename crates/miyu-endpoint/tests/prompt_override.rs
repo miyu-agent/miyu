@@ -10,12 +10,17 @@ use miyu_store::blob::Blobs;
 
 use crate::support::*;
 
-/// 快照里拼好、进前缀的核心的字：system，和施工 SF-1 起挪成事实的 `host`、`permission_rule` 两块的原文。
+/// 快照里拼好、交给她的字：system，和施工 SF-1 起挪成事实的那几块的原文（核心的几行、几段说明、技能和知识库目录）。
 fn prompted(snapshot: &Snapshot) -> String {
     let facts = &snapshot.core.facts;
     [
         Some(&snapshot.system),
         facts.host.as_ref(),
+        facts.clicall.as_ref(),
+        facts.show.as_ref(),
+        facts.hosted.as_ref(),
+        snapshot.skills.as_ref(),
+        snapshot.knowledge.as_ref(),
         facts.permission_rule.as_ref(),
     ]
     .into_iter()

@@ -101,7 +101,10 @@ impl Snapshot {
     #[must_use]
     pub fn with_provider_search(mut self, pin: Option<SearchPin>, note: Option<&str>) -> Snapshot {
         self.provider_search = pin;
-        if let Some(note) = note {
+        if self.layout > 0 {
+            // 施工 SF-1 第二步：走事实 `hosted`（`statics.rs`）。
+            self.core.facts.hosted = note.map(str::to_string);
+        } else if let Some(note) = note {
             self.system = system(&[&self.system, note]);
         }
         self

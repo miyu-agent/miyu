@@ -11,7 +11,7 @@ use miyu_store::root::DataRoot;
 use miyu_tool::Tool;
 use miyu_tool::testkit::{Act, Fake};
 
-use super::test_support::{Scratch, scratch_root, write};
+use super::test_support::{Scratch, prompted, scratch_root, write};
 use super::*;
 use miyu_tool::Catalog;
 
@@ -124,7 +124,11 @@ fn a_swap_keeps_the_skills_it_was_made_with() {
         panic!("改了要换");
     };
     assert_eq!(snapshot.skills.as_deref(), Some(block));
-    assert!(snapshot.system.contains(block), "{}", snapshot.system);
+    assert!(
+        prompted(&snapshot).contains(block),
+        "{}",
+        prompted(&snapshot)
+    );
 }
 
 /// 换人格（施工 P-9）：「关于你」那一块照旧快照钉下的，不重读配置；新的人设后面照样接着它。

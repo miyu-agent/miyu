@@ -223,6 +223,20 @@ async fn previewed(setup: Create<'_>, modeled: bool) -> Result<Context, CreateEr
         model: reference,
         ..snapshot.session_created(setup.venue.clone(), setup.permission)
     };
+    // 新会话第一个边界上会带的常量事实（施工 SF-1）：核心的几行、几段说明原来在 system 里，挪成事实以后照样算进来，
+    // 列预设时估的、上下文明细里的不因为挪了位置变少。
+    let statics: Vec<_> = policy
+        .facts
+        .statics()
+        .into_iter()
+        .map(|fact| {
+            let said = miyu_kernel::session::Said::Fact {
+                module: None,
+                kind: fact.kind,
+            };
+            (said, miyu_kernel::estimate::text(&fact.text))
+        })
+        .collect();
     let (mut session, _) = Session::create(
         setup.id.clone(),
         setup.command.clone(),
@@ -235,7 +249,11 @@ async fn previewed(setup: Create<'_>, modeled: bool) -> Result<Context, CreateEr
     if let Some(limits) = limits {
         session.handle(Input::Limits(limits));
     }
-    let breakdown = session.breakdown();
+    let mut breakdown = session.breakdown();
+    // 用量也照带上它们算：不然各块照「用量 / 估的和」摊的时候整体缩了，和真会话第一轮开头对不上。
+    let extra: u64 = statics.iter().map(|(_, tokens)| tokens).sum();
+    breakdown.used = breakdown.used.map(|used| used.saturating_add(extra));
+    breakdown.said.extend(statics);
     let system = match layout {
         Some(layout) => crate::snapshot::pieces(&layout, breakdown.system),
         None => vec![(SystemPart::Other, breakdown.system)],

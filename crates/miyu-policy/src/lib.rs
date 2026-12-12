@@ -44,6 +44,7 @@ pub mod shown;
 pub mod skill;
 pub mod slash;
 mod snapshot;
+mod statics;
 pub mod steps;
 mod text_file;
 mod title;
@@ -82,6 +83,7 @@ pub use snapshot::{
     BuildError, CompactionNumbers, CompactionTexts, CoreTexts, LINE_PERCENT, PermissionTexts,
     Snapshot, SnapshotError, ToolResultTexts, TurnEndedTexts,
 };
+pub use statics::OffTexts;
 pub use text_file::TextFileTexts;
 pub use title::{TITLE, TitleNumbers, TitleTexts};
 pub use tools::{Choice, RunTexts, ToolEntry, sent_names};

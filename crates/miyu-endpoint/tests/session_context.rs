@@ -26,7 +26,13 @@ async fn a_session_tells_its_context_part_by_part() {
     let mut client =
         Client::connect(home.core_with_tools(&Script::new([Play::Says("好的。")]), tools(), TOKEN));
     client.hello().await;
-    let session = client.create("c1", &home.work.to_string_lossy()).await;
+    // 带人格（施工 SF-1 起没有人格的新会话 system 是空的，核心的几段都是事实）。
+    let session = client
+        .create_with(
+            "c1",
+            json!({"cwd": home.work.to_string_lossy(), "persona": "engineer"}),
+        )
+        .await;
 
     let fresh = client
         .call("x1", "session.context", json!({"session": session}))
@@ -51,20 +57,37 @@ async fn a_session_tells_its_context_part_by_part() {
         .sum();
     assert_eq!(result["used"], total, "核心照用量摊好了：{fresh}");
     assert!(result["estimated_total"].as_u64() > Some(0), "{fresh}");
-    // 施工 SF-1 起核心的几行是事实，不在 system 里：拿调工具的程序那一段看。
-    assert!(
-        part(&system["children"], "system.core").is_none(),
-        "核心的几行不在 system 里：{fresh}"
-    );
-    let clicall = part(&system["children"], "system.clicall")
+    // 施工 SF-1 起核心的几行、几段说明是事实，不在 system 里：system 只有人设。
+    for moved in [
+        "system.core",
+        "system.clicall",
+        "system.show",
+        "system.skills",
+        "system.knowledge",
+    ] {
+        assert!(
+            part(&system["children"], moved).is_none(),
+            "{moved} 不在 system 里：{fresh}"
+        );
+    }
+    let persona = part(&system["children"], "system.persona")
         .unwrap_or_else(|| panic!("system 全拆：{fresh}"));
-    assert_ne!(clicall["label"], "system.clicall", "名字照语言：{fresh}");
+    assert_ne!(persona["label"], "system.persona", "名字照语言：{fresh}");
 
     // 不写会话的照新会话会拿到的算，和真造出来的一样（施工 CX-1 下）。
-    let preview = client.call("x0", "session.context", json!({})).await;
+    let preview = client
+        .call("x0", "session.context", json!({"persona": "engineer"}))
+        .await;
     assert_eq!(
         part(&preview["result"]["parts"], "system"),
         Some(system),
+        "{preview}"
+    );
+    // 第一轮会带的核心的事实也算进预估（施工 SF-1）：挪出 system 的那几段在 `messages.facts` 里。
+    let messages = part(&preview["result"]["parts"], "messages")
+        .unwrap_or_else(|| panic!("预估带着第一轮的事实：{preview}"));
+    assert!(
+        part(&messages["children"], "messages.facts").is_some(),
         "{preview}"
     );
     assert_eq!(
@@ -92,7 +115,13 @@ async fn other_params_or_an_unknown_session_are_refused() {
     let home = Home::new();
     let mut client = Client::connect(home.core_with_tools(&Script::new([]), tools(), TOKEN));
     client.hello().await;
-    let session = client.create("c1", &home.work.to_string_lossy()).await;
+    // 带人格（施工 SF-1 起没有人格的新会话 system 是空的，核心的几段都是事实）。
+    let session = client
+        .create_with(
+            "c1",
+            json!({"cwd": home.work.to_string_lossy(), "persona": "engineer"}),
+        )
+        .await;
     for (id, params, expected) in [
         (
             "r1",
@@ -150,7 +179,13 @@ async fn spent_parts_add_up_with_usage_and_context() {
         TOKEN,
     ));
     client.hello().await;
-    let session = client.create("c1", &home.work.to_string_lossy()).await;
+    // 带人格（施工 SF-1 起没有人格的新会话 system 是空的，核心的几段都是事实）。
+    let session = client
+        .create_with(
+            "c1",
+            json!({"cwd": home.work.to_string_lossy(), "persona": "engineer"}),
+        )
+        .await;
     client.say("s1", &session, "你好").await;
     home.until_turns(&session, 1).await;
 

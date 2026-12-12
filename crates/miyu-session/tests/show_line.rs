@@ -9,6 +9,7 @@ use miyu_session::testkit::{Play, Script};
 use miyu_tool::testkit::{Act, Fake};
 use miyu_tool::{Catalog, Tool};
 
+use crate::knowledge_tools::said;
 use crate::support::*;
 
 /// 这几件假工具的目录。
@@ -33,17 +34,19 @@ async fn only_a_session_with_show_carries_the_show_line() {
     let handle = home.create_with(&script, &catalog(&[&show])).await;
     turn(&handle, "cmd-1").await;
     let with = script.requests()[0].1.clone();
+    // 施工 SF-1 起是第一轮开头的事实 `show`，不在 system 里。
+    assert!(!with.system.contains(line), "{}", with.system);
     assert!(
-        with.system.contains(&format!("\n\n{line}")),
+        said(&with).contains(&format!("{line}\n")),
         "{}",
-        with.system
+        said(&with)
     );
     let read = Fake::new("read", Access::Read, Act::Echo);
     let script = Script::new([Play::Says("好。")]);
     let handle = home.create_with(&script, &catalog(&[&read])).await;
     turn(&handle, "cmd-1").await;
     let without = script.requests()[0].1.clone();
-    assert!(!without.system.contains(line), "{}", without.system);
+    assert!(!said(&without).contains(line), "{}", said(&without));
 }
 
 /// show 那一句的开关（施工 D-5 补二，项目主人 10-24 定：`show.system_hint`，默认开）：关了的会话工具面上有
@@ -61,7 +64,7 @@ async fn the_show_line_follows_its_switch() {
         let script = Script::new([Play::Says("好。")]);
         let handle = home.create_with(&script, &catalog(&[&show])).await;
         turn(&handle, "cmd-1").await;
-        let system = script.requests()[0].1.system.clone();
+        let system = said(&script.requests()[0].1);
         assert_eq!(system.contains(line), carried, "{source}{system}");
     }
 }

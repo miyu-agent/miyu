@@ -95,6 +95,24 @@ async fn a_skill_added_mid_session_comes_in_the_tail_once_and_opens_its_folder()
         1,
         "交过的不再交：{last}"
     );
+    // 施工 SF-1 起一套来源：第一轮开头内核交完整目录，变了的那一轮换快照、内核再交一份；回合尾巴（模块 `skills`）一块都不交。
+    let skills: Vec<(bool, String)> = home
+        .log(handle.id())
+        .into_iter()
+        .filter_map(|event| match event.body {
+            miyu_kernel::event::Body::ContextInjected(fact) if fact.kind.as_str() == "skills" => {
+                Some((event.by == miyu_kernel::origin::By::Kernel, fact.text))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(skills.len(), 2, "{skills:?}");
+    assert!(skills.iter().all(|(kernel, _)| *kernel), "{skills:?}");
+    assert!(!skills[0].1.contains("<skills-changed>"), "头一回不包外壳");
+    assert!(
+        !requests[0].1.system.contains("Skills you can use"),
+        "不在 system 里"
+    );
 }
 
 #[tokio::test]

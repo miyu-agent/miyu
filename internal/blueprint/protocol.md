@@ -588,7 +588,7 @@
 | `tools` | 工具的说明和参数格式；下面 `tools.builtin`、`tools.package:<包>`、`tools.mcp:<服务>`（`label` 是包名、服务名）、`tools.scripts`（以前的 `tools.deferred` 施工 FL-1 起没有了） |
 | `demos` | 示范对话 |
 | `summary` | 检查点的摘要 |
-| `messages` | 对话；下面 `messages.user`（人说的，场所里旁听的不进上下文、不算）、`messages.assistant`（她说的：回复、思考、工具调用）、`messages.memory`（记忆，下面 `messages.memory.resident` 常驻的、`messages.memory.recall` 召回的）、`messages.knowledge`（知识库想起的）、`messages.facts`（别的事实）、`messages.project_docs`（仓库里的 AGENTS.md，施工 P-14）、`messages.reports`（子代理、后台命令交回的回报，CX-2）、`messages.tool_results` |
+| `messages` | 对话；下面 `messages.user`（人说的，场所里旁听的不进上下文、不算）、`messages.assistant`（她说的：回复、思考、工具调用）、`messages.memory`（记忆，下面 `messages.memory.resident` 常驻的、`messages.memory.recall` 召回的）、`messages.knowledge`（知识库想起的）、`messages.facts`（别的事实；施工 SF-1 起新会话的核心的几行、调工具的程序、show、供应商侧工具、技能和知识库目录在这里，类别 `host`、`permission_rule`、`clicall`、`show`、`hosted`、`skills`、`knowledge`；不写会话的预估把第一轮会带的这几块也算进来）、`messages.project_docs`（仓库里的 AGENTS.md，施工 P-14）、`messages.reports`（子代理、后台命令交回的回报，CX-2）、`messages.tool_results` |
 
 1. 只在被问时算：会话照有效历史组装一次请求、各块估一次，只看不动，不碰回合的热路径（`session/actor.md`）。
 2. 不写 `session` 的（CX-1 下）：和 `session.create` 照同一份拼（找预设、人格，拼工具面、快照，会用的模型的限额），只拼不造、不写盘；没有对话，`basis` 是 `estimated`。
@@ -795,7 +795,7 @@
 
 **`preset.list`**（施工 P-2 上，`presets.md`「协议」）
 
-没有参数。回应 `{"presets": [...]}`，定死的（施工 FP-1，`presets.md`「定死的」：全部功能 `full`、无功能 `none`）排最前面、彼此照编号，其余照编号排，一个预设一格：`preset` 编号，`icon` 图标（Lucide 名字，没写的 `null`，施工 P-5），`name`、`summary` 一句字（挑法同 `persona.list`），`tokens` 是照它开新会话、不算人格时占多少 token（施工 DM-4，`presets.md`「协议」第 7 条；备不出来的没有）。估 token 不等模型目录读完，一个列表里的全部估加起来最多等 1 秒，到点还没估完的也没有、列表照样回（施工 PR-12）：头照没有的画，下一次列再看。文件写错的只有 `preset`、`problem` 和知道第几行的 `line`，写法同 `persona.list`（施工 P-3 再补）。定死的多一格 `fixed: true`，别的预设不带这一格（施工 FP-1）。原来末尾拼的编号是 `null` 的「无工具」不再列（施工 P-17）。
+没有参数。回应 `{"presets": [...]}`，定死的（施工 FP-1，`presets.md`「定死的」：全部功能 `full`、无功能 `none`）排最前面、彼此照编号，其余照编号排，一个预设一格：`preset` 编号，`icon` 图标（Lucide 名字，没写的 `null`，施工 P-5），`name`、`summary` 一句字（挑法同 `persona.list`），`tokens` 是照它开新会话、不算人格时占多少 token（施工 DM-4，`presets.md`「协议」第 7 条；施工 SF-1 起连第一轮开头核心会带的常量事实一起算，挪出 system 的那几段照样算进来；备不出来的没有）。估 token 不等模型目录读完，一个列表里的全部估加起来最多等 1 秒，到点还没估完的也没有、列表照样回（施工 PR-12）：头照没有的画，下一次列再看。文件写错的只有 `preset`、`problem` 和知道第几行的 `line`，写法同 `persona.list`（施工 P-3 再补）。定死的多一格 `fixed: true`，别的预设不带这一格（施工 FP-1）。原来末尾拼的编号是 `null` 的「无工具」不再列（施工 P-17）。
 
 **`preset.get`**（施工 P-2 上，`presets.md`「协议」）
 

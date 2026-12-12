@@ -301,17 +301,20 @@ async fn her_system_lists_the_bases_she_can_search() {
     let log = chat(&home, &handle, 2, "改了名字").await;
     assert_eq!(swaps(&log), 1, "改了名字换一次");
     let requests = script.requests();
+    // 施工 SF-1 起目录是第一轮开头的事实 `knowledge`，不在 system 里。
+    assert!(!requests[0].1.system.contains("Knowledge bases"));
     assert!(
-        requests[0].1.system.ends_with(
-            "\n\nKnowledge bases you can search:\n- notes: 日语笔记 — 学日语的笔记 \\u003c语法\\u003e\n- plain\n- world: 世界观"
+        said(&requests[0].1).contains(
+            "Knowledge bases you can search:\n- notes: 日语笔记 — 学日语的笔记 \\u003c语法\\u003e\n- plain\n- world: 世界观\n"
         ),
         "照编号排，名字、说明转义：{}",
-        requests[0].1.system
+        said(&requests[0].1)
     );
+    assert_eq!(requests[1].1.system, requests[0].1.system, "system 不动");
     assert!(
-        requests[1].1.system.ends_with("- world: 新世界"),
-        "改了名字，下一个回合换上：{}",
-        requests[1].1.system
+        said(&requests[1].1).ends_with("- world: 新世界\n改了名字"),
+        "改了名字，下一个回合追加新的完整目录：{}",
+        said(&requests[1].1)
     );
 }
 
@@ -322,7 +325,7 @@ async fn no_bases_or_a_preset_off_means_no_list_and_narrowing_lists_only_hers() 
     let bare = session(&home, &script, Lines::default()).await;
     chat(&home, &bare, 1, "在吗").await;
     assert!(
-        !script.requests()[0].1.system.contains("Knowledge bases"),
+        !said(&script.requests()[0].1).contains("Knowledge bases"),
         "一个库都没有的不列"
     );
 
@@ -332,7 +335,7 @@ async fn no_bases_or_a_preset_off_means_no_list_and_narrowing_lists_only_hers() 
     let quiet = session(&home, &script, knowledge_off(&home)).await;
     chat(&home, &quiet, 1, "在吗").await;
     assert!(
-        !script.requests()[0].1.system.contains("Knowledge bases"),
+        !said(&script.requests()[0].1).contains("Knowledge bases"),
         "预设关着的不列"
     );
 
@@ -341,12 +344,9 @@ async fn no_bases_or_a_preset_off_means_no_list_and_narrowing_lists_only_hers() 
     let narrowed = session(&home, &script, Lines::default()).await;
     chat(&home, &narrowed, 1, "在吗").await;
     assert!(
-        script.requests()[0]
-            .1
-            .system
-            .ends_with("Knowledge bases you can search:\n- secret"),
+        said(&script.requests()[0].1).contains("Knowledge bases you can search:\n- secret\n"),
         "只列人格列着的：{}",
-        script.requests()[0].1.system
+        said(&script.requests()[0].1)
     );
 }
 
@@ -359,10 +359,10 @@ async fn at_most_twenty_are_listed() {
     let script = Script::new([Play::Says("好。")]);
     let handle = session(&home, &script, Lines::default()).await;
     chat(&home, &handle, 1, "在吗").await;
-    let system = &script.requests()[0].1.system;
+    let system = &said(&script.requests()[0].1);
     assert!(system.contains("- kb19\n"), "{system}");
     assert!(!system.contains("- kb20"), "第 21 个不列：{system}");
-    assert!(system.ends_with("- and 1 more"), "{system}");
+    assert!(system.contains("- and 1 more\n"), "{system}");
 }
 
 #[tokio::test]
@@ -397,9 +397,9 @@ async fn the_list_sits_before_the_preset_line_and_needs_the_two_tools() {
     };
     let handle = session(&home, &script, lines).await;
     chat(&home, &handle, 1, "在吗").await;
-    let system = &script.requests()[0].1.system;
+    let system = &said(&script.requests()[0].1);
     assert!(
-        system.ends_with("\n\nKnowledge bases you can search:\n- notes"),
+        system.contains("Knowledge bases you can search:\n- notes\n"),
         "{system}"
     );
 
@@ -418,9 +418,26 @@ async fn the_list_sits_before_the_preset_line_and_needs_the_two_tools() {
     chat(&home, &handle, 2, "还在吗").await;
     for (_, request) in script.requests() {
         assert!(
-            !request.system.contains("Knowledge bases"),
+            !said(&request).contains("Knowledge bases"),
             "{}",
-            request.system
+            said(&request)
         );
     }
+}
+
+/// 请求里人这一边的字，照先后接起来（施工 SF-1 起知识库目录是第一轮开头的事实）。
+pub(crate) fn said(request: &miyu_kernel::request::Request) -> String {
+    request
+        .messages
+        .iter()
+        .filter_map(|message| match message {
+            miyu_kernel::request::Message::User { blocks } => Some(blocks),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|block| match block {
+            miyu_kernel::block::Block::Text(text) => Some(text.text.as_str()),
+            _ => None,
+        })
+        .collect()
 }

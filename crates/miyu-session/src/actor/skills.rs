@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use miyu_config::Values;
 use miyu_kernel::facts::Present;
+use miyu_kernel::id::ContentHash;
 use miyu_kernel::session::Injection;
 use miyu_store::resources::SourceError;
 
@@ -13,8 +14,16 @@ use crate::TARGET;
 use crate::blocking::blocking;
 use crate::skills;
 
-/// 阻塞线程里找到的：开着的技能文件夹、认用过的技能的名字、要交的尾巴。
-pub(super) type Looked = Result<(Vec<PathBuf>, skills::Names, Option<Injection>), SourceError>;
+/// 阻塞线程里找到的：开着的技能文件夹、认用过的技能的名字、要交的那一份（[`Listed`]）。
+pub(super) type Looked = Result<(Vec<PathBuf>, skills::Names, Listed), SourceError>;
+
+/// 技能目录这一轮怎么交给她。
+pub(super) enum Listed {
+    /// 旧摆法（快照 `layout` 0）：system 里钉着初版，变了的从尾巴交一份（模块 `skills`）。
+    Tail(Option<Injection>),
+    /// 施工 SF-1 起：这一刻列出来的那一块（一个都没有、关了的没有）；和快照里的不一样就换快照，由内核比着注入。
+    Now(Option<String>),
+}
 
 impl Actor {
     /// 照会话现在的快照（工具面、预设的编号、system 里那一块）和预设的几层再找一遍，全局开关照这一轮的配置 `values`（施工
@@ -37,6 +46,7 @@ impl Actor {
                 refresh.snapshot.tools.clone(),
                 refresh.snapshot.skills.clone(),
                 wanted.zip(refresh.presets.clone()),
+                refresh.snapshot.layout,
             ))
         });
         let present = present.to_vec();
@@ -49,38 +59,82 @@ impl Actor {
             .map(crate::PresetPlaces::switched_off)
             .unwrap_or_default();
         async move {
-            let (watch, external, resources, face, pinned, preset) = asking?;
+            let (watch, external, resources, face, pinned, preset, layout) = asking?;
             let looked = blocking(move || {
                 let file = preset.and_then(|(id, places)| {
                     let found = places.presets.find(&id).ok()?;
                     Some(found.file.following(switches).switching_off(off))
                 });
                 let looked = watch.look(&resources, &face, file.as_ref(), &external)?;
-                let tail = skills::tail(
-                    &resources,
-                    looked.listing.as_deref(),
-                    pinned.as_deref(),
-                    &present,
-                )?;
-                Ok((looked.shelves, looked.names, tail))
+                let listed = match layout {
+                    0 => Listed::Tail(skills::tail(
+                        &resources,
+                        looked.listing.as_deref(),
+                        pinned.as_deref(),
+                        &present,
+                    )?),
+                    _ => Listed::Now(looked.listing),
+                };
+                Ok((looked.shelves, looked.names, listed))
             })
             .await;
             Some(looked)
         }
     }
 
-    /// 找回来的换上：权限策略、执行器（认用过的技能、沙盒）换上这一刻开着的技能文件夹；列出来的和她最后看到的不一样的，交回
-    /// 尾巴上那一份。读不了字的照旧，记一行。
-    pub(super) fn skills_take(&mut self, looked: Option<Looked>) -> Option<Injection> {
+    /// 找回来的换上：权限策略、执行器（认用过的技能、沙盒）换上这一刻开着的技能文件夹；交回这一轮怎么交给她（[`Listed`]）。
+    /// 读不了字的照旧，记一行。
+    pub(super) fn skills_take(&mut self, looked: Option<Looked>) -> Option<Listed> {
         match looked? {
-            Ok((shelves, names, tail)) => {
+            Ok((shelves, names, listed)) => {
                 self.guard.set_shelves(shelves.clone());
                 self.tools.set_shelves(shelves, names);
-                tail
+                Some(listed)
             }
             Err(error) => {
                 tracing::warn!(target: TARGET, error = %error, "skills not looked at");
                 None
+            }
+        }
+    }
+
+    /// 技能目录变了的换快照（施工 SF-1，同压缩线那一步 `reline`）：这一刻列出来的 `now` 和快照里的不一样，拿现在的快照（这一轮
+    /// 已经换过的就是换上的那一份）换掉技能那一格，造策略、存 blob、交给内核放着，交回新快照的哈希；内核换上时比着注入新的完整
+    /// 目录，从有变无的说一句关闭。一样的、冻住的、换不成的照旧交回 `swapped`。
+    pub(super) async fn reskill(
+        &mut self,
+        now: Option<String>,
+        swapped: Option<ContentHash>,
+    ) -> Option<ContentHash> {
+        let Some(refresh) = self.persona.as_ref().filter(|refresh| !refresh.frozen) else {
+            return swapped;
+        };
+        if refresh.snapshot.skills == now {
+            return swapped;
+        }
+        let mut new = refresh.snapshot.clone();
+        new.skills = now;
+        let blobs = refresh.blobs.clone();
+        let built = blocking(move || -> Result<_, String> {
+            let policy = Box::new(new.policy().map_err(|error| error.to_string())?);
+            let hash = blobs
+                .put_durable(&new.to_bytes())
+                .map_err(|error| error.to_string())?;
+            Ok((new, policy, hash))
+        })
+        .await;
+        match built {
+            Ok((new, policy, hash)) => {
+                tracing::info!(target: TARGET, "skills listing changed");
+                self.session.stage_policy(*policy);
+                if let Some(refresh) = self.persona.as_mut() {
+                    refresh.snapshot = new;
+                }
+                Some(hash)
+            }
+            Err(error) => {
+                tracing::warn!(target: TARGET, error = error.as_str(), "skills listing not changed");
+                swapped
             }
         }
     }

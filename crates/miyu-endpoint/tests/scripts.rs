@@ -385,10 +385,10 @@ async fn a_package_with_only_skills_and_scripts_installs_without_a_switch() {
         .map(|tool| tool.name.as_str())
         .collect();
     assert_eq!(tools, ["dice", "read"]);
+    // 施工 SF-1 起技能目录是第一条 user 里的事实，照整份请求看。
     assert!(
-        request.system.contains("- take-notes: Take notes."),
-        "{}",
-        request.system
+        format!("{request:?}").contains("- take-notes: Take notes."),
+        "{request:?}"
     );
 }
 

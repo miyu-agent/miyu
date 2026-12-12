@@ -203,3 +203,29 @@ pub(super) fn names(snapshot: &Snapshot) -> Vec<&str> {
         .map(|tool| tool.name.as_str())
         .collect()
 }
+
+/// 快照里拼好、交给她的字（施工 SF-1）：system，和挪成事实的几段（核心的几行、调工具的程序、show、供应商侧工具、技能、知识库）
+/// 的原文，块和块之间空一行。旧摆法的那几格是空的，就是 system。
+pub(super) fn prompted(snapshot: &miyu_policy::Snapshot) -> String {
+    let facts = &snapshot.core.facts;
+    let pieces = [
+        &facts.host,
+        &facts.clicall,
+        &facts.show,
+        &facts.hosted,
+        &snapshot.skills,
+        &snapshot.knowledge,
+        &facts.permission_rule,
+    ];
+    let mut all = vec![snapshot.system.trim_end().to_string()];
+    if snapshot.layout > 0 {
+        all.extend(
+            pieces
+                .into_iter()
+                .flatten()
+                .map(|piece| piece.trim_end().to_string()),
+        );
+    }
+    all.retain(|piece| !piece.is_empty());
+    all.join("\n\n")
+}

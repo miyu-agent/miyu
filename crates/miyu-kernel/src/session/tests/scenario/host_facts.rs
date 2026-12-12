@@ -28,9 +28,11 @@ fn hosting() -> Stage {
     let make = || {
         let mut policy = policy();
         policy.compaction = Some(COMPACTION);
-        policy.facts = policy
-            .facts
-            .with_statics(Some("<h/>".to_string()), Some("<r/>".to_string()));
+        policy.facts = policy.facts.with_statics(crate::facts::Statics {
+            host: Some("<h/>".to_string()),
+            permission_rule: Some("<r/>".to_string()),
+            notes: Vec::new(),
+        });
         policy
     };
     Stage::new(make, environment("~/src/miyu"), at(0))

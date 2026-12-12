@@ -61,8 +61,8 @@ async fn skills_in_the_home_are_listed_and_read_before_and_after_a_restart() {
     client.say("c2", &session, "hi").await;
     home.until_turns(&session, 1).await;
     assert_eq!(read.calls().len(), 1, "造的会话读得到技能");
-    let system = &first.requests()[0].1.system;
-    // 出厂包带的技能也列着（施工 X-13 下），照名字排：家目录里的这一个在前面。
+    // 出厂包带的技能也列着（施工 X-13 下），照名字排：家目录里的这一个在前面。施工 SF-1 起在第一条 user 的事实里。
+    let system = &words(&first.requests()[0].1);
     assert!(
         system.contains(&format!("- notes: Take notes. ({skill})\n")),
         "{system}"
@@ -161,6 +161,9 @@ async fn other_skill_folders_turned_off_leave_the_request_as_it_was() {
     let session = client.create("n1", &work).await;
     client.say("n2", &session, "hi").await;
     home.until_turns(&session, 1).await;
-    let system = &on.requests()[0].1.system;
-    assert!(system.contains(listed), "开着造的列进 system：{system}");
+    let system = &words(&on.requests()[0].1);
+    assert!(
+        system.contains(listed),
+        "开着造的列进第一轮的事实：{system}"
+    );
 }

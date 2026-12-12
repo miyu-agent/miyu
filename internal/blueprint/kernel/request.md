@@ -281,6 +281,7 @@
 | `kind` | 什么时候查 | 字段 |
 |---|---|---|
 | `host` | 回合开始；这一轮切过级别以后的边界；快照里没有原文的不查（施工 SF-1） | 没有：快照的 `core.facts.host` 拼好的一块，原样 |
+| `clicall`、`show`、`hosted`、`skills`、`knowledge` | 同 `host`，照这个先后排在它后面（施工 SF-1 第二步） | 没有：快照里的原文（`core.facts` 的 `clicall`、`show`、`hosted`，快照的 `skills`、`knowledge`），关了的说 `core.facts.off` 里那一句 |
 | `env` | 回合开始；这一轮切过级别以后的边界 | `time`、`timezone`、`cwd` |
 | `permission_rule` | 同 `host`（施工 SF-1） | 没有：快照的 `core.facts.permission_rule`，`core/permission-rule.txt` 原样 |
 | `permission` | 同上 | `level`；切换那一份另有 `previous`（施工 2-7 补） |
@@ -293,6 +294,8 @@
 
 2. **该不该注入**：`host`、`env`、`permission_rule`、`permission`、`session` 各和有效历史里同一个 `by`、同一个 `kind` 的最近一块比。`host`、`env`、`permission_rule`、`session` 比原文，逐字节相同就不注入（`changed`）；`permission` 比级别（下面）。边界上的先后是 `host`、`env`、`permission_rule`、`permission`、`session`、`model`（`FactTemplates::boundary`），回合开始接着是 `channel`、`reminder`、`preset`。
    - `host`、`permission_rule`（施工 SF-1，`facts/host.rs`）是核心原来拼在 system 里的几行：原文造快照时算好、照开关取舍（`policy.md` 的 `with_core_lines`），一个会话里只在换快照时变。只认内核记的：人的正文、模块注入的同名类别里写了一样的字，也压不住它。以前造的快照（`layout` 是 0）没有这两块。
+   - 几段说明（施工 SF-1 第二步，`facts/host.rs` 的 `Note`）：脚本调工具、show、供应商侧工具、技能目录、知识库目录。比原文：最近一块就是这一份（或者包了外壳的这一份）的不注入；有上一块、内容变了的，技能目录包一层 `<skills-changed>`，别的照原文；这时关了（快照里没有了）、最近一块不是关闭那一句的，注入关闭那一句（`core/facts/off/`，技能是外壳里的 `skills/none.txt`）；压缩、清空以后从来没有过的不说关闭，有的照原文重带。
+   - 换快照的那一刻（`swap_policy`）就照新快照比一遍常量事实，变了的、关了的当场追加，不等下一个边界。技能目录变了是换快照（`miyu-session` 的 `reskill`，同知识库目录），不再从回合尾巴另交：一套来源，不双发。旧摆法照旧走回合尾巴（模块 `skills`）。
    - 比最近那一块：先是 A，一个边界变成 B，下一个边界又回到 A，要注入 A。
    - 压缩替掉的、撤销掉的不在有效历史里，不算：压缩以后、撤销了带着它们的那一轮以后，下一个边界几块都重新注入。
    - 模块注入的同类块不算。

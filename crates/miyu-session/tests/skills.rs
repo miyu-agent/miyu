@@ -143,12 +143,13 @@ async fn her_skills_are_listed_and_their_folder_is_readable() {
             vec![ToolStatus::Ok; 3],
             "{level:?}：旁边的数据根施工 RO-2 起读得到"
         );
-        let system = &script.requests()[0].1.system;
+        // 施工 SF-1 起是第一轮开头的事实 `skills`，不在 system 里。
+        let system = &crate::knowledge_tools::said(&script.requests()[0].1);
         assert!(
-            system.ends_with(&format!(
-                "Skills you can use, each with its instructions in the file:\n- notes: Take notes. ({skill})"
+            system.contains(&format!(
+                "Skills you can use, each with its instructions in the file:\n- notes: Take notes. ({skill})\n"
             )),
-            "列在 system 末尾：{system}"
+            "列在第一轮的事实里：{system}"
         );
     }
 }
@@ -254,11 +255,12 @@ async fn a_third_party_file_reader_lists_skills_without_a_tool_named_read() {
         .create_full(&script, &tools, Opening::default(), Lines::default())
         .await;
     turn(&home, &handle, "cmd-1").await;
-    let system = &script.requests()[0].1.system;
+    // 施工 SF-1 起是第一轮开头的事实 `skills`，不在 system 里。
+    let system = &crate::knowledge_tools::said(&script.requests()[0].1);
     assert!(
-        system.ends_with(&format!(
-            "Skills you can use, each with its instructions in the file:\n- notes: Take notes. ({skill})"
+        system.contains(&format!(
+            "Skills you can use, each with its instructions in the file:\n- notes: Take notes. ({skill})\n"
         )),
-        "列在 system 末尾：{system}"
+        "列在第一轮的事实里：{system}"
     );
 }

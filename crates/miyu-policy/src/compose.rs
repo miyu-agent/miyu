@@ -186,6 +186,8 @@ impl Snapshot {
                 .filter(|line| !line.is_empty())
         };
         if self.layout == 0 {
+            // 关闭那几句只有新摆法用（施工 SF-1 第二步）：旧摆法重拼的快照不带，字节照旧。
+            self.core.facts.off = None;
             let block = rule.map(str::trim_end).into_iter().chain(lines());
             let block = block.filter(|line| !line.is_empty()).collect::<Vec<_>>();
             self.system = system(&[&self.system, &block.join("\n")]);
@@ -203,7 +205,10 @@ impl Snapshot {
     /// `shell` 在不在、`clicall`、访问类别算好交来）。接在核心的几行后面单成一段；没有的不带，system 一字不变。
     #[must_use]
     pub fn with_clicall(mut self, lines: &CoreLines, tells: bool) -> Snapshot {
-        if tells {
+        if self.layout > 0 {
+            // 施工 SF-1 第二步：走事实 `clicall`（`statics.rs`）。
+            self.core.facts.clicall = tells.then(|| lines.clicall.clone());
+        } else if tells {
             self.system = system(&[&self.system, lines.clicall.trim_end()]);
         }
         self
@@ -213,7 +218,10 @@ impl Snapshot {
     /// 后面单成一段，常量字节、前缀稳定；没有的不带，system 一字不变。
     #[must_use]
     pub fn with_show(mut self, lines: &CoreLines, shows: bool) -> Snapshot {
-        if shows {
+        if self.layout > 0 {
+            // 施工 SF-1 第二步：走事实 `show`。
+            self.core.facts.show = shows.then(|| lines.show.clone());
+        } else if shows {
             self.system = system(&[&self.system, lines.show.trim_end()]);
         }
         self
@@ -239,7 +247,8 @@ impl Snapshot {
     /// [`Snapshot::with_core_lines`] 以后、[`Snapshot::with_knowledge`] 以前调；记进快照。没有的 system 一字不变。
     #[must_use]
     pub fn with_skills(mut self, block: Option<String>) -> Snapshot {
-        if let Some(block) = &block {
+        // 施工 SF-1 第二步起（`layout` 1）：只记进快照，走事实 `skills`。
+        if let Some(block) = block.as_ref().filter(|_| self.layout == 0) {
             self.system = system(&[&self.system, block]);
         }
         self.skills = block;
@@ -250,7 +259,8 @@ impl Snapshot {
     /// [`Snapshot::with_core_lines`] 以后、[`Snapshot::with_preset`] 以前调；记进快照，回合开始照它比。没有的 system 一字不变。
     #[must_use]
     pub fn with_knowledge(mut self, block: Option<String>) -> Snapshot {
-        if let Some(block) = &block {
+        // 施工 SF-1 第二步起（`layout` 1）：只记进快照，走事实 `knowledge`。
+        if let Some(block) = block.as_ref().filter(|_| self.layout == 0) {
             self.system = system(&[&self.system, block]);
         }
         self.knowledge = block;

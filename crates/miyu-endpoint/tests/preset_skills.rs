@@ -115,7 +115,8 @@ async fn a_session_lists_and_opens_only_the_skills_its_preset_turns_on() {
         .to_string();
     client.say("s1", &session, "hi").await;
     home.until_turns(&session, 1).await;
-    let system = &first.requests()[0].1.system;
+    // 施工 SF-1 起技能目录是第一条 user 里的事实，照整份请求看。
+    let system = &format!("{:?}", first.requests()[0].1);
     assert!(system.contains("- plain: Plain one."), "{system}");
     assert!(!system.contains("- notes:"), "关着的不列：{system}");
     // 施工 RO-2 起数据根读得到：关着的技能只是不列，点名读它的文件照数据根放行。

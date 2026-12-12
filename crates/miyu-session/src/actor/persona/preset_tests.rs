@@ -2,7 +2,7 @@
 //! （施工 FX-8），开会话时没开的照旧不开；装了没开
 //! 的那一行跟着变；写错了的照旧；P-2（中）造的没有指纹的不换。
 
-use super::test_support::{look_now, names, setup, setup_in, write_preset};
+use super::test_support::{look_now, names, prompted, setup, setup_in, write_preset};
 use super::*;
 use miyu_kernel::tool::Access;
 use miyu_policy::features::{Feature, Features};
@@ -375,10 +375,10 @@ fn a_rebuilt_snapshot_keeps_the_show_line_as_pinned() {
     .expect("合写法");
     for pinned_off in [true, false] {
         let (_scratch, root, mut refresh) = setup_in("preset-show", "", tools.clone());
-        assert!(refresh.snapshot.system.contains(line), "开着造的带");
+        assert!(prompted(&refresh.snapshot).contains(line), "开着造的带");
         if pinned_off {
             refresh.snapshot.no_show_hint = true;
-            refresh.snapshot.system = refresh.snapshot.system.replace(&format!("\n\n{line}"), "");
+            refresh.snapshot.core.facts.show = None;
         }
         write_preset(&root, "[tools]\nshell = false\n");
         let Seen::Swapped(snapshot, ..) = look_now(&refresh) else {
@@ -386,10 +386,10 @@ fn a_rebuilt_snapshot_keeps_the_show_line_as_pinned() {
         };
         assert_eq!(snapshot.no_show_hint, pinned_off);
         assert_eq!(
-            snapshot.system.contains(line),
+            prompted(&snapshot).contains(line),
             !pinned_off,
             "{}",
-            snapshot.system
+            prompted(&snapshot)
         );
     }
 }

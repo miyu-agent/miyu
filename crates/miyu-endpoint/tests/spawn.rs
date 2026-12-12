@@ -90,14 +90,8 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
     let venue = read("core/jobs/subagent-venue.txt");
     let machine = read("core/machine.txt").replace("{os}", miyu_store::env::os_name());
     let version = read("core/agent-version.txt").replace("{version}", env!("CARGO_PKG_VERSION"));
-    // 后面接着出厂技能那一段（施工 X-13 下）。
-    assert!(
-        snapshot
-            .system
-            .contains(&format!("{}\n\n", venue.trim_end())),
-        "{}",
-        snapshot.system
-    );
+    // 施工 SF-1 起出厂技能那一段是事实，system 就是场所说明。
+    assert_eq!(snapshot.system, venue.trim_end());
     let rule = read("core/permission-rule.txt");
     assert!(
         !snapshot.system.contains(rule.trim_end()),

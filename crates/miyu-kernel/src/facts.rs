@@ -28,7 +28,7 @@ mod preset;
 
 pub use channel::{CHANNEL, Channels};
 pub use gates::Gates;
-pub use host::{HOST, PERMISSION_RULE};
+pub use host::{HOST, Note, PERMISSION_RULE, Statics};
 pub use model::Identity;
 pub use preset::PRESET;
 
@@ -140,7 +140,7 @@ impl FactTemplates {
         Ok(templates)
     }
 
-    /// 一个边界上该注入的几块，照注入的先后：本机和 harness、环境、权限规则、权限、会话编号、模型（没有的不查，施工 SF-1）。每一块和有效历史里内核记的同一类
+    /// 一个边界上该注入的几块，照注入的先后：本机和 harness、几段说明、环境、权限规则、权限、会话编号、模型（没有的不查，施工 SF-1）。每一块和有效历史里内核记的同一类
     /// 最近一块比：环境、编号比原文，一样的不注入（[`changed`]）；权限比级别，变了的照有没有上一块挑模板（施工 2-7 补）。
     /// 时刻取边界上那条输入的，环境、权限、编号取会话现在的（`kernel/request.md`「事实」第 2 到 4 条）。
     pub fn boundary(
@@ -156,8 +156,7 @@ impl FactTemplates {
         }
         let fresh = |fact: ContextInjected| unseen(history, &By::Kernel, &fact).then_some(fact);
         let on = self.gated.gates;
-        [
-            self.host_due(history),
+        let rest = [
             self.env_due(now, environment).and_then(fresh),
             self.rule_due(history),
             on.permission
@@ -168,10 +167,10 @@ impl FactTemplates {
                 .filter(|_| on.model)
                 .and_then(|identity| self.model(identity))
                 .and_then(fresh),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+        ];
+        let mut facts = self.leading_due(history);
+        facts.extend(rest.into_iter().flatten());
+        facts
     }
 
     /// 带上回复写到了输出上限的那一句（施工 3-10）：`None` 的不加。读好以后试换一次。

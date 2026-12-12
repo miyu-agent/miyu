@@ -134,6 +134,8 @@ fn each_step_of_composing_is_its_own_block() {
     let (_scratch, _root, mut refresh) = setup("context-steps", "");
     refresh.child = true;
     refresh.snapshot.skills = Some("技能：写周报。\n".to_string());
+    // 拼 system 一块块的是旧摆法（施工 SF-1 起新会话的技能目录不在 system 里）。
+    refresh.snapshot.layout = 0;
     for (id, text) in [
         ("a-pack", "甲说的一段。\n"),
         ("b-pack", "  \n"),

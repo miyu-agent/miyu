@@ -45,7 +45,7 @@ Carry on from where the summary leaves off, without redoing work it records as d
 </conversation-checkpoint>
 ```
 
-### system，核心的几行后面单成一段
+### 事实 `hosted`（施工 SF-1 第二步起；以前造的快照在 system 核心的几行后面单成一段）
 
 #### `core/hosted/deepseek_web_search.txt`
 
@@ -58,6 +58,60 @@ Carry on from where the summary leaves off, without redoing work it records as d
 Web search is `deepseek_web_search`: it runs on the provider side and is not in the function list. `web_fetch` reads one known URL.
 ```
 
+### 事实 `clicall`
+
+#### `core/facts/off/clicall.txt`
+
+- 什么时候加进来：有过脚本调工具那一段、这时工具面上没有了的下一个边界（换快照那一刻）；同一段上下文里只说一次（施工 SF-1 第二步起，只有快照 `layout` 1 起的会话）
+- token：15（2026-12-12 照 tiktoken `o200k_base` 量，带行尾换行）
+- 为什么加：施工 SF-1 第二步（2026-12-12 项目主人定）：说明挪成事实以后，工具面变了、预设关了，前面说过的那一段还在上下文里，不说的话她会照着去用已经关掉的东西。只陈述关了，带外壳；写法拟稿，等项目主人过目
+- 指纹：`25603179`
+
+```text
+<clicall>Calling tools from scripts is turned off.</clicall>
+```
+
+### 事实 `show`
+
+#### `core/facts/off/show.txt`
+
+- 什么时候加进来：有过 show 那一段、这时关了的下一个边界；只说一次（同上）
+- token：11（同法量）
+- 为什么加：施工 SF-1 第二步（2026-12-12 项目主人定）：说明挪成事实以后，工具面变了、预设关了，前面说过的那一段还在上下文里，不说的话她会照着去用已经关掉的东西。只陈述关了，带外壳；写法拟稿，等项目主人过目
+- 指纹：`4cefa77b`
+
+```text
+<show>The show tool is turned off.</show>
+```
+
+### 事实 `hosted`
+
+#### `core/facts/off/hosted.txt`
+
+- 什么时候加进来：有过供应商侧工具的说明、这时不再换成供应商侧工具的下一个边界；只说一次（同上）
+- token：16（同法量）
+- 为什么加：施工 SF-1 第二步（2026-12-12 项目主人定）：说明挪成事实以后，工具面变了、预设关了，前面说过的那一段还在上下文里，不说的话她会照着去用已经关掉的东西。只陈述关了，带外壳；写法拟稿，等项目主人过目
+- 指纹：`25ca43f2`
+
+```text
+<hosted-tools>Provider-side tools are turned off.</hosted-tools>
+```
+
+### 事实 `knowledge`
+
+#### `core/facts/off/knowledge.txt`
+
+- 什么时候加进来：有过知识库目录、这时工具面上没有知识库那两件或者一个库都查不到的下一个边界；只说一次（同上）
+- token：11（同法量）
+- 为什么加：施工 SF-1 第二步（2026-12-12 项目主人定）：说明挪成事实以后，工具面变了、预设关了，前面说过的那一段还在上下文里，不说的话她会照着去用已经关掉的东西。只陈述关了，带外壳；写法拟稿，等项目主人过目
+- 指纹：`117cde14`
+
+```text
+<knowledge>Knowledge bases are turned off.</knowledge>
+```
+
+### 事实 `clicall`（施工 SF-1 第二步起；以前造的快照在 system，核心的几行后面单成一段）
+
 #### `core/clicall.txt`
 
 - 什么时候加进来：工具面上有跑命令的工具（出厂的是 `shell`，施工 BS-1 上起照 `Tool::runs_commands` 认）、有脚本里能调的工具的会话，每次请求（施工 M-4 起；没有的、以前造的快照不带，一个字节不变）
@@ -69,7 +123,7 @@ Web search is `deepseek_web_search`: it runs on the provider side and is not in 
 You can write programs that call tools. When a task takes many tool calls or real logic around them (branches, loops, one tool's results feeding another, tool results mixed with local files or programs) and you only need the outcome, write it as one script with miyu call (see the shell tool) and print only the answer. For one or two calls, or when you need to read the results yourself, call the tools directly.
 ```
 
-### system，调工具的程序那一段后面单成一段
+### 事实 `show`（施工 SF-1 第二步起；以前造的快照在 system，调工具的程序那一段后面单成一段）
 
 #### `software/basesystem/show/system.txt`
 
@@ -5942,7 +5996,7 @@ Reply with only a JSON object: {{"keywords": [{{"id": "m3", "keywords": "..."}}]
 Memories:
 ```
 
-### system 第 4 块的头一行（知识库那一块前面）
+### 事实 `skills` 的头一行（施工 SF-1 第二步起；以前造的快照在 system 第 4 块）
 
 #### `core/skills/open.txt`
 
@@ -5955,7 +6009,7 @@ Memories:
 Skills you can use, each with its instructions in the file:
 ```
 
-### system 第 4 块，一个技能一行
+### 事实 `skills`，一个技能一行（施工 SF-1 第二步起；以前造的快照在 system 第 4 块）
 
 #### `core/skills/line.txt`
 
@@ -6031,7 +6085,7 @@ The project instructions below replace the earlier ones for {root}.
 Project instructions stop here at {limit} bytes. The rest is in the files.
 ```
 
-### 回合尾巴（`context.injected`，模块 `skills`），外壳头
+### 事实 `skills` 变了以后的外壳头（施工 SF-1 第二步起由内核注入；以前造的快照是回合尾巴的 `context.injected`，模块 `skills`）
 
 #### `core/skills/changed-open.txt`
 
@@ -6048,7 +6102,7 @@ Project instructions stop here at {limit} bytes. The rest is in the files.
 
 #### `core/skills/none.txt`
 
-- 什么时候加进来：技能一个都没有了的那一轮
+- 什么时候加进来：技能一个都不开了的那一轮（施工 SF-1 第二步起：内核比着注入，同一段上下文里只说一次）
 - token：7（2026-10-12 量；连外壳整块 17）
 - 为什么加：不说的话 system 里那一份还在，她会照着去读已经没了的技能
 - 指纹：`e6decb57`
@@ -6159,7 +6213,7 @@ metadata:
 3. To change it later, edit the files in the workspace and install the folder again: the same id replaces the old one.
 ````
 
-### system 第 4 块的头一行
+### 事实 `knowledge` 的头一行（施工 SF-1 第二步起；以前造的快照在 system 第 4 块）
 
 #### `software/knowledge/list/open.txt`
 

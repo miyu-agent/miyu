@@ -264,9 +264,13 @@ impl ResourceRoot {
                 env_cwd: Some(fact("env-cwd.txt")?),
                 preset_changed: Some(fact("preset-changed.txt")?),
                 channel: Some(self.channels()?),
-                // 两块常量事实由拼快照的一步写（施工 SF-1，`Snapshot::with_core_lines`）。
+                // 常量事实的原文由拼快照的一步写（施工 SF-1，`Snapshot::with_core_lines` 这几步）。
                 host: None,
                 permission_rule: None,
+                clicall: None,
+                show: None,
+                hosted: None,
+                off: Some(self.off_texts()?),
             },
             tool_results: ToolResultTexts {
                 unknown: result("unknown.txt")?,

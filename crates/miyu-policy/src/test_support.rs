@@ -43,6 +43,10 @@ pub(crate) fn core() -> CoreTexts {
             channel: None,
             host: None,
             permission_rule: None,
+            clicall: None,
+            show: None,
+            hosted: None,
+            off: None,
         },
         tool_results: ToolResultTexts {
             unknown: include_str!("../../../resources/core/tool-results/unknown.txt").to_string(),

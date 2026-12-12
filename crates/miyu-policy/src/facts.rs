@@ -56,6 +56,18 @@ pub struct FactTexts {
     /// 权限规则那一块的原文（施工 SF-1，`core/permission-rule.txt` 照放）：同上，工具面空的、`env-permission` 关了的没有。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub permission_rule: Option<String>,
+    /// 脚本调工具那一段（施工 SF-1 第二步，`core/clicall.txt`）：`layout` 1 起、工具面上有脚本里能调的工具的才有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clicall: Option<String>,
+    /// show 那一段（施工 SF-1 第二步，show 包的 `system.txt`）：`layout` 1 起、工具面上有 show、`show.system_hint` 开着的才有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show: Option<String>,
+    /// 供应商侧工具的说明（施工 SF-1 第二步，`core/hosted/<工具名>.txt`）：`layout` 1 起、换成了供应商侧工具的才有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosted: Option<String>,
+    /// 几段说明关了以后说的那一句（施工 SF-1 第二步，[`crate::statics::OffTexts`]）：`layout` 1 起的快照才有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off: Option<crate::statics::OffTexts>,
 }
 
 /// 这一轮的话从哪来那几句的原文（施工 VN-1，`miyu_kernel::facts::Channels`）。
@@ -96,7 +108,6 @@ impl FactTexts {
         .and_then(|templates| {
             templates.with_gates(gates, self.env_time.as_deref(), self.env_cwd.as_deref())
         })
-        .map(|templates| templates.with_statics(self.host.clone(), self.permission_rule.clone()))
         .map_err(|error| BuildError::Texts {
             which: "fact templates",
             error,

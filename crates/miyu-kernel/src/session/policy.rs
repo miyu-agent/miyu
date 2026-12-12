@@ -334,6 +334,10 @@ impl Session {
             ..PolicyChanged::default()
         }));
         let mut events = vec![self.record(at, By::Kernel, cause.clone(), body)];
+        // 新快照里常量事实变了的（施工 SF-1：本机和 harness、几段说明、权限规则），这一刻就追加，不等下一个边界；以前造的快照没有。
+        for fact in self.policy.facts.statics_due(&self.history) {
+            events.push(self.record(at, By::Kernel, cause.clone(), Body::ContextInjected(fact)));
+        }
         if let Some(fact) = self.policy.facts.reminder(&self.history) {
             events.push(self.record(at, By::Kernel, cause, Body::ContextInjected(fact)));
         }

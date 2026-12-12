@@ -1,6 +1,6 @@
 ## 施工单 SF-1：核心的事实出 system
 
-状态：第一步做完待合（2026-12-12 写、施工、自己验收，门禁全过，分支 `step/SF-1-事实出system`）；第二步只出了做法，等项目主人定（见「第二步」）。项目主人已定方向，经 core1 转。
+状态：三个提交都做完待合（2026-12-12 写、施工、自己验收，分支 `step/SF-1-事实出system`）。关闭的几句是拟稿，等项目主人过目。项目主人已定方向，经 core1 转。
 
 ### 目的
 
@@ -58,13 +58,34 @@
 6. 新摆法随快照冻结：快照多一格 `layout`（整数，0 不写）。这一步以后新造的快照写 `1`；`0`（以前造的）照原路：核心的几行拼在 system 里，不注入 `host`、`permission_rule`。换人格、换预设重拼快照照旧快照的 `layout`，压缩、载入、撤销、重启不碰它，所以旧会话一直是旧摆法。旧摆法重拼时少了本机路径那一句（资源删了），只在人自己换人格、换预设时发生，那一下 system 本来就变。
 7. system 空了（无人格、没有用户身份、没有场所说明）：三种驱动本来就不发空的 system（`openai-chat` 不出 system 消息、Responses 不写 `instructions`、Anthropic 不写 `system`），不加默认身份句；补测试钉住。
 
-### 第二步（提交二）：full 预设的几段说明出 system —— 停下，等定
+### 第二步（提交三）：full 预设的几段说明出 system（项目主人 2026-12-12 定照做）
 
-照交代先把第一步做完整、提交。第二步牵涉的比预期大，做法和风险写在汇报里（这一节等定了再补成施工的样子）：
+1. 脚本调工具（`core/clicall.txt`）、show（show 包的 `system.txt`，`show.system_hint` 开关照旧）、供应商侧工具的说明（`core/hosted/<工具名>.txt`）、技能目录、知识库目录不再拼进新会话的 system，成了内核事实 `clicall`、`show`、`hosted`、`skills`、`knowledge`，启用条件照旧。首次注入的先后：`host`、`clicall`、`show`、`hosted`、`skills`、`knowledge`、`env`、`permission_rule`、`permission`、`session`、`model`、`channel`。
+2. 原文记在快照里（`core.facts` 的 `clicall`、`show`、`hosted`，快照原有的 `skills`、`knowledge`），变了就是换快照；内核在每个边界、换快照的那一刻（`swap_policy`）照同一套规矩比（`facts/host.rs` 的 `Note`）：首次发原文；一样的不发；变了发新的完整一份（技能包 `<skills-changed>`，别的照原文）；从有变无发关闭那一句，只发一次；压缩、清空以后照当前的直接发，关着的不说。
+3. 技能目录统一成一套：新摆法下回合开始的技能监视不再从尾巴另交，列出来的和快照里的不一样就换快照（`actor/skills.rs` 的 `reskill`，同压缩线那一步的做法），由内核比着注入。旧摆法的会话照旧走尾巴。
+4. 摆法不加到 2，并进 `layout` 1：1 只在这条分支的测试里造过，没合进 main、没发版，没有哪个真会话是 1；分开反倒要多维护一种只存在于测试里的摆法。
+5. 关闭的几句（拟稿，等项目主人过目，代码先照它实现）：
 
-- 「从有变无」：技能有 `skills/none.txt`；clicall、show、供应商侧工具、知识库目录都没有现成的「没有了」那一句，要新写给模型的字（登记、量 token、要主人同意）。
-- 技能目录改成一套要把回合开始的技能监视（模块 `skills`，挂接点里跑）挪成内核事实：目录变了换快照再由内核比着注入，和知识库一样走换快照的路。
-- 上下文明细（`session.context`）的 `system.clicall`、`system.show`、`system.skills`、`system.knowledge` 几项会搬到 `messages.facts`，列预设时估的「自带多少」也跟着少：协议和两个头的明细要一起改。
+| 文件 | 原文 | token（o200k） |
+|---|---|---|
+| `core/facts/off/clicall.txt` | `<clicall>Calling tools from scripts is turned off.</clicall>` | 15 |
+| `core/facts/off/show.txt` | `<show>The show tool is turned off.</show>` | 11 |
+| `core/facts/off/hosted.txt` | `<hosted-tools>Provider-side tools are turned off.</hosted-tools>` | 16 |
+| `core/facts/off/knowledge.txt` | `<knowledge>Knowledge bases are turned off.</knowledge>` | 11 |
+| 技能（照旧，`skills/none.txt` 装进外壳） | `<skills-changed>`、`No skills are available now.`、`</skills-changed>` | 16 |
+
+6. 上下文明细、预设预估：`session.context` 里新会话的 `system.core`、`system.clicall`、`system.show`、`system.skills`、`system.knowledge` 不再出现，这些字算在 `messages.facts`；不写会话的预估（`session.context` 不带 `session`）和 `preset.list` 的 `tokens` 把第一轮开头会带的这几块事实一起算进来，挪了位置不变少。字段的形状不变。
+7. 头要跟着看的（转网页、终端）：
+
+| 字段 | 原来 | 现在 |
+|---|---|---|
+| `session.context` 的 `parts[system].children` | 新会话有 `system.core`、`system.clicall`、`system.show`、`system.skills`、`system.knowledge` | 新会话没有这几项（以前开的会话照旧有）；没有人格、没有「关于你」的新会话整个 `system` 都可能没有 |
+| `session.context` 的 `parts[messages].children` 里 `messages.facts` | 时间、权限这些小块，十几到几十 token | 多了核心的几行、几段说明、技能和知识库目录，几百 token；不写会话的预估里也有这一项（原来预估里没有 `messages`） |
+| `session.usage_parts` 里 `messages.facts` | 同上 | 同上，摊到的份额变大、`system` 变小 |
+| `preset.list` 的 `tokens` | system（不算人格）加工具说明 | 再加第一轮开头核心带的事实；数大致不变 |
+| 预设菜单的「对话场合」（提交二） | 没有这一项 | `preset.get` 的 `sections`、`features` 里多一项 `env-channel`，名字核心给；头不写死就不用改 |
+
+终端头的 `src/ui/context_box/tests.rs`、网页的 `web-demo/tests/context.test.js` 只是测试数据里写了 `system.core`、`system.skills` 这些编号，界面照核心给的 `label` 画，不用改代码。
 
 ### 拿不准的（报项目主人）
 
@@ -85,7 +106,7 @@
 - 不改人格原文、「关于你」、场所说明、风格锁。
 - 不改 `env`、`permission`、`permission-changed`、`session`、`model` 的模板和它们的去重。
 - 不加新开关，不改 OS、版本的取值（照快照，造的时候取）。
-- 不碰协议、头。
+- 不改协议的形状；`session.context`、`preset.list` 里数落在哪一项变了（第二步第 6、7 条），协议参考跟着写清。
 
 ### 验收（零模型请求）
 
@@ -110,6 +131,10 @@
 | system 空时不发占位 | 已有的 `openai_chat::an_empty_system_is_not_sent`、`openai_responses::an_empty_system_prompt_is_left_out`、`anthropic::the_system_prompt_is_one_text_block_and_an_empty_one_is_left_out` |
 | 变异 | 版本那句不看 `env-harness` → `preset_nothing` 两条红；去掉旧摆法「只有 system 变了不换」 → `an_old_layout_session…` 红；新摆法也拼进 system → `a_new_session_carries…` 红；三次还原后刷新了文件时间 |
 | 门禁 | `cargo xtask check` 十三项全 ✓（含 clippy `--all-targets`、`cargo doc -D warnings`、行数） |
+
+| 第二步：几段说明出 system | `statics::tests::*`（新摆法不进 system、先后、关闭那一句；旧摆法照旧拼）；`facts::tests::host::notes_sit_between_the_host_and_the_env_in_their_order`、`a_note_goes_empty_changed_back_and_off_once`、`switching_policies_says_what_changed_at_once`；`skills_changed` 两条（变了只发一次、关了说 none、全由内核发，回合尾巴一块不交）；`knowledge_tools`、`show_line`、`spawn::depth` 照事实改 |
+| 跨十分钟 | `facts::tests::host::crossing_ten_minutes_resends_only_the_env` |
+| 第二步的变异 | 伪造标签照任何来源比 → `forged_tags_do_not_hold_back_the_real_ones` 红；包过外壳的认不出 → `a_note_goes_empty…` 红；clicall 新摆法也拼进 system → `spawn::depth` 红；技能变了不换快照 → `skills_changed` 两条红；还原后刷新了文件时间 |
 
 查出来的一处：旧摆法的会话载入以后第一轮会照现在的料重拼一份快照，拼出来的 system 少了本机文件的路径那一句、版本也可能变了，原来的判断（「只有 system 不一样」照样换）会换一次快照、断一次缓存。补了：旧摆法的、没人改什么、只有 system 不一样的不换（`actor/persona.rs`）。
 

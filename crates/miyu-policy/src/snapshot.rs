@@ -329,7 +329,8 @@ impl Snapshot {
         let facts = core
             .facts
             .templates(gates)?
-            .with_reminder(self.reminder.clone());
+            .with_reminder(self.reminder.clone())
+            .with_statics(self.statics());
         // 裸的回合开始不注入事实（施工 D-1 上）：请求和原来的一次性请求逐字节一样。
         let facts = if self.bare { facts.quiet() } else { facts };
         let steps = self.step_limits();

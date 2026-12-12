@@ -38,10 +38,10 @@ async fn a_snapshot_from_before_roles_asks_with_the_same_tools_and_system() {
     drop(pushes);
     stop(&handle).await;
     let before = first.requests()[0].1.clone();
+    // 施工 SF-1 起技能目录是第一轮开头的事实 `skills`。
     assert!(
-        before.system.contains("Skills you can use"),
-        "新会话照职能认读文件的，列了技能：{}",
-        before.system
+        crate::knowledge_tools::said(&before).contains("Skills you can use"),
+        "新会话照职能认读文件的，列了技能：{before:?}"
     );
 
     // 拿掉职能那一格，就是 XG-2 以前的快照。
@@ -100,8 +100,10 @@ async fn a_snapshot_from_before_roles_asks_with_the_same_tools_and_system() {
             _ => None,
         })
         .collect();
-    assert!(
-        changed.is_empty(),
+    // 施工 SF-1 起第一轮开头内核交过一份完整目录（事实 `skills`），没变的不另交：一共一块。
+    assert_eq!(
+        changed.len(),
+        1,
         "老快照的技能那一块没变，不另交：{changed:?}"
     );
 }
