@@ -282,6 +282,9 @@ pub(crate) fn call<'a>(
         "human.get" => {
             answer(move || async move { human::get(core, peer, params(request)?).await })
         }
+        "status.words" => {
+            answer(move || async move { crate::status_words::get(core, peer, params(request)?) })
+        }
         "config.schema" => {
             answer(move || async move { config::methods::schema(core, peer, params(request)?) })
         }

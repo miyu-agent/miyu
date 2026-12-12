@@ -54,7 +54,7 @@ export function apply(ctx) {
 | `ctx.id` | 这个包的编号，也就是核心里的软件包编号。 |
 | `ctx.<服务>` | 使用 `inject` 里写了的服务，见下面的「服务」。 |
 | `ctx.effect(fn)` | 做一件事，`fn` 交回撤回的函数；包撤下时调用它。 |
-| `ctx.on(事件, fn)` | 听一个事件，例如 `session.opened`（换了正在看的会话）。 |
+| `ctx.on(事件, fn)` | 听一个事件，例如 `session.opened`（换了正在看的会话）、`status.changed`（AI 回答时的状态，见下面的「运行状态」）。 |
 | `ctx.text(路径, 字段)` | 取清单 `text` 里的字，按界面语言挑选，例如 `ctx.text('title')`。 |
 | `ctx.config`、`ctx.watchConfig(fn)` | 设置项现在的值；设置项改了以后通知你。 |
 
@@ -70,6 +70,48 @@ export function apply(ctx) {
 | `storage` | 记在这个浏览器里的小数据：`ctx.storage.get(键, 默认值)`、`ctx.storage.set(键, 值)`。 |
 | `chat` | 正在看的会话：`ctx.chat.current()` 交回会话编号，新会话的首页交回 `null`。 |
 | `host` | 宿主的能力：`ctx.host.clipboard.write(字)` 写进剪贴板，`ctx.host.open(地址)` 用浏览器打开一个地址。 |
+
+### 运行状态
+
+AI 回答时的状态通过事件 `status.changed` 交给网页包，出厂的运行状态行（输入框上面那一行，网页包 `pulse`）也只用它。你可以在设置页 `软件包` 里停用 `运行状态行`，再挂一个自己的，用自己的样子画整行。
+
+`ctx.on('status.changed', fn)` 登记时马上收到一次现在的状态，以后每次有变化再收到一次。没在回答时 `fn` 收到 `null`，在回答时收到这样一个对象：
+
+| 名字 | 说明 |
+|---|---|
+| `session` | 正在看的会话的编号 |
+| `turn` | 这是第几轮 |
+| `start` | 这一轮开始的时刻（毫秒） |
+| `waited_ms` | 等人批准、回答一共花了多少毫秒，不算进用时 |
+| `waiting_since` | 正在等人时，从哪一刻（毫秒）开始等的；没在等是 `null` |
+| `waiting` | 在等什么：`'approve'` 是等人批准，`'ask'` 是等人回答 AI 的提问，没在等是 `null` |
+| `retry` | 在等重试时是 `{attempt, limit, message, failover, due, stalled}`：第几次、最多几次、出错的原话、是不是换了端点马上再试、什么时候再试（毫秒，可能没有）、是不是模型连上了却一直不出字；没在重试是 `null` |
+| `compacting` | 正在压缩上下文（出厂的运行状态行这时不显示） |
+| `beat` | 一个字符串，这一轮多了一步、一步做完时就会变，可以用它决定什么时候换词 |
+| `queued` | 排队等着发的话，每一项是 `{seq, text, own}`；`own` 是 `false` 的是从别处发来的 |
+| `words` | 核心给的词，和 [`status.words`](../reference/misc.md#statuswords) 的回应相同；拿不到时是 `null`。某一档的 `words` 是空的，表示人没有开着任何词 |
+| `elapsed(now)` | 扣掉等人的时间以后，这一轮跑了多少毫秒；`now` 不写时是现在 |
+
+例如，在输入框上面写一行「已用 12 秒 · 思考中」：
+
+```js
+export function apply(ctx) {
+  const line = document.createElement('div');
+  let timer = 0;
+  const draw = (s) => {
+    const tier = s?.words?.tiers.filter((t) => t.after * 1000 <= s.elapsed()).pop();
+    const word = tier?.words[0] ?? '';
+    line.textContent = s ? `已用 ${Math.floor(s.elapsed() / 1000)} 秒 ${word ? '· ' + word : ''}` : '';
+  };
+  ctx.on('status.changed', (s) => {
+    clearInterval(timer);
+    draw(s);
+    if (s) timer = setInterval(() => draw(s), 1000);
+  });
+  ctx.effect(() => () => clearInterval(timer));
+  ctx.slots.mount('composer.above', { id: `${ctx.id}/status`, order: 20, render: () => line });
+}
+```
 
 ## 能挂的位置
 

@@ -19,47 +19,49 @@ pub(crate) fn forget(core: &Core, keys: &[String]) {
     if keys.is_empty() {
         return;
     }
+    edit_system(core, |text| {
+        keys.iter().fold(text.to_string(), |text, key| {
+            edit::apply(&text, Change::Unset(key)).unwrap_or(text)
+        })
+    });
+}
+
+/// 照 `edit` 改系统配置的字，走 `config.set` 那一条写盘、记日志、推 `config.changed` 的路，改的人记成主人（卸包忘掉配置项；
+/// 施工 RW-1 起来时并进旧键也用它）。还没有这份文件的、`edit` 交回的和原来一样的，不写；撞上手改的照新读的字重来，最多
+/// [`TRIES`] 次；写不进的记一行。交回写成了没有。
+pub(crate) fn edit_system(core: &Core, mut edit: impl FnMut(&str) -> String) -> bool {
     let by = By::Person(Person::default());
-    for layer in [Layer::System] {
-        let mut config = core.config();
-        for _ in 0..TRIES {
-            observe(core, &mut config, layer);
-            let file = config.file();
-            if file.version.is_none() {
-                break;
+    let layer = Layer::System;
+    let mut config = core.config();
+    for _ in 0..TRIES {
+        observe(core, &mut config, layer);
+        let file = config.file();
+        if file.version.is_none() {
+            return false;
+        }
+        let text = edit(&file.text);
+        if text == file.text {
+            return false;
+        }
+        let bytes = config_file::bytes(&text, file.bom);
+        match config_file::write(&file.path, &bytes, file.version.as_deref()) {
+            Ok(()) => {
+                let written = ConfigText {
+                    version: config_file::version(&bytes),
+                    text,
+                    bom: file.bom,
+                };
+                done(core, &mut config, layer, written, (Via::Set, by), None);
+                return true;
             }
-            let text = keys.iter().fold(file.text.clone(), |text, key| {
-                edit::apply(&text, Change::Unset(key)).unwrap_or(text)
-            });
-            if text == file.text {
-                break;
-            }
-            let bytes = config_file::bytes(&text, file.bom);
-            match config_file::write(&file.path, &bytes, file.version.as_deref()) {
-                Ok(()) => {
-                    let written = ConfigText {
-                        version: config_file::version(&bytes),
-                        text,
-                        bom: file.bom,
-                    };
-                    done(
-                        core,
-                        &mut config,
-                        layer,
-                        written,
-                        (Via::Set, by.clone()),
-                        None,
-                    );
-                    break;
-                }
-                Err(WriteError::Changed) => {}
-                Err(WriteError::Io(error)) => {
-                    tracing::warn!(target: TARGET, file = %file.shown, error = %error, "config not written");
-                    break;
-                }
+            Err(WriteError::Changed) => {}
+            Err(WriteError::Io(error)) => {
+                tracing::warn!(target: TARGET, file = %file.shown, error = %error, "config not written");
+                return false;
             }
         }
     }
+    false
 }
 
 /// `keys` 里配置写了的那几个，照 `keys` 的先后（施工 F-8 下补：卸之前看一眼，说要一并删掉几项）。

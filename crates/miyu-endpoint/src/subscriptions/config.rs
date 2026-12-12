@@ -8,6 +8,9 @@
 //!
 //! 供应商的模型列表变了也从这里推（施工 V-26，`models.md` 第二条第 10 条）：`models.changed`，带哪几家，不带条目，头照自己的
 //! 参数重取 `model.list`。读得慢漏掉的不补：头初次连上、`resync` 以后本来就整份重读。
+//!
+//! 运行状态行的词变了也从这里推（施工 RW-1，`status_words/push.rs`）：推完 `config.changed`、收到「哪个包变了」（装卸、开关）
+//! 时照这一刻再算一次，变了推 `status.words.changed`。
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,6 +24,7 @@ use miyu_store::human::Human;
 use crate::Core;
 use crate::config::push::Changed;
 use crate::hello::language_of;
+use crate::status_words::push::Pushed;
 
 /// 配置的订阅的转发任务。
 #[derive(Debug)]
@@ -44,9 +48,19 @@ impl ConfigForwarder {
         let (replies, waiting) = mpsc::unbounded_channel();
         let pushing = Arc::new(AtomicBool::new(true));
         let lists = core.model_data.list_changes();
+        let packages = (
+            core.package_changes.subscribe(),
+            core.extensions.subscribe(),
+        );
+        let words = Pushed::start(&core, &core.config_now().borrow(), system);
         let task = tokio::spawn(forward(
             Writer { core, system, out },
-            (pushes, lists),
+            Receivers {
+                pushes,
+                lists,
+                packages,
+                words,
+            },
             waiting,
             Arc::clone(&pushing),
         ));
@@ -76,6 +90,14 @@ impl ConfigForwarder {
     }
 }
 
+/// 转发任务收的几头：配置的推送、模型列表变了、哪个包变了（装卸、开关），和上一次推的运行状态行的词。
+struct Receivers {
+    pushes: broadcast::Receiver<Arc<Changed>>,
+    lists: broadcast::Receiver<Vec<String>>,
+    packages: (broadcast::Receiver<String>, broadcast::Receiver<String>),
+    words: Pushed,
+}
+
 /// 往写队列里写：照哪一种语言、写到哪。
 struct Writer {
     core: Arc<Core>,
@@ -100,6 +122,14 @@ impl Writer {
         }
     }
 
+    /// 照配置 `config` 再算一次运行状态行的词，变了推一条 `status.words.changed`。写队列关了交回 `false`。
+    async fn words(&self, words: &mut Pushed, config: &crate::config::Config) -> bool {
+        match words.next(&self.core, config, self.system) {
+            Some(line) => self.out.send(line).await.is_ok(),
+            None => true,
+        }
+    }
+
     /// 几家供应商的模型列表变了（施工 V-26）：推一条 `models.changed`。写队列关了交回 `false`。
     async fn lists_changed(&self, providers: &[String]) -> bool {
         let line = serde_json::json!({"jsonrpc": "2.0", "method": "models.changed",
@@ -118,14 +148,11 @@ impl Writer {
 /// 转发：先转推送和回应；推送停了（掉了队），接着转回应，直到连接不要它了。
 async fn forward(
     writer: Writer,
-    (mut pushes, mut lists): (
-        broadcast::Receiver<Arc<Changed>>,
-        broadcast::Receiver<Vec<String>>,
-    ),
+    mut receivers: Receivers,
     mut replies: mpsc::UnboundedReceiver<String>,
     pushing: Arc<AtomicBool>,
 ) {
-    relay(&writer, (&mut pushes, &mut lists), &mut replies).await;
+    relay(&writer, &mut receivers, &mut replies).await;
     pushing.store(false, Ordering::Release);
     while let Some(reply) = replies.recv().await {
         if writer.out.send(reply).await.is_err() {
@@ -137,14 +164,18 @@ async fn forward(
 /// 转发的主循环：交回来的时候，这个订阅不再推了（掉了队、连接断了、连接不要它了）。
 async fn relay(
     writer: &Writer,
-    (pushes, lists): (
-        &mut broadcast::Receiver<Arc<Changed>>,
-        &mut broadcast::Receiver<Vec<String>>,
-    ),
+    receivers: &mut Receivers,
     replies: &mut mpsc::UnboundedReceiver<String>,
 ) {
-    // 列表变了的那一头没了（核心在停）就不再听它，免得一直醒。
+    let Receivers {
+        pushes,
+        lists,
+        packages: (installed, switched),
+        words,
+    } = receivers;
+    // 列表变了、包变了的那几头没了（核心在停）就不再听它，免得一直醒。
     let mut listening = true;
+    let mut watching = [true, true];
     loop {
         tokio::select! {
             biased;
@@ -156,7 +187,9 @@ async fn relay(
                 let mut alive = true;
                 loop {
                     let next = match pushes.try_recv() {
-                        Ok(changed) => writer.push(&changed).await,
+                        Ok(changed) => {
+                            writer.push(&changed).await && writer.words(words, &changed.config).await
+                        }
                         Err(TryRecvError::Lagged(_)) => {
                             writer.resync().await;
                             false
@@ -184,9 +217,21 @@ async fn relay(
                     Err(RecvError::Closed) => listening = false,
                 }
             }
+            changed = installed.recv(), if watching[0] => {
+                if !package_changed(writer, words, changed, &mut watching[0]).await {
+                    return;
+                }
+            }
+            changed = switched.recv(), if watching[1] => {
+                if !package_changed(writer, words, changed, &mut watching[1]).await {
+                    return;
+                }
+            }
             next = pushes.recv() => {
                 let alive = match next {
-                    Ok(changed) => writer.push(&changed).await,
+                    Ok(changed) => {
+                        writer.push(&changed).await && writer.words(words, &changed.config).await
+                    }
                     Err(RecvError::Lagged(_)) => {
                         writer.resync().await;
                         false
@@ -200,4 +245,20 @@ async fn relay(
             }
         }
     }
+}
+
+/// 哪个包变了（装卸、开关、扩展的状态）：照这一刻的配置再算一次运行状态行的词。漏掉了几条的照样算一次（算的是这一刻的整份）；
+/// 那一头没了的不再听。写队列关了交回 `false`。
+async fn package_changed(
+    writer: &Writer,
+    words: &mut Pushed,
+    changed: Result<String, RecvError>,
+    watching: &mut bool,
+) -> bool {
+    if let Err(RecvError::Closed) = changed {
+        *watching = false;
+        return true;
+    }
+    let config = writer.core.config_now().borrow().clone();
+    writer.words(words, &config).await
 }

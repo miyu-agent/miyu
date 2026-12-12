@@ -106,6 +106,6 @@ fn owned(core: &Core) -> BTreeMap<String, String> {
 }
 
 /// `language` 合不合写法：2 到 8 个小写字母（`protocol.md`「`human.get`」）。
-fn is_language_code(language: &str) -> bool {
+pub(crate) fn is_language_code(language: &str) -> bool {
     (2..=8).contains(&language.len()) && language.bytes().all(|b| b.is_ascii_lowercase())
 }

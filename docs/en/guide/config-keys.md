@@ -51,6 +51,14 @@ These keys control the interface language, which session and which interface ope
 | `ui.head` | Name | `"tui"` | The id of an interface package | The interface that opens when you run plain `miyu` or `miyu config`. | After interface restart | No |
 | `usage.currency` | Text | `"USD"` | 3 characters, for example `CNY` | The currency that usage amounts are converted to for display. | Immediately | No |
 
+## Status line
+
+While the AI replies, the line above the input box cycles through some words. They come from the enabled word packs (one ships with Miyu, see [Manifest](../dev/manifest.md#status_words)), followed by the words you add yourself. This is `General → Status line` in Settings.
+
+| Key | Type | Default | Allowed | Description | Takes effect | Project config |
+|---|---|---|---|---|---|---|
+| `ui.status_words` | List (text) | — | Each item at most 40 characters | Your own words, cycled after the words of the enabled word packs, in every language. To use only your own words, disable the built-in `Status line words` package on the `Packages` page. | Immediately | No |
+
 ## New sessions
 
 These keys decide the persona, preset and permission level a new session starts with. They are on the settings page under `General → New sessions`.

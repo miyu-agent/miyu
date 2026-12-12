@@ -3,7 +3,7 @@
 //! 再没有、有 `[mascot]` 的是吉祥物包；都没有的也是 `bundle`：只带技能、脚本的包（施工 X-13 上），清单里写不出它们，带的是
 //! 包文件夹里的 `skills/`、`scripts/`；只带一条子命令（`[command]`，程序在包的 `bin/`）的也是 `bundle`（施工 PK-1：迁移程序
 //! 这种只给人在终端里跑的）。写了协议版本、却没有程序表的少了程序表（说协议的是程序）。哪种包能写哪几张表照 [`tables`]，
-//! 吉祥物哪一种都能带；网页部分（`[web]`，施工 WB-2）除了外观包哪一种都能带，不参与认种类，只带它的包是 `bundle`。
+//! 吉祥物哪一种都能带；网页部分（`[web]`，施工 WB-2）、词包（`[status_words]`，施工 RW-1）除了外观包哪一种都能带，不参与认种类，只带它们的包是 `bundle`。
 
 use toml_edit::Table;
 
@@ -65,6 +65,7 @@ pub(super) fn tables(kind: PackageKind) -> &'static [&'static str] {
             "recommends",
             "mascot",
             "web",
+            "status_words",
         ],
         PackageKind::Process => &[
             "package",
@@ -93,6 +94,7 @@ pub(super) fn tables(kind: PackageKind) -> &'static [&'static str] {
             "content",
             "tray",
             "web",
+            "status_words",
         ],
         PackageKind::Builtin => &[
             "package",
@@ -104,6 +106,7 @@ pub(super) fn tables(kind: PackageKind) -> &'static [&'static str] {
             "mascot",
             "tray",
             "web",
+            "status_words",
         ],
         PackageKind::Worker => &[
             "package",
@@ -112,8 +115,16 @@ pub(super) fn tables(kind: PackageKind) -> &'static [&'static str] {
             "depends",
             "recommends",
             "web",
+            "status_words",
         ],
-        PackageKind::Mascot => &["package", "mascot", "depends", "recommends", "web"],
+        PackageKind::Mascot => &[
+            "package",
+            "mascot",
+            "depends",
+            "recommends",
+            "web",
+            "status_words",
+        ],
         // 主题包（施工 F-16）：只有主题，不带吉祥物、程序；网页主题写在 `[theme.web]`，不写 `[web]`（施工 WB-2）。
         PackageKind::Theme => &["package", "theme", "depends", "recommends"],
         // 只带脚本、技能的包（施工 PS-1）：配置项照 process 包那一套写，值跑它自己的脚本时交给脚本（`MIYU_SETTINGS_JSON`）。
@@ -129,6 +140,7 @@ pub(super) fn tables(kind: PackageKind) -> &'static [&'static str] {
             "depends",
             "recommends",
             "web",
+            "status_words",
         ],
     }
 }

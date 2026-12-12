@@ -106,6 +106,12 @@ pub(super) const THEME_WEB: &[&str] = &["dir"];
 /// `[web]`：包带的网页部分（施工 WB-2）。
 pub(super) const WEB: &[&str] = &["dir"];
 
+/// `[status_words]`：词包（施工 RW-1），每一档都加的几种语言和只加到一档的 `tiers`。
+pub(super) const STATUS_WORDS: &[&str] = &["zh", "en", "ja", "tiers"];
+
+/// `[[status_words.tiers]]`：一档。
+pub(super) const STATUS_TIER: &[&str] = &["after", "zh", "en", "ja"];
+
 /// 一个 MCP 服务除了名字的几格：清单的 `[[mcp]]`、系统配置里的服务都是这几格。
 pub(super) const MCP_SERVER: [&str; 8] = [
     "command",
@@ -186,7 +192,7 @@ pub(super) const EXPORT: &[&str] = &["methods", "provides", "plugs"];
 pub(super) const CONTENT: &[&str] = &["dir"];
 
 /// 清单认得的表，照这个先后；哪种包能写哪几张见 `kinds::tables`。
-pub(super) const TABLES: [Table; 30] = [
+pub(super) const TABLES: [Table; 31] = [
     table("package", &[PACKAGE]),
     Table {
         name: "builtin",
@@ -229,6 +235,7 @@ pub(super) const TABLES: [Table; 30] = [
     table("mascot", &[MASCOT]),
     table("theme", &[THEME, THEME_TUI, THEME_WEB]),
     table("web", &[WEB]),
+    table("status_words", &[STATUS_WORDS, STATUS_TIER]),
     table("mcp", &[&MCP]),
     table("slash", &[SLASH]),
     table("side", &[SIDE]),

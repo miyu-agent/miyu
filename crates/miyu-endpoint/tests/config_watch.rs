@@ -47,11 +47,24 @@ fn save(home: &Home, relative: &str, text: &str) {
     std::fs::rename(&temp, &path).expect("改得了名");
 }
 
-/// 读下一条，要是 `config.changed`。
+/// 读下一条，要是 `config.changed`。换了界面语言，运行状态行的词跟着换（施工 RW-1，`status.words.changed`），跳过它。
 async fn pushed(client: &mut Client) -> Value {
-    let next = client.next().await.expect("十秒内推了");
-    assert_eq!(next["method"], "config.changed", "{next}");
-    next["params"].clone()
+    loop {
+        let next = client.next().await.expect("十秒内推了");
+        if next["method"] == "status.words.changed" {
+            continue;
+        }
+        assert_eq!(next["method"], "config.changed", "{next}");
+        return next["params"].clone();
+    }
+}
+
+/// 只留 `config.changed`：运行状态行的词的推送另测（`status_words.rs`）。
+fn configs(pushes: Vec<Value>) -> Vec<Value> {
+    pushes
+        .into_iter()
+        .filter(|push| push["method"] != "status.words.changed")
+        .collect()
 }
 
 /// 一直问 `config.get`，直到系统配置的版本是 `text` 的（监视看到了、换上了），交回这中间推来的。
@@ -63,7 +76,7 @@ async fn until_system(client: &mut Client, text: &str) -> Vec<Value> {
         let request = json!({"jsonrpc": "2.0", "id": id, "method": "config.get", "params": {}});
         client.line(&request.to_string()).await;
         let (before, reply) = client.until_reply(&id).await;
-        pushes.extend(before);
+        pushes.extend(configs(before));
         if reply["result"]["files"]["system"]["version"] == wanted {
             return pushes;
         }
@@ -131,6 +144,7 @@ async fn the_cores_own_write_is_pushed_once_and_before_the_reply() {
         "params": {"layer": "system", "changes": [{"key": "ui.language", "input": "en"}]}});
     client.line(&request.to_string()).await;
     let (before, reply) = client.until_reply("c1").await;
+    let before = configs(before);
     assert_eq!(before.len(), 1, "先见推送、后见回应：{before:?}");
     let push = &before[0]["params"];
     assert_eq!(push["via"], "set");

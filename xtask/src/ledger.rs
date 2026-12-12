@@ -68,8 +68,9 @@ const PAGE_HOST: &str = "backstage";
 /// 同样：知识库的自动想起照它定门槛（施工 K-6 下，`knowledge.md` 第九条）；`core/knowledge/keys.toml` 是小节的关键词那一行
 /// 怎么认（施工 K-9）。`software/net/link_preview.json` 是抓网页的时限、上限、请求头（施工 W-7，`net.md`），`search.json` 是搜索来源的地址、顺序、
 /// 冷却（施工 N-2 上）；同一个目录里
-/// `web_fetch` 的说明和几句字（施工 N-1）照查。只豁免这几份：`core/` 里别的照查。
-const DATA_FILES: [&str; 11] = [
+/// `web_fetch` 的说明和几句字（施工 N-1）照查。`core/status-line.json` 是运行状态行换词的节奏和档、`core/status-line-moved.json`
+/// 是起来时并进来的旧键（施工 RW-1，`status-words.md`），都只给头和核心用。只豁免这几份：`core/` 里别的照查。
+const DATA_FILES: [&str; 13] = [
     "core/view.json",
     "core/memory/secrets.toml",
     "core/memory/recall.toml",
@@ -79,6 +80,8 @@ const DATA_FILES: [&str; 11] = [
     "core/knowledge/recall.toml",
     "core/knowledge/search.toml",
     "core/knowledge/keys.toml",
+    "core/status-line.json",
+    "core/status-line-moved.json",
     "software/net/link_preview.json",
     "software/net/search.json",
 ];

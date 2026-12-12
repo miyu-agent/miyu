@@ -431,6 +431,8 @@ async fn run(
     ));
     models::follow_cooldown(core.config_now(), Arc::clone(&model_data));
     models::follow_recall(core.config_now(), Arc::clone(&model_data));
+    // 以前两个头各自的运行状态行自定义词并进 `ui.status_words`（施工 RW-1）：先于监视配置、拉起扩展。
+    core.move_status_words().await;
     // 监视配置文件（第七条）：拿着它一直到停，丢掉就不看了。
     let _watching = core.watch_config();
     // 包以前存的 blob 补登记给它（施工 BG-1补，只在还没有 `var/lib/blob-grants/` 时做）：要先于拉起扩展，它们起来就读图。

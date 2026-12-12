@@ -138,6 +138,8 @@ pub enum Code {
     BadWidget,
     /// `[content.<包>]` 写错了（施工 X-22）：不是包的编号、不是表、`dir` 不是包目录里的相对目录。
     BadContent,
+    /// `[status_words]` 写错了（施工 RW-1）：一个词都没有，词是空的、太长、太多，档的 `after` 不是不小于 0 的整数、重了、太多。
+    BadStatusWords,
     /// `[package] needs` 里有不认识的、重复的词（施工 X-25）。
     BadNeeds,
     /// `[package] groups` 里的组名写法不对、重复，或者不在出厂的组表里（施工 BS-1 上中）。
@@ -228,6 +230,7 @@ impl Code {
             Code::BadLicense => "bad_license",
             Code::BadWidget => "bad_widget",
             Code::BadContent => "bad_content",
+            Code::BadStatusWords => "bad_status_words",
             Code::BadNeeds => "bad_needs",
             Code::BadGroup => "bad_group",
             Code::BadPrefix => "bad_prefix",
@@ -241,7 +244,7 @@ impl Code {
     }
 
     /// 全部代码：给人看的字的门禁照它查三种语言都有。
-    pub const ALL: [Code; 73] = [
+    pub const ALL: [Code; 74] = [
         Code::Syntax,
         Code::UnknownTable,
         Code::NotATable,
@@ -308,6 +311,7 @@ impl Code {
         Code::BadLicense,
         Code::BadWidget,
         Code::BadContent,
+        Code::BadStatusWords,
         Code::BadNeeds,
         Code::BadGroup,
         Code::BadPrefix,

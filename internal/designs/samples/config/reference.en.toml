@@ -416,6 +416,10 @@ language = "auto"
 # Allowed values: new or recent. Can be set only in the system config. Takes effect after restart.
 startup = "new"
 
+# Custom words: Words the line above the input box cycles through while replying, after the words of the enabled word packs. Up to 40 characters each.
+# Allowed values: a list of text of at most 40 characters. Can be set only in the system config. Takes effect immediately.
+# status_words =
+
 # First-run guide completed: The first-run guide is done; the terminal and web pages no longer open it.
 # Allowed values: true or false. Can be set only in the system config. Takes effect immediately.
 welcomed = false

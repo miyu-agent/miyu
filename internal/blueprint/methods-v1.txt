@@ -200,6 +200,8 @@ sessions.changed
 shell.output
 skill.list
 skill.remove
+status.words
+status.words.changed
 system.append
 tool.after
 tool.call

@@ -1,0 +1,11 @@
+{
+  "words": [
+    "web.status_words",
+    "tui.status_words"
+  ],
+  "only": [
+    "web.status_words_only",
+    "tui.status_words_only"
+  ],
+  "shipped": "status-words"
+}

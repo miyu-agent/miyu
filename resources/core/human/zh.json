@@ -88,6 +88,10 @@
           "recent": "最近的会话"
         }
       },
+      "ui.status_words": {
+        "name": "自定义词",
+        "description": "回答时输入框上面那一行轮换的词，接在开着的词包的词后面。每个最多 40 字。"
+      },
       "ui.head": {
         "name": "默认界面",
         "description": "直接运行 miyu 时打开哪个界面。"
@@ -396,6 +400,7 @@
       "permission": "权限",
       "commands": "命令",
       "display": "显示",
+      "status_line": "运行状态行",
       "new_session": "新会话",
       "compaction": "压缩",
       "base-memory": "记忆",
@@ -685,6 +690,7 @@
     "package-problems/bad_license": "许可证格式不正确：{detail}",
     "package-problems/bad_widget": "界面块格式不正确：{detail}",
     "package-problems/bad_content": "为其他软件包提供的内容格式不正确：{detail}",
+    "package-problems/bad_status_words": "运行状态行的词格式不正确：{detail}",
     "package-problems/bad_needs": "要求无效或重复：{detail}，目前只支持 images",
     "package-problems/bad_group": "组名格式不正确、重复，或者不是出厂提供的组：{detail}",
     "package-problems/bad_prefix": "前缀不符合软件包编号的格式：{detail}",

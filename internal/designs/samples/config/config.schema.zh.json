@@ -1150,6 +1150,16 @@
           "title": "启动时打开",
           "type": "string"
         },
+        "status_words": {
+          "description": "回答时输入框上面那一行轮换的词，接在开着的词包的词后面。每个最多 40 字。取值：不超过 40 个字符的文本 的列表。只能在系统配置中设置。立即生效。",
+          "items": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "自定义词",
+          "type": "array"
+        },
         "welcomed": {
           "default": false,
           "description": "已经完成首次引导，终端界面和网页界面不再打开引导。取值：true 或 false。只能在系统配置中设置。立即生效。",

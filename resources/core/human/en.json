@@ -88,6 +88,10 @@
           "recent": "The most recent session"
         }
       },
+      "ui.status_words": {
+        "name": "Custom words",
+        "description": "Words the line above the input box cycles through while replying, after the words of the enabled word packs. Up to 40 characters each."
+      },
       "ui.head": {
         "name": "Default interface",
         "description": "The interface that opens when you run miyu by itself."
@@ -396,6 +400,7 @@
       "permission": "Permissions",
       "commands": "Commands",
       "display": "Display",
+      "status_line": "Status line",
       "new_session": "New sessions",
       "compaction": "Compaction",
       "base-memory": "Memory",
@@ -689,6 +694,7 @@
     "package-problems/bad_license": "Invalid license: {detail}",
     "package-problems/bad_widget": "Invalid widget: {detail}",
     "package-problems/bad_content": "Invalid content for another package: {detail}",
+    "package-problems/bad_status_words": "Invalid status line words: {detail}",
     "package-problems/bad_needs": "Unknown or repeated need: {detail}; only images is supported",
     "package-problems/bad_group": "Group name is malformed, repeated, or not a shipped group: {detail}",
     "package-problems/bad_prefix": "Prefix is not a valid package id: {detail}",

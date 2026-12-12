@@ -43,6 +43,14 @@ miyu_config::settings! {
             applies: now,
             ui: { page: "general", group: "display", control: toggle, hidden: true },
         },
+        /// 运行状态行的自定义词（施工 RW-1，`internal/blueprint/status-words.md`）：回答时输入框上面那一行轮换的词，接在开着的
+        /// 词包后面，不分语言、不分档。两个头都只画核心合好的（`status.words`），改了当场推。
+        status_words: Option<Vec<String>> = none {
+            kind: texts [40],
+            layers: [System],
+            applies: now,
+            ui: { page: "general", group: "status_line", control: list },
+        },
     }
 }
 

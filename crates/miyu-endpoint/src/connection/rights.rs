@@ -141,7 +141,7 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
         | "package.owns" | "persona.avatar" | "persona.background" | "persona.background_dark" | "persona.get"
         | "feature.offer" | "persona.list" | "persona.read" | "port.claim" | "port.release" | "preset.get"
         | "preset.list" | "provider.catalog"
-        | "provider.detect" | "provider.test" | "driver.check" | "script.list" | "skill.list" | "usage.query"
+        | "provider.detect" | "provider.test" | "driver.check" | "script.list" | "skill.list" | "status.words" | "usage.query"
         | "usage.convert" => {
             Anyone
         }

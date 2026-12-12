@@ -28,7 +28,7 @@ methods = [
     "persona.read", "port.list", "prefs.get", "preset.get", "preset.list", "project.list",
     "schedule.list", "script.list", "secret.list", "session.context", "session.list", "session.prompts",
     "session.shown", "session.state", "session.terminal", "session.tools", "session.usage_parts",
-    "skill.list", "venue.records", "venue.sessions", "view.detail", "view.page",
+    "skill.list", "status.words", "venue.records", "venue.sessions", "view.detail", "view.page",
 ]
 
 [[quick]]

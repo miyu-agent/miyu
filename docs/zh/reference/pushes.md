@@ -11,6 +11,7 @@
 | `sessions.changed` | `sessions` | `{"session", "entry"}`：会话列表里的一项被整个替换（内容和 `session.list` 返回的一项相同）；会话被删除时推送 `{"session", "removed": true}`。子会话发生变化时，父会话和各级祖先的那一项（它们的 `tokens` 连同子孙一起计算）也会跟着一层层推送。人发了话（`last_spoken` 发生变化）时也会推送，回合中途插入的一句话也算 |
 | `config.changed` | `config` | `{"layer", "via", "by"?, "version", "keys", "problems"}`：一层配置发生了变化。`keys` 和 `config.set` 的回应相同；`via` 表示变化从哪里来，取值是 `set`、`edit`、`file`（手动修改了文件）、`package`（安装或卸载软件包以后） |
 | `models.changed` | `config` | `{"providers"}`：这几家供应商的模型列表发生了变化（核心在后台获取到的列表和原来的不一样）。推送里不带条目，收到以后用你自己的参数重新调用 `model.list`。只有列表真的变了才会推送；因为读得慢而漏掉的推送不会补发，在 `resync` 或者重新连接以后要整份重新读取 |
+| `status.words.changed` | `config` | 和 [`status.words`](misc.md#statuswords) 的回应相同，照这个连接的语言：运行状态行的词变了（改了 `ui.status_words`、安装或卸载、启用或停用了带词的软件包、换了界面语言）。只有这个连接拿到的词真的变了才推送；在 `resync` 或者重新连接以后，用 `status.words` 重新读取 |
 | `extension.changed` | `extensions` | `{"entry"}`：一个扩展的状态，内容和 `extension.status` 返回的一项相同 |
 | `package.changed` | `packages` | `{"package", "entry"}`：软件包列表里的一项；软件包已经不存在时，`entry` 是 `null` |
 | `package.progress` | 不需要订阅：只推送给发起 `package.install`（真正安装）的那个连接 | `{"package", "stage", "index", "count", "done"?, "total"?}`：`stage` 表示进行到哪一步，取值是 `download`（带 `done`、`total`，分别是从软件源下载包文件已经下载的字节数和总字节数；开始、结束时各推送一次，中间最多每 200 毫秒推送一次）、`verify`（核对之前）、`install`（安装之前）；`index`、`count` 表示这是第几个、一共有几个。从包文件夹或者包文件安装时，只有 `verify`、`install` 各推送一次。老版本的核心只推送 `{"package", "done", "total"}`，没有写 `stage` 的推送按 `download` 处理 |

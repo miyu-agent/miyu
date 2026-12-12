@@ -38,6 +38,7 @@ mod semver;
 pub mod settings;
 mod side;
 mod slash;
+mod status_words;
 mod system;
 mod target;
 mod theme;
@@ -70,6 +71,10 @@ pub use search::{SEARCH_SOURCE, SearchSource};
 pub use settings::{Choice, Section, Setting, SettingKind, SettingRef, ShownWhen};
 pub use side::{SIDE_TIERS, SideRequest};
 pub use slash::{Access, SlashCommand};
+pub use status_words::{
+    LIST_WORDS as STATUS_LIST_WORDS, Lexicon, StatusTier, StatusWords, TIERS as STATUS_TIERS,
+    WORD_CHARS as STATUS_WORD_CHARS,
+};
 pub use system::{System, fits_here};
 pub use target::Target;
 pub use theme::Theme;
@@ -134,6 +139,8 @@ pub struct Manifest {
     pub theme: Option<Theme>,
     /// 带的网页部分（施工 WB-2，`[web] dir`）：包目录里的相对目录，里面是一个普通的网页包；外观包以外的种类都能写，没写的没有。
     pub web: Option<String>,
+    /// 带的词（施工 RW-1，`[status_words]`）：运行状态行轮换的词，按语言、按档；外观包以外的种类都能写，没写的没有。
+    pub status_words: Option<StatusWords>,
     /// 带的 MCP 服务（施工 X-2，`[[mcp]]`）：照写的先后；没有的是空的。只有扩展包、`bundle` 能写。
     pub mcp: Vec<McpServer>,
     /// 声明的斜杠命令（施工 X-14 下，`[[slash]]`）：交给包的程序办；照写的先后，没有的是空的。只有扩展包能写。
@@ -378,6 +385,10 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
         Some(table) => Some(web::read(&reader, table, &root["web"])?),
         None => None,
     };
+    let status_words = match root.get("status_words").and_then(Item::as_table_like) {
+        Some(table) => Some(status_words::read(&reader, table, &root["status_words"])?),
+        None => None,
+    };
     let mcp = match root.get("mcp") {
         Some(node) => mcp::read(&reader, node)?,
         None => Vec::new(),
@@ -446,6 +457,7 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
         mascot,
         theme,
         web,
+        status_words,
         mcp,
         slash,
         side,

@@ -38,6 +38,7 @@
 | `log.md` | 运行日志 |
 | `view.md` | 视图投影：条目、编号、种类、收起那一行、`view.page` 交条目、视图流的推送（施工 9-8 起） |
 | `markdown.md` | 回答的 Markdown：两个头共用的约定（认哪些写法、公式和 HTML、流式时半截的怎么算）；核心只交原文（2026-10-10 项目主人定）。定稿，两个头 2026-10-10 过目 |
+| `status-words.md` | 运行状态行的词：词包（`[status_words]`）、出厂词包、自定义词、合起来、`status.words` 和推送、并进两个头以前的那几项（施工 RW-1） |
 | `session/actor.md` | 会话 actor：收件箱、落盘、推送、请求模型 |
 | `session/tools.md` | 执行工具、效果、她看过的、改回文件 |
 | `session/guard.md` | 权限策略 |

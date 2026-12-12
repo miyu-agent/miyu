@@ -54,7 +54,7 @@ Do not keep state at the top level of the module: when the package is turned off
 | `ctx.id` | This package's id, which is the package id in the core. |
 | `ctx.<service>` | A service listed in `inject`; see "Services" below. |
 | `ctx.effect(fn)` | Does something; `fn` returns the function that undoes it, called when the package is taken down. |
-| `ctx.on(event, fn)` | Listens to an event, for example `session.opened` (the session on screen changed). |
+| `ctx.on(event, fn)` | Listens to an event, for example `session.opened` (the session on screen changed) or `status.changed` (the state while the AI replies; see "Run status" below). |
 | `ctx.text(path, fields)` | Text from the manifest's `text`, picked by the UI language, for example `ctx.text('title')`. |
 | `ctx.config`, `ctx.watchConfig(fn)` | The current values of the settings; tells you when a setting changes. |
 
@@ -70,6 +70,48 @@ A service has to be listed in `inject` in `manifest.json` before you can use it.
 | `storage` | Small data kept in this browser: `ctx.storage.get(key, fallback)`, `ctx.storage.set(key, value)`. |
 | `chat` | The session on screen: `ctx.chat.current()` returns its id, or `null` on the home page of a new session. |
 | `host` | What the host can do: `ctx.host.clipboard.write(text)` copies text, `ctx.host.open(url)` opens an address in the browser. |
+
+### Run status
+
+While the AI replies, its state reaches web packages through the event `status.changed`, and the built-in status line (the line above the input box, web package `pulse`) uses only this event too. You can disable `Status line` on the `Packages` page in Settings and mount your own, drawing the whole line in your own style.
+
+`ctx.on('status.changed', fn)` calls `fn` once right away with the current state, and again whenever it changes. When the AI isn't replying, `fn` receives `null`; while it replies, `fn` receives an object like this:
+
+| Name | Notes |
+|---|---|
+| `session` | The id of the session on screen |
+| `turn` | Which turn this is |
+| `start` | When this turn started (milliseconds) |
+| `waited_ms` | How many milliseconds were spent waiting for the person to approve or answer; this doesn't count toward the elapsed time |
+| `waiting_since` | While waiting for the person, the moment (milliseconds) the wait began; `null` when not waiting |
+| `waiting` | What it waits for: `'approve'` for an approval, `'ask'` for the person's answer to a question from the AI, `null` when not waiting |
+| `retry` | While a retry is pending, `{attempt, limit, message, failover, due, stalled}`: which attempt, the most attempts, the original error, whether it retries at once on another endpoint, when it retries (milliseconds, may be missing), and whether the model connected but never sent anything; `null` otherwise |
+| `compacting` | The context is being compacted (the built-in status line shows nothing then) |
+| `beat` | A string that changes when the turn gains a step or a step finishes; use it to decide when to change the word |
+| `queued` | Messages waiting to be sent, each `{seq, text, own}`; `own` is `false` for one sent from somewhere else |
+| `words` | The words from the core, the same as the response of [`status.words`](../reference/misc.md#statuswords); `null` when they can't be fetched. An empty `words` in a tier means the person has no words switched on |
+| `elapsed(now)` | How many milliseconds the turn has run, minus the time spent waiting for the person; `now` defaults to the current time |
+
+For example, to write a line like "12 s · Thinking" above the input box:
+
+```js
+export function apply(ctx) {
+  const line = document.createElement('div');
+  let timer = 0;
+  const draw = (s) => {
+    const tier = s?.words?.tiers.filter((t) => t.after * 1000 <= s.elapsed()).pop();
+    const word = tier?.words[0] ?? '';
+    line.textContent = s ? `${Math.floor(s.elapsed() / 1000)} s ${word ? '· ' + word : ''}` : '';
+  };
+  ctx.on('status.changed', (s) => {
+    clearInterval(timer);
+    draw(s);
+    if (s) timer = setInterval(() => draw(s), 1000);
+  });
+  ctx.effect(() => () => clearInterval(timer));
+  ctx.slots.mount('composer.above', { id: `${ctx.id}/status`, order: 20, render: () => line });
+}
+```
 
 ## Where you can mount things
 

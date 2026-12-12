@@ -350,6 +350,10 @@ dir = "web"           # 包目录里的相对目录，里面是一个普通的�
 4. **`miyu check`**：网页目录不在（照真实路径，出了包目录的、不是目录的也算不在）报错误 `web_missing`，写清哪个包、哪个目录（`packages/status.rs` 的 `dir_problems`，同网页主题目录一个函数查）。
 5. **打包、收录不用改**：`miyu pkg pack` 打整个包文件夹，软件源收录照 `read` 读清单，`[web]` 是认得的表就过；`provides` 不列网页部分（同外观包、吉祥物）。
 
+### 带的词（施工 RW-1）
+
+`[status_words]` 给运行状态行带词：写法、合法、推送都在 `status-words.md`。和 `[web]` 一样外观包以外都能写、不参与认种类，只带它的包是 `bundle`，能装、能开关；`package.list` 不另出一格。出厂的词就是出厂那一层的包 `status-words`（只有清单），能停用。
+
 ### 给别的包带的内容（施工 X-22，设计 `34-表情包.md` 第三节「内容包」）
 
 一个包给另一个包带一个目录的东西（表情包合集、人设卡、主题）：核心不认里面是什么，只管谁给谁带了哪个目录、让被带的那个读得到。
@@ -484,6 +488,7 @@ dir = "memes"             # 包目录里的相对目录，写法同 [page] dir
 | `bad_page_source` | `[page]` 两样都写了 `dir`、`server`，`server` 不是 `true`，不是扩展写了 `server`（施工 BP-1） |
 | `bad_theme_file`、`bad_theme_dir` | 终端主题文件（`[theme.tui] file`）不是包目录里的相对路径（施工 F-16），`[theme.web] dir` 不是包目录里的相对目录（施工 TH-1）；`tui`、`web` 没写成表的也算 |
 | `bad_web_dir` | `[web] dir` 不是包目录里的相对目录（施工 WB-2，「网页部分」）；`dir` 不是字的也算 |
+| `bad_status_words` | `[status_words]` 写错了（施工 RW-1，`status-words.md`「对外的样子」）：一个词都没有，词是空的、超过 40 个字、一串超过 100 个，档的 `after` 不是不小于 0 的整数、重了、超过 16 张 |
 | `bad_logo` | `[package] logo` 不是包目录里一个 `.png`、`.webp` 的相对路径（施工 F-18 上，`package-pages.md`「清单多的几格」）；图本身不合规矩的在 `miyu check` 报警告 `logo_missing`、`logo_not_image`、`logo_too_big`，包照装 |
 | `bad_export` | `[export]` 写错了：`methods` 里有不是方法名的、重复的（施工 X-18）；`provides`、`plugs` 的名字写法不对、重复、两样都写了、名字底下没有方法（施工 BUS-1，设计 67 B4、B6、B10）；`methods` 里有不在这个包自己声明的任何名字底下的，没声明名字却写了 `methods` 的也算（施工 BUS-5，B5：别的包只能经总线照名字调，不在名字底下的它们调不到）。`detail` 是哪一个方法、名字，报在那一格 |
 | `bad_mcp` | `[[mcp]]` 写错了（施工 X-2）：服务名、命令、环境变量、给哪种会话、时限，同一个包里服务名重了；`detail` 是哪一格（`mcp.<服务名>.<格>`）、报在那一段 |

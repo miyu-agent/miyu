@@ -6,7 +6,7 @@ This page explains how to write a package manifest, one table and one field at a
 
 **Text for people** (`name`, `summary`, `about`, a setting's `name` and `description`…) is written in the "language to sentence" form: `{ en = "Hello", zh = "打招呼" }`. Only `zh`, `en` and `ja` are accepted; the UI picks the person's language, and when that language is missing it falls back to `en`, then `zh`, then `ja`.
 
-**The kind of package** is not written anywhere; Miyu works it out from the tables the manifest contains: a package with `[process]` is an extension; a package with no program but with `[[mcp]]` is an MCP server package; a package with `[mascot]` is a mascot package, and one with `[theme]` is a theme package (both are covered at the end of this page); a `[web]` table (also at the end of this page) doesn't change the kind; a package with only `[package]` carries only skills, scripts, command templates, knowledge bases, personas and presets, which by convention sit in the package folder's `skills/`, `scripts/`, `commands/`, `kb/`, `personas/` and `presets/` and are not written in the manifest (see [Things that work as files](scripts-skills.md)). There are also UI, built-in and worker packages; Miyu uses those kinds itself, so this page does not cover them.
+**The kind of package** is not written anywhere; Miyu works it out from the tables the manifest contains: a package with `[process]` is an extension; a package with no program but with `[[mcp]]` is an MCP server package; a package with `[mascot]` is a mascot package, and one with `[theme]` is a theme package (both are covered at the end of this page); a `[web]` or `[status_words]` table (also at the end of this page) doesn't change the kind; a package with only `[package]` carries only skills, scripts, command templates, knowledge bases, personas and presets, which by convention sit in the package folder's `skills/`, `scripts/`, `commands/`, `kb/`, `personas/` and `presets/` and are not written in the manifest (see [Things that work as files](scripts-skills.md)). There are also UI, built-in and worker packages; Miyu uses those kinds itself, so this page does not cover them.
 
 ## A complete extension manifest
 
@@ -589,3 +589,29 @@ dir = "web"             # a relative directory inside the package folder that ho
 - Every kind of package except a theme package can write this table, and a package that writes only `[package]` and `[web]` can be installed too. A theme package that writes `[web]` is reported as `wrong_kind`; write a theme package's web part in `[theme.web]` instead.
 - The web UI reads the files in this directory with `package.file`, with paths written relative to the package directory (for example `web/index.js`). If your package also has a package page, don't let paths in the page folder start with the name of the web directory, because such paths read the file in the web directory instead.
 - `miyu check` checks the directory: when it doesn't exist, isn't a directory, or leads out of the package directory through a link, it reports the error `web_missing`.
+
+## `[status_words]`
+
+This table lets your package bring words to the status line (the line above the input box while the AI replies). Miyu cycles through the words of all enabled word packs together, followed by the words the person adds in Settings (`ui.status_words`). The built-in words are a package like this too (`Status line words`), and people can disable it on the `Packages` page. This table is available from Miyu 2026.12.1, so a package that uses it writes `miyu = "2026.12.1"` in `[package]`.
+
+```toml
+[package]
+name = { zh = "猫猫词", en = "Cat words" }
+miyu = "2026.12.1"
+
+[status_words]
+zh = ["喵", "蹲守中"]        # added to every tier
+en = ["Purring"]
+
+[[status_words.tiers]]
+after = 30                   # added only to the tier used 30 seconds into a turn
+zh = ["还在蹲"]
+```
+
+- The words written directly in `[status_words]` are added to every tier. The keys are languages, `zh`, `en` and `ja`, and each value is an array of text.
+- Each `[[status_words.tiers]]` (the field `tiers`) is one tier and its words go only to that tier. `after` is required: how many seconds into a turn (a whole number, 0 or more), and it can't repeat within one package. The languages are written as above. The current tiers start at 0, 30 and 90 seconds; when `after` is another number, the words go to the tier in use at that second (for example, `after = 45` goes to the 30-second tier). At most 16 tiers.
+- Each word, with the spaces at both ends removed, can't be empty and has at most 40 characters; one language has at most 100 words. A table with no words at all and these mistakes are reported as `bad_status_words`, any other field as `unknown_key`, and a tier without `after` as `missing_key`.
+- Only the words in the language the person is using are picked, with no fallback to another language: a package that writes only `zh` adds nothing when the interface is in English.
+- Within a tier, a repeated word is kept only where it first appears. Among packages, the built-in one comes first and the others follow in order of their ids.
+- Every kind of package except a theme package can write this table. It doesn't change the kind of the package, and a package with only `[package]` and `[status_words]` can be installed, enabled and disabled. A theme package that writes it is reported as `wrong_kind`.
+- Disabled and removed packages add no words. The terminal interface and the web interface get the merged words through the core's [`status.words`](../reference/misc.md#statuswords), so you don't write a copy for each interface.

@@ -8,6 +8,7 @@ fn chosen(language: &str) -> UiSettings {
         startup: "new".to_string(),
         head: "tui".to_string(),
         welcomed: false,
+        status_words: None,
     }
 }
 

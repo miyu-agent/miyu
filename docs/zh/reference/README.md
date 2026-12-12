@@ -34,7 +34,7 @@
 | [扩展](extensions.md) | 拉起扩展、能力、`provide`、`tool.call`、`user.append`、`tool.guard`、`tool.after`、`system.append`、界面块、`content.*`、`events.append` |
 | [场所](venues.md) | `venue.*`、`session.respond`、`session.note`、代表平台上的人发言 |
 | [记忆与知识库](memory.md) | `memory.*`、`kb.*` |
-| [其他](misc.md) | `job.*`、`human.get`、`link.preview`、`mermaid.render` |
+| [其他](misc.md) | `job.*`、`human.get`、`status.words`、`link.preview`、`mermaid.render` |
 | [出错](errors.md) | 全部的原因码 |
 
 编写软件包、扩展、脚本、技能的教程，可以看 [开发者文档](../dev/README.md)。

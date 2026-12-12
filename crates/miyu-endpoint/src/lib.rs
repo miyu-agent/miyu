@@ -81,6 +81,7 @@ mod shell_output;
 mod shown;
 mod skills;
 mod spawn;
+mod status_words;
 mod subscriptions;
 mod terminal;
 #[cfg(test)]

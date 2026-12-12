@@ -141,6 +141,7 @@ async fn the_schema_lists_the_items_in_the_language_of_the_connection() {
             "ui.startup",
             "ui.head",
             "ui.welcomed",
+            "ui.status_words",
             "permission.start_read_only",
             "profile.preferred_reply_language",
             "profile.name",
@@ -150,17 +151,24 @@ async fn the_schema_lists_the_items_in_the_language_of_the_connection() {
     );
     let welcomed = &all["result"]["items"][3];
     assert_eq!(welcomed["hidden"], true, "设置页不画（施工 8-11 四补）");
-    let switch = &all["result"]["items"][4];
+    // 运行状态行的自定义词（施工 RW-1）：通用页自己一组，文字的列表。
+    let words = &all["result"]["items"][4];
+    let shape = [&words["type"], &words["group"], &words["page"]];
+    assert_eq!(
+        shape,
+        [&json!("list"), &json!("status_line"), &json!("general")]
+    );
+    let switch = &all["result"]["items"][5];
     assert_eq!(switch["type"], "bool");
     assert_eq!(switch["tighten"], "true_only");
     assert_eq!(switch["control"], "toggle");
     assert_eq!(switch["applies"], "new_session");
     assert!(switch.get("options").is_none());
     assert_eq!(
-        all["result"]["items"][7]["control"], "textarea",
+        all["result"]["items"][8]["control"], "textarea",
         "更多描述是几行的框（施工 P-9 三补）"
     );
-    let language = &all["result"]["items"][5];
+    let language = &all["result"]["items"][6];
     assert_eq!(language["control"], "combo", "下拉加手写（施工 P-9 补）");
     assert_eq!(
         language["common"], true,
@@ -174,10 +182,10 @@ async fn the_schema_lists_the_items_in_the_language_of_the_connection() {
     );
     assert_eq!(language["suggestions"].as_array().map(Vec::len), Some(15));
     assert!(
-        all["result"]["items"][7].get("suggestions").is_none(),
+        all["result"]["items"][8].get("suggestions").is_none(),
         "别的控件不带建议值"
     );
-    assert_eq!(all["result"]["items"][8]["env"], "MIYU_LOG");
+    assert_eq!(all["result"]["items"][9]["env"], "MIYU_LOG");
     assert_eq!(
         all["result"]["pages"],
         json!([{"id":"general","name":"通用"},{"id":"user","name":"用户"},{"id":"advanced","name":"高级"},{"id":"packages","name":"软件包"}]),

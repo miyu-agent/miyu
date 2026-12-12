@@ -34,7 +34,7 @@ This reference is for programs that connect to the core: "heads" (interface prog
 | [Extensions](extensions.md) | Launching extensions, capabilities, `provide`, `tool.call`, `user.append`, `tool.guard`, `tool.after`, `system.append`, widgets, `content.*`, `events.append` |
 | [Venues](venues.md) | `venue.*`, `session.respond`, `session.note`, speaking for people on a chat platform |
 | [Memory and knowledge bases](memory.md) | `memory.*`, `kb.*` |
-| [Other](misc.md) | `job.*`, `human.get`, `link.preview`, `mermaid.render` |
+| [Other](misc.md) | `job.*`, `human.get`, `status.words`, `link.preview`, `mermaid.render` |
 | [Errors](errors.md) | Every reason code |
 
 Tutorials for writing packages, extensions, scripts and skills are in the [developer docs](../dev/README.md).

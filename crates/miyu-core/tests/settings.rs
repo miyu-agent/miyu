@@ -60,6 +60,7 @@ fn the_registered_list_is_well_formed() {
             "ui.startup",
             "ui.head",
             "ui.welcomed",
+            "ui.status_words",
             "persona.default",
             "preset.default",
             "usage.currency",

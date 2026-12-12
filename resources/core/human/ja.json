@@ -88,6 +88,10 @@
           "recent": "最近のセッション"
         }
       },
+      "ui.status_words": {
+        "name": "カスタムの言葉",
+        "description": "回答中に入力欄の上の行で順に表示する言葉。有効な言葉パッケージの言葉の後に加わります。1つ40文字まで。"
+      },
       "ui.head": {
         "name": "既定の画面",
         "description": "miyu だけを打ったときに開く画面。"
@@ -396,6 +400,7 @@
       "permission": "権限",
       "commands": "コマンド",
       "display": "表示",
+      "status_line": "実行状態行",
       "new_session": "新しいセッション",
       "compaction": "圧縮",
       "base-memory": "記憶",
@@ -685,6 +690,7 @@
     "package-problems/bad_license": "ライセンスの書き方が正しくありません: {detail}",
     "package-problems/bad_widget": "ウィジェットの書き方が正しくありません: {detail}",
     "package-problems/bad_content": "他のパッケージ向けの内容の書き方が正しくありません: {detail}",
+    "package-problems/bad_status_words": "実行状態行の言葉の書き方が正しくありません: {detail}",
     "package-problems/bad_needs": "要件の書き方が正しくありません。使えるのは images だけです: {detail}",
     "package-problems/bad_group": "グループ名の書き方が正しくないか、重複しているか、出荷時にないグループです: {detail}",
     "package-problems/bad_prefix": "プレフィックスの書き方がパッケージ ID の形ではありません: {detail}",

@@ -1,4 +1,4 @@
-# 其他：后台任务、给人看的字、链接卡片、画图
+# 其他：后台任务、给人看的字、运行状态行的词、链接卡片、画图
 
 > <sub>本文档由 Anthropic 的 Claude Fable 5.2 生成。</sub>
 
@@ -8,6 +8,7 @@
 | [`job.output`](#joboutput) | 读取一条后台命令的输出 |
 | [`shell.output`](#shelloutput) | 读取人用 `!` 输入、还在运行的命令到目前为止的输出 |
 | [`human.get`](#humanget) | 获取给人看的文字：工具的样子、说法的模板 |
+| [`status.words`](#statuswords) | 获取运行状态行轮换的词 |
 | [`link.preview`](#linkpreview) | 获取一个链接的卡片 |
 | [`mermaid.render`](#mermaidrender) | 把 Mermaid 源码画成 SVG |
 
@@ -92,6 +93,29 @@
 
 ```json
 {"id":"h1","jsonrpc":"2.0","result":{"language":"zh","said":{"core/tool-results/unattended":"需要确认，无人确认"},"tools":{"read":{"icon":"→","name":"读取","subject":"file_path"}}}}
+```
+
+**出错**：`bad_params`（`language` 的写法不对）。
+
+## `status.words`
+
+这个方法返回运行状态行（AI 回答时输入框上面那一行）轮换的词，已经按语言合好：开着的词包（软件包清单的 [`[status_words]`](../dev/manifest.md#status_words)，出厂的 `运行状态行的词` 也是一个）的词按先后接起来，最后接人自己加的词（配置 `ui.status_words`）；同一档里重复的只留第一个。头照它画，不需要自己带词库。
+
+**参数**：`language`（不填写时使用这个连接的语言）。只挑这种语言写的词，不退回别的语言；人自己加的词不分语言。
+
+**回应**：`{"language", "dwell_ms", "quiet_ms", "idle_ms", "tiers"}`，各字段如下：
+
+| 名字 | 说明 |
+|---|---|
+| `dwell_ms` | `[最短, 最长]` 毫秒：一个词至少停多久。头每换上一个词，在这个范围里随机定一次 |
+| `quiet_ms` | 毫秒：最后一件事（新的一步、工具结果、开始写回答）之后安静多久，这一阵才算过去，过去了换一个词 |
+| `idle_ms` | `[最短, 最长]` 毫秒：一直没有事时，一个词待多久换 |
+| `tiers` | 按这一轮跑了多久分的几档，从小到大：每一档是 `{"after", "words"}`，`after` 是这一轮跑了几秒以后用这一档（等人确认、回答的时间不算），`words` 是这一档的词。所有词包都停用、也没有自己加的词时，`words` 是空的，头这时不写词，只画点、用时、重试这些 |
+
+词变了（改了 `ui.status_words`、装卸或者开关了带词的包、换了界面语言）时，订阅了 `config` 流的连接会收到推送 `status.words.changed`，内容和这个方法的回应相同（见 [推送](pushes.md)）。
+
+```json
+{"id":"w1","jsonrpc":"2.0","result":{"language":"zh","dwell_ms":[12000,20000],"quiet_ms":2000,"idle_ms":[30000,45000],"tiers":[{"after":0,"words":["思考中","斟酌中"]},{"after":30,"words":["抽丝剥茧"]},{"after":90,"words":["深思熟虑"]}]}}
 ```
 
 **出错**：`bad_params`（`language` 的写法不对）。

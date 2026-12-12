@@ -1,0 +1,118 @@
+# 运行状态行的出厂词（施工 RW-1，`internal/blueprint/status-words.md`「出厂词包」）：回答时输入框上面那一行轮换的词，只带词的出厂包，
+# 能在软件包页停用。停用以后只剩装上的词包和自定义词（`ui.status_words`）；都没有时那一行不写词。换词的节奏和档位的秒数在
+# `resources/core/status-line.json`。词是中性的、写此刻的状态：不写真实的命令和操作、不分性别、不许诺快好了。给人看的字，不发给模型。
+
+[package]
+author = "miyu-agent"
+upstream = "https://github.com/miyu-agent/miyu"
+name = { en = "Status line words", zh = "运行状态行的词", ja = "実行状態行の言葉" }
+summary = { en = "Built-in words the line above the input box cycles through while replying", zh = "回答时输入框上面那一行轮换的内置词", ja = "回答中に入力欄の上の行で順に表示する内蔵の言葉" }
+icon = "sparkles"
+
+[[status_words.tiers]]
+after = 0
+zh = [
+    "深度求索",
+    "思考中",
+    "斟酌中",
+    "琢磨中",
+    "推敲中",
+    "容我想想",
+    "稍等片刻",
+    "上下求索",
+    "寻根究底",
+    "追本溯源",
+    "一探究竟",
+    "刨根问底",
+    "顺藤摸瓜",
+    "寻踪觅迹",
+    "披沙拣金",
+    "穷究其理",
+    "寻寻觅觅",
+]
+en = [
+    "Deep-seeking",
+    "Thinking",
+    "Pondering",
+    "Mulling",
+    "Weighing",
+    "Hmm, let me see",
+    "One moment",
+]
+ja = [
+    "深く探索中",
+    "思考中",
+    "思案中",
+    "吟味中",
+    "推敲中",
+    "うーん、ちょっと待って",
+    "少々お待ちを",
+]
+
+[[status_words.tiers]]
+after = 30
+zh = [
+    "抽丝剥茧",
+    "穿针引线",
+    "仔细推敲",
+    "细细琢磨",
+    "推演分支",
+    "投石问路",
+    "左思右想",
+    "权衡再三",
+    "另辟蹊径",
+    "曲径探幽",
+    "层层剥茧",
+    "细加揣摩",
+    "来回斟酌",
+    "冥思苦想",
+    "绞尽脑汁",
+    "搜肠刮肚",
+    "抓耳挠腮",
+    "殚精竭虑",
+    "千头万绪",
+    "迷雾重重",
+    "山重水复",
+]
+en = [
+    "Untangling",
+    "Threading it through",
+    "Turning it over",
+    "Chewing on it",
+]
+ja = [
+    "紐解き中",
+    "つなぎ合わせ中",
+    "じっくり検討中",
+    "反芻中",
+]
+
+[[status_words.tiers]]
+after = 90
+zh = [
+    "深思熟虑",
+    "反复推敲",
+    "还在琢磨",
+    "好事多磨",
+    "精雕细琢",
+    "灵光乍现",
+    "柳暗花明",
+    "回收伏笔",
+    "豁然开朗",
+    "恍然大悟",
+    "茅塞顿开",
+    "拨云见日",
+    "峰回路转",
+    "灵机一动",
+    "云开雾散",
+]
+en = [
+    "Deliberating",
+    "Going over it again",
+    "Still mulling",
+]
+ja = [
+    "熟考中",
+    "何度も見直し中",
+    "まだ思案中",
+]
