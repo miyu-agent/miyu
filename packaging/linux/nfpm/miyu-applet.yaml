@@ -5,7 +5,7 @@
 name: miyu-applet
 arch: "@ARCH@"
 platform: linux
-version: "@VERSION@"
+version: "@PKG_VERSION@"
 version_schema: none
 section: utils
 priority: optional
@@ -17,15 +17,15 @@ description: "Miyu, an AI assistant that runs on your own computer: the tray app
 overrides:
   deb:
     depends:
-      - miyu-core (= @VERSION@)
-      - miyu-webui (= @VERSION@)
+      - miyu-core (>= @MIN_CORE_VERSION@)
+      - miyu-webui (>= @MIN_WEBUI_VERSION@)
       - libc6 (>= 2.39)
       - libgcc-s1
       - libgtk-3-0
   rpm:
     depends:
-      - miyu-core = @VERSION@
-      - miyu-webui = @VERSION@
+      - miyu-core >= @MIN_CORE_VERSION@
+      - miyu-webui >= @MIN_WEBUI_VERSION@
       - libc.so.6(GLIBC_2.39)(64bit)
       - libgcc_s.so.1()(64bit)
       - libgtk-3.so.0()(64bit)

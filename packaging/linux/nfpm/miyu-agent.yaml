@@ -17,12 +17,12 @@ description: "A TUI agent harness that's user-friendly, RAM-efficient, good-look
 overrides:
   deb:
     depends:
-      - miyu-core (= @VERSION@)
-      - miyu-tui (= @VERSION@)
+      - miyu-core (>= @MIN_CORE_VERSION@)
+      - miyu-tui (>= @MIN_TUI_VERSION@)
   rpm:
     depends:
-      - miyu-core = @VERSION@
-      - miyu-tui = @VERSION@
+      - miyu-core >= @MIN_CORE_VERSION@
+      - miyu-tui >= @MIN_TUI_VERSION@
 contents:
   - src: "@PARTS@/core/LICENSE"
     dst: /usr/share/doc/miyu-agent/copyright

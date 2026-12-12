@@ -26,7 +26,7 @@ pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
         // 装、卸、升级软件包（施工 PK-9）：从软件源下载、解包要几秒到几分钟，原来同一个连接后面的请求（网页点开别的包看详情、
         // 发消息）都等它装完。看一眼（`preview`）很快，照旧按顺序答。几个装包之间照旧由 `Core::packaging` 排队。
         "package.install" => request.params.get("preview").and_then(Value::as_bool) != Some(true),
-        "package.remove" | "package.upgrade" => true,
+        "package.remove" | "package.reset" | "package.upgrade" => true,
         // 施工 CB-1：要连网、碰大量磁盘的。软件源的索引超过 24 小时要先拿（看包的详情、搜、盘点升级）；查包要一个个比哈希，
         // 清缓存要和装包同一把锁；模型目录头一回最多等 20 秒，`model.list` 带 `refresh` 的挨家拉列表，试一家要真发一句；额度最多等 10 秒；
         // 回顾要叫一次模型；算向量每条最多等 30 秒；查驱动的编码要重启那个扩展；查用量先补没记进去的日志、缺的汇率最多等 2 秒。
@@ -55,7 +55,12 @@ pub(crate) fn outlives_connection(request: &Request) -> bool {
 }
 
 /// 装卸软件包这几种（[`outlives_connection`]）。
-const OUTLIVING: [&str; 3] = ["package.install", "package.remove", "package.upgrade"];
+const OUTLIVING: [&str; 4] = [
+    "package.install",
+    "package.remove",
+    "package.reset",
+    "package.upgrade",
+];
 
 /// 把一条在后台答的请求交出去：一般的进这个连接的任务组，连接断了一起停；`outlives` 的（[`outlives_connection`]）单独起，
 /// 连接断了 `abort_all` 砍不到它，办完为止。
@@ -93,9 +98,9 @@ pub(crate) async fn call_later(
         "job.output" => job_output::read(core, params(request)?).await,
         "shell.output" => crate::shell_output::read(core, params(request)?).await,
         "job.stop" => super::session::stop_job(core, request).await,
-        "package.install" | "package.remove" | "package.upgrade" | "package.info"
-        | "package.search" | "package.sync" | "package.upgrades" | "package.check"
-        | "package.clean" | "mcp.login" | "mcp.login_finish" => {
+        "package.install" | "package.remove" | "package.reset" | "package.upgrade"
+        | "package.info" | "package.search" | "package.sync" | "package.upgrades"
+        | "package.check" | "package.clean" | "mcp.login" | "mcp.login_finish" => {
             crate::packages::methods::call(core, peer, caller, request).await
         }
         "model.list" => models::list(core, peer.language, params(request)?).await,
