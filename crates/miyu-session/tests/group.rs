@@ -1,5 +1,5 @@
-//! 群会话，执行器这一头（施工 O-13 中，`internal/construction/O-13-群里的一行和格式说明（中）.md`）：造的时候 system 在人设后面接上
-//! 格式说明、快照钉下这时的时区；群里的人说的进请求是一行一条；换了时区的机器上载入，前面那一行一字不变、后面的也照钉下的
+//! 群会话，执行器这一头（施工 O-13 中，`internal/construction/O-13-群里的一行和格式说明（中）.md`）：造的时候记下格式说明（施工
+//! SF-2 起是第一轮开头的事实 `venue`，以前接在 system 的人设后面）、快照钉下这时的时区；群里的人说的进请求是一行一条；换了时区的机器上载入，前面那一行一字不变、后面的也照钉下的
 //! 时区；私聊的没有说明、快照里没有这一格，人的话照原样。群聊近况（施工 O-13 下）：开一轮的那条前面一块，收旁听的和别的线替
 //! 她发的话，这条线自己发的不重复；载入以后那一块一字不差。
 
@@ -120,11 +120,18 @@ async fn a_group_has_the_note_a_pinned_clock_and_one_line_per_message() {
         .await;
     let session = handle.id().clone();
     let made = snapshot(&home, &session);
-    assert!(made.system.contains(NOTE.trim_end()), "{}", made.system);
+    // 施工 SF-2 起格式说明不进 system，记在快照里，是第一轮开头的事实 `venue`。
+    assert!(!made.system.contains(NOTE.trim_end()), "{}", made.system);
+    assert_eq!(made.core.facts.venue.as_deref(), Some(NOTE.trim_end()));
     assert_eq!(made.group.as_ref().map(|chat| chat.offset), Some(540));
 
     one_turn(&handle, "cmd-1", member(), heard("今天谁值班", "8810")).await;
     stop(&handle).await;
+    assert_eq!(
+        said(&script.requests()[0].1).first().map(String::as_str),
+        Some(NOTE),
+        "第一轮开头先说格式说明"
+    );
     let tokyo = offset(540);
     let first = message(&home.log(&session), "8810").at.local_clock(tokyo);
     let first = format!("[{first}] 小林 [msg=8810]: 今天谁值班");
@@ -162,6 +169,7 @@ async fn a_private_chat_has_no_note_and_is_said_as_written() {
     let session = handle.id().clone();
     let made = snapshot(&home, &session);
     assert!(!made.system.contains(NOTE.trim_end()));
+    assert_eq!(made.core.facts.venue, None, "私聊没有场所说明");
     assert_eq!(made.group, None);
     one_turn(&handle, "cmd-1", member(), heard("在吗", "8820")).await;
     stop(&handle).await;

@@ -63,6 +63,7 @@ const SHIPPED: [Shipped; 5] = [
             ("env-harness", "Harness 版本"),
             ("env-machine", "本机系统"),
             ("env-channel", "对话场合"),
+            ("env-venue", "场所说明"),
             ("env-profile", "用户身份"),
             ("project-docs", "自动注入 AGENTS 文档"),
         ],
@@ -244,8 +245,8 @@ async fn shipped_presets_are_sectioned_like_the_table() {
     let opened = matches_shipped(&full, |_, _| (true, "default"));
     assert_eq!(
         opened.len(),
-        34 + 2,
-        "全部功能：都开着（施工 SF-1 多了对话场合）"
+        35 + 2,
+        "全部功能：都开着（施工 SF-1 多了对话场合，SF-2 多了场所说明）"
     );
 
     let dev = get(&mut client, "dev").await;
@@ -285,6 +286,7 @@ async fn shipped_presets_are_sectioned_like_the_table() {
             "env-harness",
             "env-machine",
             "env-channel",
+            "env-venue",
             "env-profile"
         ],
         "极简开发开的功能和改前一样"

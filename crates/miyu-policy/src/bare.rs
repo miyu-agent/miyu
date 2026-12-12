@@ -29,6 +29,7 @@ impl Snapshot {
         self.profile = None;
         self.project = None;
         self.appended.clear();
+        self.core.facts.venue = None;
         self
     }
 }

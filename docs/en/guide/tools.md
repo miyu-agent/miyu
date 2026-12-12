@@ -144,7 +144,7 @@ With `show`, the AI can show you images, web pages, documents, audio and video t
 - Terminal interface: a card or an image appears on the timeline, and clicking it opens it with the system's program; HTML and PDF files are opened automatically once when they arrive. If no program can open the file, it shows `No program can open it:` and the path; on Windows the terminal interface hands the file to the system to open and cannot tell whether any program can open it, so handing it over counts as opened. If the file is changed later, it shows `File changed`, and if it is deleted, it shows `File no longer exists`.
 - Web interface: the file is put in the `Preview panel` on the right, with the most recently shown first; audio and video play right in the timeline; a file it does not recognize can only be downloaded.
 
-While `show.system_hint` (default `true`) is on, the system prompt has a sentence reminding the AI to use `Show` to show you these things. Turning it off takes effect for new sessions; to turn it off, run:
+While `show.system_hint` (default `true`) is on, the start of the first turn has a sentence reminding the AI to use `Show` to show you these things. Turning it off takes effect for new sessions; to turn it off, run:
 
 ```sh
 miyu config set show.system_hint false

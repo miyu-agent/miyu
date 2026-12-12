@@ -5,7 +5,7 @@ use super::*;
 use crate::CoreLines;
 use crate::shown::Shown;
 
-fn lines() -> CoreLines {
+pub(super) fn lines() -> CoreLines {
     CoreLines {
         permission: "Rule.\n".to_string(),
         machine: "Runs {os}.\n".to_string(),
@@ -16,7 +16,7 @@ fn lines() -> CoreLines {
     }
 }
 
-fn off() -> OffTexts {
+pub(super) fn off() -> OffTexts {
     OffTexts {
         clicall: "<clicall>Off.</clicall>\n".to_string(),
         show: "<show>Off.</show>\n".to_string(),
@@ -25,6 +25,7 @@ fn off() -> OffTexts {
         skills_open: "<skills-changed>\n".to_string(),
         skills_close: "</skills-changed>\n".to_string(),
         skills_none: "None.\n".to_string(),
+        mcp: "<mcp-instructions>Off.</mcp-instructions>\n".to_string(),
     }
 }
 
@@ -50,7 +51,7 @@ fn built(layout: u8) -> Snapshot {
 
 #[test]
 fn the_new_layout_keeps_the_notes_out_of_the_system_in_their_order() {
-    let snapshot = built(crate::LAYOUT);
+    let snapshot = built(1);
     assert_eq!(snapshot.system, "You are a helpful software engineer.");
     let statics = snapshot.statics();
     let notes: Vec<(&str, Option<&str>)> = statics
@@ -123,3 +124,5 @@ fn the_old_layout_still_puts_them_into_the_system_and_has_no_statics() {
         assert!(!bytes.contains(absent), "旧摆法不写 {absent}");
     }
 }
+
+mod persona_only;

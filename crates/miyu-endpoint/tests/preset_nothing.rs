@@ -143,7 +143,8 @@ async fn nothing_on_carries_none_of_the_eight() {
 }
 
 /// 「无功能」的新会话第一次请求里，核心一个字都不加（施工 SF-1）：system 是空的，消息只有一条 user，里面只有人的原话；
-/// `channel` 那一句跟着「对话场合」（`env-channel`）一起关着。
+/// `channel` 那一句跟着「对话场合」（`env-channel`）一起关着。配置里写了「关于你」（`PROFILE`）：施工 SF-2 起它是事实，跟着
+/// 「用户身份」关着，同样一个字都没有。
 #[tokio::test]
 async fn nothing_on_sends_only_the_user_s_words() {
     let home = Home::new();

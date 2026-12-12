@@ -8,7 +8,7 @@ Every session uses one persona and one preset. This page explains what personas 
 
 Personas and presets take care of two different things:
 
-- A **persona** decides who the AI is and how it speaks: the persona prompt, example dialogs and persona reminders are all put together into the system prompt sent to the model. You can also use no persona; in that case the AI carries only Miyu's own system prompt.
+- A **persona** decides who the AI is and how it speaks: the persona prompt, example dialogs and persona reminders are all put together into the system prompt sent to the model. You can also use no persona; in that case the system prompt is empty. Everything else Miyu tells the AI (about you, the rules of the venue, the time, the permission level, the skills listing and so on) is not put into the system prompt but told to the AI as facts at the start of the conversation.
 - A **preset** decides which features are on in this session: which tools, skills, scripts, MCP servers and slash command templates can be used, and what environment information is injected into the conversation. Every session must have a preset.
 
 Personas and presets are chosen separately, and you can combine them however you like. Persona memory follows the persona: sessions that use the same persona share one memory, and sessions with no persona share another; for details, see [Memory](memory.md). If a session's preset does not have `Persona memory` on, that session neither saves nor recalls memories.
@@ -193,7 +193,7 @@ The feature ids are:
 | What | Id |
 |---|---|
 | Shipped tools | Mostly the same as the tool name, for example `read`, `shell`, `subagent`. The ones that differ: `web_search` is `web-search`, `web_fetch` is `web-fetch`, `send_message` and `sessions` are one feature, `sessions`; `remember`, `memory_search` and `forget` are `memory`; the five `kb_*` tools are `knowledge`; the three `cron_*` tools are `schedule`; `schedule_next` is `loop`. For the full table, see [Tools the AI can use](tools.md) |
-| Shipped features without tools | The environment info items `env-time`, `env-workdir`, `env-permission`, `env-session`, `env-model`, `env-harness`, `env-machine`, `env-profile`, `env-channel`; automatic injection of AGENTS docs `project-docs`; calling tools from the command line `clicall`; persona reminders `roleplay` |
+| Shipped features without tools | The environment info items `env-time`, `env-workdir`, `env-permission`, `env-session`, `env-model`, `env-harness`, `env-machine`, `env-profile`, `env-channel`, `env-venue`; automatic injection of AGENTS docs `project-docs`; calling tools from the command line `clicall`; persona reminders `roleplay` |
 | Skills | `skill-<skill name>` |
 | Scripts | `script-<tool name>` |
 | MCP servers | `mcp-<server name>` |

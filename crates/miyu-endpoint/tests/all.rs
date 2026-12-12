@@ -17,6 +17,7 @@ mod package_notices;
 mod page_extras;
 mod page_host;
 mod person_shell;
+mod persona_only;
 mod profile;
 mod projects;
 mod projects_scope;

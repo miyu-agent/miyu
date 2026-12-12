@@ -47,6 +47,7 @@ pub(crate) fn core() -> CoreTexts {
             show: None,
             hosted: None,
             off: None,
+            venue: None,
         },
         tool_results: ToolResultTexts {
             unknown: include_str!("../../../resources/core/tool-results/unknown.txt").to_string(),

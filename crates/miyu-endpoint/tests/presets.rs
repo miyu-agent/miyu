@@ -366,6 +366,7 @@ async fn presets_are_listed_and_read_by_layer() {
             ("env-harness", "Harness 版本", true, true),
             ("env-machine", "本机系统", true, true),
             ("env-channel", "对话场合", true, true),
+            ("env-venue", "场所说明", true, true),
             ("env-profile", "用户身份", true, true),
             ("glob", "找文件", true, true),
             ("grep", "搜内容", true, true),

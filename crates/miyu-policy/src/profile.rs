@@ -73,10 +73,14 @@ fn clip(text: &str, max: usize) -> &str {
 
 impl Snapshot {
     /// 带上「关于你」那一块（施工 P-9）：接在人设、场所说明后面，在 [`Snapshot::with_venue`]、群的格式说明以后、
-    /// [`Snapshot::with_core_lines`] 以前调；记进快照。没有的 system 一字不变。
+    /// [`Snapshot::with_core_lines`] 以前调；记进快照。没有的 system 一字不变。`layout` 2 起（施工 SF-2）只记进快照、不进
+    /// system，走事实 `profile`（`statics.rs`）。
     #[must_use]
     pub fn with_profile(mut self, block: Option<String>) -> Snapshot {
-        if let Some(block) = &block {
+        if let Some(block) = block
+            .as_ref()
+            .filter(|_| self.layout < crate::compose::PERSONA_ONLY)
+        {
             self.system = system(&[&self.system, block]);
         }
         self.profile = block;

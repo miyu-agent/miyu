@@ -12,6 +12,7 @@ fn statics(host: Option<&str>, rule: Option<&str>, notes: Vec<Note>) -> FactTemp
         host: host.map(str::to_string),
         permission_rule: rule.map(str::to_string),
         notes,
+        lead: Vec::new(),
     })
 }
 

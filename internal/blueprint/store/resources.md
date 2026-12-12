@@ -23,7 +23,7 @@
 | `ResourceRoot::at(路径)` | 就用这个目录，测试、工具指定的 |
 | `ResourceRoot::path()` | 资源目录本身 |
 | `ResourceRoot::sources(人格)` | 读出这个人格要用的原文，交给 `miyu-policy` 拼策略快照（`policy.md`） |
-| `ResourceRoot::subagent_venue()` | 读出子会话的场所说明 `core/jobs/subagent-venue.txt`，造子会话时接在人设后面（施工 7-5）；读不了的写明是哪一份 |
+| `ResourceRoot::subagent_venue()` | 读出子会话的场所说明 `core/jobs/subagent-venue.txt`，造子会话时接在人设后面（施工 7-5；施工 SF-2 起新会话记进快照的 `core.facts.venue`）；读不了的写明是哪一份 |
 | `ResourceRoot::group_note()`、`group_chat(时区)` | 群会话的两份（施工 O-13 中）：格式说明 `core/venues/group.txt` 的原文；`GroupChat`，时区照交进来的，空的一条写什么照 `core/venues/no-text.txt` 的原文，群聊近况（施工 O-13 下）的块头、缺口提示照 `recent-open.txt`、`recent-omitted.txt` 的原文，预算是出厂的，语音那一句（施工 O-33）照 `voice.txt` 的原文。读不了的写明是哪一份 |
 | `ResourceRoot::private_media()`（施工 O-35） | 私聊里带的东西的记号要用的：语音那一句照 `core/venues/voice.txt` 的原文（同群会话钉下的那一份）；造会话时读进 `CoreTexts.private_media`。读不了的写明是哪一份 |
 | `ResourceRoot::forward()`（施工 O-34） | 合并转发那几行的三句：`core/venues/forward/` 下 `label.txt`、`numbered.txt`、`more.txt` 的原文；造会话时读进 `CoreTexts.forward`，判官看的记录在快照里没有群会话的字时也照它。读不了的写明是哪一份 |
@@ -80,8 +80,8 @@
 | 哪几份 | 谁读 | 什么时候 |
 |---|---|---|
 | `core/` 下的 `.txt`（两份 `*-rule.txt`、`style-lock.txt`、`jobs/subagent-venue.txt`、`venues/` 下的除外）、`personas/<人格>/prompts/persona.md` | `ResourceRoot::sources` | 造会话时，拼进策略快照；`facts/reminder-*.txt` 只拼进快照的 `reminder`，不另存（施工 P-1 补） |
-| `core/jobs/subagent-venue.txt` | `ResourceRoot::subagent_venue` | 造子会话时，接进 system（施工 7-5） |
-| `core/venues/group.txt`、`core/venues/no-text.txt`、`recent-open.txt`、`recent-omitted.txt`、`voice.txt` | `ResourceRoot::group_note`、`group_chat`；`voice.txt` 另经 `ResourceRoot::private_media`（`sources_with` 也读） | 造群会话时：第一份接进 system，别的记进快照的 `group`（施工 O-13 中、下；`voice.txt` 施工 O-33）；`voice.txt` 造会话时另记进快照的 `core.private_media`（施工 O-35） |
+| `core/jobs/subagent-venue.txt` | `ResourceRoot::subagent_venue` | 造子会话时，接进 system（施工 7-5）；施工 SF-2 起新会话记进快照的 `core.facts.venue` |
+| `core/venues/group.txt`、`core/venues/no-text.txt`、`recent-open.txt`、`recent-omitted.txt`、`voice.txt` | `ResourceRoot::group_note`、`group_chat`；`voice.txt` 另经 `ResourceRoot::private_media`（`sources_with` 也读） | 造群会话时：第一份接进 system（施工 SF-2 起新会话记进快照的 `core.facts.venue`），别的记进快照的 `group`（施工 O-13 中、下；`voice.txt` 施工 O-33）；`voice.txt` 造会话时另记进快照的 `core.private_media`（施工 O-35） |
 | `core/venues/forward/label.txt`、`numbered.txt`、`more.txt` | `ResourceRoot::forward`（`sources_with` 也读） | 造会话时记进快照的 `core.forward`（施工 O-34） |
 | `core/permission-rule.txt`、`core/machine.txt`（施工 2-7 再补）、`core/agent-version.txt`、`core/style-lock.txt` | `ResourceRoot::core_lines` | 造会话时交给 `with_core_lines`（施工 2-7 补，`policy.md`）：新会话拼成快照里事实 `host`、`permission_rule` 的原文，以前的摆法接在 system 最后（施工 SF-1）；本机文件的路径那一句施工 SF-1 删了；风格锁再接在它们后面，只有带角色扮演提示的人格（施工 P-1 补，`with_style_lock`） |
 | `core/human/`、`software/<软件包>/human/` | `Human::load` | `miyu ask` 起来时读一次，印每一步用（`cli/ask.md`）；核心起来时照系统的语言读一次，生成配置的 Schema 和参考文件（施工 8-1，`config.md`） |

@@ -46,6 +46,10 @@ summary = { en = "Tell the AI which operating system this computer runs", zh = "
 name = { en = "Conversation setting", zh = "对话场合", ja = "会話の場" }
 summary = { en = "Tell the AI where you are talking to it from, such as the terminal UI, the web UI or a schedule", zh = "告诉 AI 你是在哪和它说话，比如终端界面、网页或者定时任务", ja = "ターミナル UI、ウェブ UI、スケジュールなど、どこから話しかけているかを AI に伝えます" }
 
+[features.env-venue]
+name = { en = "Venue notes", zh = "场所说明", ja = "場の説明" }
+summary = { en = "Tell the AI the rules of where it is, such as how a subagent reports back or how group chat messages look", zh = "告诉 AI 它所在场合的规矩，比如子代理怎么交回结果、群聊消息长什么样", ja = "サブエージェントの結果の返し方やグループチャットのメッセージの形など、いる場の決まりを AI に伝えます" }
+
 [features.env-profile]
 name = { en = "User identity", zh = "用户身份", ja = "ユーザー情報" }
 summary = { en = "Tell the AI what to call you, more about you and the language you prefer replies in", zh = "告诉 AI 怎么称呼你、更多关于你的描述和你希望它回复用的语言", ja = "呼び方、あなたについての説明、返事に使ってほしい言語を AI に伝えます" }

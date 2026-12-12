@@ -68,6 +68,10 @@ pub struct FactTexts {
     /// 几段说明关了以后说的那一句（施工 SF-1 第二步，[`crate::statics::OffTexts`]）：`layout` 1 起的快照才有。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off: Option<crate::statics::OffTexts>,
+    /// 场所说明（施工 SF-2，[`crate::Snapshot::with_venue`]）：`layout` 2 起的子会话、群会话才有，原文照放（子代理的
+    /// `core/jobs/subagent-venue.txt`、群的 `core/venues/group.txt`）。以前造的拼在 system 里，没有这一格，不写，字节不变。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub venue: Option<String>,
 }
 
 /// 这一轮的话从哪来那几句的原文（施工 VN-1，`miyu_kernel::facts::Channels`）。

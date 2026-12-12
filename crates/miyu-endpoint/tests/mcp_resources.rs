@@ -205,12 +205,13 @@ async fn a_server_with_only_resources_brings_its_instructions() {
         face(&script, 0),
         ["mcp__probe__list_resources", "mcp__probe__read_resource"]
     );
-    let system = script.requests()[0].1.system.clone();
+    // 施工 SF-2 起说明是第一条 user 里的事实 `mcp`，不在 system。
+    let request = format!("{:?}", script.requests()[0].1.messages);
     assert!(
-        system.trim_end().ends_with(
-            "<mcp-instructions server=\"probe\">\nRead the notes first.\n</mcp-instructions>"
+        request.contains(
+            "<mcp-instructions server=\\\"probe\\\">\\nRead the notes first.\\n</mcp-instructions>\\n"
         ),
-        "只开放资源的服务也上了工具面，说明跟着带：{system}"
+        "只开放资源的服务也上了工具面，说明跟着带：{request}"
     );
     core.stop_extensions().await;
 }

@@ -46,6 +46,7 @@ async fn a_preset_without_memory_drops_it() {
             "env-profile",
             "env-session",
             "env-time",
+            "env-venue",
             "env-workdir",
             "knowledge",
             "memory",

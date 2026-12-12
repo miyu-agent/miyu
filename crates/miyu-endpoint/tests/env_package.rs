@@ -1,5 +1,5 @@
-//! 注入环境信息（施工 ENV-1）：环境那几块和「关于你」在内置包 `env` 里。整包停用和预设里八项都关拼出来的 system 一字不差；只关
-//! 「用户身份」的只少「关于你」那一块，别的一字不变。`preset.get` 的每个功能带它归哪个包。
+//! 注入环境信息（施工 ENV-1）：环境那几块和「关于你」在内置包 `env` 里。整包停用和预设里各项都关拼出来的 system 一字不差；只关
+//! 「用户身份」的快照里没有「关于你」（施工 SF-2 起它是事实，system 本来就不带）。`preset.get` 的每个功能带它归哪个包。
 
 use std::sync::Arc;
 
@@ -64,21 +64,15 @@ async fn switching_the_package_off_is_byte_for_byte_like_turning_all_eight_off()
         .call("h", "hello", json!({"protocol": [1, 1], "head": {"kind": "test", "version": "0.0.0"}, "caps": {"input": true}, "token": TOKEN}))
         .await;
     let full = opened(&mut client, &home, "c1", "full").await;
+    assert_eq!(full.profile.as_deref(), Some(BLOCK), "开着的记下关于你");
     assert!(
-        full.system.contains(BLOCK),
-        "开着的有关于你：{}",
+        !full.system.contains(BLOCK),
+        "施工 SF-2 起关于你是事实，不在 system 里：{}",
         full.system
     );
     let noprofile = opened(&mut client, &home, "c2", "noprofile").await;
     assert_eq!(noprofile.profile, None, "只关用户身份");
-    assert_eq!(
-        noprofile.system,
-        // 施工 SF-1 起核心的几行不在 system 里，关于你是最后一块。
-        full.system
-            .replace(&format!("\n\n{BLOCK}"), "")
-            .replace(BLOCK, ""),
-        "只少关于你那一块，别的一字不变"
-    );
+    assert_eq!(noprofile.system, full.system, "system 一字不差");
     let all_off = opened(&mut client, &home, "c3", "noenv").await;
     assert!(!all_off.system.contains("<user>"), "{}", all_off.system);
     // 施工 SF-1 起环境那几行是事实，不在 system 里：八项都关和只关用户身份的 system 一样。

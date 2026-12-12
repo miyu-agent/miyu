@@ -27,3 +27,4 @@ env-harness = true
 env-machine = true
 env-profile = true
 env-channel = true
+env-venue = true

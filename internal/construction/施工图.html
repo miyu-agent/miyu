@@ -1727,6 +1727,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sRL15"><span class="n">RL-15</span>桌面安装包真装真卸<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPKH1"><span class="n">PK-H1</span>软件包的工具在时间线上有给人看的字<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSF1"><span class="n">SF-1</span>核心的事实出 system<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sSF2"><span class="n">SF-2</span>新会话的 system 只留人格<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69373,6 +69374,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/SF-1-事实出system.md</code>；蓝图 <code>kernel/request.md</code>、<code>policy.md</code>、<code>store/resources.md</code>、<code>store.md</code>、<code>protocol.md</code>；设计 <code>26-提示词.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sSF2" aria-labelledby="h-sSF2">
+  <div class="sheet-head"><h2 id="h-sSF2"><span class="no">SF-2</span>新会话的 system 只留人格</h2><span class="pill review">待合</span></div>
+  <p class="purpose">「关于你」、场所说明、MCP 服务的说明也挪出 system，成了第一条 user 里的事实；system 只留人格、项目的附加提示词、风格锁和扩展放的段。旧会话照快照原样发。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-policy/src/compose.rs、profile.rs、appended.rs、statics.rs</span><span class="dir-note">快照</span></div>
+            <ol class="pipe" aria-label="快照怎么拼">
+              <li>新会话的快照写 layout 2，换人格、换预设照旧快照的</li>
+              <li>layout 2 起场所说明记进 core.facts.venue，「关于你」只记 profile，MCP 的段只记 appended</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-kernel/src/facts/host.rs</span><span class="dir-note">事实</span></div>
+            <ol class="pipe" aria-label="事实怎么注入">
+              <li>边界上 venue、profile 排在 host 前面，mcp 排在 knowledge 后面</li>
+              <li>同 SF-1 的规矩比：首次发、变了发新的、压缩撤销以后重带；mcp 关了说一句</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">layout 2</span><span class="rl">internal/blueprint/policy.md「快照」第 12 条</span></div>
+          <div class="tile new"><span class="nm">三类新事实 venue、profile、mcp</span><span class="rl">internal/blueprint/kernel/request.md「事实」第 1、2 条</span></div>
+          <div class="tile new"><span class="nm">off/mcp.txt</span><span class="rl">internal/designs/26-提示词.md 第四节、登记簿</span></div>
+          <div class="tile new"><span class="nm">「场所说明」env-venue</span><span class="rl">internal/blueprint/presets.md「环境那几块」</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">SF-2</dd></div>
+        <div><dt>名称</dt><dd>新会话的 system 只留人格</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-13</dd></div>
+        <div><dt>提交</dt><dd class="mono">SF-2</dd></div>
+        <div><dt>验收</dt><dd>persona_only：新会话三块各一次、先后对；layout 1 照原样发；无功能带「关于你」、带场所的也只剩人的原话</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/SF-2-system只留人格.md</code>；蓝图 <code>kernel/request.md</code>、<code>policy.md</code>、<code>presets.md</code>、<code>protocol.md</code>；设计 <code>26-提示词.md</code>。</li>
       </ul>
     </div>
   </div>

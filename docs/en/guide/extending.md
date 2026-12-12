@@ -388,7 +388,7 @@ The `MCP` page of the web interface and the `MCP` page of the terminal interface
 | Tools | Tools of the AI, named `mcp__<server name>__<tool name>`. Characters that are not letters, digits, `_` or `-` become `_`, and the name is at most 64 characters; a description is at most 2048 characters. |
 | Resources | Two more tools: `mcp__<server name>__list_resources` lists the resources page by page, and `mcp__<server name>__read_resource` reads one resource by its address. If the server has a tool of the same name itself, the server's own tool is used. |
 | Prompts | A slash command `/<server name>:<prompt name>`, shown in the command list. The text after the command is split on whitespace and matched in order to the arguments the prompt declares, with the last argument taking all the remaining text; put a value that contains spaces in English double quotes. What comes back is sent to the AI as something you said. It works only in sessions on this machine. |
-| Instructions (`instructions`) | Put at the end of the AI's system prompt, one passage per server, at most 4000 characters. |
+| Instructions (`instructions`) | Told to the AI once at the start of the next turn after the server starts, one passage per server, at most 4000 characters; told again when they change, and when the server is turned off the AI is told so. |
 
 The read-only mark: if the server marks a tool `readOnlyHint: true`, you are not asked under any permission level; a tool that is not marked is treated like the network kind, so under full access you are not asked, and under read-only you are asked every time. For details, see [Permissions and sandbox](permissions.md).
 

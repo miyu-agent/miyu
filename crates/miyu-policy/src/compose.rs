@@ -20,8 +20,12 @@ use crate::snapshot::{
 };
 use crate::steps::{StepLimits, Watched};
 
-/// 新造的快照用哪一种摆法（[`Snapshot::layout`]，施工 SF-1）：核心的几行走事实，不进 system。
-pub const LAYOUT: u8 = 1;
+/// 新造的快照用哪一种摆法（[`Snapshot::layout`]）：1 起核心的几行、几段说明走事实（施工 SF-1）；2 起场所说明、「关于你」、
+/// MCP 服务的说明也走事实，system 只留人格、项目的附加提示词、风格锁和扩展放的段（施工 SF-2）。
+pub const LAYOUT: u8 = 2;
+
+/// 场所说明、「关于你」、MCP 服务的说明走事实的头一种摆法（施工 SF-2）：比它小的照旧拼在 system 里。
+pub(crate) const PERSONA_ONLY: u8 = 2;
 
 /// 快照的 `layout` 是 0 的不写（旧快照的字节不变）。
 pub(crate) fn is_zero(layout: &u8) -> bool {
@@ -185,6 +189,12 @@ impl Snapshot {
                 .map(str::trim_end)
                 .filter(|line| !line.is_empty())
         };
+        if self.layout < PERSONA_ONLY
+            && let Some(off) = self.core.facts.off.as_mut()
+        {
+            // MCP 的关闭那一句 2 起才用（施工 SF-2）：1 的快照不带，字节照旧。
+            off.mcp.clear();
+        }
         if self.layout == 0 {
             // 关闭那几句只有新摆法用（施工 SF-1 第二步）：旧摆法重拼的快照不带，字节照旧。
             self.core.facts.off = None;
@@ -292,11 +302,19 @@ impl Snapshot {
         self
     }
 
-    /// 带上场所说明（施工 7-5）：system 的第二块，接在人设后面（26 第四节）。现在只有子会话有，原文是
-    /// `core/jobs/subagent-venue.txt`（`agents.md` 第九条第 3 条）；照拼 system 的规矩去掉末尾的空白、空一行。
+    /// 带上场所说明（施工 7-5）：system 的第二块，接在人设后面（26 第四节）。子会话的原文是
+    /// `core/jobs/subagent-venue.txt`（`agents.md` 第九条第 3 条），群会话的是格式说明（[`Snapshot::with_group`]）；照拼 system
+    /// 的规矩去掉末尾的空白、空一行。`layout` 2 起（施工 SF-2）不进 system，原文记进 `core.facts.venue`，走事实 `venue`
+    /// （`statics.rs`）。在设好 `layout` 以后调。
     #[must_use]
     pub fn with_venue(mut self, venue: &str) -> Snapshot {
-        self.system = system(&[&self.system, venue]);
+        if self.layout >= PERSONA_ONLY {
+            // 两份都有的（群会话派的子会话）照 system 的拼法接着，同以前在 system 里的样子。
+            let had = self.core.facts.venue.take().unwrap_or_default();
+            self.core.facts.venue = Some(system(&[&had, venue])).filter(|text| !text.is_empty());
+        } else {
+            self.system = system(&[&self.system, venue]);
+        }
         self
     }
 }

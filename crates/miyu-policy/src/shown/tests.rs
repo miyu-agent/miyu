@@ -81,7 +81,7 @@ fn absent_ones_are_those_not_installed() {
     assert_eq!(
         absent(&some),
         [
-            WORKDIR, PERMISSION, SESSION, MODEL, HARNESS, MACHINE, CHANNEL
+            WORKDIR, PERMISSION, SESSION, MODEL, HARNESS, MACHINE, CHANNEL, VENUE
         ]
     );
     let all = Features::new(ALL.iter().map(|id| feature(id)).collect());

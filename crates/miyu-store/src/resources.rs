@@ -271,6 +271,8 @@ impl ResourceRoot {
                 show: None,
                 hosted: None,
                 off: Some(self.off_texts()?),
+                // 场所说明由拼快照的一步写（施工 SF-2，`Snapshot::with_venue`）。
+                venue: None,
             },
             tool_results: ToolResultTexts {
                 unknown: result("unknown.txt")?,

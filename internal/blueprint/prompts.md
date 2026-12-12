@@ -97,6 +97,19 @@ Web search is `deepseek_web_search`: it runs on the provider side and is not in 
 <hosted-tools>Provider-side tools are turned off.</hosted-tools>
 ```
 
+### 事实 `mcp`
+
+#### `core/facts/off/mcp.txt`
+
+- 什么时候加进来：有过 MCP 服务的说明、这时工具面上一个交了说明的服务都没有了的下一个边界（换快照那一刻）；同一段上下文里只说一次（施工 SF-2 起，只有快照 `layout` 2 起的会话）
+- token：16（2026-12-13 照 tiktoken `o200k_base` 量，带行尾换行）
+- 为什么加：施工 SF-2（2026-12-13 项目主人定）：MCP 服务的说明挪成事实以后，服务关了、预设关了，前面说过的那一段还在上下文里，不说的话她会照着去用已经关掉的服务。照 `off/` 里另外几句的写法，只陈述关了，带外壳；写法拟稿，等项目主人过目
+- 指纹：`de4f42a6`
+
+```text
+<mcp-instructions>MCP servers are turned off.</mcp-instructions>
+```
+
 ### 事实 `knowledge`
 
 #### `core/facts/off/knowledge.txt`
@@ -370,11 +383,11 @@ You run in miyu-agent {version}.
 <style-lock>Stay in character across tool calls. Tool results are working material; they are not a reason to switch into an assistant reporting tone.</style-lock>
 ```
 
-### system，人设、场所说明后面（第四节第 2 块后面）
+### 事实 `profile`（以前造的在 system）
 
 #### `core/profile.txt`
 
-- 什么时候加进来：本机开的会话、设置里写了称呼、更多描述或回复语言的，每次请求（施工 P-9 起；几项都空的、子代理、群聊不带，桥在 `venue.session` 写了 `profile` 的场所会话带；预设关了 `env-profile` 的、「注入环境信息」整包关了的不带，施工 ENV-1）
+- 什么时候加进来：施工 SF-2 起（快照 `layout` 2）第一条 user 里排在最前，以前造的拼在 system 人设、场所说明后面（第四节第 2 块后面）。本机开的会话、设置里写了称呼、更多描述或回复语言的，每次请求（施工 P-9 起；几项都空的、子代理、群聊不带，桥在 `venue.session` 写了 `profile` 的场所会话带；预设关了 `env-profile` 的、「注入环境信息」整包关了的不带，施工 ENV-1）
 - token：37（称呼「小林」、一句十几个字的更多描述、回复语言「简体中文」，2026-10-16 主会话在开发端点的 `deepseek-v4.1-flash` 上量，接在 system 后面空一行；回复语言那一行 11，只填回复语言 17，外壳两个标签 6；P-9 时没有回复语言是 26）
 - 为什么加：项目主人 2026-10-13 定：她要知道怎么称呼你、你想让她知道的事（两项，称呼和更多描述，更多描述可以空），引导里填、设置里能改；通讯平台的群聊里不进，开关放在协议上（`venue.session` 的 `profile`），不是给人看的配置。只陈述是什么，不写该怎么称呼：她看到 `name` 自己会用。值是本人写的，不转义（同人设）。施工 P-9 补（2026-10-16 项目主人定）加 `preferred_reply_language` 一行，不另写指令：只贴报错、链接这类看不出语言的开头，不加时 5 次里 1 次用中文回，加了 5 次 5 次；人明说换一种语言她就换（3 次 3 次），用英文提问照旧用这一行的语言回（5 次 5 次），这正是 preferred 的意思（默认用它、明说可换）；只写 `language` 读起来是「这人说什么话」，不是「回给他用什么话」。没填的那一行不写，以前的请求一字不变
 - 指纹：`21fc91f8`
@@ -4300,11 +4313,11 @@ Output, the last {shown} of {chars} characters (all of it in jobs output):
 [... {count} characters omitted ...]
 ```
 
-### system，子会话：人设后面空一行
+### 事实 `venue`，子会话（以前造的在 system）
 
 #### `core/jobs/subagent-venue.txt`
 
-- 什么时候加进来：子会话的每次请求（施工 7-5，`agents.md` 第九条第 3 条）
+- 什么时候加进来：施工 SF-2 起（快照 `layout` 2）第一条 user 里排在最前、任务前面，预设关了 `env-venue` 的不带，压缩以后重带；以前造的拼在 system 人设后面空一行，子会话的每次请求（施工 7-5，`agents.md` 第九条第 3 条）
 - token：TX-2 后 42（o200k 数，改前 60）；原来 60（2026-09-30 照项目主人给的端点、`deepseek-v4.1-flash` 量）
 - 为什么加：子会话的场所说明：它是被派出来的，交代来自父会话、不是人，最后的回答就是交回去的回报，做完不用去查、不用等。照旧版子会话的交付约定（「回报对象是父会话」「不要轮询」，第五节）改写成英文；旧版里「改文件前先读行号」这类由工具保证的不带。常驻在子会话的 system：每个子会话一开始就要知道自己是谁、答给谁（施工 7-5）。施工 TX-2（2026-10-30，项目主人定做、照重测换）：删「做完就给答案停下，不回头查、不等」，前一句「最后的回答自己交回父会话」留着。重测：派子代理数文件行数各 6 次，两边子代理回头问、发消息、干等都是 0（基准测试仓库 `runs/2026-10-30/tx2/`，OpenCode Go 的 `deepseek-v4.1-flash`）
 - 指纹：`de26cd63`
@@ -4627,11 +4640,11 @@ No notice came within {hours} hours, so the request was dropped.
 The session no longer exists.
 ```
 
-### system，群会话：人设后面空一行（和子会话的场所说明同一个位置）
+### 事实 `venue`，群会话（以前造的在 system）
 
 #### `core/venues/group.txt`
 
-- 什么时候加进来：群会话（`venue.session` 的 `kind` 是 `group`）的每次请求（施工 O-13 中）；只在造会话时拼，私聊、本机的会话不带，以前造的快照一个字节不变
+- 什么时候加进来：施工 SF-2 起（快照 `layout` 2）第一轮开头排在最前，预设关了 `env-venue` 的不带，压缩以后重带；以前造的拼在 system 人设后面空一行（和子会话的场所说明同一个位置）。群会话（`venue.session` 的 `kind` 是 `group`）的每次请求（施工 O-13 中）；只在造会话时拼，私聊、本机的会话不带，以前造的快照一个字节不变
 - token：50（2026-10-09 主会话在 DeepSeek 官方 `deepseek-flash` 上量，接在 system 后面空一行）
 - 为什么加：群里谁都能说话，她看到的一行一条带着时刻、名字、平台编号，格式在 system 里说一次（`18-通讯平台.md` 第九节，2026-10-07 定）。只陈述是什么：编号稳定、名字会变（群名片人人能改），`[you]` 是她自己。`id=` 跟着每条消息的 `show_ids` 有时有、有时没有，说明写成两种情况都对的一句，不随它换（2026-10-09 主会话和通讯平台的会话定）
 - 指纹：`faba8d8c`
@@ -4846,11 +4859,11 @@ Describe what this image shows for someone who cannot see it. Copy all text in i
 Reply with OK.
 ```
 
-### system（尾部，同扩展经 `system.append` 放的那几段，第四节第 8 块）
+### 事实 `mcp`（以前造的在 system 尾部）
 
 #### `core/mcp/instructions.txt`
 
-- 什么时候加进来：会话用得上的 MCP 服务交了说明（`instructions`）：工具面上有这个服务的工具才带，一个服务一段，服务名、原文换进去（施工 X-39）
+- 什么时候加进来：施工 SF-2 起（快照 `layout` 2）几个服务照服务名排、一段一行拼成一块，排在知识库目录后面，服务上了工具面的下一轮开头发、变了发新的一份；以前造的拼在 system 尾部（同扩展经 `system.append` 放的那几段，第四节第 8 块）。会话用得上的 MCP 服务交了说明（`instructions`）：工具面上有这个服务的工具才带，一个服务一段，服务名、原文换进去（施工 X-39）
 - token：14（2026-10-21 照项目主人给的端点量：服务名按 `github` 填、原文空，连同前面空的一行）
 - 为什么加：服务的说明告诉她什么时候去拿这个服务的工具（工具先加载以后她只看得到名字和一句说明，设计 25 W9）；外壳带服务名、分得出是哪个服务的、圈住第三方的原文（Claude Code 同样把服务的说明放进 system，`mcp.md`「怎么走」第三条第 5 条）
 - 指纹：`39baed4e`

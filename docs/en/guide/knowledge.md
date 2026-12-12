@@ -131,7 +131,7 @@ miyu kb search --kb handbook expenses
 
 In a session with knowledge bases turned on:
 
-- The system prompt lists the bases the AI can search: id, name and description. Because the AI relies on the name and description to decide when to look things up, write them clearly.
+- The start of the first turn lists the bases the AI can search: id, name and description. Because the AI relies on the name and description to decide when to look things up, write them clearly.
 - The AI searches by itself with `kb_search`, and reads the original text page by page with `kb_read`.
 - For a base with auto recall on, there is no need to wait for the AI to look: whichever passage your words mention is brought in.
 

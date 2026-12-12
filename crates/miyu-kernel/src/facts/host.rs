@@ -4,7 +4,9 @@
 //!   重发的 `env`。
 //! - `permission_rule`：`<permission>` 那一块怎么读、每一级能做什么（原来 system 里核心的几行的第一句）。不塞进 `<permission>`
 //!   那两份模板：那两份按级别比、要带上一级，这一块只比原文。
-//! - 几段说明（[`Note`]，施工 SF-1 第二步）：脚本调工具、show、供应商侧工具、技能目录、知识库目录，原来在 system 里。
+//! - 几段说明（[`Note`]，施工 SF-1 第二步）：脚本调工具、show、供应商侧工具、技能目录、知识库目录，原来在 system 里；施工 SF-2
+//!   起还有 MCP 服务的说明（`mcp`）。
+//! - 排在最前的几块（[`Statics::lead`]，施工 SF-2）：场所说明（`venue`）、「关于你」（`profile`），原来在 system 里紧跟人设。
 //!
 //! 原文由拼快照的一步算好、照开关和工具面取舍（`miyu-policy` 的 `Snapshot::policy`），冻结在快照上，变了是换快照；内核在每个边界、
 //! 换快照的那一刻照环境那一块的规矩比：有效历史里内核记的同类最近一块逐字节相同的不注入。首次带，内容变了才追加，压缩、清空、
@@ -31,6 +33,8 @@ pub struct Statics {
     pub permission_rule: Option<String>,
     /// 几段说明，照注入的先后：排在 `host` 后面、环境前面。
     pub notes: Vec<Note>,
+    /// 排在 `host` 前面的几块（施工 SF-2）：场所说明、「关于你」，照注入的先后，规矩同 [`Statics::notes`]。
+    pub lead: Vec<Note>,
 }
 
 /// 一段说明（施工 SF-1 第二步）。
@@ -74,34 +78,45 @@ impl FactTemplates {
     #[must_use]
     pub fn with_statics(mut self, statics: Statics) -> FactTemplates {
         let kept = |text: Option<String>| text.filter(|text| !text.trim().is_empty());
-        self.statics = Statics {
-            host: kept(statics.host),
-            permission_rule: kept(statics.permission_rule),
-            notes: statics
-                .notes
+        let notes = |notes: Vec<Note>| -> Vec<Note> {
+            notes
                 .into_iter()
                 .map(|note| Note {
                     text: kept(note.text),
                     ..note
                 })
-                .collect(),
+                .collect()
+        };
+        self.statics = Statics {
+            host: kept(statics.host),
+            permission_rule: kept(statics.permission_rule),
+            notes: notes(statics.notes),
+            lead: notes(statics.lead),
         };
         self
     }
 
-    /// 排在环境前面的那几块：本机和 harness、几段说明，照先后，该注入的。
+    /// 排在环境前面的那几块：场所说明和「关于你」、本机和 harness、几段说明，照先后，该注入的。
     pub(super) fn leading_due(&self, history: &History) -> Vec<ContextInjected> {
         let host = self
             .statics
             .host
             .as_ref()
             .and_then(|text| due(history, HOST, text));
-        let notes = self.statics.notes.iter().filter_map(|note| {
-            let kind = kind(&note.kind);
-            note.due(latest(history, &By::Kernel, &kind))
-                .map(|text| fact(kind, text))
-        });
-        host.into_iter().chain(notes).collect()
+        let notes = |notes: &'_ [Note]| -> Vec<ContextInjected> {
+            notes
+                .iter()
+                .filter_map(|note| {
+                    let kind = kind(&note.kind);
+                    note.due(latest(history, &By::Kernel, &kind))
+                        .map(|text| fact(kind, text))
+                })
+                .collect()
+        };
+        let mut facts = notes(&self.statics.lead);
+        facts.extend(host);
+        facts.extend(notes(&self.statics.notes));
+        facts
     }
 
     /// 这个边界上权限规则那一块该不该注入：有原文、和最近一块不一样的才注入。
@@ -113,7 +128,8 @@ impl FactTemplates {
         )
     }
 
-    /// 换快照那一刻（施工 SF-1）：常量事实里该注入的，照先后（本机和 harness、几段说明、权限规则）。安静的没有。
+    /// 换快照那一刻（施工 SF-1）：常量事实里该注入的，照先后（场所说明和「关于你」、本机和 harness、几段说明、权限规则）。
+    /// 安静的没有。
     pub fn statics_due(&self, history: &History) -> Vec<ContextInjected> {
         if self.quiet {
             return Vec::new();

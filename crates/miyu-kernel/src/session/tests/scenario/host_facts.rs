@@ -35,6 +35,7 @@ fn hosting() -> Stage {
             host: Some("<h/>".to_string()),
             permission_rule: Some("<r/>".to_string()),
             notes: Vec::new(),
+            lead: Vec::new(),
         });
         policy
     };
@@ -100,6 +101,57 @@ fn compacted_in_the_middle_of_a_turn_they_come_back_before_the_next_request() {
     );
 }
 
+/// 场所说明、「关于你」也排在最前（施工 SF-2）：回合中途压缩以后同样补上，排在 `host` 前面。
+#[test]
+fn compacted_in_the_middle_of_a_turn_the_lead_comes_back_first() {
+    let make = || {
+        let mut policy = policy();
+        policy.compaction = Some(COMPACTION);
+        let lead = |kind: &str| crate::facts::Note {
+            kind: kind.to_string(),
+            text: Some(format!("<{kind}/>")),
+            off: None,
+            changed: None,
+        };
+        policy.facts = policy.facts.with_statics(crate::facts::Statics {
+            host: Some("<h/>".to_string()),
+            lead: vec![lead("venue"), lead("profile")],
+            ..crate::facts::Statics::default()
+        });
+        policy
+    };
+    let mut stage = Stage::new(make, environment("~/src/miyu"), at(0));
+    line(&mut stage, 100);
+    stage.model([
+        Line::calls("", &[("read", "{}")]),
+        Line::says("S1"),
+        Line::says("看完了。").reports(10),
+    ]);
+    stage.tools([Play::Done("lib.rs".to_string())]);
+    stage.say("看看");
+    let injected = |lines: &[String]| -> Vec<String> {
+        lines
+            .iter()
+            .filter(|line| line.contains("context.injected"))
+            .map(|line| line.split_whitespace().nth(1).unwrap_or("").to_string())
+            .collect()
+    };
+    let story = story(&stage);
+    let at = story
+        .iter()
+        .position(|line| line.contains("context.compacted"))
+        .expect("压缩了");
+    let first = [
+        "context.injected:venue",
+        "context.injected:profile",
+        "context.injected:host",
+        "context.injected:env",
+        "context.injected:permission",
+    ];
+    assert_eq!(injected(&story[..at]), first, "第一轮开头");
+    assert_eq!(injected(&story[at..]), first, "压完补上，先后一样");
+}
+
 /// 带常量事实、模型和对话场合、会压缩的替身（施工 SF-1 补）。
 fn with_channels(gates: Gates, channels: Option<Channels>, tail: u64) -> Stage {
     let make = move || {
@@ -116,6 +168,7 @@ fn with_channels(gates: Gates, channels: Option<Channels>, tail: u64) -> Stage {
                 host: Some("<h/>".to_string()),
                 permission_rule: Some("<r/>".to_string()),
                 notes: Vec::new(),
+                lead: Vec::new(),
             });
         policy
     };

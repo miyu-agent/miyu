@@ -249,6 +249,7 @@ fn the_shipped_presets_read_cleanly() {
             ("env-profile", true),
             ("env-session", true),
             ("env-time", true),
+            ("env-venue", true),
             ("env-workdir", true),
         ]
     );

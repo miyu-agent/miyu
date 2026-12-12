@@ -54,7 +54,7 @@ mod vision;
 #[cfg(test)]
 mod test_support;
 
-pub use appended::APPEND_MAX;
+pub use appended::{APPEND_MAX, MCP_KEY, is_mcp};
 pub use attached_path::AttachedPathTexts;
 pub use compose::{CoreLines, LAYOUT, PersonaTexts, Sources, Wrap, compose};
 pub use drivers::DriverPlaceholders;

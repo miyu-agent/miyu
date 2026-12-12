@@ -8,7 +8,7 @@
 
 人格和预设负责的是两件不同的事：
 
-- **人格**决定 AI 是谁、怎么说话：人设、示范对话和人设提醒短语，都会拼进发给模型的系统提示词。也可以不使用人格，这时 AI 只带着 Miyu 自己的那段系统提示词。
+- **人格**决定 AI 是谁、怎么说话：人设、示范对话和人设提醒短语，都会拼进发给模型的系统提示词。也可以不使用人格，这时系统提示词是空的。Miyu 要告诉 AI 的其他内容（关于你、场所的规矩、时间、权限、技能目录等）不放进系统提示词，而是在对话开头作为事实告诉 AI。
 - **预设**决定这个会话打开了哪些功能：哪些工具、技能、脚本、MCP 服务、斜杠命令模板可以使用，往对话里注入哪些环境信息。每个会话都必须有一个预设。
 
 人格和预设分开选择，可以随意搭配。人格的记忆跟着人格走：使用同一个人格的会话共用一份记忆，不使用人格的会话共用另一份，详细的见 [记忆](memory.md)。如果会话的预设没有打开 `人格记忆`，这个会话既不保存记忆，也不召回记忆。
@@ -193,7 +193,7 @@ env-workdir = true
 | 什么 | 编号 |
 |---|---|
 | 出厂的工具 | 多数和工具名相同，例如 `read`、`shell`、`subagent`。不同的有：`web_search` 是 `web-search`，`web_fetch` 是 `web-fetch`，`send_message` 和 `sessions` 是同一个功能 `sessions`，`remember`、`memory_search`、`forget` 是 `memory`，五个 `kb_*` 工具是 `knowledge`，三个 `cron_*` 工具是 `schedule`，`schedule_next` 是 `loop`。全表可以看 [AI 能用的工具](tools.md) |
-| 不带工具的出厂功能 | 环境信息 `env-time`、`env-workdir`、`env-permission`、`env-session`、`env-model`、`env-harness`、`env-machine`、`env-profile`、`env-channel`；自动注入 AGENTS 文档 `project-docs`；命令行调用工具 `clicall`；人设遵循提醒 `roleplay` |
+| 不带工具的出厂功能 | 环境信息 `env-time`、`env-workdir`、`env-permission`、`env-session`、`env-model`、`env-harness`、`env-machine`、`env-profile`、`env-channel`、`env-venue`；自动注入 AGENTS 文档 `project-docs`；命令行调用工具 `clicall`；人设遵循提醒 `roleplay` |
 | 技能 | `skill-<技能名>` |
 | 脚本 | `script-<工具名>` |
 | MCP 服务 | `mcp-<服务名>` |

@@ -80,7 +80,7 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
     };
     assert_eq!(turn.trigger, Some(log[1].seq));
 
-    // 快照：没挑人格的无人格（施工 P-4 上），有人能确认照父会话的，system 接上场所说明；核心的几行施工 SF-1 起是事实、在快照的
+    // 快照：没挑人格的无人格（施工 P-4 上），有人能确认照父会话的，场所说明记在快照里（施工 SF-2 起是事实，system 是空的）；核心的几行施工 SF-1 起是事实、在快照的
     // `core.facts` 里，工具面照核心的目录。
     let bytes = Blobs::new(home.root.blobs()).get(&created.policy).unwrap();
     let snapshot = Snapshot::from_bytes(&bytes).unwrap();
@@ -90,8 +90,9 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
     let venue = read("core/jobs/subagent-venue.txt");
     let machine = read("core/machine.txt").replace("{os}", miyu_store::env::os_name());
     let version = read("core/agent-version.txt").replace("{version}", env!("CARGO_PKG_VERSION"));
-    // 施工 SF-1 起出厂技能那一段是事实，system 就是场所说明。
-    assert_eq!(snapshot.system, venue.trim_end());
+    // 施工 SF-1 起出厂技能那一段是事实；SF-2 起场所说明也是，system 是空的。
+    assert_eq!(snapshot.system, "");
+    assert_eq!(snapshot.core.facts.venue.as_deref(), Some(venue.trim_end()));
     let rule = read("core/permission-rule.txt");
     assert!(
         !snapshot.system.contains(rule.trim_end()),
@@ -108,12 +109,15 @@ async fn a_child_session_does_its_task_and_is_listed_under_its_parent() {
         "第 1 层还能派"
     );
 
-    // 替身模型在子会话里答了：它那一次请求的最后一条就是交代。
+    // 替身模型在子会话里答了：它那一次请求的第一块是场所说明（施工 SF-2 起是事实），最后一条就是交代。
     let asked = script
         .requests()
         .into_iter()
         .map(|(_, request)| request)
-        .find(|request| request.system == snapshot.system)
+        .find(|request| {
+            matches!(request.messages.first(), Some(Message::User { blocks, .. })
+                if blocks.first() == Some(&Block::Text(Text::new(venue.clone()))))
+        })
         .expect("子会话请求过模型");
     let Some(Message::User { blocks, .. }) = asked.messages.last() else {
         panic!("最后一条是人这边的");

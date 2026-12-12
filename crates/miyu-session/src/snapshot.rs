@@ -134,9 +134,11 @@ pub(crate) fn laid(
         it.with_style_lock(&lines.style_lock)
     });
     let before = snapshot.system.len();
+    // 施工 SF-2：`layout` 2 起 MCP 服务的说明不进 system（`Snapshot::with_appended`），不量。
     let appended: Vec<(String, String)> = parts
         .appended
         .iter()
+        .filter(|(id, _)| parts.layout < 2 || !miyu_policy::is_mcp(id))
         .map(|(id, text)| (id.clone(), text.clone()))
         .collect();
     snapshot = snapshot.with_appended(parts.appended);

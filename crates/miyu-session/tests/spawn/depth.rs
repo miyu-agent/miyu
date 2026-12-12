@@ -27,10 +27,12 @@ async fn only_local_sessions_below_the_depth_limit_can_spawn() {
     assert!(!names(&request).contains(&"agent"), "{:?}", names(&request));
     assert_eq!(request.system, persona);
     carries_core_facts(&request);
-    // 第 1 层：还能派孙代理；场所说明接在人设后面，核心的几行在最后。
+    // 第 1 层：还能派孙代理；施工 SF-2 起 system 也只有人设，场所说明是第一条 user 里最前的事实，排在任务前面。
     let (request, _) = first_request(child_at(1), &table).await;
     assert!(names(&request).contains(&"subagent"));
-    assert_eq!(request.system, format!("{persona}\n\n{}", VENUE.trim_end()));
+    assert_eq!(request.system, persona);
+    let texts = user_texts(&request);
+    assert_eq!(texts.first().map(String::as_str), Some(VENUE), "{texts:?}");
     carries_core_facts(&request);
     assert_eq!(table.made().len(), 2);
     assert_eq!(table.made()[1].lineage.depth, 2, "孙代理是第 2 层");
@@ -56,7 +58,8 @@ async fn only_local_sessions_below_the_depth_limit_can_spawn() {
             names(&request)
         );
         assert!(names(&request).contains(&"read"), "别的工具照给");
-        assert_eq!(request.system.contains(VENUE.trim_end()), child);
+        assert!(!request.system.contains(VENUE.trim_end()));
+        assert_eq!(user_texts(&request).iter().any(|text| text == VENUE), child);
         let [result] = results.try_into().expect("一次调用");
         assert_eq!(text(&result), "There is no tool named \"subagent\".\n");
         assert!(table.made().is_empty());
@@ -155,6 +158,20 @@ async fn a_child_numbers_its_jobs_under_its_own() {
 }
 
 /// 第一条 user 里的字块：两块核心的事实各在里面，system 里没有它们。
+/// 第一条 user 里的字块，照先后。
+fn user_texts(request: &Request) -> Vec<String> {
+    let miyu_kernel::request::Message::User { blocks } = &request.messages[0] else {
+        panic!("第一条是 user：{:?}", request.messages[0]);
+    };
+    blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Text(text) => Some(text.text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 fn carries_core_facts(request: &Request) {
     let (host, rule) = core_lines();
     let clicall = format!("{}\n", clicall_line());

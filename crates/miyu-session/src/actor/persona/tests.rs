@@ -131,51 +131,53 @@ fn a_swap_keeps_the_skills_it_was_made_with() {
     );
 }
 
-/// 换人格（施工 P-9）：「关于你」那一块照旧快照钉下的，不重读配置；新的人设后面照样接着它。
+/// 换人格（施工 P-9）：「关于你」那一块照旧快照钉下的，不重读配置。施工 SF-2 起（`layout` 2）它不进 system、照旧钉在快照里
+/// 走事实；1 的快照照旧接在新的人设后面。
 #[test]
 fn a_swap_keeps_the_profile_it_was_made_with() {
-    let (_scratch, root, mut refresh) = setup("profile-swap", "You are Miyu.\n");
     let block = "<user>\nname: 小林\n</user>";
-    *refresh.snapshot = refresh
-        .snapshot
-        .clone()
-        .with_profile(Some(block.to_string()));
-    write(&root, "persona.md", "You are Miyu, softly.\n");
-    let Seen::Swapped(snapshot, ..) = seen(&refresh) else {
-        panic!("改了要换");
-    };
-    assert_eq!(snapshot.profile.as_deref(), Some(block));
-    assert!(
-        snapshot
-            .system
-            .starts_with(&format!("You are Miyu, softly.\n\n{block}")),
-        "{}",
-        snapshot.system
-    );
+    for layout in [1, miyu_policy::LAYOUT] {
+        let (_scratch, root, mut refresh) = setup("profile-swap", "You are Miyu.\n");
+        refresh.snapshot.layout = layout;
+        *refresh.snapshot = refresh
+            .snapshot
+            .clone()
+            .with_profile(Some(block.to_string()));
+        write(&root, "persona.md", "You are Miyu, softly.\n");
+        let Seen::Swapped(snapshot, ..) = seen(&refresh) else {
+            panic!("改了要换");
+        };
+        assert_eq!(snapshot.profile.as_deref(), Some(block));
+        let expected = match layout {
+            1 => format!("You are Miyu, softly.\n\n{block}"),
+            _ => "You are Miyu, softly.".to_string(),
+        };
+        assert!(
+            snapshot.system.starts_with(&expected)
+                && snapshot.system.contains(block) == (layout == 1),
+            "{layout}：{}",
+            snapshot.system
+        );
+    }
 }
 
-/// 群会话换人格（施工 O-13 中）：新快照照样在人设后面接着格式说明，时区照旧快照钉下的。
+/// 群会话换人格（施工 O-13 中）：时区照旧快照钉下的。格式说明 1 的快照照样接在人设后面；施工 SF-2 起（`layout` 2）记在
+/// `core.facts.venue`，不进 system。
 #[test]
 fn a_group_keeps_its_note_and_time_zone_across_a_swap() {
     let (_scratch, root, refresh) = setup_with("group-swap", "You are Miyu.\n", None, Some(-300));
     let note = refresh.resources.group_note().expect("读得到格式说明");
-    assert!(
-        refresh
-            .snapshot
-            .system
-            .starts_with(&format!("You are Miyu.\n\n{}", note.trim_end()))
+    assert_eq!(refresh.snapshot.system, "You are Miyu.");
+    assert_eq!(
+        refresh.snapshot.core.facts.venue.as_deref(),
+        Some(note.trim_end())
     );
     write(&root, "persona.md", "You are Miyu, softly.\n");
     let Seen::Swapped(snapshot, ..) = seen(&refresh) else {
         panic!("改了要换");
     };
-    assert!(
-        snapshot
-            .system
-            .starts_with(&format!("You are Miyu, softly.\n\n{}", note.trim_end())),
-        "{}",
-        snapshot.system
-    );
+    assert_eq!(snapshot.system, "You are Miyu, softly.");
+    assert_eq!(snapshot.core.facts.venue.as_deref(), Some(note.trim_end()));
     assert_eq!(snapshot.group.as_ref().map(|chat| chat.offset), Some(-300));
 }
 

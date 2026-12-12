@@ -85,12 +85,13 @@ async fn the_bridge_opens_groups_under_the_owner_confined() {
         "没写 cwd 的是这个会话自己的那一个（施工 5-14）"
     );
     assert!(mine.is_dir(), "建好了");
-    // 群会话（施工 O-13 中）：快照钉下时区、system 接上格式说明。
+    // 群会话（施工 O-13 中）：快照钉下时区、记下格式说明（施工 SF-2 起是事实 `venue`，不在 system）。
     let note =
         std::fs::read_to_string(default_resources().join("core/venues/group.txt")).expect("读得到");
     let made = snapshot(&home, &groups);
     assert!(made.group.is_some(), "群会话钉下时区");
-    assert!(made.system.contains(note.trim_end()));
+    assert!(!made.system.contains(note.trim_end()));
+    assert_eq!(made.core.facts.venue.as_deref(), Some(note.trim_end()));
     // 对应表认出的主人在群里说的照旧是外部身份带 `owner`，不是本人（`as` 照关不关比，施工 SU-4 中）。
     let owner_said = read_events(&groups)
         .expect("读得了")

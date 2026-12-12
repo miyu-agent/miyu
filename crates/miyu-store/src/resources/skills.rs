@@ -37,7 +37,7 @@ impl ResourceRoot {
 }
 
 impl ResourceRoot {
-    /// 几段说明关了以后说的那一句和技能目录变了的外壳（施工 SF-1 第二步，`miyu_policy::OffTexts`）：`core/facts/off/` 下四份、
+    /// 几段说明关了以后说的那一句和技能目录变了的外壳（施工 SF-1 第二步，`miyu_policy::OffTexts`）：`core/facts/off/` 下五份（施工 SF-2 加了 `mcp.txt`）、
     /// `core/skills/` 下三份。
     ///
     /// # Errors
@@ -54,6 +54,7 @@ impl ResourceRoot {
             skills_open: skills.changed_open,
             skills_close: skills.changed_close,
             skills_none: skills.none,
+            mcp: off("mcp.txt")?,
         })
     }
 }

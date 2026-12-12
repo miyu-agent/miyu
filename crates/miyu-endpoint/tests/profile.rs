@@ -1,5 +1,5 @@
-//! 「AI 怎么认识你」（施工 P-9、P-9 补，`internal/blueprint/prompts.md`「关于你」）：配置里写了称呼、更多描述、回复语言的，本机开的新会话的
-//! system 里接上那一块、记进快照；没写的一字不变。场所会话只有没关起来（主人本人的私聊）、桥在 `venue.session` 里写了 `profile` 的
+//! 「AI 怎么认识你」（施工 P-9、P-9 补，`internal/blueprint/prompts.md`「关于你」）：配置里写了称呼、更多描述、回复语言的，本机开的新会话
+//! 记进快照（施工 SF-2 起是第一轮开头的事实，以前接在 system 里）；没写的一字不变。场所会话只有没关起来（主人本人的私聊）、桥在 `venue.session` 里写了 `profile` 的
 //! 才带。
 
 use std::path::Path;
@@ -49,7 +49,7 @@ async fn open(home: &Home, command: &str) -> String {
 }
 
 #[tokio::test]
-async fn a_written_profile_joins_the_system_of_new_sessions() {
+async fn a_written_profile_is_pinned_in_new_sessions_outside_the_system() {
     let home = Home::new();
     let plain = snapshot(&home, &open(&home, "c1").await);
     assert_eq!(plain.profile, None, "没写的没有");
@@ -58,14 +58,8 @@ async fn a_written_profile_joins_the_system_of_new_sessions() {
     let with = snapshot(&home, &open(&home, "c2").await);
     let block = BLOCK;
     assert_eq!(with.profile.as_deref(), Some(block));
-    assert!(with.system.contains(block), "接在人设后面：{}", with.system);
-    assert_eq!(
-        with.system
-            .replace(&format!("\n\n{block}"), "")
-            .replace(block, ""),
-        plain.system,
-        "别的一字不变"
-    );
+    // 施工 SF-2 起「关于你」是事实 `profile`，不在 system。
+    assert_eq!(with.system, plain.system, "system 一字不变");
 }
 
 #[tokio::test]
