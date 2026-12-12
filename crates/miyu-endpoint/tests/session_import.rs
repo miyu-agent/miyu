@@ -7,7 +7,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 
 use miyu_kernel::id::SessionId;
-use miyu_session::testkit::{Play, Script};
+use miyu_session::testkit::{Once, Play, Script};
 
 use crate::support::*;
 
@@ -171,5 +171,246 @@ async fn bad_bundles_and_bad_params_are_refused() {
             .call(&format!("i{n}"), "session.import", params)
             .await;
         assert_eq!(reply["error"]["data"]["reason"], json!(reason), "{reply}");
+    }
+}
+
+/// 在 `home` 里用带记忆的预设跑一轮并导出，交回会话编号和包的位置。
+async fn exported_with_memory(home: &Home, name: &str) -> (String, std::path::PathBuf) {
+    let script = Script::new([Play::Says("好。")]);
+    let mut client = Client::connect(home.core(&script));
+    client.hello().await;
+    let session = client
+        .create_with(
+            "c1",
+            json!({"cwd": "~", "persona": "engineer", "preset": "full"}),
+        )
+        .await;
+    client.say("s1", &session, "旧的一句话").await;
+    home.until_turns(&session, 1).await;
+    let out = home.work.join(name);
+    let reply = client
+        .call(
+            "e1",
+            "session.export",
+            json!({"session": session, "format": "bundle", "to": {"path": out}}),
+        )
+        .await;
+    assert!(reply.get("error").is_none(), "{reply}");
+    (session, out)
+}
+
+#[tokio::test]
+async fn archived_session_refuses_background_and_sequential_mutations_and_keeps_reads_allowed() {
+    let (source, target) = (Home::new(), Home::new());
+    let (archived, bundle) = exported_with_memory(&source, "arch.zip").await;
+    let script = Script::new([Play::Says("好。")]).once([
+        Once::from(json!({"memories": []}).to_string()),
+        Once::from(json!({"keywords": []}).to_string()),
+    ]);
+    let mut client = Client::connect(target.core(&script));
+    client.hello().await;
+
+    let imported = client
+        .call(
+            "i1",
+            "session.import",
+            json!({"path": bundle, "archive": true}),
+        )
+        .await;
+    assert!(imported.get("error").is_none(), "{imported}");
+    let before = segment(&target, &archived);
+
+    // 后台路（job.stop、/dream）和顺序路（/clear）对只读存档一律回 archived，日志不动、不调模型。
+    let stop = client
+        .call("j1", "job.stop", json!({"session": archived, "job": "j1"}))
+        .await;
+    assert_eq!(stop["error"]["data"]["reason"], json!("archived"), "{stop}");
+
+    let clear = client
+        .call(
+            "k-sync",
+            "command.run",
+            json!({"session": archived, "text": "/clear"}),
+        )
+        .await;
+    assert_eq!(
+        clear["error"]["data"]["reason"],
+        json!("archived"),
+        "{clear}"
+    );
+
+    let dream = client
+        .call(
+            "k-later",
+            "command.run",
+            json!({"session": archived, "text": "/dream"}),
+        )
+        .await;
+    assert_eq!(
+        dream["error"]["data"]["reason"],
+        json!("archived"),
+        "{dream}"
+    );
+    assert!(script.asked().is_empty(), "后台命令不应走到整理记忆");
+    assert_eq!(segment(&target, &archived), before, "存档日志不应有新事件");
+
+    // 普通会话：照常走到处理器。
+    let live = client
+        .create_with(
+            "live-c",
+            json!({"cwd": "~", "persona": "engineer", "preset": "full"}),
+        )
+        .await;
+    client.say("live-s", &live, "普通会话一句").await;
+    target.until_turns(&live, 1).await;
+
+    let live_stop = client
+        .call("live-j", "job.stop", json!({"session": live, "job": "j1"}))
+        .await;
+    assert_eq!(
+        live_stop["error"]["data"]["reason"],
+        json!("unknown_job"),
+        "{live_stop}"
+    );
+    let live_clear = client
+        .call(
+            "live-k-sync",
+            "command.run",
+            json!({"session": live, "text": "/clear"}),
+        )
+        .await;
+    assert!(live_clear.get("error").is_none(), "{live_clear}");
+    let live_dream = client
+        .call(
+            "live-k-later",
+            "command.run",
+            json!({"session": live, "text": "/dream"}),
+        )
+        .await;
+    assert!(live_dream.get("error").is_none(), "{live_dream}");
+    assert!(!script.asked().is_empty(), "普通会话的 /dream 应走到处理器");
+
+    // 读、导出、改标题、删除存档照旧放行。
+    let page = client
+        .call("vp1", "view.page", json!({"session": archived}))
+        .await;
+    assert!(page.get("error").is_none(), "{page}");
+    let reexport = target.work.join("reexport.zip");
+    let exp = client
+        .call(
+            "ex1",
+            "session.export",
+            json!({"session": archived, "format": "bundle", "to": {"path": reexport}}),
+        )
+        .await;
+    assert!(exp.get("error").is_none(), "{exp}");
+    let renamed = client
+        .call(
+            "rm1",
+            "session.set_meta",
+            json!({"session": archived, "title": "旧存档新名"}),
+        )
+        .await;
+    assert!(renamed.get("error").is_none(), "{renamed}");
+    let deleted = client
+        .call("del1", "session.delete", json!({"session": archived}))
+        .await;
+    assert!(deleted.get("error").is_none(), "{deleted}");
+}
+
+#[tokio::test]
+async fn archived_session_preserves_unshaken_and_invisible_error_priority() {
+    let (source, target) = (Home::new(), Home::new());
+    let (archived, bundle) = exported_with_memory(&source, "prio.zip").await;
+    let script = Script::new([]);
+    let core = target.core(&script);
+    let mut client = Client::connect(std::sync::Arc::clone(&core));
+    client.hello().await;
+    let imported = client
+        .call(
+            "i1",
+            "session.import",
+            json!({"path": bundle, "archive": true}),
+        )
+        .await;
+    assert!(imported.get("error").is_none(), "{imported}");
+
+    // 1. 没握手时，对只读存档发顺序、后台方法都仍先报 hello_first。
+    let mut unshaken = Client::connect(std::sync::Arc::clone(&core));
+    for (id, method, params) in [
+        (
+            "u1",
+            "session.send",
+            json!({"session": archived, "text": "hi"}),
+        ),
+        ("u2", "job.stop", json!({"session": archived, "job": "j1"})),
+        (
+            "u3",
+            "command.run",
+            json!({"session": archived, "text": "/clear"}),
+        ),
+        (
+            "u4",
+            "command.run",
+            json!({"session": archived, "text": "/dream"}),
+        ),
+    ] {
+        let reply = unshaken.call(id, method, params).await;
+        assert_eq!(
+            reply["error"]["data"]["reason"],
+            json!("hello_first"),
+            "{method}: {reply}"
+        );
+    }
+
+    // 2. 看不见的关着场所会话即使也是只读存档，仍先报 session_not_found（不露存档状态）。
+    let group_id = client.create("v1", "~").await;
+    let group_dir = target
+        .root
+        .session_dir(&SessionId::parse(&group_id).expect("合写法"));
+    let seg_path = group_dir.join("000000000001.jsonl");
+    let raw = std::fs::read_to_string(&seg_path).expect("读得出");
+    let mut lines = raw.lines();
+    let mut first: Value = serde_json::from_str(lines.next().expect("有首行")).expect("合 JSON");
+    first["body"]["venue"] = json!("qq:group:1");
+    first["body"]["confined"] = json!(true);
+    let mut rewritten = format!("{first}\n");
+    for rest in lines {
+        rewritten.push_str(rest);
+        rewritten.push('\n');
+    }
+    std::fs::write(&seg_path, rewritten).expect("写得进");
+    std::fs::write(
+        group_dir.join("imported.json"),
+        r#"{"archive":true,"miyu":"","exported":""}"#,
+    )
+    .expect("写得进");
+    let fresh_core = target.core(&script);
+    let mut fresh_client = Client::connect(fresh_core);
+    fresh_client.hello().await;
+    for (id, method, params) in [
+        (
+            "g1",
+            "session.send",
+            json!({"session": group_id, "text": "hi"}),
+        ),
+        ("g2", "job.stop", json!({"session": group_id, "job": "j1"})),
+        (
+            "g3",
+            "command.run",
+            json!({"session": group_id, "text": "/clear"}),
+        ),
+        (
+            "g4",
+            "command.run",
+            json!({"session": group_id, "text": "/dream"}),
+        ),
+    ] {
+        let reply = fresh_client.call(id, method, params).await;
+        assert_eq!(
+            reply["error"]["data"]["reason"],
+            json!("session_not_found"),
+            "{method}: {reply}"
+        );
     }
 }

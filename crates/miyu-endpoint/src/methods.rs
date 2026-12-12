@@ -68,9 +68,6 @@ pub(crate) fn call<'a>(
     request: &'a Request,
     uploads: &'a mut Uploads,
 ) -> Answer<'a> {
-    if let Some(refusal) = crate::import::refused(core, &request.method, Some(&request.params)) {
-        return answer(move || async move { Err(refusal) });
-    }
     match request.method.as_str() {
         "session.create" => answer(move || session::create(core, peer, request)),
         "check" => {
