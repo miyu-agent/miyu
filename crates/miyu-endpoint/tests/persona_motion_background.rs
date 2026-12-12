@@ -202,8 +202,8 @@ async fn what_is_not_a_picture_or_a_video_and_too_wide_gifs_are_refused() {
             reply["error"]["data"]["max_side"].clone(),
             reply["error"]["data"]["max_bytes"].clone()
         ),
-        (json!(5000), json!(4096), json!(20 * 1024 * 1024)),
-        "动图照动图的上限"
+        (json!(5000), json!(4096), json!(100 * 1024 * 1024)),
+        "动图照背景的上限（施工 P-20：100 MiB）"
     );
     let avatar = put(&mut client, &home, "face.gif", &gif(64, 64, 2, 0)).await;
     let reply = set(

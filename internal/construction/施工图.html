@@ -1062,6 +1062,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sCB-1"><span class="n">CB-1</span>慢请求不压连接<span class="st">…</span></a></li>
         <li><a class="step review" href="#sP-18"><span class="n">P-18</span>深色背景图<span class="st">…</span></a></li>
         <li><a class="step review" href="#sP-19"><span class="n">P-19</span>动图和视频背景<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sP-20"><span class="n">P-20</span>大背景和回收<span class="st">…</span></a></li>
       </ol>
     </li>
     <li>
@@ -36535,6 +36536,58 @@ section class="sheet" id="sR-23" aria-labelledby="h-sR23">
       <h3>图纸</h3>
       <ul>
         <li><code>internal/construction/P-19-动图和视频背景.md</code>；蓝图 <code>personas.md</code>「主题色、背景图」、<code>protocol.md</code>；协议参考 <code>personas.md</code>、<code>blob.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sP-20" aria-labelledby="h-sP20">
+  <div class="sheet-head"><h2 id="h-sP20"><span class="no">P-20</span>大背景和回收</h2><span class="pill review">待合</span></div>
+  <p class="purpose">1080p60 的录屏 8 秒就 32 MB，20 MiB 放不下几秒（P-19 真文件实测）。项目主人 2026-12-12 选方案 A：动图、视频背景最大 100 MiB，和附件分开；核心不再整份读进内存；换掉的旧背景不留在存处里。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-tool · attachment.rs　miyu-store · blob/staged.rs　miyu-endpoint · uploads/background.rs、personas/picture/source.rs、personas/media.rs、personas/glance.rs、attach.rs</span><span class="dir-note">P-20</span></div>
+            <ol class="pipe" aria-label="大背景和回收">
+              <li><code>blob.open</code> 带 <code>purpose: "persona_background"</code> 的最大 100 MiB，收齐了只读开头、存成背景的暂存</li>
+              <li><code>persona.set</code> 只读开头认格式、照文件拷进人格目录，用掉的暂存删掉</li>
+              <li>读图照缓存给版本和整个哈希，不整份读、不另存</li>
+              <li><code>blob.get</code> 存处里没有的照人格目录里的图读</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">背景和附件分开</span><span class="rl">BACKGROUND_LIMIT 100 MiB，附件照旧 20</span></div>
+          <div class="tile new"><span class="nm">背景不进共用存处</span><span class="rl">回收不碰别人引用着的</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">P-20</dd></div>
+        <div><dt>名称</dt><dd>大背景和回收</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-12</dd></div>
+        <div><dt>提交</dt><dd class="mono">待合</dd></div>
+        <div><dt>验收</dt><dd>先红后绿的测试 · 门禁 · 真文件实测和内存峰值</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>只有带用途的上传能过 20 MiB，到 100 MiB</span></li>
+        <li><span class="ok">✓</span><span>换三次只剩最新的，存处里没有背景</span></li>
+        <li><span class="ok">✓</span><span>网页传 60～90 MB 的录屏，核心内存不跟着涨</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li><code>internal/construction/P-20-大背景和回收.md</code>；蓝图 <code>personas.md</code>「主题色、背景图」、<code>protocol.md</code>；协议参考 <code>blob.md</code>、<code>personas.md</code>。</li>
       </ul>
     </div>
   </div>

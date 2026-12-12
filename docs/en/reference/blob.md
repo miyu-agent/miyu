@@ -71,7 +71,7 @@ These methods upload a file in several chunks and store it as a blob; the result
 
 | Method | Params | Response |
 |---|---|---|
-| `blob.open` | `name` (required), `media_type` (optional), `size` (required, the total number of bytes) | `{"upload": "<upload id>"}` |
+| `blob.open` | `name` (required), `media_type` (optional), `size` (required, the total number of bytes), `purpose` (optional, see item 4 below) | `{"upload": "<upload id>"}` |
 | `blob.write` | `upload`, `offset` (counting from 0), `data` (base64, at most 512 KiB per chunk) | `{"received": <bytes received so far>}` |
 | `blob.close` | `upload` | The same as the response of `blob.put` |
 
@@ -87,6 +87,7 @@ These methods upload a file in several chunks and store it as a blob; the result
 1. Each chunk's `offset` must equal the number of bytes received so far; otherwise you get `upload_offset`, where `data.received` says how much has arrived, and you continue from there.
 2. An upload id works only on the connection that opened it. It expires when the connection closes, after 60 seconds without a `blob.write`, and after `close`; the staged content is then deleted.
 3. A connection can have at most 4 uploads open at once.
+4. When you upload a persona background, set `purpose` to `"persona_background"` (the only accepted value; anything else gets `bad_params`): `size` can then be up to 100 MiB, and `close` neither scales images down nor reads the whole content. Content uploaded this way can only be given to the `background` and `background_dark` of [`persona.set`](personas.md#personaset); neither `blob.get` nor session attachments can find it. It is deleted once `persona.set` uses it, and also if it is not used within 24 hours.
 
 **Errors**
 
@@ -94,6 +95,7 @@ These methods upload a file in several chunks and store it as a blob; the result
 |---|---|
 | `bad_params` (`-32602`) | `name` or `media_type` is malformed; `data` isn't base64, is over 512 KiB, or goes past `size` |
 | `attachment_too_big` | `size` is over 20 MiB, or at `close` an image is over the limits |
+| `background_too_big` | `size` is over 100 MiB when `purpose` is given; `data` has `bytes` and `max_bytes` |
 | `too_many_uploads` | This connection already has 4 uploads open |
 | `upload_offset` | The `offset` is wrong; the error also has `data.received` |
 | `upload_incomplete` | `close` came before everything arrived; the error also has `data.received` |

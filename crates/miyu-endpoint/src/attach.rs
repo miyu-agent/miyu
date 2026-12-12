@@ -42,7 +42,7 @@ mod path_only;
 mod reach;
 pub(crate) use grants::Grants;
 pub(crate) use keep::keep;
-pub(crate) use look::{images, picture};
+pub(crate) use look::images;
 pub(crate) use path_only::{Sent, local_only};
 pub(crate) use reach::reachable;
 
@@ -242,25 +242,39 @@ pub(crate) async fn get(
         None => {}
     }
     let root = core.root.clone();
-    blocking(move || get_blocking(&root, &hash, params.offset, params.length)).await
+    // 人的连接、不带会话的，共用存处里没有的照人格目录里的图找（施工 P-20，`personas/media.rs`）
+    let personas = (params.session.is_none() && package.is_none()).then(|| {
+        (
+            crate::personas::personas(core),
+            core.root.persona_picture_cache(),
+        )
+    });
+    blocking(move || get_blocking(&root, personas, &hash, (params.offset, params.length))).await
 }
 
 fn get_blocking(
     root: &DataRoot,
+    personas: Option<(miyu_store::personas::Personas, std::path::PathBuf)>,
     hash: &ContentHash,
-    offset: u64,
-    length: u64,
+    (offset, length): (u64, u64),
 ) -> Result<Value, Refusal> {
     let blobs = Blobs::new(root.blobs());
-    let (data, size) = blobs
-        .read_range(hash, offset, length)
-        .map_err(|error| match error {
-            BlobError::Missing(_) => Refusal::UNKNOWN_BLOB,
-            error => {
-                tracing::warn!(target: TARGET, error = %error, "blob not read");
-                Refusal::INTERNAL
-            }
-        })?;
+    let read = match blobs.read_range(hash, offset, length) {
+        Err(BlobError::Missing(_)) => personas
+            .and_then(|(personas, state)| crate::personas::media::locate(&personas, &state, hash))
+            .map(|path| {
+                crate::personas::media::read_range(&path, offset, length).map_err(BlobError::Io)
+            })
+            .unwrap_or(Err(BlobError::Missing(hash.clone()))),
+        read => read,
+    };
+    let (data, size) = read.map_err(|error| match error {
+        BlobError::Missing(_) => Refusal::UNKNOWN_BLOB,
+        error => {
+            tracing::warn!(target: TARGET, error = %error, "blob not read");
+            Refusal::INTERNAL
+        }
+    })?;
     Ok(json!({"data": STANDARD.encode(&data), "size": size}))
 }
 

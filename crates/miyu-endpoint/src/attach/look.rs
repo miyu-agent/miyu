@@ -1,7 +1,7 @@
-//! 读图（施工 8-20 `model.call` 的图、施工 P-5 人格的头像）：blob 读出来照内容认成图片。
+//! 读图（施工 8-20 `model.call` 的图）：blob 读出来照内容认成图片。人格的图（施工 P-5）施工 P-20 起只读开头认（`personas/picture/source.rs`）。
 
 use miyu_kernel::block::{Block, Image};
-use miyu_kernel::id::{ContentHash, MediaType};
+use miyu_kernel::id::ContentHash;
 use miyu_store::blob::Blobs;
 use miyu_tool::attachment::{Kind, kind};
 
@@ -39,28 +39,6 @@ pub(crate) async fn images(core: &Core, hashes: Vec<ContentHash>) -> Result<Vec<
                 }
             })
             .collect()
-    })
-    .await
-}
-
-/// 一个 blob 读出来、照内容认（施工 P-5：人格的头像）：交回字节和认出来的图；不是图、超了图的上限的
-/// 交回 `None` 的图。blob 没有的 `unknown_attachment`。
-pub(crate) async fn picture(
-    core: &Core,
-    blob: ContentHash,
-) -> Result<(Vec<u8>, Option<(MediaType, u32, u32)>), Refusal> {
-    let place = place(core);
-    blocking(move || {
-        let bytes = read_blob(&Blobs::new(place.root.blobs()), &blob)?;
-        let image = match kind(&bytes, None) {
-            Ok(Kind::Image {
-                media_type,
-                width,
-                height,
-            }) => Some((media_type, width, height)),
-            Ok(Kind::File { .. }) | Err(_) => None,
-        };
-        Ok((bytes, image))
     })
     .await
 }

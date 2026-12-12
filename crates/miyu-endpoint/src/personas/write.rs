@@ -171,6 +171,7 @@ pub(crate) async fn set(core: &Core, peer: Peer, params: SetParams) -> Result<Js
     let personas = personas(core);
     let language = peer.language;
     let state = core.root.persona_picture_cache();
+    let blobs = miyu_store::blob::Blobs::new(core.root.blobs());
     tokio::task::spawn_blocking(move || {
         let found = match params.persona {
             Some(id) if params.new && personas.ids().contains(&id) => Err(Refusal::PERSONA_EXISTS),
@@ -183,6 +184,8 @@ pub(crate) async fn set(core: &Core, peer: Peer, params: SetParams) -> Result<Js
         for checked in &pictures {
             super::picture::apply(&personas, &found.id, checked)?;
         }
+        // 都写好了：用掉的暂存背景删掉（施工 P-20）
+        super::picture::consumed(&blobs, &pictures);
         personas
             .find(&found.id)
             .map(|found| describe(&found, language, &state))

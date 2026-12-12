@@ -18,7 +18,9 @@ use crate::settings::PersonaSettings;
 
 mod appearance;
 pub(crate) mod delete;
+
 mod glance;
+pub(crate) mod media;
 pub(crate) mod picture;
 pub(crate) mod write;
 

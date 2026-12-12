@@ -132,11 +132,11 @@ fn a_picture_over_two_thousand_is_shrunk_when_it_goes_into_a_session() {
     assert_eq!(super::fit_sent(png(8001, 10, 0), None), Err(TooBig));
 }
 
-/// 动图存的时候不缩（施工 P-19）：缩了只剩第一帧。20 MiB（附件的上限）以内、每边不超过 8000 的原样收；静态图照旧 5 MiB。进会话
+/// 动图存的时候不缩（施工 P-19）：缩了只剩第一帧。100 MiB（背景的上限，施工 P-20）以内、每边不超过 8000 的原样收；静态图照旧 5 MiB。进会话
 /// 照旧缩到给模型的上限。
 #[test]
 fn an_animated_picture_over_five_mib_is_kept_as_it_is() {
-    use super::{LIMIT, fit};
+    use super::{BACKGROUND_LIMIT, fit};
     use crate::picture::samples::gif;
     let moving = gif(640, 360, 2, 6 * 1024 * 1024);
     let kept = fit(moving.clone(), None).expect("收");
@@ -152,7 +152,11 @@ fn an_animated_picture_over_five_mib_is_kept_as_it_is() {
     ));
     let still = gif(640, 360, 1, 6 * 1024 * 1024);
     assert_eq!(kind(&still, None), Err(TooBig), "一帧的照静态图的上限");
-    let over = gif(640, 360, 2, usize::try_from(LIMIT).unwrap());
-    assert_eq!(kind(&over, None), Err(TooBig), "过了附件的上限");
+    let over = gif(640, 360, 2, usize::try_from(BACKGROUND_LIMIT).unwrap());
+    assert_eq!(
+        kind(&over, None),
+        Err(TooBig),
+        "过了背景的上限（施工 P-20）"
+    );
     assert_eq!(kind(&gif(8001, 10, 2, 0), None), Err(TooBig));
 }

@@ -40,6 +40,7 @@ use crate::durable::{create_dir, create_temp, discard, sync_data, sync_data_at, 
 mod adopt;
 pub mod grants;
 mod scaled;
+mod staged;
 mod upload;
 
 pub use scaled::Scaled;

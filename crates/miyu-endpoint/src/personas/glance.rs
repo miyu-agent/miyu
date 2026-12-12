@@ -13,7 +13,7 @@ use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
-use miyu_kernel::id::ContentHash;
+use miyu_kernel::id::{ContentHash, Hasher};
 
 /// 记在缓存目录（[`miyu_store::root::DataRoot::persona_picture_cache`]）下面的哪个文件。
 const FILE: &str = "pictures.json";
@@ -26,6 +26,8 @@ const KEEP: usize = 256;
 pub(crate) struct Glance {
     /// 版本：图的字节的哈希取前 16 位。
     pub(crate) version: String,
+    /// 整个内容哈希（施工 P-20）：`persona.background` 的 `blob`，`blob.get` 照它找人格目录里的这一张。
+    pub(crate) hash: ContentHash,
     /// 候选主色，小写的 `#rrggbb`；没要的、解不开的是 `None`，全透明的是空的。
     pub(crate) seeds: Option<Vec<String>>,
 }
@@ -39,6 +41,9 @@ struct Entry {
     modified: String,
     /// 版本。
     version: String,
+    /// 整个内容哈希（施工 P-20）；以前记的没有，重算。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hash: Option<String>,
     /// 挑过候选主色了。
     #[serde(default)]
     seeded: bool,
@@ -70,22 +75,31 @@ pub(crate) fn look(state: &Path, path: &Path, seeds: bool) -> Option<Glance> {
         && entry.size == meta.len()
         && entry.modified == modified
         && (!seeds || entry.seeded)
+        && let Some(hash) = entry
+            .hash
+            .as_deref()
+            .and_then(|hash| ContentHash::parse(hash).ok())
     {
         return Some(Glance {
             version: entry.version,
+            hash,
             seeds: entry.seeds.filter(|_| seeds),
         });
     }
-    let bytes = std::fs::read(path).ok()?;
-    let version = ContentHash::of(&bytes).hex()[..16].to_string();
-    let picked = seeds.then(|| {
-        miyu_seeds::from_image(&bytes).map(|found| {
+    // 要挑候选主色的（头像，最大 1 MiB）整份读；别的（背景可以到 100 MiB，施工 P-20）一块块算哈希，不整份读进内存
+    let (hash, picked) = if seeds {
+        let bytes = std::fs::read(path).ok()?;
+        let picked = miyu_seeds::from_image(&bytes).map(|found| {
             found
                 .into_iter()
                 .map(miyu_seeds::Seed::hex)
                 .collect::<Vec<_>>()
-        })
-    });
+        });
+        (ContentHash::of(&bytes), Some(picked))
+    } else {
+        (hashed(path).ok()?, None)
+    };
+    let version = hash.hex()[..16].to_string();
     remember(
         state,
         key,
@@ -93,14 +107,31 @@ pub(crate) fn look(state: &Path, path: &Path, seeds: bool) -> Option<Glance> {
             size: meta.len(),
             modified,
             version: version.clone(),
+            hash: Some(hash.as_str().to_string()),
             seeded: picked.is_some(),
             seeds: picked.clone().flatten(),
         },
     );
     Some(Glance {
         version,
+        hash,
         seeds: picked.flatten(),
     })
+}
+
+/// 一块块读、算整个内容哈希（施工 P-20）：一次只占一块的内存。
+pub(crate) fn hashed(path: &Path) -> std::io::Result<ContentHash> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Hasher::default();
+    let mut chunk = vec![0u8; 256 * 1024];
+    loop {
+        let n = file.read(&mut chunk)?;
+        if n == 0 {
+            return Ok(hasher.finish());
+        }
+        hasher.update(&chunk[..n]);
+    }
 }
 
 /// 记下的那一张：没有的是空的。

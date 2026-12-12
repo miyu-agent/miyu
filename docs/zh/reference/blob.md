@@ -71,7 +71,7 @@ blob 是核心存储的一份文件内容，用内容哈希（`sha256:` 加 64 �
 
 | 方法 | 参数 | 回应 |
 |---|---|---|
-| `blob.open` | `name`（必须填写）、`media_type`（可以不填写）、`size`（必须填写，一共几个字节） | `{"upload": "<上传编号>"}` |
+| `blob.open` | `name`（必须填写）、`media_type`（可以不填写）、`size`（必须填写，一共几个字节）、`purpose`（可以不填写，用途，见下面第 4 条） | `{"upload": "<上传编号>"}` |
 | `blob.write` | `upload`、`offset`（从 0 开始数）、`data`（base64，一块最多 512 KiB） | `{"received": <一共收到几个字节>}` |
 | `blob.close` | `upload` | 和 `blob.put` 的回应相同 |
 
@@ -87,6 +87,7 @@ blob 是核心存储的一份文件内容，用内容哈希（`sha256:` 加 64 �
 1. 每一块的 `offset` 必须正好等于已经收到的字节数；对不上时返回 `upload_offset`，`data.received` 说明收到了多少，从那里接着上传即可。
 2. 上传编号只在打开它的连接上有效。连接断开、60 秒没有 `blob.write`，或者 `close` 以后，编号作废，暂存的内容会被删掉。
 3. 一个连接同时最多打开 4 个上传。
+4. 上传人格的背景图时，`purpose` 填写 `"persona_background"`（只接受这一个值，其他值返回 `bad_params`）：`size` 最大是 100 MiB，`close` 时不缩小图片，也不整份读取内容。这样上传的内容只能交给 [`persona.set`](personas.md#personaset) 的 `background`、`background_dark` 使用，`blob.get` 和会话附件都找不到它；`persona.set` 用掉以后删除，24 小时内没有用掉的也会删除。
 
 **出错**
 
@@ -94,6 +95,7 @@ blob 是核心存储的一份文件内容，用内容哈希（`sha256:` 加 64 �
 |---|---|
 | `bad_params`（`-32602`） | `name` 或 `media_type` 的写法不对；`data` 不是 base64、超过 512 KiB，或者加上它以后超过 `size` |
 | `attachment_too_big` | `size` 超过 20 MiB；或者 `close` 时图片超过上限 |
+| `background_too_big` | 填写了 `purpose` 时 `size` 超过 100 MiB，`data` 里带有 `bytes`、`max_bytes` |
 | `too_many_uploads` | 这个连接已经打开了 4 个上传 |
 | `upload_offset` | `offset` 不对，另带 `data.received` |
 | `upload_incomplete` | `close` 时还没有收齐，另带 `data.received` |

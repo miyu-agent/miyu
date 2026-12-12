@@ -5,6 +5,9 @@
 //! 回 `upload_unknown`。一个连接上的请求本来就一条条办（`protocol.md`「一个连接」第 1 条），不用锁。连接断了
 //! （[`Uploads::discard_all`]）、60 秒没有 `blob.write`（[`Uploads::sweep`]）都作废，删掉暂存文件；核心起来时
 //! 再清一遍崩了留下的（`crates/miyu-core/src/packages.rs`）。
+//!
+//! 写明用途的（`purpose: "persona_background"`，施工 P-20）是人格的背景：最大 100 MiB（[`BACKGROUND_LIMIT`]），收齐了只读开头认
+//! 是什么、不缩，改名成背景的暂存（`background.rs`），不进共用的存处，只给 `persona.set` 用。
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -17,11 +20,13 @@ use serde_json::{Value, json};
 
 use miyu_kernel::id::{ContentHash, FileName, Hasher, MediaType};
 use miyu_store::blob::Blobs;
-use miyu_tool::attachment::fit;
+use miyu_tool::attachment::{BACKGROUND_LIMIT, fit};
 
 use crate::Core;
 use crate::attach;
 use crate::refusal::Refusal;
+
+mod background;
 
 /// 运行日志的来源。
 const TARGET: &str = "miyu::endpoint";
@@ -39,6 +44,9 @@ pub(crate) struct OpenParams {
     #[serde(default)]
     media_type: Option<String>,
     size: u64,
+    /// 用途（施工 P-20）：只认 `persona_background`，人格的背景，照 [`BACKGROUND_LIMIT`] 收、存成背景的暂存。
+    #[serde(default)]
+    purpose: Option<String>,
 }
 
 /// `blob.write` 的参数：`offset` 要正好等于已经收到的字节数。
@@ -76,6 +84,8 @@ struct Entry {
     received: u64,
     /// 边写边算的内容哈希（`web-module.md`「怎么走」第六条第 2 款）。
     hasher: Hasher,
+    /// 是人格的背景（施工 P-20）：收齐了存成背景的暂存。
+    background: bool,
     /// 上一次 `blob.open`、`blob.write` 是什么时候：超过 `idle` 没再写就作废。
     touched: Instant,
 }
@@ -166,7 +176,18 @@ pub(crate) async fn open(
         .as_deref()
         .map(attach::media_type)
         .transpose()?;
-    if params.size > attach::LIMIT {
+    let background = match params.purpose.as_deref() {
+        None => false,
+        Some(background::PURPOSE) => true,
+        Some(_) => return Err(Refusal::BAD_PARAMS),
+    };
+    // 背景超了照背景说（`background_too_big`，带上限）：说「附件最大 20 MiB」对不上（2026-12-12 实测）
+    if background && params.size > BACKGROUND_LIMIT {
+        return Err(Refusal::background_too_big(
+            json!({"bytes": params.size, "max_bytes": BACKGROUND_LIMIT}),
+        ));
+    }
+    if !background && params.size > attach::LIMIT {
         return Err(Refusal::ATTACHMENT_TOO_BIG);
     }
     for (blobs, path) in uploads.sweep() {
@@ -180,6 +201,9 @@ pub(crate) async fn open(
     let created = id.clone();
     let stored = blobs.clone();
     let path = blocking(move || {
+        if background {
+            background::sweep(&blobs);
+        }
         blobs.create_upload(&created).map_err(|error| {
             tracing::warn!(target: TARGET, error = %error, "upload not stored");
             Refusal::INTERNAL
@@ -196,6 +220,7 @@ pub(crate) async fn open(
             size: params.size,
             received: 0,
             hasher: Hasher::default(),
+            background,
             touched: Instant::now(),
         },
     );
@@ -271,6 +296,9 @@ pub(crate) async fn close(
             let hash = entry.hasher.finish();
             let stored = hash.clone();
             let reply = blocking(move || {
+                if entry.background {
+                    return background::finish(&blobs, &path, &hash, &entry.name, entry.media_type);
+                }
                 finish_blocking(&blobs, &path, &hash, &entry.name, entry.media_type)
             })
             .await?;

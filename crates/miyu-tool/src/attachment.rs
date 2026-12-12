@@ -19,6 +19,11 @@ use crate::picture;
 /// 一个附件最多几个字节：20 MiB（`04-核心协议.md` 第十一节）。`blob.put`、分块上传的 `size`、她带的附件（施工 C-9）都照它。
 pub const LIMIT: u64 = 20 * 1024 * 1024;
 
+/// 人格的动图、视频背景最多几个字节：100 MiB（施工 P-20，`internal/blueprint/personas.md`「主题色、背景图」）。和附件的 [`LIMIT`]
+/// 分开：只有写明用途的上传（`blob.open` 的 `purpose`）照它收，会话附件照旧 20 MiB。主人 1080p60 的录屏 8 秒就 32 MB（2026-12-12
+/// 实测），20 MiB 放不下几秒。
+pub const BACKGROUND_LIMIT: u64 = 100 * 1024 * 1024;
+
 /// 她带的一个附件（施工 C-9）：工具照她的权限读好、认好，交给端口存成 blob、造成块。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attached {
@@ -68,9 +73,10 @@ pub fn kind(bytes: &[u8], given: Option<MediaType>) -> Result<Kind, TooBig> {
     if let Some(found) = picture::kind(head)
         && let Some((width, height)) = picture::measure(bytes)
     {
-        // 动图（施工 P-19）照附件的上限认：缩了只剩第一帧，所以存的时候不缩，进会话时照旧缩（[`fit_sent`]）。
+        // 动图（施工 P-19）照背景的上限认（施工 P-20）：缩了只剩第一帧，所以存的时候不缩，进会话时照旧缩（[`fit_sent`]）。存着的
+        // 背景可以到 100 MiB，再认一遍时不当太大；新上传的附件本来就过不了 20 MiB 那一道。
         let fits = if picture::animated(bytes) {
-            bytes.len() as u64 <= LIMIT
+            bytes.len() as u64 <= BACKGROUND_LIMIT
                 && width <= picture::STORED_SIDE
                 && height <= picture::STORED_SIDE
         } else {

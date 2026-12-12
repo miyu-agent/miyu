@@ -204,7 +204,7 @@
 | `schedule.add`、`schedule.list`、`schedule.cancel`、`schedule.pause`、`schedule.resume`、`schedule.update` | 定时任务：建、列、删、停、续、改（改的施工 J-5），照唤醒表（施工 J-1 下，`schedules.md` 第五节，协议参考 `docs/zh/reference/schedules.md`） |
 | `persona.set`、`persona.read`、`persona.delete` | 新建、改一个人格（只写你那一层），读一份提示词的原文和版本，删掉你那一层（挪进回收处）（施工 P-3 下，`personas.md`「改」） |
 | `persona.avatar` | 读一个人格的头像：`{"avatar", "media_type", "size", "blob", "data"}`，没有的 `null`（施工 P-5，`personas.md`「头像」；`size`、`blob` 施工 P-19） |
-| `persona.background` | 读一个人格的背景图：`{"background", "media_type", "size", "blob", "data"}`，没有的 `null`（施工 P-6，`personas.md`「主题色、背景图」；`size`、`blob` 施工 P-19：头照 `blob.get` 读整份，`data` 只给不超过 5 MiB 的图） |
+| `persona.background` | 读一个人格的背景图：`{"background", "media_type", "size", "blob", "data"}`，没有的 `null`（施工 P-6，`personas.md`「主题色、背景图」；`size`、`blob` 施工 P-19：头照 `blob.get` 读整份，`data` 只给不超过 5 MiB 的图；`blob` 施工 P-20 起是人格目录里那一张的内容哈希，不另存进共用的存处，`blob.get` 照它读那个文件） |
 | `persona.background_dark` | 读一个人格深色时用的背景图：写法同 `persona.background`（施工 P-18、P-19，`personas.md`「主题色、背景图」） |
 | `package.list` | 列出起来时读到的软件包清单（施工 9-1 上，`packages.md`）；装卸以后当场照新的，卸掉的出厂的带 `removed`（施工 F-5 上） |
 | `package.install`、`package.remove` | 装、卸软件包，当场生效（施工 F-5 上，`packages.md`「装卸」）；在后台答，看一眼的除外（施工 PK-9，「一个连接」第 1 条） |
@@ -250,7 +250,7 @@
 | `account.logout` | 作废设备令牌：这一个，或者 `all` 全部（施工 W-8） |
 | `account.set_avatar`、`account.avatar` | 你的头像（施工 AV-1，`login/avatar.rs`）：放在数据根 `avatar.<扩展名>`，查法、写法、上限同人格头像（`personas/picture.rs` 的 `check`、`replace`、`encoded`）；握手回应带版本 |
 | `blob.open`、`blob.write`、`blob.close` | 分块传一个附件，最后存成 blob，回应和 `blob.put` 一样；跟着连接走，60 秒不写、连接断了都作废（施工 W-5） |
-| `blob.get` | 分块读一个 blob：照存处给；写了 `session` 的照那个会话引用过的（施工 W-6、W-6 补）；扩展只读得到它拿得到的（施工 W-6 三补）。它不走「关着的场所会话只给桥」那一道，拒的一律 `unknown_blob`，免得拿两种拒绝的说法探编号 |
+| `blob.get` | 分块读一个 blob：照存处给；写了 `session` 的照那个会话引用过的（施工 W-6、W-6 补）；扩展只读得到它拿得到的（施工 W-6 三补）；人的连接不写 `session` 的，存处里没有时照人格目录里现在的头像、背景图找（施工 P-20，`personas/media.rs`）。它不走「关着的场所会话只给桥」那一道，拒的一律 `unknown_blob`，免得拿两种拒绝的说法探编号 |
 | `session.shown` | 分段读她展示过的一个文件（施工 SW-1）：照会话加调用编号找那次 `show` 记下的路径，大小、修改时间对上了才读；谁读得到同带 `session` 的 `blob.get`，也不走「关着的场所会话只给桥」那一道，拒的一律 `unknown_shown` |
 | `fs.list` | 列一层目录：数据根只有默认工作区能列（施工 W-2） |
 | `fs.find` | 在一个目录里模糊找文件：数据根只有默认工作区能找（施工 W-2）；带 `wait` 等清单建完再答（施工 V-6 上） |
@@ -425,7 +425,7 @@
 | `blob.write` | `upload`、`offset`（非负整数，从 0 数）、`data`（base64，一块最多 512 KiB） | `{"received": <一共收到几个字节>}` |
 | `blob.close` | `upload` | 照 `blob.put` 的回应：`blob`、`name`、`media_type`、`kind`，图片另有 `width`、`height` |
 
-1. `blob.open`：`name`、`media_type` 照 `blob.put` 第 1 条的写法查；`size` 超过 20 MiB（20,971,520 字节）当场 `attachment_too_big`。这个连接同时开着 4 个的：`too_many_uploads`。成了交回上传编号（16 位小写十六进制），在 `blobs/tmp/` 里建暂存文件 `upload-<编号>`。
+1. `blob.open`：`name`、`media_type` 照 `blob.put` 第 1 条的写法查；`size` 超过 20 MiB（20,971,520 字节）当场 `attachment_too_big`。可选的 `purpose`（施工 P-20）只认 `"persona_background"`（人格的背景），别的 `bad_params`：写了的 `size` 照 100 MiB（`miyu_tool::attachment::BACKGROUND_LIMIT`）查，超了的回 `background_too_big`（`data` 带 `bytes`、`max_bytes`，照背景说，不说附件的 20 MiB）；`blob.close` 不缩、不整份读，只读开头认是图还是别的（回应同下），改名成背景的暂存 `blobs/tmp/background-<哈希>`，不进共用的存处，只给 `persona.set` 的 `background`、`background_dark` 用（`blob.get`、会话附件都找不到它）；用掉了删，没用掉的 24 小时以后、再开这种上传时删（`personas.md`「主题色、背景图」）。这个连接同时开着 4 个的：`too_many_uploads`。成了交回上传编号（16 位小写十六进制），在 `blobs/tmp/` 里建暂存文件 `upload-<编号>`。
 2. `blob.write`：`offset` 要正好等于已经收到的字节数，不对回 `upload_offset`，`data.received` 写已经收到几个，头从那里接着传。`data` 不是 base64、解出来超过 512 KiB、加上它超过 `size`：`bad_params`。写进暂存文件，边写边算 SHA-256。
 3. `blob.close`：收到的不够 `size`：`upload_incomplete`（`data.received`）。够了：照 `blob.put` 第 4 条认是什么、查图片的上限，照第 5 条存：暂存文件改名进位置，同一份内容已经有了的，删掉暂存的，还是那一个 blob。
 4. 上传跟着连接走：编号只认开它的那个连接，别的连接拿来用回 `upload_unknown`。连接断了，它开的上传全部作废、删掉暂存文件。60 秒没有 `blob.write` 的，也作废。`close` 以后编号作废。
@@ -1639,7 +1639,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `no_page`、`not_found`、`program_not_running`、`unregistered`、`method_failed`、`method_timeout` | -32010 | `package.file`：没有后台页；后台页里没有这份文件。`package.call`：程序没连着；没登记这个方法（`data.method`）；程序回了错（`data.message`、`data.code`）；到时限没回（施工 F-6 中，`package-pages.md`） |
 | `unknown_widget`、`bad_widget_content` | -32010 | `widget.set`、`widget.clear`：块不在这个包的清单里（`data.widget`）；内容写法不对（`data.path`、`data.problem`）（施工 X-15 中，`widgets.md`） |
 | `avatar_not_image`、`avatar_too_big` | -32010 | `persona.set` 的 `avatar`：不是 PNG、JPEG、WebP；超过 1 MiB 或 1024 像素，`data` 带量到的和上限（施工 P-5，`personas.md`「头像」） |
-| `background_not_image`、`background_too_big` | -32010 | `persona.set` 的 `background`、`background_dark`（施工 P-18，深色那张同一对代码）：不是 PNG、JPEG、WebP、GIF、MP4、WebM（GIF、视频施工 P-19）；静态图超过 5 MiB、动图和视频超过 20 MiB、图的边超过 4096 像素，`data` 同头像的，视频没有宽高（施工 P-6、P-19，`personas.md`「主题色、背景图」） |
+| `background_not_image`、`background_too_big` | -32010 | `persona.set` 的 `background`、`background_dark`（施工 P-18，深色那张同一对代码）：不是 PNG、JPEG、WebP、GIF、MP4、WebM（GIF、视频施工 P-19）；静态图超过 5 MiB、动图和视频超过 100 MiB（施工 P-20，原来 20）、图的边超过 4096 像素，`data` 同头像的，视频没有宽高（施工 P-6、P-19，`personas.md`「主题色、背景图」） |
 | `needs_approval` | -32010 | `extension.enable`、`extension.restart`、`extension.start`：要的能力还有没批的，`data.capabilities` 是那几个（施工 9-4 下上，`extensions.md`「能力」）；`provide` 登记写了 `runs_commands` 的工具、包没批 `tools.commands` 的，`data.capabilities` 是 `["tools.commands"]`（施工 XG-1 下，`providers.md`「会跑命令的」） |
 | `session_not_found` | -32010 | 没有这个会话，删了的也是 |
 | `unknown_call` | -32010 | `view.detail` 的会话日志里没有这次调用的结果：编号对不上，或者还没回（施工 9-6 三补）；没有替代到这个序号的压缩（施工 9-8 中） |
@@ -1839,7 +1839,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `avatar_not_image` | 头像只支持 PNG、JPEG、WebP。 | Avatars must be PNG, JPEG or WebP. |
 | `avatar_too_big` | 头像超过 1 MiB 或 1024 像素。 | Avatar over 1 MiB or 1024 pixels. |
 | `background_not_image` | 背景图只支持 PNG、JPEG、WebP、GIF 图片和 MP4、WebM 视频。 | Backgrounds must be PNG, JPEG, WebP or GIF images, or MP4 or WebM videos. |
-| `background_too_big` | 背景图太大：静态图最大 5 MiB，动图和视频最大 20 MiB，边长最多 4096 像素。 | Background too big: still images up to 5 MiB, animations and videos up to 20 MiB, sides up to 4096 pixels. |
+| `background_too_big` | 背景图太大：静态图最大 5 MiB，动图和视频最大 100 MiB，边长最多 4096 像素。 | Background too big: still images up to 5 MiB, animations and videos up to 100 MiB, sides up to 4096 pixels. |
 | `not_an_extension` | 不是扩展。 | Not an extension. |
 | `extension_off` | 扩展已停用。 | Extension disabled. |
 | `needs_approval` | 扩展权限未批准。 | Extension permissions not approved. |

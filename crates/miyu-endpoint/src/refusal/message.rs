@@ -189,8 +189,8 @@ pub(super) fn of(reason: &str) -> (&'static str, &'static str) {
             "Backgrounds must be PNG, JPEG, WebP or GIF images, or MP4 or WebM videos.",
         ),
         "background_too_big" => (
-            "背景图太大：静态图最大 5 MiB，动图和视频最大 20 MiB，边长最多 4096 像素。",
-            "Background too big: still images up to 5 MiB, animations and videos up to 20 MiB, sides up to 4096 pixels.",
+            "背景图太大：静态图最大 5 MiB，动图和视频最大 100 MiB，边长最多 4096 像素。",
+            "Background too big: still images up to 5 MiB, animations and videos up to 100 MiB, sides up to 4096 pixels.",
         ),
         "not_restartable" => ("不能重启。", "Cannot be restarted."),
         "package_off" => ("软件包已停用。", "Package disabled."),

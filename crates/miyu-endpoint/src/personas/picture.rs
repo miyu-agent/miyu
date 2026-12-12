@@ -23,6 +23,7 @@ use crate::Core;
 use crate::refusal::Refusal;
 
 mod format;
+mod source;
 
 /// 运行日志的目标。
 const TARGET: &str = "miyu::personas";
@@ -121,35 +122,53 @@ pub(crate) struct PictureParams {
     expect: Option<Option<String>>,
 }
 
-/// 查过、读好了的一次换图：哪一种，要写的字节和扩展名（`None` 是删掉），对照的版本。
+/// 查过的一次换图：哪一种，从哪拷、存成什么扩展名（`None` 是删掉），对照的版本。
 pub(crate) struct Checked {
     picture: Picture,
-    bytes: Option<(Vec<u8>, &'static str)>,
+    source: Option<(source::Source, &'static str)>,
     expect: Option<Option<String>>,
 }
 
-/// 查 `picture` 那一格：blob 读出来、照内容认，合规矩的才收。拒了的什么都不写
-/// （`persona.set` 先查它，再写别的）。
+/// 查 `picture` 那一格：照哈希找到那一张（暂存的背景、共用的存处，`source.rs`），只读开头认格式，合规矩的才收。拒了的什么都
+/// 不写（`persona.set` 先查它，再写别的）。
 pub(crate) async fn check(
     core: &Core,
     picture: Picture,
     params: PictureParams,
 ) -> Result<Checked, Refusal> {
-    let bytes = match (params.blob, params.unset) {
+    let source = match (params.blob, params.unset) {
         (Some(blob), None) => {
             let hash = ContentHash::parse(&blob).map_err(|_| Refusal::BAD_PARAMS)?;
-            let (bytes, image) = crate::attach::picture(core, hash).await?;
-            let extension = format::format(picture, &bytes, image)?;
-            Some((bytes, extension))
+            let blobs = Blobs::new(core.root.blobs());
+            let found = tokio::task::spawn_blocking(move || {
+                let found = source::locate(&blobs, hash)?;
+                let (head, size) = source::peek(&found)?;
+                let extension = format::format(picture, &head, size)?;
+                Ok::<_, Refusal>((found, extension))
+            })
+            .await
+            .map_err(|_| Refusal::INTERNAL)??;
+            Some(found)
         }
         (None, Some(true)) => None,
         _ => return Err(Refusal::BAD_PARAMS),
     };
     Ok(Checked {
         picture,
-        bytes,
+        source,
         expect: params.expect,
     })
+}
+
+/// `persona.set` 整个成了以后：用掉的暂存背景删掉（施工 P-20，回收）。共用存处里的不碰：别处可能引用着同一份内容。
+pub(crate) fn consumed(blobs: &Blobs, pictures: &[Checked]) {
+    for checked in pictures {
+        if let Some((found, _)) = &checked.source
+            && found.staged
+        {
+            blobs.drop_staged_background(&found.hash);
+        }
+    }
 }
 
 /// 把查过的写进人格 `id` 在你那一层的目录：先删那一层原来的，再写新的（先写临时文件再改名）。`expect` 对不上的
@@ -173,7 +192,7 @@ pub(crate) fn apply(personas: &Personas, id: &str, checked: &Checked) -> Result<
 /// 临时文件再改名）；删掉的不写。
 pub(crate) fn replace(dir: &Path, checked: &Checked) -> std::io::Result<()> {
     let picture = checked.picture;
-    if checked.bytes.is_some() {
+    if checked.source.is_some() {
         std::fs::create_dir_all(dir)?;
     }
     for name in picture.names() {
@@ -183,10 +202,11 @@ pub(crate) fn replace(dir: &Path, checked: &Checked) -> std::io::Result<()> {
             Err(error) => return Err(error),
         }
     }
-    if let Some((bytes, extension)) = &checked.bytes {
+    if let Some((found, extension)) = &checked.source {
+        // 照文件拷（施工 P-20）：几十 MiB 的视频不经内存
         let field = picture.field();
         let temporary = dir.join(format!(".{field}.{extension}.tmp"));
-        std::fs::write(&temporary, bytes)?;
+        std::fs::copy(&found.path, &temporary)?;
         std::fs::rename(&temporary, dir.join(format!("{field}.{extension}")))?;
     }
     Ok(())
@@ -199,10 +219,10 @@ impl Checked {
     }
 }
 
-/// 图的版本：字节的 SHA-256 前 16 位十六进制；读不了的没有。
+/// 图的版本：字节的 SHA-256 前 16 位十六进制；读不了的没有。一块块算（施工 P-20：背景可以到 100 MiB）。
 pub(crate) fn version_of(path: &Path) -> Option<String> {
-    let bytes = std::fs::read(path).ok()?;
-    Some(ContentHash::of(&bytes).hex()[..16].to_string())
+    let hash = super::glance::hashed(path).ok()?;
+    Some(hash.hex()[..16].to_string())
 }
 
 /// 读出 `path` 那张图：`{"<avatar|background|background_dark>": <版本>, "media_type", "data"}`（施工 AV-1 起你的头像也照它）。
@@ -226,16 +246,17 @@ pub(crate) struct ReadParams {
 /// `persona.avatar`、`persona.background`、`persona.background_dark`：`{"<avatar|background|background_dark>": <版本>,
 /// "media_type", "size", "blob", "data"}`；没有的回 `null`。
 ///
-/// 动图、视频（施工 P-19）可以有几十 MiB，一行装不下整张的 base64（协议一行最长 1 MiB 进核心，出来的一行也不该这么大）：读的时候
-/// 把这张存进 blob 存处（同一份内容只存一次），交回哈希 `blob`，头照 `blob.get` 分块读、网页照它的 `/blob` 地址直接放。整张的
-/// `data` 只给不超过 [`miyu_tool::picture::MAX_BYTES`]（5 MiB）的图，以前的头照旧能用。
+/// 动图、视频（施工 P-19）可以有几十 MiB，一行装不下整张的 base64（协议一行最长 1 MiB 进核心，出来的一行也不该这么大）：交回这张
+/// 的内容哈希 `blob`，头照 `blob.get` 分块读（共用的存处里没有的照人格目录里这一张读，施工 P-20，`media.rs`）、网页照它的 `/blob`
+/// 地址直接放。版本、哈希照人格图片的缓存给（`glance.rs`），不每次整份读；整张的 `data` 只给不超过
+/// [`miyu_tool::picture::MAX_BYTES`]（5 MiB）的图，以前的头照旧能用。
 pub(crate) async fn read(
     core: &Core,
     picture: Picture,
     params: ReadParams,
 ) -> Result<Value, Refusal> {
     let personas = super::personas(core);
-    let root = core.root.clone();
+    let state = core.root.persona_picture_cache();
     tokio::task::spawn_blocking(move || {
         let found = personas
             .find(&params.persona)
@@ -243,19 +264,20 @@ pub(crate) async fn read(
         let Some(path) = picture.of(&found) else {
             return Ok(Value::Null);
         };
-        let bytes = std::fs::read(path).map_err(|_| Refusal::INTERNAL)?;
-        let blob = Blobs::new(root.blobs()).put(&bytes).map_err(|error| {
-            tracing::warn!(target: TARGET, kind = ?error.kind(), "persona picture not stored as a blob");
-            Refusal::INTERNAL
-        })?;
-        let media_type = format::media_of(path.extension().and_then(|extension| extension.to_str()));
+        let seen = super::glance::look(&state, path, false).ok_or(Refusal::INTERNAL)?;
+        let size = std::fs::metadata(path)
+            .map_err(|_| Refusal::INTERNAL)?
+            .len();
+        let media_type =
+            format::media_of(path.extension().and_then(|extension| extension.to_str()));
         let mut reply = json!({
-            picture.field(): blob.hex()[..16].to_string(),
+            picture.field(): seen.version,
             "media_type": media_type,
-            "size": bytes.len(),
-            "blob": blob.as_str(),
+            "size": size,
+            "blob": seen.hash.as_str(),
         });
-        if !media_type.starts_with("video/") && bytes.len() as u64 <= MAX_BYTES {
+        if !media_type.starts_with("video/") && size <= MAX_BYTES {
+            let bytes = std::fs::read(path).map_err(|_| Refusal::INTERNAL)?;
             reply["data"] = json!(STANDARD.encode(&bytes));
         }
         Ok(reply)
