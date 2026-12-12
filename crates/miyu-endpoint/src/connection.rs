@@ -219,10 +219,12 @@ async fn read_all<R: AsyncRead + Unpin>(
             caller: &caller,
             reach: &reach,
             declared: &declared,
+            shaken: peer.is_some(),
         };
         if let Some(refusal) = checks::refuse(&core, &who, &request).await {
-            let id = Value::String(request.id.as_str().to_string());
-            if !send(&out, wire::error(id, refusal, locale)).await {
+            let line = answer(&request, Err(refusal), locale);
+            let target = peer.and_then(|_| target(&request));
+            if !subscriptions.reply(target.as_ref(), line, &out).await {
                 break;
             }
             continue;

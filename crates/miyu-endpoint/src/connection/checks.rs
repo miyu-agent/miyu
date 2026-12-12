@@ -10,6 +10,7 @@
 //!    方法放行，表在 `sessions/peek.rs`，默认拒；发话、重做、配置、打断、删这些写的照旧 `session_not_found`。`blob.get` 不走这一道：
 //!    它照会话找 blob 有自己更细的一套（`attach/reach.rs`，只读看照同一张表），而且拒的一律 `unknown_blob`，免得拿「会话不存在」和
 //!    「不是你的」的不同说法探编号。`session.shown` 同样不走（施工 SW-1）：照同一套判，拒的一律 `unknown_shown`。
+//! 5. 只读存档（施工 SE-1 补，`import::refused`）：已握手的连接调改会话的方法（顺序、后台两条路都算），照 `imported.json` 统一拒 `archived`。
 
 use std::sync::Arc;
 
@@ -29,6 +30,7 @@ pub(super) struct Who<'a> {
     pub(super) caller: &'a Caller,
     pub(super) reach: &'a reach::Reach,
     pub(super) declared: &'a [Capability],
+    pub(super) shaken: bool,
 }
 
 /// 照先后过几道，第一个拒的交回拒绝；都过了的没有。
@@ -45,7 +47,13 @@ pub(super) async fn refuse(core: &Arc<Core>, who: &Who<'_>, request: &Request) -
     {
         return Some(refusal);
     }
-    others_session(core, who.caller, request).await
+    if let Some(refusal) = others_session(core, who.caller, request).await {
+        return Some(refusal);
+    }
+    if who.shaken {
+        return crate::import::refused(core, &request.method, Some(&request.params));
+    }
+    None
 }
 
 /// 第 4 道：参数里的 `session` 是碰不到的会话，人的头只读看的放行（施工 VW-1）。没写、写法不对、没有这个会话的不在这里拒：方法照它原来的说法答。

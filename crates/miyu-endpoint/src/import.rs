@@ -122,29 +122,31 @@ pub(crate) fn archived(root: &DataRoot, session: &SessionId) -> bool {
     bundle::archived(&root.session_dir(session))
 }
 
+/// 改会话、对只读存档一律拒 `archived` 的方法清单（设计 58 第三节第 3 条，`schedule.add` 另看 `target.session`）。
+pub(crate) const CHANGING: &[&str] = &[
+    "session.send",
+    "session.interrupt",
+    "session.withdraw",
+    "session.revert",
+    "session.unrevert",
+    "session.redo",
+    "session.compact",
+    "session.clear",
+    "session.configure",
+    "session.fork",
+    "session.respond",
+    "session.answer",
+    "session.set_permission_level",
+    "session.set_workspace",
+    "session.set_state",
+    "command.run",
+    "job.stop",
+];
+
 /// 改会话的方法照到的是只读存档的，拒 `archived`（设计 58 第三节第 3 条）：说话、`!` 跑命令、打断、撤销、恢复、重做、压缩、
 /// 清空、换配置、分叉、换权限级别和工作目录、回答、跑斜杠命令、停任务、包在会话里的状态、定时任务指到它。读的、删的、改标题
 /// 的照常。没写会话、会话编号不合写法的交给方法自己报。
 pub(crate) fn refused(core: &Core, method: &str, params: Option<&Value>) -> Option<Refusal> {
-    const CHANGING: &[&str] = &[
-        "session.send",
-        "session.interrupt",
-        "session.withdraw",
-        "session.revert",
-        "session.unrevert",
-        "session.redo",
-        "session.compact",
-        "session.clear",
-        "session.configure",
-        "session.fork",
-        "session.respond",
-        "session.answer",
-        "session.set_permission_level",
-        "session.set_workspace",
-        "session.set_state",
-        "command.run",
-        "job.stop",
-    ];
     let params = params?;
     let session = if CHANGING.contains(&method) {
         params.get("session")
@@ -158,3 +160,6 @@ pub(crate) fn refused(core: &Core, method: &str, params: Option<&Value>) -> Opti
     let session = SessionId::parse(session.as_str()?).ok()?;
     archived(&core.root, &session).then_some(Refusal::ARCHIVED)
 }
+
+#[cfg(test)]
+mod tests;
