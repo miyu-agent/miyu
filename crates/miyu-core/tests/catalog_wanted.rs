@@ -137,3 +137,52 @@ async fn the_catalog_is_fetched_only_when_wanted() {
         .expect("配置没了就停")
         .expect("没有 panic");
 }
+
+/// 中转上目录里永远没有的模型（施工 LW-39 补：认不出的中转、照名字也对不上的也算查不到）：同一批取过一次，记进缓存的
+/// `meta`；核心重启以后（新的后台更新、新的 `ModelData`，同一个缓存目录）再说同一批不再取，换了一批才取。
+#[tokio::test]
+async fn the_same_lacking_batch_is_not_fetched_again_after_a_restart() {
+    let dir = Dir::new();
+    let server = Server::start(vec![
+        ok(&catalog("first"), "\"v1\""),
+        ok(&catalog("second"), "\"v2\""),
+    ])
+    .await;
+    let schedule = Schedule {
+        update: true,
+        url: Some(format!("{}/api.json", server.base_url)),
+        every: Duration::from_secs(86_400),
+    };
+    let lacking = vec!["relay/my-own-alias".to_string()];
+    let settle = || tokio::time::sleep(Duration::from_millis(300));
+    // 跑一个核心：说 `wants` 里的每一样，等它处理完，停下。
+    let run_once = |wants: Vec<CatalogWant>| {
+        let refresher = refresher(&dir, &data());
+        let schedule = schedule.clone();
+        async move {
+            let (sender, receiver) = watch::channel(schedule);
+            let (wanted, receiving) = mpsc::unbounded_channel();
+            let running = tokio::spawn(refresher.run(receiver, receiving));
+            for want in wants {
+                wanted.send(want).expect("收得到");
+                settle().await;
+            }
+            drop(sender);
+            tokio::time::timeout(Duration::from_secs(60), running)
+                .await
+                .expect("配置没了就停")
+                .expect("没有 panic");
+        }
+    };
+    run_once(vec![CatalogWant::Missing(lacking.clone())]).await;
+    assert_eq!(server.received().len(), 1, "第一次查不到：补取一次");
+    // 重启两次：起来时照旧把同一批说一遍。
+    run_once(vec![CatalogWant::Missing(lacking.clone())]).await;
+    run_once(vec![CatalogWant::Missing(lacking.clone())]).await;
+    assert_eq!(server.received().len(), 1, "重启以后同一批不再取");
+    // 换了一批（新配了一个查不到的模型）：取一次。
+    let mut wider = lacking;
+    wider.push("relay/gpt-6.3-astra".to_string());
+    run_once(vec![CatalogWant::Missing(wider)]).await;
+    assert_eq!(server.received().len(), 2, "新的一批取一次");
+}

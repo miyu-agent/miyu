@@ -1,5 +1,6 @@
 //! 目录只在用得到的时候取（施工 LW-39，`internal/blueprint/models.md`「怎么走」第二条第 3 条）：打开模型列表、走供应商设置、
-//! 第一次接入都说一声「要新的」；配置里写的模型认出了目录里那一家、模型却查不到的交出来补取，本机的服务、认不出的中转不算。
+//! 第一次接入都说一声「要新的」；配置里写的模型在目录里查不到的交出来补取：认出了目录里那一家、模型对不上的，认不出的中转
+//! 照名字也对不上的（施工 LW-39 补）；本机的服务不算。
 
 use std::sync::{Arc, Mutex};
 
@@ -19,12 +20,19 @@ use crate::support::*;
 
 const TRIMMED: &str = include_str!("../../miyu-models/testdata/models-dev-trimmed.json");
 
-/// 认出了目录里那一家的、查得到的、查不到的，认不出的中转，本机的服务。
+/// 认出了目录里那一家的、查得到的、查不到的；认不出的中转照名字查得到的、查不到的；本机的服务（照地址认的、手写
+/// `local = true` 的）。
 const CONFIG: &str = "[providers.deepseek]\nlocal = false\n\n\
 [providers.deepseek.models.\"deepseek-flash\"]\neffort = \"high\"\n\n\
 [providers.deepseek.models.\"deepseek-v9-new\"]\neffort = \"high\"\n\n\
 [providers.custom]\ndriver = \"openai-chat\"\nbase_url = \"https://relay.example.invalid/v1\"\nlocal = false\n\n\
 [providers.custom.models.\"custom-7b\"]\neffort = \"high\"\n\n\
+[providers.custom.models.\"gpt-5\"]\neffort = \"high\"\n\n\
+[providers.custom.models.\"gpt-6.3-astra\"]\neffort = \"high\"\n\n\
+[providers.ollama]\ndriver = \"openai-chat\"\nbase_url = \"http://127.0.0.1:11434/v1\"\n\n\
+[providers.ollama.models.\"qwen-local-9b\"]\neffort = \"high\"\n\n\
+[providers.lan]\ndriver = \"openai-chat\"\nbase_url = \"https://box.example.invalid/v1\"\nlocal = true\n\n\
+[providers.lan.models.\"my-tune\"]\neffort = \"high\"\n\n\
 [models]\nchat = \"deepseek/deepseek-v9-new\"\n";
 
 fn loaded() -> Loaded {
@@ -82,8 +90,12 @@ fn a_configured_model_the_catalog_lacks_is_handed_out() {
     let data = data(&home, &heard);
     assert_eq!(
         data.remember_configured(config(&home, CONFIG).resolved()),
-        ["deepseek/deepseek-v9-new"],
-        "认出了那一家、查不到的才算；认不出的中转不算"
+        [
+            "custom/custom-7b",
+            "custom/gpt-6.3-astra",
+            "deepseek/deepseek-v9-new"
+        ],
+        "认出了那一家、查不到的算；认不出的中转照名字也查不到的也算（施工 LW-39 补）；本机的服务不算"
     );
     let all_there =
         "[providers.deepseek]\nlocal = false\n\n[models]\nchat = \"deepseek/deepseek-flash\"\n";
@@ -142,8 +154,12 @@ fn with_no_catalog_every_configured_model_is_lacking() {
         data.remember_configured(config(&home, CONFIG).resolved()),
         [
             "custom/custom-7b",
+            "custom/gpt-5",
+            "custom/gpt-6.3-astra",
             "deepseek/deepseek-flash",
-            "deepseek/deepseek-v9-new"
+            "deepseek/deepseek-v9-new",
+            "lan/my-tune",
+            "ollama/qwen-local-9b"
         ]
     );
 }
