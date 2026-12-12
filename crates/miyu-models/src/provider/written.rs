@@ -1,7 +1,8 @@
 //! 手写的另配的请求头（`providers.<id>.headers`）：读配置时并进档案 `headers` 那一份（`provider.rs` 的 `provider`）。
 //!
 //! 每一条写成 `名字: 值`：名字照 HTTP 头的写法（RFC 9110 的 token），值是模板（[`crate::headers`]），令牌写成
-//! `{secret:…}`、`{env:…}`，发的时候才换成真值（施工 PH-1，[`Provider::headers`]）。同名的（不分大小写）盖过档案里的，不两条
+//! `{secret:…}`、`{env:…}`，发的时候才换成真值（施工 PH-1，[`Provider::headers`]）；`{model}`、`{context_window}`、
+//! `{max_output}` 照这一次请求填，没有值的整条不发（施工 PH-3，[`Headers`]）。同名的（不分大小写）盖过档案里的，不两条
 //! 一起发。只在配置文件里写，设置页不画（`settings.rs` 的 `hidden`）。
 
 use std::collections::BTreeMap;
@@ -9,7 +10,7 @@ use std::collections::BTreeMap;
 use miyu_config::secret::{Reference, Secret};
 
 use super::{NoModel, Provider};
-use crate::headers;
+use crate::headers::{self, Filled};
 
 /// 另配的头里引用的密钥、环境变量取不到（施工 PH-1）：哪一家、哪个头、引用的什么。不带值。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,9 +34,33 @@ impl From<Unfilled> for NoModel {
     }
 }
 
+/// 换好的另配的头（[`Provider::headers`]），两份都照名字排。里面有密钥的真值：不打印。
+#[derive(Clone, Default)]
+pub struct Headers {
+    /// 现在就能发的：没用到 `{model}` 这几格的，和以前一个字节不差。
+    pub plain: Vec<(String, String)>,
+    /// 用到 `{model}`、`{context_window}`、`{max_output}` 的（施工 PH-3）：真发模型请求的那一刻照这一次的值填
+    /// （[`Filled::finish`]），有一格没有值的整条不发。不是模型请求的（试一家、查额度、列模型）整份不发。
+    pub waiting: Vec<(String, Filled)>,
+}
+
+impl std::fmt::Debug for Headers {
+    /// 值里可能有密钥：只写名字。
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        fn names<T>(list: &[(String, T)]) -> Vec<&str> {
+            list.iter().map(|(name, _)| name.as_str()).collect()
+        }
+        f.debug_struct("Headers")
+            .field("plain", &names(&self.plain))
+            .field("waiting", &names(&self.waiting))
+            .finish()
+    }
+}
+
 impl Provider {
     /// 另配的头，照种子 `seed` 换好模板（施工 8-14，[`crate::headers`]）：会话的是会话编号，一次性的是用途，`provider.test`
-    /// 是 [`headers::PROBE_SEED`]。`{secret:…}`、`{env:…}` 照 `secret` 取，和 key 同一个取法（施工 PH-1）。照名字排。
+    /// 是 [`headers::PROBE_SEED`]。`{secret:…}`、`{env:…}` 照 `secret` 取，和 key 同一个取法（施工 PH-1）；用到这一次请求的值
+    /// 的分开放（施工 PH-3，[`Headers::waiting`]），它们引用的密钥也照样取。
     ///
     /// # Errors
     ///
@@ -44,19 +69,20 @@ impl Provider {
         &self,
         seed: &str,
         secret: &dyn Fn(&Reference) -> Option<Secret>,
-    ) -> Result<Vec<(String, String)>, Unfilled> {
-        self.headers
-            .iter()
-            .map(|(name, template)| {
-                headers::fill(template, seed, secret)
-                    .map(|value| (name.clone(), value))
-                    .map_err(|reference| Unfilled {
-                        provider: self.id.clone(),
-                        header: name.clone(),
-                        reference,
-                    })
-            })
-            .collect()
+    ) -> Result<Headers, Unfilled> {
+        let mut filled = Headers::default();
+        for (name, template) in &self.headers {
+            let value = headers::fill(template, seed, secret).map_err(|reference| Unfilled {
+                provider: self.id.clone(),
+                header: name.clone(),
+                reference,
+            })?;
+            match (value.waits(), value.finish(None)) {
+                (false, Some(plain)) => filled.plain.push((name.clone(), plain)),
+                _ => filled.waiting.push((name.clone(), value)),
+            }
+        }
+        Ok(filled)
     }
 }
 

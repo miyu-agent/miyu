@@ -7,10 +7,18 @@
 //! 施工 PH-1 起还认 `{secret:<名字>}`、`{env:<变量>}`：令牌照 `key` 的写法放进密钥文件、环境变量，配置里、`config.changed` 的
 //! 留痕里、`config.get` 交给头的只有占位，发请求的那一刻才换成真值。别的 `{…}` 读配置、读档案时就报错，报错不带值。
 //!
+//! 施工 PH-3 起还认 `{model}`、`{context_window}`、`{max_output}`：照这一次请求的实际值填，没有值的整条头不发
+//! （[`Filled::finish`]，`headers/request.rs`）。
+//!
 //! 换好的头由路由挂到端点上（`miyu-session` 的 `route/choice.rs`、`route/probe.rs`），HTTP 执行器照端点另配的头发。
 
 use miyu_config::secret::{Reference, Secret};
 use sha2::{Digest, Sha256};
+
+mod request;
+
+use request::Part;
+pub use request::{Field, Filled, Sent};
 
 /// 模板里照种子换的那一个字段。
 pub const SESSION_DIGEST: &str = "{session_digest}";
@@ -49,7 +57,8 @@ fn uuid_v7_ms(seed: &str) -> Option<u64> {
 }
 
 /// 模板里能写的几种占位，报错时照它说（不带值）。
-const KNOWN: &str = "{session_digest}, {secret:<name>}, {env:<name>}";
+const KNOWN: &str =
+    "{session_digest}, {model}, {context_window}, {max_output}, {secret:<name>}, {env:<name>}";
 
 /// 不许手写的头（施工 PH-1，不分大小写）：HTTP 执行器、驱动自己写的，盖了请求就发不对。
 pub const RESERVED: [&str; 6] = [
@@ -69,6 +78,8 @@ enum Piece<'a> {
     Digest,
     /// `{secret:<名字>}`、`{env:<变量>}`（施工 PH-1）：发之前照 `key` 的取法换成真值。
     Reference(Reference),
+    /// `{model}`、`{context_window}`、`{max_output}`（施工 PH-3）：真发的那一刻照这一次请求填。
+    Field(Field),
 }
 
 /// 把模板 `template` 切成段。认不出的占位、没配对的括号交回原话：只说第几个占位、哪一种毛病，不带模板里的任何一段（值里可能
@@ -91,7 +102,7 @@ fn pieces(template: &str) -> Result<Vec<Piece<'_>>, String> {
         let field = &inside[..close];
         let piece = match field.split_once(':') {
             None if field == "session_digest" => Some(Piece::Digest),
-            None => None,
+            None => Field::of(field).map(Piece::Field),
             Some((kind, name)) => Reference::of(kind, name).map(Piece::Reference),
         }
         .ok_or_else(|| format!("placeholder {nth} is not one of {KNOWN}"))?;
@@ -107,8 +118,8 @@ fn pieces(template: &str) -> Result<Vec<Piece<'_>>, String> {
     Ok(pieces)
 }
 
-/// 模板 `template` 写得对不对：括号配对，括号里只有 `{session_digest}`、`{secret:<名字>}`（名字照
-/// [`miyu_config::secret::valid_name`]）、`{env:<变量>}`。不对的交回原话，原话不带模板里的任何一段（施工 PH-1）。
+/// 模板 `template` 写得对不对：括号配对，括号里只有 `{session_digest}`、`{model}`、`{context_window}`、`{max_output}`、
+/// `{secret:<名字>}`（名字照 [`miyu_config::secret::valid_name`]）、`{env:<变量>}`。不对的交回原话，原话不带模板里的任何一段（施工 PH-1）。
 ///
 /// # Errors
 ///
@@ -125,13 +136,16 @@ pub fn references(template: &str) -> Vec<Reference> {
         .into_iter()
         .filter_map(|piece| match piece {
             Piece::Reference(reference) => Some(reference),
-            Piece::Text(_) | Piece::Digest => None,
+            Piece::Text(_) | Piece::Digest | Piece::Field(_) => None,
         })
         .collect()
 }
 
 /// 照种子 `seed` 换好模板 `template`：`{session_digest}` 照种子算，`{secret:…}`、`{env:…}` 照 `secret` 取（和 `key` 同一个取法，
-/// 施工 PH-1）。模板读配置、读档案时已经查过（[`check`]）；查不过的不该走到这里，照原样交回。
+/// 施工 PH-1）；`{model}` 这几格留着，真发的那一刻照这一次请求填（施工 PH-3，[`Filled::finish`]）。模板读配置、读档案时
+/// 已经查过（[`check`]）；查不过的不该走到这里，照原样交回。
+///
+/// 用到请求那几格的头也照样取密钥：取不到的照旧报，不看这一次发不发它（施工 PH-3）。
 ///
 /// # Errors
 ///
@@ -140,22 +154,28 @@ pub fn fill(
     template: &str,
     seed: &str,
     secret: &dyn Fn(&Reference) -> Option<Secret>,
-) -> Result<String, Reference> {
+) -> Result<Filled, Reference> {
     let Ok(pieces) = pieces(template) else {
-        return Ok(template.to_string());
+        return Ok(Filled(vec![Part::Text(template.to_string())]));
     };
-    let mut filled = String::with_capacity(template.len());
+    let mut parts = Vec::new();
+    let mut text = String::with_capacity(template.len());
     for piece in pieces {
         match piece {
-            Piece::Text(text) => filled.push_str(text),
-            Piece::Digest => filled.push_str(&digest(seed)),
+            Piece::Text(written) => text.push_str(written),
+            Piece::Digest => text.push_str(&digest(seed)),
             Piece::Reference(reference) => match secret(&reference) {
-                Some(value) => filled.push_str(value.expose()),
+                Some(value) => text.push_str(value.expose()),
                 None => return Err(reference),
             },
+            Piece::Field(field) => {
+                parts.push(Part::Text(std::mem::take(&mut text)));
+                parts.push(Part::Field(field));
+            }
         }
     }
-    Ok(filled)
+    parts.push(Part::Text(text));
+    Ok(Filled(parts))
 }
 
 #[cfg(test)]

@@ -283,7 +283,7 @@ miyu_config::settings! {
 | `providers.<id>.driver` | 选项 `openai-chat`、`anthropic`、`openai-responses`，接上装着的包 `[[driver]]` 声明的 `<包>/<驱动名>`（施工 MD-1，`miyu_config::driver_ref`）；写成 `<包>/<驱动名>`、这时不在选项里的照原样留、记警告 `unknown_driver`，这一家用不了、不退回内置驱动（core1 11-07 定） | 没有：照档案推（档案、npm 表、默认只推得出内置的） | 系统 | 不能写 | `next_turn` | 8-6、MD-1 |
 | `providers.<id>.base_url` | 网址 | 没有：照档案推 | 系统 | 不能写 | `next_turn` | 8-6 |
 | `providers.<id>.key` | 密钥 | 没有：不带认证头 | 系统 | 不能写 | `next_turn` | 8-6（8-25 从 `keys` 列表改成一个，`15-模型与供应商.md` M10） |
-| `providers.<id>.headers` | 文字的列表，每条最多 8192 个字符：`名字: 值`，值里能写 `{session_digest}`、`{secret:<名字>}`、`{env:<变量>}` | 没有：只有档案里那一份 | 系统 | 不能写 | `next_turn` | 手写的另配的头（`models.md` 的 `headers`）；设置页不画。令牌照 key 一样放进密钥文件、环境变量，值里只写占位（施工 PH-1）：这一项照文字存，`config.changed` 的留痕、`config.get` 原样交出去的只有占位 |
+| `providers.<id>.headers` | 文字的列表，每条最多 8192 个字符：`名字: 值`，值里能写 `{session_digest}`、`{model}`、`{context_window}`、`{max_output}`、`{secret:<名字>}`、`{env:<变量>}`（请求那三格这一次没有值的整条不发，施工 PH-3） | 没有：只有档案里那一份 | 系统 | 不能写 | `next_turn` | 手写的另配的头（`models.md` 的 `headers`）；设置页不画。令牌照 key 一样放进密钥文件、环境变量，值里只写占位（施工 PH-1）：这一项照文字存，`config.changed` 的留痕、`config.get` 原样交出去的只有占位 |
 | `providers.<id>.catalog` | 名字 | 没有：照编号 | 系统 | 不能写 | `next_turn` | 8-6 |
 | `providers.<id>.models.<model>.window` | 整数 1 到 100000000 | 没有：照模型资料 | 系统 | 不能写 | `next_turn`（施工 8-10 起：开着的会话下一个回合开始时用上） | 8-6 |
 | `providers.<id>.price_multiplier`、`providers.<id>.models.<model>.price_multiplier` | 小数 0 到 1000 | 没有：1 | 系统 | 不能写 | `next_turn` | 8-7 |
@@ -1282,7 +1282,7 @@ default = "full"
 # 取值：openai-chat、anthropic 或 openai-responses。只能在系统配置中设置。下一轮生效。
 # driver =
 
-# 请求头：另外加在请求上的头，只写在配置文件里（设置页不显示），每一条写成「名字: 值」。值里可以写 {session_digest}，照会话编号换。令牌请写成 {secret:密钥名} 或 {env:环境变量}，发请求时才换成真值，配置文件里不留令牌。同名的（不分大小写）覆盖档案里的同名头。Host、Content-Type、Accept 等几个头不能写。
+# 请求头：另外加在请求上的头，只写在配置文件里（设置页不显示），每一条写成「名字: 值」。值里可以写 {session_digest}，照会话编号换；可以写 {model}、{context_window}、{max_output}，发请求时换成这一次的模型名、上下文窗口和最大输出，哪一项不知道，用到它的那一条就不发。令牌请写成 {secret:密钥名} 或 {env:环境变量}，发请求时才换成真值，配置文件里不留令牌。同名的（不分大小写）覆盖档案里的同名头。Host、Content-Type、Accept 等几个头不能写。
 # 取值：不超过 8192 个字符的文本 的列表。只能在系统配置中设置。下一轮生效。
 # headers =
 

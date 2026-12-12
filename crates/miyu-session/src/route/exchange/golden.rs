@@ -29,6 +29,7 @@ use miyu_store::blob::Blobs;
 
 use super::super::base::{Ready, Speaker};
 use super::super::kept::Kept;
+use super::super::sent_headers::Waiting;
 use super::super::shared::ModelData;
 use super::samples::{Media, media, model, request, texts};
 use super::{Learn, exchange};
@@ -198,6 +199,7 @@ pub(super) fn ready(
             model: call.model.clone(),
         },
         endpoint: Endpoint::new(server.base_url.clone(), "sk-golden"),
+        waiting: Waiting::new(Vec::new(), None, None),
         speaker: Speaker::Builtin(driver),
         call,
         idle: Duration::from_secs(30),

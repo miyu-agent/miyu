@@ -31,6 +31,7 @@ use super::choice::{self, Choice, Unsent};
 use super::ended::Picked;
 use super::exchange::Learn;
 use super::extension::Reached;
+use super::sent_headers::Waiting;
 use super::{Routes, model_of};
 use crate::clock::wall_now;
 use crate::config::TurnConfig;
@@ -53,8 +54,10 @@ pub(super) struct Ready {
     pub(super) client: Client,
     /// 记进 `model.called` 的端点和模型。
     pub(super) model: Model,
-    /// 地址和 key 的值。
+    /// 地址、key 的值、现在就换得好的另配的头。
     pub(super) endpoint: Endpoint,
+    /// 另配的头里用到这一次请求的值的（施工 PH-3）：发的那一刻照这一次的调用填、挂上（`exchange.rs`）。
+    pub(super) waiting: Waiting,
     /// 驱动：照真发的那个模型的驱动造（施工 8-12、8-14），开关照档案和目录，占位照交进来的；扩展提供的经端口发（施工 MD-2）。
     pub(super) speaker: Speaker,
     /// 这一次的调用：模型名、输出上限、能收什么、思考强度。
@@ -163,6 +166,12 @@ impl Routes {
                 .map(|search| search.effort.clone()),
             model: model_of(target),
             endpoint,
+            // 照真发的这个模型的窗口、最大输出（和这一轮的限额同一个来源，`turn.rs` 的 `limits`）。
+            waiting: Waiting::new(
+                choice.waiting.clone(),
+                facts.window.value,
+                facts.max_output.value,
+            ),
             // 占位工具（施工 8-14 补）：档案点名了哪几件，说明是资源目录里那一句。
             placeholders: speaking.placeholder_specs(self.data.placeholder_tool()),
             speaker: match (&choice.extension, speaking.driver.extension()) {

@@ -100,6 +100,8 @@ impl Routes {
             who: Candidate::new(&provider.id, &target.model),
             target: target.clone(),
             endpoint: Endpoint::keyless(reach.base_url.clone().unwrap_or_default()),
+            // 扩展驱动照旧不带另配的头（施工 PH-1「不做什么」）。
+            waiting: Vec::new(),
             member: member.cloned(),
             extension: Some(reach),
         }])

@@ -148,9 +148,11 @@ pub(super) async fn exchange(
     let body = Body::new(encoded.body, Arc::new(StoreBlobs(blobs.clone())));
     // 每一段用了多久记一行（施工 YC-14，`timing.rs`）：只在 `DEBUG` 记。
     watch.sent(body.len());
+    // 用到这一次请求的值的头照压过的这一份调用填（施工 PH-3）。
+    let endpoint = ready.waiting.on(&ready.endpoint, call);
     let attempt = Attempt {
         client: &ready.client,
-        endpoint: &ready.endpoint,
+        endpoint: &endpoint,
         driver,
         body,
         path: &encoded.path,

@@ -2,7 +2,18 @@
 
 use super::*;
 use crate::test_support::lookup;
-use miyu_config::secret::Reference;
+use miyu_config::secret::{Reference, Secret};
+
+mod request;
+
+/// 不是模型请求时换出来的值（施工 PH-3 起 [`fill`] 交回的要再 `finish`）：用到请求那几格的是 `None`。
+fn plain(
+    template: &str,
+    seed: &str,
+    secret: &dyn Fn(&Reference) -> Option<Secret>,
+) -> Result<Option<String>, Reference> {
+    fill(template, seed, secret).map(|filled| filled.finish(None))
+}
 
 /// 摘要是 26 位：前 12 位是时间照 opencode 的倒序编法，后 14 位是 SHA-256 的十六进制前 14 位。不是 UUIDv7 的种子照
 /// 2026-01-01 编（对照 `python3 -c "import hashlib; print(format(~(1767225600000*4096) & (1<<48)-1, '012x') +
@@ -56,14 +67,16 @@ fn the_time_part_is_opencode_descending_id() {
 fn filling_replaces_every_digest_and_leaves_plain_values_alone() {
     let none = lookup(&[]);
     assert_eq!(
-        fill("ses_{session_digest}", "ses-1", &none),
-        Ok("ses_4892557fffff09df36791e54c5".to_string())
+        plain("ses_{session_digest}", "ses-1", &none),
+        Ok(Some("ses_4892557fffff09df36791e54c5".to_string()))
     );
     assert_eq!(
-        fill("{session_digest}/{session_digest}", "ses-1", &none),
-        Ok("4892557fffff09df36791e54c5/4892557fffff09df36791e54c5".to_string())
+        plain("{session_digest}/{session_digest}", "ses-1", &none),
+        Ok(Some(
+            "4892557fffff09df36791e54c5/4892557fffff09df36791e54c5".to_string()
+        ))
     );
-    assert_eq!(fill("cli", "ses-1", &none), Ok("cli".to_string()));
+    assert_eq!(plain("cli", "ses-1", &none), Ok(Some("cli".to_string())));
 }
 
 #[test]
@@ -113,15 +126,15 @@ fn filling_takes_secrets_and_env_from_the_lookup() {
         (Reference::Env("TRACE".to_string()), "t-9"),
     ]);
     assert_eq!(
-        fill("Bearer {secret:relay} {env:TRACE}", "ses-1", &found),
-        Ok("Bearer tok-1 t-9".to_string())
+        plain("Bearer {secret:relay} {env:TRACE}", "ses-1", &found),
+        Ok(Some("Bearer tok-1 t-9".to_string()))
     );
     assert_eq!(
-        fill("Bearer {secret:other}", "ses-1", &found),
+        plain("Bearer {secret:other}", "ses-1", &found),
         Err(Reference::Secret("other".to_string()))
     );
     assert_eq!(
-        fill("{env:GONE}", "ses-1", &found),
+        plain("{env:GONE}", "ses-1", &found),
         Err(Reference::Env("GONE".to_string()))
     );
 }

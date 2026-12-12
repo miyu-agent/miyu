@@ -20,7 +20,7 @@ fn a_recognized_provider_takes_the_profile_of_what_it_was_recognized_as() {
     for id in ["opencodego", "relay"] {
         let found = provider(&values, &held.knowledge(), id).expect("目录推得出");
         assert_eq!(
-            found.headers("ses-1", &|_| None).expect("没有引用"),
+            found.headers("ses-1", &|_| None).expect("没有引用").plain,
             expected,
             "{id} 认成 opencode-go"
         );
@@ -34,6 +34,7 @@ fn a_recognized_provider_takes_the_profile_of_what_it_was_recognized_as() {
         pinned
             .headers("ses-1", &|_| None)
             .expect("没有引用")
+            .plain
             .is_empty(),
         "手写的 catalog 照写的"
     );

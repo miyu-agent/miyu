@@ -12,6 +12,7 @@
 use miyu_http::Endpoint;
 use miyu_kernel::time::Timestamp;
 use miyu_models::cooldown::{Candidate, Cooling};
+use miyu_models::headers::Filled;
 use miyu_models::pools::Member;
 use miyu_models::provider::{self, NoModel, Target};
 
@@ -28,8 +29,10 @@ pub(super) struct Choice {
     pub(super) who: Candidate,
     /// 这一家这一轮的样子、模型名。
     pub(super) target: Target,
-    /// 地址和 key 的值。
+    /// 地址、key 的值、现在就换得好的另配的头。
     pub(super) endpoint: Endpoint,
+    /// 另配的头里用到这一次请求的值的（施工 PH-3）：真发的那一刻才填（`route/sent_headers.rs`）。
+    pub(super) waiting: Vec<(String, Filled)>,
     /// 是池里的哪一个成员；不是池的没有。
     pub(super) member: Option<Member>,
     /// 驱动是扩展提供的（施工 MD-2，`route/extension.rs`）：挑的时候备下的；内置驱动的没有。
@@ -93,9 +96,13 @@ impl Routes {
         Ok(vec![Choice {
             who: Candidate::new(&provider.id, &target.model),
             target: target.clone(),
-            endpoint: headers.iter().fold(endpoint, |endpoint, (name, value)| {
-                endpoint.with_header(name, value)
-            }),
+            endpoint: headers
+                .plain
+                .iter()
+                .fold(endpoint, |endpoint, (name, value)| {
+                    endpoint.with_header(name, value)
+                }),
+            waiting: headers.waiting,
             member: member.cloned(),
             extension: None,
         }])

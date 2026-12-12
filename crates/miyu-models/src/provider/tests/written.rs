@@ -13,7 +13,7 @@ fn written_headers_ride_on_top_of_the_profile() {
     );
     let go = provider(&written, &held.knowledge(), "opencode-go").expect("目录推得出");
     assert_eq!(
-        go.headers("ses-1", &lookup(&[])).expect("没有引用"),
+        go.headers("ses-1", &lookup(&[])).expect("没有引用").plain,
         [
             ("X-OpenCode-Session".to_string(), "mine".to_string()),
             ("x-bili-plugin".to_string(), "miyu".to_string()),
@@ -45,7 +45,10 @@ fn relay(entries: &str) -> Result<Provider, NoModel> {
 fn values_are_trimmed_at_both_ends() {
     let relay = relay(r#""x-a:   v  ", "x-b:w   ""#).expect("写法对");
     assert_eq!(
-        relay.headers("ses-1", &lookup(&[])).expect("没有引用"),
+        relay
+            .headers("ses-1", &lookup(&[]))
+            .expect("没有引用")
+            .plain,
         [
             ("x-a".to_string(), "v".to_string()),
             ("x-b".to_string(), "w".to_string())
@@ -80,7 +83,10 @@ fn a_long_token_fits() {
     let jwt = format!("eyJ{}", "a".repeat(5000));
     let relay = relay(&format!("\"x-jwt: {jwt}\"")).expect("写法对");
     assert_eq!(
-        relay.headers("ses-1", &lookup(&[])).expect("没有引用"),
+        relay
+            .headers("ses-1", &lookup(&[]))
+            .expect("没有引用")
+            .plain,
         [("x-jwt".to_string(), jwt)]
     );
 }
@@ -100,7 +106,7 @@ fn references_are_filled_only_when_sending() {
         (Reference::Env("TRACE".to_string()), "t-9"),
     ]);
     assert_eq!(
-        relay.headers("ses-1", &found).expect("都取得到"),
+        relay.headers("ses-1", &found).expect("都取得到").plain,
         [
             ("Authorization".to_string(), "Bearer tok-live-1".to_string()),
             ("x-trace".to_string(), "t-9".to_string())
@@ -124,4 +130,42 @@ fn a_bad_placeholder_does_not_leak_the_token() {
         relay(r#""Authorization: Bearer sk-live-0123456789 {version}""#).expect_err("坏占位");
     assert!(why.contains("Authorization"), "{why}");
     assert!(!why.contains("sk-live"), "{why}");
+}
+
+/// 施工 PH-3：用到 `{model}`、`{context_window}`、`{max_output}` 的头分开放，等真发的那一刻照这一次请求填；别的照旧现在就
+/// 换好。它们引用的密钥也照样取。
+#[test]
+fn request_fields_wait_for_the_request() {
+    let relay = relay(
+        r#""x-trace: {env:TRACE}", "x-model: {model}", "x-budget: {context_window}/{max_output} {secret:relay}""#,
+    )
+    .expect("写法对");
+    let found = lookup(&[
+        (Reference::Secret("relay".to_string()), "tok-1"),
+        (Reference::Env("TRACE".to_string()), "t-9"),
+    ]);
+    let headers = relay.headers("ses-1", &found).expect("都取得到");
+    assert_eq!(headers.plain, [("x-trace".to_string(), "t-9".to_string())]);
+    let sent = crate::headers::Sent {
+        model: "m1",
+        context_window: Some(64_000),
+        max_output: None,
+    };
+    let waiting: Vec<(&str, Option<String>)> = headers
+        .waiting
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.finish(Some(&sent))))
+        .collect();
+    assert_eq!(
+        waiting,
+        [("x-budget", None), ("x-model", Some("m1".to_string()))],
+        "照名字排，最大输出不知道的那条不发"
+    );
+    assert!(
+        !format!("{headers:?}").contains("tok-1"),
+        "打印不带值：{headers:?}"
+    );
+    let half = lookup(&[(Reference::Env("TRACE".to_string()), "t-9")]);
+    let unfilled = relay.headers("ses-1", &half).expect_err("密钥没设");
+    assert_eq!(unfilled.header, "x-budget");
 }

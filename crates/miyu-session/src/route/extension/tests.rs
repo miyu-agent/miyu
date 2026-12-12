@@ -20,6 +20,7 @@ use miyu_models::profile::Profiles;
 
 use super::super::driver_port::{Broken, Declared, DriverAsk, DriverPort, NotYet, Pending};
 use super::super::exchange::Learn;
+use super::super::sent_headers::Waiting;
 use super::super::shared::ModelData;
 use super::*;
 use crate::route::base::Speaker;
@@ -172,6 +173,7 @@ fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
             model: ModelName::parse("m").expect("模型名"),
         },
         endpoint: Endpoint::keyless(""),
+        waiting: Waiting::new(Vec::new(), None, None),
         speaker: Speaker::Extension(Box::new(Reached {
             driver: DriverRef {
                 package: "pi".to_string(),

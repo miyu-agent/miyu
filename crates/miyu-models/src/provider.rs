@@ -476,7 +476,7 @@ pub(crate) fn on_this_machine(base_url: &str) -> bool {
 mod driver_from;
 mod written;
 pub use driver_from::DriverFrom;
-pub use written::Unfilled;
+pub use written::{Headers, Unfilled};
 
 #[cfg(test)]
 mod tests;

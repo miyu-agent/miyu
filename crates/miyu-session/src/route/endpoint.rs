@@ -16,7 +16,7 @@ pub(crate) struct Reached {
     pub(crate) base_url: String,
     /// key：配了的；不带认证的本机服务没有。
     pub(crate) key: Option<Secret>,
-    /// 另配的头，照种子换好、引用的密钥取好（施工 PH-1）：只挂到端点上，不打印。
+    /// 另配的头，照种子换好、引用的密钥取好（施工 PH-1）：只挂到端点上，不打印。用到 `{model}` 这几格的不在里面（施工 PH-3）。
     pub(crate) headers: Vec<(String, String)>,
 }
 
@@ -102,7 +102,9 @@ pub(crate) fn reach(
                 reference: unfilled.reference.clone(),
             }),
             why: NoModel::from(unfilled),
-        })?;
+        })?
+        // 这里发的不是会话的模型请求：用到 `{model}` 这几格的头不发（施工 PH-3）。
+        .plain;
     Ok(Reached {
         provider,
         base_url,

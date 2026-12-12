@@ -59,6 +59,7 @@ mod retire;
 mod scaled;
 mod search;
 mod send;
+mod sent_headers;
 pub(crate) mod shared;
 mod side;
 mod sight;

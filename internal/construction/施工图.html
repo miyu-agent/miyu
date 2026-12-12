@@ -1629,6 +1629,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sBT1"><span class="n">BT-1</span>空白正文不切时间线<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sPH3"><span class="n">PH-3</span>请求头填上模型、窗口、最大输出<span class="st">…</span></a></li>
         <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
         <li><a class="step review" href="#sQK1"><span class="n">QK-1</span>额度只查官方地址<span class="st">…</span></a></li>
@@ -64164,6 +64165,48 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/PH-2-换快照的锚.md</code>；蓝图 <code>compaction.md</code>、<code>kernel/session.md</code>、<code>kernel/events-bodies.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sPH3" aria-labelledby="h-sPH3">
+  <div class="sheet-head"><h2 id="h-sPH3"><span class="no">PH-3</span>供应商请求头填上这一次的模型、窗口、最大输出</h2><span class="pill review">待合</span></div>
+  <p class="purpose">中转代理靠请求头知道这一次请求的模型、上下文窗口和最大输出，头模板以前写不出这些。现在认 <code>{model}</code>、<code>{context_window}</code>、<code>{max_output}</code>，真发模型请求时照这一次的值填，哪一格没有值的整条不发。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-models/src/headers.rs、headers/request.rs、provider/written.rs　crates/miyu-session/src/route/{choice,base,exchange,sent_headers,endpoint,quota}.rs</span><span class="dir-note">PH-3</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>模板认三格新占位，认不出的照旧报、报错不带值</li>
+              <li>挑候选时换种子、取密钥；用到新占位的头分开留着</li>
+              <li>真发的那一刻照真发的模型名、这个模型的窗口、写进请求的输出上限填，接在别的头后面</li>
+              <li>没有值的整条不发；试一家、远程 embedding、查额度不发这几条</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">请求头的请求级字段</span><span class="rl">internal/blueprint/models.md「怎么走」第一条第 4 条、供应商那张表的 headers</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">PH-3</dd></div>
+        <div><dt>名称</dt><dd>请求头填上模型、窗口、最大输出</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-12</dd></div>
+        <div><dt>提交</dt><dd class="mono">PH-3</dd></div>
+        <div><dt>验收</dt><dd>一次性调用的头带上三格；缺值的整条不发；试一家、查额度不发；没用到的一个字节不变</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/PH-3-请求头的请求级字段.md</code>；蓝图 <code>models.md</code>、<code>config.md</code>。</li>
       </ul>
     </div>
   </div>

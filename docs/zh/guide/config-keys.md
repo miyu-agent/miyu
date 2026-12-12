@@ -153,7 +153,7 @@
 | `providers.<编号>.driver` | 选项 | — | `openai-chat`、`anthropic`、`openai-responses`，装了的扩展提供的 `<包>/<驱动名>` | 使用的驱动。认得出的供应商可以不写；认不出的供应商不写时按 `openai-chat` 处理。 | 下一轮 | 不能 |
 | `providers.<编号>.base_url` | 网址 | — | | 接口地址，驱动会把路径接在它后面。认得出的供应商可以不写。 | 下一轮 | 不能 |
 | `providers.<编号>.key` | 密钥引用 | — | | 这一家的密钥。没有写时，请求不带认证头。 | 下一轮 | 不能 |
-| `providers.<编号>.headers` | 文字的列表 | — | 每条最多 8192 个字 | 另配的请求头，每条写成「名字: 值」，值里可以写 `{session_digest}`。令牌请写成 `{secret:密钥名}` 或 `{env:环境变量}`，发请求时才换成真值，配置文件里不留令牌。同名的（不分大小写）覆盖档案里那一份。`Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`Content-Type`、`Accept` 不能写。只在配置文件里写，设置页不显示。 | 下一轮 | 不能 |
+| `providers.<编号>.headers` | 文字的列表 | — | 每条最多 8192 个字 | 另配的请求头，每条写成「名字: 值」，值里可以写 `{session_digest}`，也可以写 `{model}`、`{context_window}`、`{max_output}`，发请求时换成这一次的模型名、上下文窗口和最大输出（token 数）；这一次哪一项不知道，用到它的那一条就不发，试连接、查额度时也不发。令牌请写成 `{secret:密钥名}` 或 `{env:环境变量}`，发请求时才换成真值，配置文件里不留令牌。同名的（不分大小写）覆盖档案里那一份。`Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`Content-Type`、`Accept` 不能写。只在配置文件里写，设置页不显示。 | 下一轮 | 不能 |
 | `providers.<编号>.catalog` | 名字 | — | 模型目录里一家的编号 | 这一家对应模型目录里的哪一家。 | 下一轮 | 不能 |
 | `providers.<编号>.price_multiplier` | 小数 | — | `0` 到 `1000` | 价格倍率，没有写时是 1。 | 下一轮 | 不能 |
 | `providers.<编号>.local` | 开关 | — | | 表示这是本机的服务，价格按 0 计算。没有写时根据地址判断。 | 下一轮 | 不能 |

@@ -136,6 +136,7 @@ mod route_non_api;
 mod route_ordered;
 mod route_pools;
 mod route_quota;
+mod route_request_headers;
 mod route_responses;
 mod route_retire;
 mod route_side;

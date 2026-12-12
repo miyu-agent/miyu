@@ -106,7 +106,9 @@ async fn fetch(
     let key = secret(reference).ok_or("no usable key")?;
     let mut headers = provider
         .headers(SEED, secret)
-        .map_err(|unfilled| NoModel::from(unfilled).0)?;
+        .map_err(|unfilled| NoModel::from(unfilled).0)?
+        // 查额度不是模型请求：用到 `{model}` 这几格的头不发（施工 PH-3）。
+        .plain;
     headers.push((
         "Authorization".to_string(),
         format!("Bearer {}", key.expose()),
