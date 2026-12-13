@@ -58,7 +58,6 @@ pub(super) fn stage(
     problems.extend(says_version(
         &dir.join(format!("{APPLET_PROGRAM}{}", std::env::consts::EXE_SUFFIX)),
         &home,
-        version,
     ));
     settle::remove_settled(&home)?;
     Ok(problems)
@@ -163,7 +162,6 @@ pub(super) fn applet_part(
                 problems.extend(says_version(
                     &dir.join("bin").join(APPLET_PROGRAM),
                     &work.join("home"),
-                    version,
                 ));
             }
         }
@@ -204,15 +202,16 @@ pub(in crate::dist) fn part_contents(dir: &Path) -> Result<Vec<String>, String> 
     Ok(problems)
 }
 
-/// 跑 `program --version`（数据根指到 `home`，别的 `MIYU_` 变量去掉），要报 `miyu-applet <版本>`。
-fn says_version(program: &Path, home: &Path, version: &str) -> Vec<String> {
+/// 跑 `program --version`（数据根指到 `home`，别的 `MIYU_` 变量去掉），要报 `miyu-applet <有效版本号>`。
+/// 自 IR-0 起托盘可独立版本号（演练 `-rc.N` 亦不再改写其版本），故不再强制与核心版本相同。
+fn says_version(program: &Path, home: &Path) -> Vec<String> {
     match isolated(program, home).arg("--version").output() {
         Ok(done) if done.status.success() => {
             let said = String::from_utf8_lossy(&done.stdout).trim().to_string();
-            match said == format!("{APPLET_PROGRAM} {version}") {
+            match valid_applet_version(&said) {
                 true => Vec::new(),
                 false => vec![format!(
-                    "{APPLET_PROGRAM} --version 报的是「{said}」，该是 {APPLET_PROGRAM} {version}"
+                    "{APPLET_PROGRAM} --version 报的是「{said}」，该是 {APPLET_PROGRAM} <版本号>"
                 )],
             }
         }
@@ -222,5 +221,41 @@ fn says_version(program: &Path, home: &Path, version: &str) -> Vec<String> {
             String::from_utf8_lossy(&done.stderr).trim()
         )],
         Err(error) => vec![format!("{APPLET_PROGRAM} 起不来（{error}）")],
+    }
+}
+
+/// 托盘 `--version` 输出须形如 `miyu-applet <数字开头的有效版本号>`。
+fn valid_applet_version(said: &str) -> bool {
+    let Some(ver) = said.strip_prefix(&format!("{APPLET_PROGRAM} ")) else {
+        return false;
+    };
+    let Some(base) = ver.split('-').next() else {
+        return false;
+    };
+    let mut parts = base.split('.');
+    let three = parts
+        .next()
+        .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        && parts
+            .next()
+            .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        && parts
+            .next()
+            .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        && parts.next().is_none();
+    three && !ver.contains(char::is_whitespace)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applet_version_accepts_independent_semver_and_rejects_garbage() {
+        assert!(valid_applet_version("miyu-applet 2026.12.0"));
+        assert!(valid_applet_version("miyu-applet 2026.12.1-rc.2"));
+        assert!(!valid_applet_version("miyu-applet "));
+        assert!(!valid_applet_version("miyu-applet dev"));
+        assert!(!valid_applet_version("other 2026.12.0"));
     }
 }

@@ -120,10 +120,12 @@ jobs:
           said=$("$app/Contents/MacOS/miyu" --version)
           [ "$said" = "miyu ${version}" ] || { echo "::error::包里的 miyu --version 报的是 ${said}"; exit 1; }
           said=$("$app/Contents/MacOS/miyu-applet" --version)
-          [ "$said" = "miyu-applet ${version}" ] || { echo "::error::包里的 miyu-applet --version 报的是 ${said}"; exit 1; }
+          case "$said" in "miyu-applet "[0-9]*) ;; *) echo "::error::包里的 miyu-applet --version 报的是 ${said}"; exit 1 ;; esac
           # 全家桶（主人 2026-11-30 晚定）：macOS、Windows 的桌面版也带终端界面。
+          tui_version=$(sed -n '/^\[package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' "$app/Contents/Resources/miyu/packages/tui/package.toml")
+          [ -n "$tui_version" ] || { echo "::error::读不到包里 tui/package.toml 的版本"; exit 1; }
           said=$("$app/Contents/MacOS/miyu-tui" --version)
-          case "$said" in *"${version}"*) ;; *) echo "::error::包里的 miyu-tui --version 报的是 ${said}"; exit 1 ;; esac
+          case "$said" in *"${tui_version}"*) ;; *) echo "::error::包里的 miyu-tui --version 报的是 ${said}，清单写的是 ${tui_version}"; exit 1 ;; esac
           ls "$app/Contents/MacOS" "$app/Contents/Resources/miyu/packages/webui" "$app/Contents/Resources/miyu/packages/tui"
           spctl --assess --type execute -vv "$app" || echo "（没签名、没公证：Gatekeeper 不放行，照文档放行）"
           hdiutil detach "$mnt"
@@ -149,8 +151,11 @@ jobs:
               if (-not (Test-Path (Join-Path $root $f))) { throw "$($msi.Name) 里 miyu.exe 旁边没有 $f" }
             }
             if (-not (Select-String -Quiet -Path (Join-Path $root 'install.toml') -Pattern 'channel = "msi"')) { throw "$($msi.Name)：install.toml 不是 msi" }
+            $tuiManifest = Get-Content (Join-Path $root 'resources\packages\tui\package.toml') -Raw
+            if ($tuiManifest -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw "$($msi.Name)：读不到 tui\package.toml 的版本" }
+            $tuiVersion = $Matches[1]
             $tui = [string](& (Join-Path $root 'miyu-tui.exe') --version)
-            if (-not $tui.Contains($version)) { throw "$($msi.Name)：miyu-tui.exe --version 报的是 $tui" }
+            if (-not $tui.Contains($tuiVersion)) { throw "$($msi.Name)：miyu-tui.exe --version 报的是 $tui，清单写的是 $tuiVersion" }
             Write-Output "$($msi.Name)：miyu $version，install.toml、托盘、网页都在"
           }
       - uses: actions/upload-artifact@v7
