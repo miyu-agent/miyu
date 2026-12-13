@@ -29,6 +29,7 @@ pub mod check;
 mod fetch;
 mod heads_build;
 mod layout;
+mod reuse;
 mod split;
 mod stamp;
 
@@ -106,6 +107,8 @@ struct Options {
     /// 没写 `--no-probe` 的是 `true`：macOS 上照起点清单排完、核对过以后带探针跑一轮，写出下一次的起点清单（施工 MO-4）。
     /// 别的系统上不起作用；`--no-order` 时也不跑。
     probe: bool,
+    /// 复用已发布的 `.miyu` 组件包目录（施工 IR-6）：若目录里有对应平台包则直接解包校验，不再从源码重编。
+    reuse_miyu: Option<PathBuf>,
 }
 
 /// 打好的一个压缩包。
@@ -192,18 +195,31 @@ fn dist(root: &Path, cargo: &str, args: &[String]) -> Result<Vec<Packed>, String
         emulator.as_deref(),
         shims.as_ref(),
     )?;
-    // 终端界面认清单的，先带一份空清单编（符号名和排过的一样，量尺照它的符号表换函数名）。
-    let tui_list = match &emulator {
-        Some(_) => order::tui_list(&heads.tui, &target_dir)?,
+    let reused_tui = match &options.reuse_miyu {
+        Some(dir) => reuse::try_tui(dir, &work, &options.target, &version)?,
         None => None,
     };
-    let tui_order = heads_build::tui(
-        &heads.tui,
-        &options.target,
-        tui_list.as_deref(),
-        shims.as_ref(),
-    )?;
-    let web = heads_build::web(&heads.web, &work, &options.target)?;
+    // 终端界面认清单的，先带一份空清单编（符号名和排过的一样，量尺照它的符号表换函数名）；复用已发布 .miyu 时跳过编译与重排。
+    let tui_list = match (&emulator, &reused_tui) {
+        (Some(_), None) => order::tui_list(&heads.tui, &target_dir)?,
+        _ => None,
+    };
+    let tui_order = match &reused_tui {
+        Some(_) => None,
+        None => heads_build::tui(
+            &heads.tui,
+            &options.target,
+            tui_list.as_deref(),
+            shims.as_ref(),
+        )?,
+    };
+    let web = match &options.reuse_miyu {
+        Some(dir) => match reuse::try_web(dir, &work, &options.target, &version)? {
+            Some(reused) => reused,
+            None => heads_build::web(&heads.web, &work, &options.target)?,
+        },
+        None => heads_build::web(&heads.web, &work, &options.target)?,
+    };
     let applet_program = applet::build(&heads.applet, &options.target)?;
 
     let release = target_dir.join("release");
@@ -211,12 +227,19 @@ fn dist(root: &Path, cargo: &str, args: &[String]) -> Result<Vec<Packed>, String
         .iter()
         .map(|name| release.join(format!("{name}{exe}")))
         .collect();
-    let tui_program = heads
-        .tui
-        .join("target/release")
-        .join(format!("{TUI_PROGRAM}{exe}"));
+    let (tui_program, tui_package, tui_notices) = match reused_tui {
+        Some(reused) => (reused.binary, reused.package_files, reused.notices),
+        None => (
+            heads
+                .tui
+                .join("target/release")
+                .join(format!("{TUI_PROGRAM}{exe}")),
+            heads_build::tui_package(&heads.tui)?,
+            read(&heads.tui.join("THIRD-PARTY-LICENSES.txt"))?,
+        ),
+    };
     let built = Built {
-        tui_package: heads_build::tui_package(&heads.tui)?,
+        tui_package,
         resource_files: tracked(root, "resources")?
             .into_iter()
             .map(|file| {
@@ -246,13 +269,7 @@ fn dist(root: &Path, cargo: &str, args: &[String]) -> Result<Vec<Packed>, String
         resource_files: built.resource_files.clone(),
         tui_package: built.tui_package.clone(),
         license: root.join("LICENSE"),
-        notices: notices(
-            &built.core_notices,
-            &[(
-                &pins[0],
-                &read(&built.heads.tui.join("THIRD-PARTY-LICENSES.txt"))?,
-            )],
-        ),
+        notices: notices(&built.core_notices, &[(&pins[0], &tui_notices)]),
         readme: readme(&built.version, &options.target),
     };
     let name = format!("miyu-{}-{}", built.version, options.target);
@@ -394,17 +411,23 @@ fn options(args: &[String], host: Option<&str>) -> Result<Options, String> {
     let mut out = None;
     let mut order = true;
     let mut probe = true;
+    let mut reuse_miyu = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--target" => target = Some(rest.next().ok_or("--target 后面要写系统")?.clone()),
             "--out" => out = Some(PathBuf::from(rest.next().ok_or("--out 后面要写目录")?)),
+            "--reuse-miyu" => {
+                reuse_miyu = Some(PathBuf::from(
+                    rest.next().ok_or("--reuse-miyu 后面要写目录")?,
+                ))
+            }
             order::NO_ORDER => order = false,
             order::NO_PROBE => probe = false,
             other => {
                 return Err(format!(
                     "不认识的参数 {other}；用法：cargo xtask dist [--target <系统>] [--out <目录>] [--no-order] \
-                     [--no-probe]"
+                     [--no-probe] [--reuse-miyu <目录>]"
                 ));
             }
         }
@@ -420,6 +443,7 @@ fn options(args: &[String], host: Option<&str>) -> Result<Options, String> {
         out,
         order,
         probe,
+        reuse_miyu,
     })
 }
 

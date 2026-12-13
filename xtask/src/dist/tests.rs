@@ -54,6 +54,7 @@ fn the_target_is_this_machine_unless_written_the_same() {
             out: None,
             order: true,
             probe: true,
+            reuse_miyu: None,
         })
     );
     assert_eq!(
@@ -66,6 +67,7 @@ fn the_target_is_this_machine_unless_written_the_same() {
             out: Some(PathBuf::from("d")),
             order: true,
             probe: true,
+            reuse_miyu: None,
         })
     );
     // 排函数（施工 LW-1）：`--no-order` 放在哪都认，只关掉排函数。
@@ -76,7 +78,13 @@ fn the_target_is_this_machine_unless_written_the_same() {
             out: Some(PathBuf::from("d")),
             order: false,
             probe: true,
+            reuse_miyu: None,
         })
+    );
+    assert_eq!(
+        options(&words(&["--reuse-miyu", "pool"]), Some("linux-x86_64"))
+            .map(|options| options.reuse_miyu),
+        Ok(Some(PathBuf::from("pool")))
     );
     assert_eq!(
         options(
