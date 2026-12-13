@@ -32,7 +32,7 @@ const TARGETS: [(&str, &str); 3] = [
 ];
 
 /// 填一份：模板（相对 `packaging/`）、填出来放哪（相对 `--out`）、照哪个零件（`<编号>-<版本>-<系统>.tar.gz`）的版本和哈希填。
-const FILES: [(&str, &str, &str); 8] = [
+const FILES: [(&str, &str, &str); 9] = [
     (
         "aur/miyu-core/PKGBUILD.in",
         "aur/miyu-core/PKGBUILD",
@@ -60,6 +60,11 @@ const FILES: [(&str, &str, &str); 8] = [
         "tui",
     ),
     (
+        "homebrew/miyu-webui.rb.in",
+        "homebrew/Formula/miyu-webui.rb",
+        "webui",
+    ),
+    (
         "homebrew/miyu-agent.rb.in",
         "homebrew/Formula/miyu-agent.rb",
         "miyu-core",
@@ -84,7 +89,7 @@ pub(crate) const PACMAN: [(&str, &str); 6] = [
 /// 桌面版：照核心、网页、托盘三份零件填（占位带 `CORE_`、`WEBUI_`、`APPLET_` 开头）。
 pub(crate) const DESKTOP: &str = "miyu-agent-desktop";
 
-/// 桌面版用的三份零件和它们占位的开头。
+/// 桌面版用的三份零件和它们占位的开头（阶段一/二保留桌面一体包模板所需）。
 const DESKTOP_PARTS: [(&str, &str); 3] = [
     ("CORE", "miyu-core"),
     ("WEBUI", "webui"),
@@ -113,8 +118,16 @@ fn packaging(
     target_dir: Option<PathBuf>,
     args: &[String],
 ) -> Result<Vec<PathBuf>, String> {
-    let Options { tag, sums, out } = options(args)?;
-    let release = Release::of(&tag, &sums)?;
+    let Options {
+        tag,
+        sums,
+        out,
+        min_core,
+    } = options(args)?;
+    let mut release = Release::of(&tag, &sums)?;
+    for (part, version) in min_core {
+        release = release.with_min_core(part, version);
+    }
     let out = match out {
         Some(out) => out,
         None => target_dir
@@ -138,18 +151,28 @@ struct Options {
     tag: String,
     sums: PathBuf,
     out: Option<PathBuf>,
+    min_core: Vec<(String, String)>,
 }
 
 fn options(args: &[String]) -> Result<Options, String> {
-    let usage = "用法：cargo xtask packaging <标签> --sums <SHA256SUMS> [--out <目录>]";
+    let usage = "用法：cargo xtask packaging <标签> --sums <SHA256SUMS> [--out <目录>] [--min-core <零件>=<版本>]";
     let mut tag = None;
     let mut sums = None;
     let mut out = None;
+    let mut min_core = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--sums" => sums = Some(PathBuf::from(rest.next().ok_or(usage)?)),
             "--out" => out = Some(PathBuf::from(rest.next().ok_or(usage)?)),
+            "--min-core" => {
+                let spec = rest.next().ok_or(usage)?;
+                let (part, version) = spec
+                    .split_once('=')
+                    .filter(|(part, version)| !part.is_empty() && !version.is_empty())
+                    .ok_or_else(|| format!("--min-core 要写成 <零件>=<版本>：{spec}"))?;
+                min_core.push((part.to_string(), version.to_string()));
+            }
             other if tag.is_none() && !other.starts_with("--") => tag = Some(other.to_string()),
             other => return Err(format!("不认识的参数 {other}；{usage}")),
         }
@@ -158,6 +181,7 @@ fn options(args: &[String]) -> Result<Options, String> {
         tag: tag.ok_or(usage)?,
         sums: sums.ok_or(usage)?,
         out,
+        min_core,
     })
 }
 
@@ -166,6 +190,8 @@ pub(crate) struct Release {
     version: String,
     sums: BTreeMap<String, String>,
     own: String,
+    /// 某零件声明的最低核心版本（施工 IR-3，来自组件清单 `[package] miyu`）；没写时回落到本次核心版本。
+    min_core: BTreeMap<String, String>,
 }
 
 impl Release {
@@ -197,7 +223,18 @@ impl Release {
             version: version.to_string(),
             sums,
             own: hex(&Sha256::digest(bytes)),
+            min_core: BTreeMap::new(),
         })
+    }
+
+    /// 指定零件 `part` 声明的最低核心版本（供 AUR / pacman 模板填 `@MIN_CORE_PKGVER@`）。
+    pub(crate) fn with_min_core(
+        mut self,
+        part: impl Into<String>,
+        version: impl Into<String>,
+    ) -> Self {
+        self.min_core.insert(part.into(), version.into());
+        self
     }
 
     /// 零件 `part` 自己的版本：核心、托盘照发布的版本；终端、网页照压缩包名，这一次发了的几种系统要写的一样。
@@ -231,9 +268,15 @@ impl Release {
         part: &str,
         channel: &str,
     ) -> Result<Vec<(String, String)>, String> {
+        let min_core = self
+            .min_core
+            .get(part)
+            .map(String::as_str)
+            .unwrap_or(&self.version);
         let mut values = vec![
             ("CHANNEL".to_string(), channel.to_string()),
             ("RELEASE_PKGVER".to_string(), pkgver(&self.version)),
+            ("MIN_CORE_PKGVER".to_string(), pkgver(min_core)),
         ];
         if part == DESKTOP {
             values.extend(self.own_values("miyu-core")?);
@@ -250,6 +293,16 @@ impl Release {
             }
         } else {
             values.extend(self.own_values(part)?);
+            if part == "miyu-core"
+                && let Ok(tui) = self.part_version("tui")
+            {
+                values.push(("MIN_TUI_PKGVER".to_string(), pkgver(&tui)));
+            }
+            if part == "miyu-applet"
+                && let Ok(webui) = self.part_version("webui")
+            {
+                values.push(("MIN_WEBUI_PKGVER".to_string(), pkgver(&webui)));
+            }
         }
         Ok(values)
     }

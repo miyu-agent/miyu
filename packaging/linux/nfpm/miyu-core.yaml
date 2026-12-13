@@ -19,10 +19,17 @@ overrides:
     depends:
       - libc6 (>= 2.39)
       - libgcc-s1
+    # 阶段一/二接管旧一体包拥有的文件，上限写成阶段三元包化版本（施工 IR-3）。
+    breaks:
+      - miyu-agent-desktop (<< 2026.13.0)
+    replaces:
+      - miyu-agent-desktop (<< 2026.13.0)
   rpm:
     depends:
       - libc.so.6(GLIBC_2.39)(64bit)
       - libgcc_s.so.1()(64bit)
+    conflicts:
+      - miyu-agent-desktop < 2026.13.0
 contents:
   - src: "@PARTS@/core/"
     dst: /usr/lib/miyu

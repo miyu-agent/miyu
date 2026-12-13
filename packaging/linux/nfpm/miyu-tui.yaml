@@ -5,7 +5,7 @@
 name: miyu-tui
 arch: "@ARCH@"
 platform: linux
-version: "@VERSION@"
+version: "@PKG_VERSION@"
 version_schema: none
 section: utils
 priority: optional
@@ -17,12 +17,12 @@ description: "Miyu, an AI assistant that runs on your own computer: the terminal
 overrides:
   deb:
     depends:
-      - miyu-core (= @VERSION@)
+      - miyu-core (>= @MIN_CORE_VERSION@)
       - libc6 (>= 2.39)
       - libgcc-s1
   rpm:
     depends:
-      - miyu-core = @VERSION@
+      - miyu-core >= @MIN_CORE_VERSION@
       - libc.so.6(GLIBC_2.39)(64bit)
       - libgcc_s.so.1()(64bit)
 contents:

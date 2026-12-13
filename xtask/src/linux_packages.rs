@@ -29,6 +29,7 @@ pub(crate) const PACKAGES: [(&str, bool); 6] = [
     ("miyu-webui", true),
     ("miyu-applet", true),
     ("miyu-agent", false),
+    // 阶段一/二保留桌面一体包（分架构）；阶段三再切为无载荷元包（施工 IR-3）。
     ("miyu-agent-desktop", true),
 ];
 
@@ -86,9 +87,15 @@ fn packages(
         ));
     }
     let mut written = Vec::new();
+    let mut min_cores: Vec<(&'static str, String)> = Vec::new();
     for &(arch, nfpm_arch) in &arches {
         let parts = out.join("work").join(arch);
         stage_parts(&options.dist, &options.version, arch, &parts)?;
+        let meta = PackageMeta::from_parts(&parts, &options.version);
+        if arch == arches[0].0 {
+            min_cores.push(("tui", meta.tui_min_core.clone()));
+            min_cores.push(("webui", meta.webui_min_core.clone()));
+        }
         for (name, per_arch) in PACKAGES {
             let (arch, nfpm_arch) = match per_arch {
                 true => (arch, nfpm_arch),
@@ -105,12 +112,12 @@ fn packages(
                         .join("packaging/linux/nfpm")
                         .join(format!("{name}.yaml")),
                 )?;
-                let values = nfpm_values(&options, nfpm_arch, &parts, root, format);
+                let values = nfpm_values(&options, name, &meta, nfpm_arch, &parts, root, format);
                 write(
                     &config,
                     &fill(&template, &values).map_err(|e| format!("{name}.yaml：{e}"))?,
                 )?;
-                let target = out.join(file_name(name, &options.version, arch, format));
+                let target = out.join(file_name(name, meta.raw_version(name), arch, format));
                 say(&format!("打 {}", target.display()));
                 status(
                     Command::new(&options.nfpm)
@@ -123,13 +130,95 @@ fn packages(
             }
         }
     }
-    written.extend(pacman(root, &options, &arches, &out)?);
+    written.extend(pacman(root, &options, &arches, &out, &min_cores)?);
     Ok(written)
+}
+
+/// 从已解开的零件清单读取各组件自身版本与声明的最低核心版本（施工 IR-3）。
+struct PackageMeta {
+    core_version: String,
+    tui_version: String,
+    tui_min_core: String,
+    webui_version: String,
+    webui_min_core: String,
+}
+
+impl PackageMeta {
+    fn from_parts(parts: &Path, core_version: &str) -> Self {
+        let (tui_version, tui_min_core) = read_head_meta(&parts.join("tui"), core_version);
+        let (webui_version, webui_min_core) = read_head_meta(&parts.join("webui"), core_version);
+        Self {
+            core_version: core_version.to_string(),
+            tui_version,
+            tui_min_core,
+            webui_version,
+            webui_min_core,
+        }
+    }
+
+    fn raw_version(&self, name: &str) -> &str {
+        match name {
+            "miyu-tui" => &self.tui_version,
+            "miyu-webui" => &self.webui_version,
+            _ => &self.core_version,
+        }
+    }
+
+    fn min_core(&self, name: &str) -> &str {
+        match name {
+            "miyu-tui" => &self.tui_min_core,
+            "miyu-webui" => &self.webui_min_core,
+            _ => &self.core_version,
+        }
+    }
+}
+
+/// 读组件目录下 `package.toml` 的 `[package].version` 和 `[package].miyu`，缺失或无法解析时回落到 `fallback`。
+fn read_head_meta(dir: &Path, fallback: &str) -> (String, String) {
+    let Ok(text) = fs::read_to_string(dir.join("package.toml")) else {
+        return (fallback.to_string(), fallback.to_string());
+    };
+    let version = package_field(&text, "version")
+        .filter(|value| !value.is_empty())
+        .unwrap_or(fallback)
+        .to_string();
+    let min_core = package_field(&text, "miyu")
+        .filter(|value| !value.is_empty())
+        .unwrap_or(fallback)
+        .to_string();
+    (version, min_core)
+}
+
+/// 在 `[package]` 段里读 `key = "value"`。
+fn package_field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    let mut in_package = false;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            in_package = trimmed == "[package]";
+            continue;
+        }
+        if !in_package {
+            continue;
+        }
+        let Some((lhs, rhs)) = trimmed.split_once('=') else {
+            continue;
+        };
+        if lhs.trim() != key {
+            continue;
+        }
+        let rhs = rhs.split('#').next().unwrap_or("").trim();
+        let value = rhs.strip_prefix('"')?.strip_suffix('"')?;
+        return Some(value);
+    }
+    None
 }
 
 /// 填 nfpm 模板的值。
 fn nfpm_values(
     options: &Options,
+    name: &str,
+    meta: &PackageMeta,
     nfpm_arch: &str,
     parts: &Path,
     root: &Path,
@@ -140,6 +229,26 @@ fn nfpm_values(
         (
             "VERSION".to_string(),
             package_version(&options.version, options.next),
+        ),
+        (
+            "PKG_VERSION".to_string(),
+            package_version(meta.raw_version(name), options.next),
+        ),
+        (
+            "MIN_CORE_VERSION".to_string(),
+            package_version(meta.min_core(name), options.next),
+        ),
+        (
+            "MIN_TUI_VERSION".to_string(),
+            package_version(&meta.tui_version, options.next),
+        ),
+        (
+            "MIN_WEBUI_VERSION".to_string(),
+            package_version(&meta.webui_version, options.next),
+        ),
+        (
+            "MIN_APPLET_VERSION".to_string(),
+            package_version(&meta.core_version, options.next),
         ),
         ("PARTS".to_string(), slashed(parts)),
         ("REPO".to_string(), slashed(root)),
@@ -153,6 +262,7 @@ fn pacman(
     options: &Options,
     arches: &[(&str, &str)],
     out: &Path,
+    min_cores: &[(&str, String)],
 ) -> Result<Vec<PathBuf>, String> {
     let mut sums = String::new();
     for name in part_files(&options.dist, &options.version, arches)? {
@@ -160,7 +270,10 @@ fn pacman(
             .map_err(|error| format!("{}：{error}", options.dist.join(&name).display()))?;
         sums.push_str(&format!("{}  {name}\n", hex(&Sha256::digest(&bytes))));
     }
-    let release = Release::read(&options.version, sums.as_bytes())?;
+    let mut release = Release::read(&options.version, sums.as_bytes())?;
+    for (part, version) in min_cores {
+        release = release.with_min_core(*part, version.clone());
+    }
     let mut written = Vec::new();
     for (name, part) in PACMAN {
         let template = read(&root.join(format!("packaging/aur/{name}/PKGBUILD.in")))?;

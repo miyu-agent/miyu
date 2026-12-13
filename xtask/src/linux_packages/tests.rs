@@ -173,11 +173,20 @@ fn the_parts_are_found_per_arch_and_unpacked_by_kind() {
 #[test]
 fn every_nfpm_template_fills_for_both_formats() {
     let options = options(&words(&["v2026.11.0-rc.6", "--dist", "d"])).unwrap();
+    let meta = PackageMeta {
+        core_version: VERSION.to_string(),
+        tui_version: "2026.11.2".to_string(),
+        tui_min_core: "2026.11.0".to_string(),
+        webui_version: "2026.11.3".to_string(),
+        webui_min_core: "2026.11.0".to_string(),
+    };
     for (name, _) in PACKAGES {
         let template = read(&root().join(format!("packaging/linux/nfpm/{name}.yaml"))).unwrap();
         for format in FORMATS {
             let values = nfpm_values(
                 &options,
+                name,
+                &meta,
                 "arm64",
                 Path::new("/w/aarch64"),
                 Path::new("/r"),
@@ -185,8 +194,11 @@ fn every_nfpm_template_fills_for_both_formats() {
             );
             let text = fill(&template, &values).unwrap_or_else(|error| panic!("{name}：{error}"));
             assert!(text.contains(&format!("\nname: {name}\n")), "{text}");
+            let expected_ver = package_version(meta.raw_version(name), false);
             assert!(
-                text.contains("version: \"2026.11.0~rc.6\"\nversion_schema: none\n"),
+                text.contains(&format!(
+                    "version: \"{expected_ver}\"\nversion_schema: none\n"
+                )),
                 "{text}"
             );
             if template.contains("\"@PARTS@/install-@CHANNEL@.toml\"") {
@@ -197,20 +209,27 @@ fn every_nfpm_template_fills_for_both_formats() {
             }
         }
     }
-    // 关系照打包施工单 v2 第四节的表：零件要同一版的核心，桌面版提供、互斥、替换三个零件。
+    // 施工 IR-3（阶段一/二）：分包改为最低核心版本（>=）并声明对旧一体包的带上限接管；
+    // 桌面版在此阶段仍保留一体包形态（阶段三再切为无载荷元包）。
     let tui = read(&root().join("packaging/linux/nfpm/miyu-tui.yaml")).unwrap();
-    assert!(tui.contains("- miyu-core (= @VERSION@)") && tui.contains("- miyu-core = @VERSION@"));
-    let desktop = read(&root().join("packaging/linux/nfpm/miyu-agent-desktop.yaml")).unwrap();
-    for part in ["miyu-core", "miyu-webui", "miyu-applet"] {
+    assert!(
+        tui.contains("- miyu-core (>= @MIN_CORE_VERSION@)")
+            && tui.contains("- miyu-core >= @MIN_CORE_VERSION@")
+    );
+    for split in ["miyu-core", "miyu-webui", "miyu-applet"] {
+        let yaml = read(&root().join(format!("packaging/linux/nfpm/{split}.yaml"))).unwrap();
         assert!(
-            desktop.contains(&format!("- {part} (= @VERSION@)")),
-            "{part}"
+            yaml.contains("breaks:\n      - miyu-agent-desktop (<< 2026.13.0)")
+                && yaml.contains("replaces:\n      - miyu-agent-desktop (<< 2026.13.0)")
+                && yaml.contains("conflicts:\n      - miyu-agent-desktop < 2026.13.0"),
+            "{split} 缺少对旧一体包的带上限接管声明：{yaml}"
         );
-        assert!(desktop.contains(&format!("- {part} = @VERSION@")), "{part}");
     }
-    assert!(desktop.contains("conflicts:\n  - miyu-core\n  - miyu-webui\n  - miyu-applet\n"));
-    assert!(desktop.contains("replaces:\n  - miyu-core\n  - miyu-webui\n  - miyu-applet\n"));
+    let desktop = read(&root().join("packaging/linux/nfpm/miyu-agent-desktop.yaml")).unwrap();
+    assert!(desktop.contains("conflicts:") && desktop.contains("replaces:"));
     // 桌面文件的名字不能改：系统通知认它。
+    let applet = read(&root().join("packaging/linux/nfpm/miyu-applet.yaml")).unwrap();
+    assert!(applet.contains("dst: /usr/share/applications/miyu-applet.desktop"));
     assert!(desktop.contains("dst: /usr/share/applications/miyu-applet.desktop"));
 }
 
@@ -222,7 +241,11 @@ fn the_pacman_packages_are_filled_from_the_part_hashes() {
     let arches = found_arches(&dist, VERSION);
     let mut options = options(&words(&["v2026.11.0-rc.6", "--dist", "d"])).unwrap();
     options.dist = dist.clone();
-    let written = pacman(&root(), &options, &arches, &out).unwrap();
+    let min_cores = vec![
+        ("tui", "2026.11.0".to_string()),
+        ("webui", "2026.11.0".to_string()),
+    ];
+    let written = pacman(&root(), &options, &arches, &out, &min_cores).unwrap();
     assert_eq!(written.len(), PACMAN.len());
     let core = fs::read_to_string(out.join("pacman/miyu-core/PKGBUILD")).unwrap();
     let hash = hex(&Sha256::digest(
@@ -235,10 +258,10 @@ fn the_pacman_packages_are_filled_from_the_part_hashes() {
     assert!(core.contains("channel = \"pacman\""), "{core}");
     assert!(core.contains("pkgver=2026.11.0rc6\n"), "{core}");
     options.next = true;
-    pacman(&root(), &options, &arches, &out).unwrap();
+    pacman(&root(), &options, &arches, &out, &min_cores).unwrap();
     let tui = fs::read_to_string(out.join("pacman/miyu-tui/PKGBUILD")).unwrap();
     assert!(tui.contains("pkgver=2026.11.0rc6.1\n"), "{tui}");
-    assert!(tui.contains("'miyu-core>=2026.11.0rc6.1'"), "{tui}");
+    assert!(tui.contains("'miyu-core>=2026.11.0.1'"), "{tui}");
     assert!(
         tui.contains("_version=2026.11.0-rc.6\n"),
         "零件的文件名不变：{tui}"
@@ -254,11 +277,8 @@ fn a_missing_arch_is_skipped_in_the_pacman_templates() {
     let arches = found_arches(&dist, VERSION);
     let mut options = options(&words(&["v2026.11.0-rc.6", "--dist", "d"])).unwrap();
     options.dist = dist;
-    pacman(&root(), &options, &arches, &out).unwrap();
-    let desktop = fs::read_to_string(out.join("pacman/miyu-agent-desktop/PKGBUILD")).unwrap();
-    assert!(
-        desktop.contains("sha256sums_aarch64=('SKIP'\n"),
-        "{desktop}"
-    );
-    assert!(!desktop.contains("sha256sums_x86_64=('SKIP'"), "{desktop}");
+    pacman(&root(), &options, &arches, &out, &[]).unwrap();
+    let core = fs::read_to_string(out.join("pacman/miyu-core/PKGBUILD")).unwrap();
+    assert!(core.contains("sha256sums_aarch64=('SKIP')"), "{core}");
+    assert!(!core.contains("sha256sums_x86_64=('SKIP')"), "{core}");
 }

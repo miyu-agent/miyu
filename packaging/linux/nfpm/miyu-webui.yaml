@@ -5,7 +5,7 @@
 name: miyu-webui
 arch: "@ARCH@"
 platform: linux
-version: "@VERSION@"
+version: "@PKG_VERSION@"
 version_schema: none
 section: utils
 priority: optional
@@ -17,14 +17,21 @@ description: "Miyu, an AI assistant that runs on your own computer: the web inte
 overrides:
   deb:
     depends:
-      - miyu-core (= @VERSION@)
+      - miyu-core (>= @MIN_CORE_VERSION@)
       - libc6 (>= 2.39)
       - libgcc-s1
+    # 阶段一/二接管旧一体包拥有的文件，上限写成阶段三元包化版本（施工 IR-3）。
+    breaks:
+      - miyu-agent-desktop (<< 2026.13.0)
+    replaces:
+      - miyu-agent-desktop (<< 2026.13.0)
   rpm:
     depends:
-      - miyu-core = @VERSION@
+      - miyu-core >= @MIN_CORE_VERSION@
       - libc.so.6(GLIBC_2.39)(64bit)
       - libgcc_s.so.1()(64bit)
+    conflicts:
+      - miyu-agent-desktop < 2026.13.0
 contents:
   # /usr/share/miyu、/usr/share/miyu/packages 由放包文件夹的几个包一起拥有：rpm 不删没人拥有的目录，卸完会留下空目录。
   - dst: /usr/share/miyu

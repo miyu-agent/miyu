@@ -376,3 +376,91 @@ fn nothing_is_installed_when_something_is_off() {
     );
     assert!(host.ran.borrow().is_empty());
 }
+#[test]
+fn independent_component_versions_and_desktop_meta_migration_are_resolved() {
+    // 施工 IR-4：组件包版本号与核心不同时，按 SHA256SUMS 里的实际文件名解析；
+    // 旧版桌面一体包升级到元包时自动补齐核心、网页、托盘三个依赖包。
+    let files = vec![
+        "miyu-core-1.0.0-linux-x86_64.deb".to_string(),
+        "miyu-tui-1.0.5-linux-x86_64.deb".to_string(),
+        "miyu-webui-1.0.3-linux-x86_64.deb".to_string(),
+        "miyu-applet-1.0.0-linux-x86_64.deb".to_string(),
+        "miyu-agent-1.0.0-linux-any.deb".to_string(),
+        "miyu-agent-desktop-1.0.0-linux-any.deb".to_string(),
+    ];
+    let (setup, temp) = published("sys-ir4", "deb", &files);
+    let host = Packages::new("miyu-agent-desktop\tinstalled\nmiyu-tui\tinstalled\n");
+    let said = upgrade(&setup, &host, &temp, plain(), Answer::Yes);
+    assert_eq!(
+        said,
+        Said::Installed {
+            from: "0.9.0".to_string(),
+            to: "1.0.0".to_string(),
+            packages: vec![
+                "miyu-core".to_string(),
+                "miyu-tui".to_string(),
+                "miyu-webui".to_string(),
+                "miyu-applet".to_string(),
+                "miyu-agent-desktop".to_string(),
+            ],
+        }
+    );
+    let ran = host.ran.borrow();
+    let installed: Vec<&str> = ran[0][3..]
+        .iter()
+        .map(|file| file.rsplit(['/', '\\']).next().unwrap())
+        .collect();
+    assert_eq!(
+        installed,
+        vec![
+            "miyu-core-1.0.0-linux-x86_64.deb",
+            "miyu-tui-1.0.5-linux-x86_64.deb",
+            "miyu-webui-1.0.3-linux-x86_64.deb",
+            "miyu-applet-1.0.0-linux-x86_64.deb",
+            "miyu-agent-desktop-1.0.0-linux-any.deb",
+        ]
+    );
+}
+
+#[test]
+fn resolve_asset_distinguishes_miyu_agent_and_miyu_agent_desktop_with_independent_versions() {
+    // 审查意见四.5：SHA256SUMS 同时包含 miyu-agent 与 miyu-agent-desktop，且版本号均与核心不同时，
+    // miyu-agent- 前缀不得误匹配 miyu-agent-desktop-<ver>（ver 须以数字开头）。
+    let sums = concat!(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  miyu-core-1.0.0-linux-x86_64.deb\n",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  miyu-agent-1.0.2-linux-any.deb\n",
+        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  miyu-agent-desktop-1.0.4-linux-any.deb\n",
+    );
+    assert_eq!(
+        crate::upgrade::system::resolve_asset(sums, "miyu-agent", "1.0.0", "x86_64", Channel::Deb)
+            .as_deref(),
+        Some("miyu-agent-1.0.2-linux-any.deb")
+    );
+    assert_eq!(
+        crate::upgrade::system::resolve_asset(
+            sums,
+            "miyu-agent-desktop",
+            "1.0.0",
+            "x86_64",
+            Channel::Deb,
+        )
+        .as_deref(),
+        Some("miyu-agent-desktop-1.0.4-linux-any.deb")
+    );
+    // 阶段一/二一体包（linux-x86_64）同样可解析。
+    let monolithic_sums = concat!(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  miyu-agent-1.0.2-linux-any.pkg.tar.zst\n",
+        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd  miyu-agent-desktop-1.0.4-linux-x86_64.pkg.tar.zst\n",
+    );
+    assert_eq!(
+        crate::upgrade::system::resolve_asset(
+            monolithic_sums,
+            "miyu-agent-desktop",
+            "1.0.0",
+            "x86_64",
+            Channel::Pacman,
+        )
+        .as_deref(),
+        Some("miyu-agent-desktop-1.0.4-linux-x86_64.pkg.tar.zst")
+    );
+}
