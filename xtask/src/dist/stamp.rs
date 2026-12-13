@@ -1,17 +1,16 @@
-//! 头的版本（施工 RL-6，主人定过四个头同一个版本号，评审 11-07 照推荐定 A）：取到头以后、编之前，照核心的版本对头。
+//! 头的版本校验（设计 `74-组件独立发版.md` 第三节，施工 IR-0，取代 RL-6 的强制同版本号）：
+//! 取到头以后、编译之前，核对每个头自身的版本自洽与核心兼容性。
 //!
-//! - 核心是演练号（`<版本>-rc.N`，发版流程在 CI 机器上把工作区临时改成标签里的版本，RL-2补2）：头的几处版本也临时改成它，再在头
-//!   的检出里跑一次 `cargo metadata` 把锁文件跟着刷新（后面带 `--locked` 的编译才不拒），不提交。三个分包、一体包里的程序都自报
-//!   同一个 rc 号，`miyu upgrade` 照标签找得到、核得上。
-//! - 核心是正式号：头的几处版本要和它一样，不一样的当场停下，先把 `heads.toml` 钉到定了号的提交。
-//!
-//! 几处照 TOML 的段找 `version = "…"` 那一行（[`PLACES`]），改的只有那一行，别的一个字节不动。演练号时头的包清单里
-//! 「最低核心版本」`miyu = "…"` 那一行也盖成同一个演练号（施工 RD-20）：清单写的是正式号（例如 `2026.12.0`），演练号比同号的
-//! 正式号低，不盖的话打出来的核心拒收自己带的头，`dist` 停在「对着发行包录清单」（2026-12-06 用 `-rc.98` 试打包撞上）。
+//! - 正式版：不再要求头的版本号与核心一致。要求同一个头在 [`PLACES`] 里的几处 `version` 互相同步，
+//!   且带包清单（`package.toml`）的头声明的最低核心版本 `miyu` 不高于当前核心版本。
+//! - 演练版（`<版本>-rc.N`）：同样不改写组件自身的 `version`（也不动 `Cargo.toml` 与锁文件）。
+//!   要求演练号去掉 `-rc.N` 后的基础正式号满足清单的 `miyu` 下限；若演练号本身低于该下限（例如核心为
+//!   `2026.12.0-rc.1`，清单写 `miyu = "2026.12.0"`），仅临时把包清单的 `miyu` 放宽为当前演练号（延续
+//!   RD-20），避免演练核心在打包自检时拒收自己携带的出厂头。
 
 use std::path::Path;
 
-use super::fetch::{head_cargo, status};
+use miyu_config::package::needs_newer;
 
 /// 一个头里写着版本的一处：文件（相对检出）、在哪一段。
 pub(super) struct Place {
@@ -62,61 +61,75 @@ pub(super) fn rehearsal(version: &str) -> bool {
     version.contains("-rc.")
 }
 
-/// 照核心的版本 `version` 对编号 `id`、检出在 `dir` 的头：演练号的盖上、刷新锁文件；正式号的查一遍。
+/// 演练号去掉 `-rc.N` 后的基础正式号；不是演练号的原样返回。
+pub(super) fn base_version(version: &str) -> &str {
+    version.split_once("-rc.").map_or(version, |(base, _)| base)
+}
+
+/// 照核心版本 `core_version` 核对编号 `id`、检出在 `dir` 的头：
+/// 校验该头各处 `version` 自洽且满足最低核心版本 `miyu`；演练号时按需临时放宽清单中的 `miyu` 下限，不改写组件自身版本。
 ///
 /// # Errors
 ///
-/// 哪一处读不了、写不进、没有 `version`；正式号时头的版本和核心的不一样；刷新锁文件失败。
-pub(super) fn head(id: &str, dir: &Path, version: &str) -> Result<(), String> {
+/// 不认识的头；哪一处读不了、写不进、缺少 `version`；同一头多处 `version` 不一致；核心版本不满足清单声明的 `miyu` 下限。
+pub(super) fn head(id: &str, dir: &Path, core_version: &str) -> Result<(), String> {
     let places = PLACES
         .iter()
         .find(|(head, _)| *head == id)
         .map(|(_, places)| *places)
         .ok_or_else(|| format!("不认识的头 {id}：dist/stamp.rs 的 PLACES 里没有它"))?;
+
+    let mut expected_head_version: Option<(&str, String)> = None;
     for place in places {
         let path = dir.join(place.file);
         let text = std::fs::read_to_string(&path)
             .map_err(|error| format!("读不了 {}：{error}", path.display()))?;
-        if rehearsal(version) {
-            let stamped = rehearsed(&text, place, version).ok_or_else(|| {
-                format!("{} 的 [{}] 里没有 version", path.display(), place.section)
-            })?;
-            std::fs::write(&path, stamped)
-                .map_err(|error| format!("写不进 {}：{error}", path.display()))?;
-            continue;
-        }
         let found = version_in(&text, place.section)
             .ok_or_else(|| format!("{} 的 [{}] 里没有 version", path.display(), place.section))?;
-        if found != version {
-            return Err(format!(
-                "头 {id} 的 {}（[{}]）版本是 {found}，核心是 {version}：四个头同一个版本号，先把 heads.toml 钉到定了号的提交",
-                place.file, place.section
-            ));
+        match &expected_head_version {
+            None => expected_head_version = Some((place.file, found)),
+            Some((first_file, first_version)) if first_version != &found => {
+                return Err(format!(
+                    "头 {id} 的 {}（[{}]）版本是 {found}，与 {} 的 {first_version} 不一致",
+                    place.file, place.section, first_file
+                ));
+            }
+            Some(_) => {}
         }
-    }
-    if rehearsal(version) {
-        status(
-            head_cargo(dir)
-                .args(["metadata", "--format-version", "1"])
-                .stdout(std::process::Stdio::null()),
-        )?;
+
+        if place.file.ends_with("package.toml")
+            && let Some(required) = key_in(&text, place.section, "miyu")
+        {
+            let effective_core = if rehearsal(core_version) {
+                base_version(core_version)
+            } else {
+                core_version
+            };
+            if needs_newer(effective_core, &required) {
+                return Err(format!(
+                    "头 {id} 的 {} 要求最低核心版本 {required}，当前核心版本是 {core_version}",
+                    place.file
+                ));
+            }
+            if rehearsal(core_version) && needs_newer(core_version, &required) {
+                let updated = rehearsed_floor(&text, place, core_version).ok_or_else(|| {
+                    format!("{} 的 [{}] 里没有 miyu", path.display(), place.section)
+                })?;
+                std::fs::write(&path, updated)
+                    .map_err(|error| format!("写不进 {}：{error}", path.display()))?;
+            }
+        }
     }
     Ok(())
 }
 
-/// 演练号盖在一处上：那一段的 `version` 换成演练号；是包清单（`package.toml`）的，那一段写了最低核心版本 `miyu` 的也换成它
-/// （施工 RD-20），没写的不加。那一段没有 `version` 的没有。
-pub(super) fn rehearsed(text: &str, place: &Place, version: &str) -> Option<String> {
-    let stamped = stamped(text, place.section, version)?;
+/// 演练号时仅把包清单（`package.toml`）中 `[section]` 段的最低核心版本 `miyu` 临时放宽为 `core_version`，
+/// 不改写组件自身的 `version`（施工 IR-0，延续 RD-20）。不是包清单或未写 `miyu` 时返回 `None`。
+pub(super) fn rehearsed_floor(text: &str, place: &Place, core_version: &str) -> Option<String> {
     if !place.file.ends_with("package.toml") {
-        return Some(stamped);
+        return None;
     }
-    Some(stamped_key(&stamped, place.section, "miyu", version).unwrap_or(stamped))
-}
-
-/// `text` 里 `[section]` 那一段的 `version = "…"` 换成 `version`；那一段没有的没有。
-pub(super) fn stamped(text: &str, section: &str, version: &str) -> Option<String> {
-    stamped_key(text, section, "version", version)
+    stamped_key(text, place.section, "miyu", core_version)
 }
 
 /// `text` 里 `[section]` 那一段头一行 `<key> = "…"` 换成 `value`；那一段没有的没有。
@@ -141,12 +154,18 @@ fn stamped_key(text: &str, section: &str, key: &str, value: &str) -> Option<Stri
 
 /// `text` 里 `[section]` 那一段的 `version`。
 pub(super) fn version_in(text: &str, section: &str) -> Option<String> {
+    key_in(text, section, "version")
+}
+
+/// `text` 里 `[section]` 那一段的 `<key> = "…"` 字符串值。
+fn key_in(text: &str, section: &str, key: &str) -> Option<String> {
+    let prefix = format!("{key} = \"");
     let mut current = "";
     for line in text.lines() {
         if let Some(name) = header(line) {
             current = name;
         } else if current == section
-            && let Some(rest) = line.trim_start().strip_prefix("version = \"")
+            && let Some(rest) = line.trim_start().strip_prefix(&prefix)
         {
             return rest.split_once('"').map(|(value, _)| value.to_string());
         }

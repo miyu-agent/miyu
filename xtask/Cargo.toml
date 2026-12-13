@@ -28,6 +28,8 @@ rustc-demangle = "0.1.28"
 
 # `cargo xtask dev-home`（施工 8-6）：照核心的写法建数据根的骨架。
 miyu-store = { path = "../crates/miyu-store" }
+# `cargo xtask dist`（施工 IR-0）：照核心同一套 semver 校验组件清单的最低核心版本 `miyu`。
+miyu-config = { path = "../crates/miyu-config" }
 
 [lints]
 workspace = true
