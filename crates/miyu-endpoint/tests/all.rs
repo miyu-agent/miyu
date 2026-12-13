@@ -375,6 +375,7 @@ mod usage_convert_method;
 mod usage_names;
 mod venue_backfill;
 mod venue_binding;
+mod venue_find_confined;
 mod venue_forward_index;
 mod venue_forwards;
 mod venue_judge;

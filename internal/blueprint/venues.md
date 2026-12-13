@@ -26,6 +26,7 @@
 | `crates/miyu-endpoint/src/venues/owners.rs`、`crates/miyu-endpoint/tests/voice_owner.rs`（施工 VA-1，VL-1 改成照清单读） | 清单声明的主人：装着的包清单 `[connection] owner` 写了的平台身份；只在它那个平台的场所里算，`venue.binding` 只对接那个平台的桥答是主人。测试：声明了的是本人、别的平台的桥报这个号照外人、同一个平台没声明的照外人（原来写死的 `voice` 不再算） |
 | `crates/miyu-endpoint/src/list/shown.rs`、`crates/miyu-endpoint/tests/listed_venues.rs`（施工 VL-1） | 会话列表里的场所会话：声明了 `sessions` 的平台 → 包、它在这个平台上声明的主人；`session.list`、订阅的回应、`sessions.changed` 照它挑、写 `listed_by`、`operable`。测试：声明了的列、带 `listed_by`，没声明的不列、不推，`package.list` 的 `connection.sessions` 照语言挑；声明了主人的，人的头说话记成本人（`via` 是那个号）、`/clear`、命令目录、改名、删都成，删了再找另造一个新的，列表写 `operable`；只声明了 `sessions` 的照旧 `venue_session`、不写 `operable` |
 | `crates/miyu-endpoint/src/venues.rs` 的 `as_owner`、`commands.rs` 的 `speaker`、`commands/catalog.rs`、`methods/session.rs` 的 `send`（施工 VL-1 补） | 人的头不带 `as` 在能当主人操作的场所会话里说话、说命令、列命令目录 |
+| `crates/miyu-endpoint/tests/venue_find_confined.rs`（施工 VL-3） | 「场所加关不关」找回：同一个场所关着的、没关起来的都有时各找各的，找不到一样的另造；主人删了没关起来的那个，再找另造一个，不拿关着的顶上；关着的那个原样留着，人的头删它回 `session_not_found` |
 | `crates/miyu-endpoint/src/venues/sessions.rs`（施工 O-32 前） | `venue.sessions`：列出桥接的平台的场所会话，每个场所一个 |
 | `crates/miyu-endpoint/src/venues/plugins.rs`（施工 O-60） | `venue.plugins`：桥说一个场所开着哪些场所插件，整份替换，只管自己平台的场所 |
 | `crates/miyu-session/src/plugins.rs`（施工 O-60） | `VenuePlugins`：每个场所开着的场所插件（内存里），工具面、快照怎么照它筛，回合里调到刚关掉的怎么判 |
@@ -111,7 +112,7 @@
 回应：`{"session": <编号>, "created": <布尔>}`（桥要认陌生人照 `venue.binding`）。
 
 1. 先定关不关：`private`、`peer` 在主人对应表里的是主人本人，不关，主人这边的连接（本机的头）也开得了；别的（群、陌生人的私聊）关进沙盒，只有平台桥开得了，别的连接回 `needs_approval`。关不关记进 `session.created` 的 `confined`，载入时照它关，不另存。
-2. 照「场所加关不关」找：主会话里，`session.created` 的场所是它的、关不关一样的最新的那一个；删了的、导进来的只读存档不算（施工 DM-2：迁移把旧会话导成存档，编号比什么都新，原来找回到存档上，群里说话、打 `/new` 都被 `archived` 拒掉；现在找不到别的就另造，存档照旧在存档区可翻可搜）。对应表改了、关不关变了的，找不到就另造：旧的留着（2026-10-07 项目主人定）。
+2. 照「场所加关不关」找：主会话里，`session.created` 的场所是它的、关不关一样的最新的那一个；删了的、导进来的只读存档不算（施工 DM-2：迁移把旧会话导成存档，编号比什么都新，原来找回到存档上，群里说话、打 `/new` 都被 `archived` 拒掉；现在找不到别的就另造，存档照旧在存档区可翻可搜）。对应表改了、关不关变了的，找不到就另造：旧的留着（2026-10-07 项目主人定）。两种都有的场所（例如对方后来才写进对应表，以前关着的那个还在；或者主人把没关起来的那个删了，只剩关着的），该不关的只找没关起来的、该关的只找关着的，从不拿另一种顶上；关着的那个不删、不挡新会话，人的头删不了它（`session_not_found`，删归桥），施工 VL-3 补测试守着。
 3. 找不到就造：场所照写，没人能确认（`attended` 是假：要确认的一律拒绝，工具面没有 `ask_user`），工作目录照 `cwd`，没写的、太宽的是主人的默认工作区。2026-10-08 定的「多收可选的 `workspace`」就是这一格，不另加。本机的头的会话列表照旧不列场所会话。
 4. 同一个命令编号再发：交回上一次的那一个（和 `session.create` 一样）。去重照命令编号，不分连接：桥照「平台、登录的账号、消息编号、平台给的时刻」拼编号，不和头的撞。
 
