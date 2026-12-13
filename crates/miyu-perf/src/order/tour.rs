@@ -159,9 +159,10 @@ pub fn steps() -> Vec<Step> {
         key("/help 往下翻到底", HELP_TO_END, "按固定间隔发送"),
         key("/help 按 Esc 关掉", ESC, BACK),
     ]);
+    // `/context` 等「工具说明」（施工 SF-2 补）：新会话 system 只留人格，没有人格的会话明细里不再有「系统提示词」那一行。
     for (name, until) in [
         ("/status", "权限模式"),
-        ("/context", "系统提示词"),
+        ("/context", "工具说明"),
         ("/usage", "单日最高"),
         ("/tool-list", "ask_user"),
     ] {
