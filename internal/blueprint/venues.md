@@ -25,6 +25,7 @@
 | `crates/miyu-endpoint/src/sessions/peek.rs`、`crates/miyu-endpoint/tests/owner_views_venue.rs`（施工 VW-1） | 主人只读地看关着的场所会话：只读方法的白名单 `READS`、判法 `peeks`（第 4 道、`blob.get`、`session.shown` 共用）；人的头订阅、读页、取图成，发话、重做、换配置 `session_not_found`，接别的平台的桥读的也碰不到；协议方法表里表外的逐个拒 |
 | `crates/miyu-endpoint/src/venues/owners.rs`、`crates/miyu-endpoint/tests/voice_owner.rs`（施工 VA-1，VL-1 改成照清单读） | 清单声明的主人：装着的包清单 `[connection] owner` 写了的平台身份；只在它那个平台的场所里算，`venue.binding` 只对接那个平台的桥答是主人。测试：声明了的是本人、别的平台的桥报这个号照外人、同一个平台没声明的照外人（原来写死的 `voice` 不再算） |
 | `crates/miyu-endpoint/src/list/shown.rs`、`crates/miyu-endpoint/tests/listed_venues.rs`（施工 VL-1） | 会话列表里的场所会话：声明了 `sessions` 的平台 → 包、它在这个平台上声明的主人；`session.list`、订阅的回应、`sessions.changed` 照它挑、写 `listed_by`、`operable`。测试：声明了的列、带 `listed_by`，没声明的不列、不推，`package.list` 的 `connection.sessions` 照语言挑；声明了主人的，人的头说话记成本人（`via` 是那个号）、`/clear`、命令目录、改名、删都成，删了再找另造一个新的，列表写 `operable`；只声明了 `sessions` 的照旧 `venue_session`、不写 `operable` |
+| `crates/miyu-endpoint/src/list/shown.rs` 的 `Shown::heard`、`list.rs` 的 `scan_kept`、`listing.rs` 的 `entry`，`crates/miyu-endpoint/tests/listed_venues.rs`、`src/list/tests/indexed.rs`（施工 VL-3） | 没有过对话的场所会话不列、不推：没说过话的不在 `session.list`、订阅的回应里，本机的空会话照列；推出来的每一项都已经有第一句话；索引那一行是说话以前写的，补到末尾照样列得出来 |
 | `crates/miyu-endpoint/src/venues.rs` 的 `as_owner`、`commands.rs` 的 `speaker`、`commands/catalog.rs`、`methods/session.rs` 的 `send`（施工 VL-1 补） | 人的头不带 `as` 在能当主人操作的场所会话里说话、说命令、列命令目录 |
 | `crates/miyu-endpoint/tests/venue_find_confined.rs`（施工 VL-3） | 「场所加关不关」找回：同一个场所关着的、没关起来的都有时各找各的，找不到一样的另造；主人删了没关起来的那个，再找另造一个，不拿关着的顶上；关着的那个原样留着，人的头删它回 `session_not_found` |
 | `crates/miyu-endpoint/src/venues/sessions.rs`（施工 O-32 前） | `venue.sessions`：列出桥接的平台的场所会话，每个场所一个 |
@@ -221,6 +222,7 @@
 2. 那一项多 `listed_by: "<包编号>"`：头照它分组，组名取 `package.list` 的 `connection.sessions`。本机的会话不写这一格，字节不变。
 3. `session.list`、订阅 `sessions` 的回应、`sessions.changed` 同一份挑法（`list/shown.rs`），列的时候现算，以前造的会话不用迁。
 4. 照旧只读：人的头订阅、读页这些只读的方法放行（VW-1），发话照旧 `venue_session`，关着的照旧 `session_not_found`。她的 `sessions` 工具、`history` 照旧不列。下面「主人的头在场所会话里」那一种例外。
+5. 没有过对话的不列（施工 VL-3，2026-12-14 项目主人定：对应表后来加了主人的号，以前关着的那个空会话挂在列表里，人的头只能看、删不了）：只有造会话那一条和核心自己记的事实的场所会话，不进 `session.list`、订阅的回应、`sessions.changed`。判法只看索引那一行已经算好的几格（`list/shown.rs` 的 `Shown::heard`）：人说过话（`last_spoken`）、有第一句话（`preview`）、调过模型（`tokens`）三样都没有的不列。这一道看照日志算的格，要在这一行补到日志末尾以后再挑（`list.rs` 的 `scan_kept`）。来了第一句，会话报「变了」，那一次推送就把整项推出来。本机的会话不管说没说过都列。没关起来的也一样：桥刚造好、还没人说话的主人本人的会话先不列。
 
 **主人的头在场所会话里**（施工 VL-1 补，2026-12-11 项目主人定：语音会话不能 `/clear` 很怪）：声明列进来的那个包，在这个平台上还声明了 `[connection] owner` 的（现在只有语音助手），它没关起来的场所会话（主人本人的那一个），人的头（没有包的连接）当成那个主人在这个平台上做的。
 

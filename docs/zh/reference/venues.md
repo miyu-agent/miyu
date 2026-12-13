@@ -24,7 +24,7 @@
 - 其他带 `session` 的方法一律返回 `session_not_found`：说话、`command.run`、重做、撤回、打断、压缩、清空、更换配置、`set_*`、分叉、修改标题、删除等等。
 - 扩展和平台桥不受这一条影响：桥仍然只能接触到它接入的平台的场所会话，读取也是一样。
 
-场所会话默认不在本机的会话列表里。如果接入这个平台的软件包在清单里声明了 `[connection] sessions`，它的场所会话也会列进会话列表（`session.list`、`sessions` 流），并且带 `listed_by`。如果清单同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，其中没有关进沙盒的那个会话（主人本人的会话）带 `operable: true`，人的头可以像本机会话一样往里面说话、输入命令；其他列出来的场所会话按照上面的规则只读（见 [会话](sessions.md#sessionlist)）。
+场所会话默认不在本机的会话列表里。如果接入这个平台的软件包在清单里声明了 `[connection] sessions`，它的场所会话也会列进会话列表（`session.list`、`sessions` 流），并且带 `listed_by`；还没有任何对话的场所会话不列出，有了第一句话以后才列出。如果清单同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，其中没有关进沙盒的那个会话（主人本人的会话）带 `operable: true`，人的头可以像本机会话一样往里面说话、输入命令；其他列出来的场所会话按照上面的规则只读（见 [会话](sessions.md#sessionlist)）。
 
 **场所编号**：桥自己定的短名字（1 到 128 字节，不含控制字符），例如 `qq:private:10001`、`qq:group:123456`。核心不解读场所编号，只识别第一个 `:` 前面的平台前缀。
 

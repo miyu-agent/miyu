@@ -41,7 +41,7 @@ type Pick = fn(&Row) -> bool;
 /// 列一次，写成 `session.list` 的回应那样（连同子孙的 token、默认工作区都填了）。
 fn listing(site: &Site, index: &SessionIndex, pick: Pick, limit: Option<usize>) -> Vec<Value> {
     let busy = BTreeSet::from([SessionId::parse(B).expect("合写法")]);
-    let listed = gather(&site.1, index, &busy, pick, limit).expect("读得了");
+    let listed = gather(&site.1, index, &busy, pick, |_| true, limit).expect("读得了");
     listed.iter().map(Listed::to_json).collect()
 }
 

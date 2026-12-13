@@ -5,12 +5,15 @@
 //!
 //! 声明它的包同时声明了这个平台上的主人（`[connection] owner`，VL-1 补）的，人的头能在没关起来的那几个会话里当那个主人说话、
 //! 说命令（`venues.rs` 的 `as_owner`），列表那一项另写 `operable: true`。
+//!
+//! 场所会话没有过对话的不列（施工 VL-3，[`Shown::heard`]）。
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use miyu_kernel::event::Body;
 use miyu_kernel::id::ExternalId;
+use miyu_store::index::Row;
 
 use crate::Core;
 use crate::venues::platform_of;
@@ -66,6 +69,32 @@ impl Shown {
         self.0.get(platform_of(venue)?)?.1.as_ref()
     }
 
+    /// 照日志算出来的一行列不列（施工 VL-3，`venues.md`「会话列表里的场所会话」第 5 条）：本机的列；场所会话要有过对话才列，
+    /// 只有造会话那一条和核心自己记的事实的不列。造出来就挂着、没人能在头上删的空会话（例如对方后来写进对应表以前留下的那个
+    /// 关着的）不扰人；来了第一句，会话报「变了」，那一次推送就把它推出来。
+    ///
+    /// 只看索引这一行已经算好的几格，不另读日志：人说过话（`last_spoken`）、有第一句话（`preview`，不是人叫的那一轮也有）、
+    /// 调过模型（`tokens`，她说的话都经它）。只照场所前缀挑的那一道（[`Shown::lists`]）在补到日志末尾以前就能挑，这一道
+    /// 要补到末尾以后才对：索引的行只在列的时候补。
+    pub(crate) fn heard(row: &Row) -> bool {
+        heard(
+            &row.venue,
+            row.last_spoken.is_some(),
+            &row.preview,
+            row.tokens,
+        )
+    }
+
+    /// 同 [`Shown::heard`]，照列出来的一项判（会话列表的推送只算那一个会话，手里是它）。`tokens` 要在填连同子孙的以前看。
+    pub(crate) fn heard_listed(listed: &super::Listed) -> bool {
+        heard(
+            &listed.venue,
+            listed.last_spoken.is_some(),
+            &listed.preview,
+            listed.tokens,
+        )
+    }
+
     /// 列表那一项写不写 `operable`：有 [`Shown::operator`]，会话目录 `dir` 的日志第一条又没关起来（关着的人的头只读得到）。
     /// 只给有主人的平台读一次第一条，别的不碰磁盘。
     pub(crate) fn operable(&self, venue: &str, dir: &Path) -> bool {
@@ -74,4 +103,9 @@ impl Shown {
                 |event| matches!(&event.body, Body::SessionCreated(created) if !created.confined),
             )
     }
+}
+
+/// [`Shown::heard`] 的判法：本机的，或者人说过话、有第一句话、调过模型的。
+fn heard(venue: &str, spoken: bool, preview: &str, tokens: u64) -> bool {
+    venue == super::LOCAL || spoken || !preview.is_empty() || tokens > 0
 }

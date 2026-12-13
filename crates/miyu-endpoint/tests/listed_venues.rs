@@ -1,7 +1,7 @@
 //! 软件包声明了的场所会话列进会话列表（施工 VL-1，`internal/blueprint/venues.md`「会话列表里的场所会话」）：清单写了
 //! `[connection] sessions` 的包，它的平台上的场所会话进 `session.list`、订阅的回应和 `sessions.changed`，带 `listed_by`；没声明的
 //! 平台照旧不列。`package.list` 的 `connection.sessions` 是照连接的语言挑的组名。同时声明了 `owner` 的平台，人的头能当那个主人
-//! 操作（VL-1 补）。
+//! 操作（VL-1 补）。没有过对话的场所会话不列、不推，来了第一句才推出来（施工 VL-3）。
 
 use serde_json::{Value, json};
 
@@ -23,8 +23,8 @@ fn bridge(id: &str, platform: &str, sessions: Option<&str>) -> String {
     )
 }
 
-/// 装上声明了 `qq` 的 `qchat`、没声明 `tg` 的 `tchat`，起核心、连上、握手。
-async fn connected(home: &Home) -> Client {
+/// 装上声明了 `qq` 的 `qchat`、没声明 `tg` 的 `tchat`，起核心、连上、握手。模型照 `script` 答。
+async fn connected(home: &Home, script: &Script) -> Client {
     home.write(
         "opt/qchat/package.toml",
         &bridge(
@@ -34,7 +34,7 @@ async fn connected(home: &Home) -> Client {
         ),
     );
     home.write("opt/tchat/package.toml", &bridge("tchat", "tg", None));
-    let core = served_core_with(home, &Script::new([]), CONFIG);
+    let core = served_core_with(home, script, CONFIG);
     let mut client = Client::connect(core);
     client.hello().await;
     client
@@ -55,6 +55,19 @@ async fn private(client: &mut Client, id: &str, venue: &str, peer: &str) -> Stri
         .to_string()
 }
 
+/// 在场所会话 `session` 里代表对应表里的主人 `external` 说一句，等那一轮答完（施工 VL-3：有过对话才列）。
+async fn spoken(client: &mut Client, home: &Home, id: &str, session: &str, external: &str) {
+    let said = client
+        .call(
+            id,
+            "session.send",
+            json!({"session": session, "text": "在吗", "as": {"external": external}}),
+        )
+        .await;
+    assert!(said.get("error").is_none(), "{said}");
+    home.until_turns(session, 1).await;
+}
+
 /// 列表里会话 `session` 那一项；没有的是空的。
 fn item<'a>(sessions: &'a Value, session: &str) -> Option<&'a Value> {
     sessions
@@ -67,10 +80,34 @@ fn item<'a>(sessions: &'a Value, session: &str) -> Option<&'a Value> {
 #[tokio::test]
 async fn declared_venue_sessions_are_listed_with_who_listed_them() {
     let home = Home::new();
-    let mut client = connected(&home).await;
+    let script = Script::new([Play::Says("在。"), Play::Says("在。")]);
+    let mut client = connected(&home, &script).await;
     let qq = private(&mut client, "v1", "qq:private:10001", "qq:10001").await;
     let tg = private(&mut client, "v2", "tg:private:1", "tg:1").await;
     let local = client.create("c1", &home.work.to_string_lossy()).await;
+    // 还没有过对话的不列（施工 VL-3）：本机的空会话照列。
+    let quiet = client.call("l0", "session.list", json!({})).await;
+    assert!(
+        item(&quiet["result"]["sessions"], &qq).is_none(),
+        "没说过话的不列：{quiet}"
+    );
+    assert!(
+        item(&quiet["result"]["sessions"], &local).is_some(),
+        "{quiet}"
+    );
+    let subscribed = client
+        .call("w0", "subscribe", json!({"stream": "sessions"}))
+        .await;
+    assert!(
+        item(&subscribed["result"]["sessions"], &qq).is_none(),
+        "{subscribed}"
+    );
+    let left = client
+        .call("u0", "unsubscribe", json!({"stream": "sessions"}))
+        .await;
+    assert!(left.get("error").is_none(), "{left}");
+    spoken(&mut client, &home, "s1", &qq, "qq:10001").await;
+    spoken(&mut client, &home, "s2", &tg, "tg:1").await;
     let listed = client.call("l1", "session.list", json!({})).await;
     let sessions = &listed["result"]["sessions"];
     let shown = item(sessions, &qq).unwrap_or_else(|| panic!("声明了的平台列进来：{listed}"));
@@ -93,13 +130,16 @@ async fn declared_venue_sessions_are_listed_with_who_listed_them() {
 #[tokio::test]
 async fn declared_venue_sessions_are_pushed_and_others_are_not() {
     let home = Home::new();
-    let mut client = connected(&home).await;
+    let script = Script::new([Play::Says("在。"), Play::Says("在。")]);
+    let mut client = connected(&home, &script).await;
     let reply = client
         .call("w1", "subscribe", json!({"stream": "sessions"}))
         .await;
     assert_eq!(reply["result"]["sessions"], json!([]), "{reply}");
     let qq = private(&mut client, "v1", "qq:private:10001", "qq:10001").await;
     let tg = private(&mut client, "v2", "tg:private:1", "tg:1").await;
+    spoken(&mut client, &home, "s1", &qq, "qq:10001").await;
+    spoken(&mut client, &home, "s2", &tg, "tg:1").await;
     let work = home.work.to_string_lossy().into_owned();
     let request =
         json!({"jsonrpc": "2.0", "id": "c1", "method": "session.create", "params": {"cwd": work}});
@@ -129,6 +169,15 @@ async fn declared_venue_sessions_are_pushed_and_others_are_not() {
             .any(|(session, by)| *session == &json!(qq) && *by == &json!("qchat")),
         "声明了的推、带 listed_by：{pushed:?}"
     );
+    // 造出来、还没有过对话的那一刻不推（施工 VL-3）：推出来的每一条都已经有第一句话了。
+    assert!(
+        pushed
+            .iter()
+            .filter(|push| push["params"]["session"] == json!(qq))
+            .all(|push| push["params"]["entry"]["preview"].is_string()
+                || push["params"]["entry"]["title"].is_string()),
+        "没说过话的不推：{pushed:?}"
+    );
     assert!(
         !entries.iter().any(|(session, _)| *session == &json!(tg)),
         "没声明的不推：{pushed:?}"
@@ -138,7 +187,7 @@ async fn declared_venue_sessions_are_pushed_and_others_are_not() {
 #[tokio::test]
 async fn package_list_names_the_session_group_in_the_connection_s_language() {
     let home = Home::new();
-    let mut client = connected(&home).await;
+    let mut client = connected(&home, &Script::new([])).await;
     let listed = client.call("p1", "package.list", json!({})).await;
     let connection = |id: &str| {
         listed["result"]["packages"]
@@ -173,11 +222,27 @@ async fn the_owner_s_head_operates_a_venue_whose_owner_is_declared() {
         "opt/qchat/package.toml",
         &bridge("qchat", "qq", Some("{ en = \"QQ chats\" }")),
     );
-    let script = Script::new([Play::Says("在。")]);
+    let script = Script::new([Play::Says("在。"), Play::Says("在。")]);
     let mut client = Client::connect(served_core_with(&home, &script, CONFIG));
     client.hello().await;
     let voice = private(&mut client, "v1", "voice:local", "voice:owner").await;
     let qq = private(&mut client, "v2", "qq:private:10001", "qq:10001").await;
+
+    // 说话：记成本人、经那个主人的号认出来的，同桥带 `as` 报主人。有过对话才列（施工 VL-3）。
+    let said = client.say("s1", &voice, "在吗").await;
+    assert!(said.get("error").is_none(), "{said}");
+    home.until_turns(&voice, 1).await;
+    spoken(&mut client, &home, "s0", &qq, "qq:10001").await;
+    let by = home
+        .log(&voice)
+        .into_iter()
+        .find(|event| matches!(event.body, Body::MessageUser(_)))
+        .map(|event| event.by)
+        .expect("记了那句话");
+    assert!(
+        matches!(&by, By::Person(person) if person.via.as_ref().map(|id| id.as_str()) == Some("voice:owner")),
+        "{by:?}"
+    );
 
     let listed = client.call("l1", "session.list", json!({})).await;
     let sessions = &listed["result"]["sessions"];
@@ -190,20 +255,6 @@ async fn the_owner_s_head_operates_a_venue_whose_owner_is_declared() {
     let theirs = item(sessions, &qq).unwrap_or_else(|| panic!("列进来：{listed}"));
     assert!(theirs.get("operable").is_none(), "只读的不写：{theirs}");
 
-    // 说话：记成本人、经那个主人的号认出来的，同桥带 `as` 报主人。
-    let said = client.say("s1", &voice, "在吗").await;
-    assert!(said.get("error").is_none(), "{said}");
-    home.until_turns(&voice, 1).await;
-    let by = home
-        .log(&voice)
-        .into_iter()
-        .find(|event| matches!(event.body, Body::MessageUser(_)))
-        .map(|event| event.by)
-        .expect("记了那句话");
-    assert!(
-        matches!(&by, By::Person(person) if person.via.as_ref().map(|id| id.as_str()) == Some("voice:owner")),
-        "{by:?}"
-    );
     let refused = client.say("s2", &qq, "在吗").await;
     assert_eq!(
         refused["error"]["data"]["reason"], "venue_session",

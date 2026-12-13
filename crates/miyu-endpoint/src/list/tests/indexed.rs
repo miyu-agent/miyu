@@ -315,3 +315,26 @@ fn an_index_found_broken_while_listing_is_rebuilt() {
         "这一次读的写进了新的里"
     );
 }
+
+/// 场所会话有过对话才列（施工 VL-3，`shown.rs` 的 `Shown::heard`）：照日志算的几格要在补到日志末尾以后再挑。索引里那一行
+/// 是还没人说话时写的，后来日志里多了一句：照旧的那一行挑就永远列不出来。
+#[test]
+fn a_quiet_venue_session_is_listed_once_spoken_even_from_an_old_row() {
+    let site = Site::new(&[]);
+    let venue = created(false, None).replace(r#""venue":"local""#, r#""venue":"qq:private:1""#);
+    write(&site, C, "000000000001.jsonl", &lines(&[venue]));
+    let (index, _) = SessionIndex::open(&index_path(&site));
+    let busy = BTreeSet::new();
+    let heard = || {
+        let both = (|_: &Row| true, super::super::shown::Shown::heard);
+        scan_kept(&site.1, Some(&index), &busy, both, None, &Stop::default())
+            .expect("读得了")
+            .into_iter()
+            .map(|listed| listed.id.as_str().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert!(heard().is_empty(), "还没有过对话的不列");
+    assert!(row(&index, C).is_some(), "照样写进了索引");
+    append(&site, C, "000000000001.jsonl", &lines(&[said(2)]));
+    assert_eq!(heard(), [C], "补到末尾，有了第一句就列");
+}

@@ -60,7 +60,7 @@ pub(crate) async fn list(
             && dream.is_none_or(|dream| dream == row.dream.is_some())
     };
     let scanned = tokio::task::spawn_blocking(move || {
-        let mut listed = gather(&root, &index, &busy, pick, limit)?;
+        let mut listed = gather(&root, &index, &busy, pick, shown::Shown::heard, limit)?;
         context::fill(&mut listed, &window);
         for one in &mut listed {
             one.waiting = waiting.contains(&one.id);
@@ -260,7 +260,7 @@ impl Listed {
     }
 }
 
-/// `session.list` 照磁盘、照索引算的那一段：[`scan`] 列出来，再填连同子孙的 token、默认工作区。
+/// `session.list` 照磁盘、照索引算的那一段：[`scan_kept`] 列出来，再填连同子孙的 token、默认工作区。
 ///
 /// # Errors
 ///
@@ -270,9 +270,17 @@ pub(crate) fn gather(
     index: &SessionIndex,
     busy: &BTreeSet<SessionId>,
     pick: impl Fn(&Row) -> bool,
+    keep: impl Fn(&Row) -> bool,
     limit: Option<usize>,
 ) -> std::io::Result<Vec<Listed>> {
-    let mut listed = scan(root, Some(index), busy, pick, limit, &Stop::default())?;
+    let mut listed = scan_kept(
+        root,
+        Some(index),
+        busy,
+        (pick, keep),
+        limit,
+        &Stop::default(),
+    )?;
     kin(&mut listed, index, root);
     Ok(listed)
 }
@@ -300,6 +308,23 @@ pub(crate) fn scan(
     limit: Option<usize>,
     stop: &Stop,
 ) -> std::io::Result<Vec<Listed>> {
+    scan_kept(root, index, busy, (pick, |_: &Row| true), limit, stop)
+}
+
+/// 同 [`scan`]，挑法分两道（施工 VL-3）：`pick` 只看造会话时就定了的几格（父会话、场所这些），照索引里旧的那一行就挑、
+/// 不合的不补；`keep` 看照日志算的几格，补到日志现在的末尾以后再挑。`limit` 照两道都过了的数。
+///
+/// # Errors
+///
+/// 同 [`scan`]。
+pub(crate) fn scan_kept(
+    root: &DataRoot,
+    index: Option<&SessionIndex>,
+    busy: &BTreeSet<SessionId>,
+    (pick, keep): (impl Fn(&Row) -> bool, impl Fn(&Row) -> bool),
+    limit: Option<usize>,
+    stop: &Stop,
+) -> std::io::Result<Vec<Listed>> {
     let ids = root.sessions()?;
     let mut rows = pages::Pages::new(index, &ids, limit);
     let mut found = Vec::new();
@@ -317,7 +342,7 @@ pub(crate) fn scan(
             },
             None => whole(&dir, id.clone(), None, index, &pick),
         };
-        if let Some(row) = row {
+        if let Some(row) = row.filter(|row| keep(row)) {
             found.push(Listed::new(row, busy.contains(id), &dir));
         }
     }
