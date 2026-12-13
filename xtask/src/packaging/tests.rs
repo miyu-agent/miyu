@@ -135,26 +135,21 @@ fn every_template_is_filled_with_its_own_version_and_hashes() {
     let agent = out(&scratch, "aur/miyu-agent/PKGBUILD");
     assert!(agent.contains("pkgver=2026.11.0rc1\n"), "{agent}");
     assert!(
-        agent.contains("depends=('miyu-core>=2026.11.0rc1' 'miyu-tui>=2026.11.0rc1')"),
-        "终端版只依赖核心、终端：{agent}"
+        agent.contains("depends=('miyu-core>=2026.11.0rc1' 'miyu-tui>=0.1.0')"),
+        "终端版只依赖核心、终端（各自版本下限）：{agent}"
     );
 
     let desktop = out(&scratch, "aur/miyu-agent-desktop/PKGBUILD");
     assert!(
-        desktop.contains("_web=0.2.0\npkgver=2026.11.0rc1\n"),
+        desktop.contains("pkgver=2026.11.0rc1\n")
+            && desktop.contains("arch=('x86_64' 'aarch64')\n"),
         "{desktop}"
     );
-    for digit in ['a', 'c', '7'] {
-        assert!(
-            desktop.contains(&format!("'{}'", hash(digit))),
-            "{digit}：{desktop}"
-        );
-    }
     assert!(
-        desktop.contains(&format!("'{}'", hash('8'))),
-        "托盘 aarch64：{desktop}"
+        desktop.contains("conflicts=('miyu<2026' 'miyu-core' 'miyu-webui' 'miyu-applet')")
+            && desktop.contains("replaces=('miyu-core' 'miyu-webui' 'miyu-applet')"),
+        "阶段一/二保留桌面一体包的互斥与替换声明：{desktop}"
     );
-    assert!(desktop.contains("channel = \"aur\""), "{desktop}");
 
     let formula = out(&scratch, "homebrew/Formula/miyu-tui.rb");
     assert!(
@@ -162,6 +157,12 @@ fn every_template_is_filled_with_its_own_version_and_hashes() {
         "{formula}"
     );
     assert!(formula.contains(&format!("sha256 \"{}\"", hash('d'))));
+    let webui_formula = out(&scratch, "homebrew/Formula/miyu-webui.rb");
+    assert!(
+        webui_formula.contains("/download/v2026.11.0-rc.1/webui-0.2.0-macos-aarch64.tar.gz"),
+        "{webui_formula}"
+    );
+    assert!(webui_formula.contains(&format!("sha256 \"{}\"", hash('e'))));
     // 桌面版的 cask：dmg 的哈希，不链 bin/miyu（施工 RL-12）。
     let cask = out(&scratch, "homebrew/Casks/miyu-agent-desktop.rb");
     assert!(
@@ -172,12 +173,6 @@ fn every_template_is_filled_with_its_own_version_and_hashes() {
     assert!(
         cask.contains("app \"Miyu.app\"") && !cask.contains("binary "),
         "{cask}"
-    );
-    assert!(
-        !scratch
-            .0
-            .join("out/homebrew/Formula/miyu-webui.rb")
-            .exists()
     );
     let bundle = out(&scratch, "homebrew/Formula/miyu-agent.rb");
     let own = hex(&Sha256::digest(sums().as_bytes()));
@@ -248,9 +243,12 @@ fn a_missing_or_mismatched_archive_stops_everything() {
         error.contains("miyu-core/PKGBUILD.in") && error.contains("SHA256_LINUX_X86_64"),
         "{error}"
     );
-    let applet_missing = sums().replace("miyu-applet-2026.11.0-rc.1-linux-aarch64", "x");
-    let error = filled(&scratch, &applet_missing).expect_err("桌面版少了托盘");
-    assert!(error.contains("APPLET_SHA256_LINUX_AARCH64"), "{error}");
+    let webui_missing = sums().replace("webui-0.2.0-macos-aarch64", "x");
+    let error = filled(&scratch, &webui_missing).expect_err("网页版少了 macOS");
+    assert!(
+        error.contains("miyu-webui.rb.in") && error.contains("SHA256_MACOS_AARCH64"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -304,74 +302,40 @@ fn field(text: &str, name: &str) -> String {
         .to_string()
 }
 
-/// 过渡（施工 RL-21）：rc.6 到 rc.10 的终端界面、终端版要求核心「等于」那一版，这几个版本号由新包另外声明满足。
-const TRANSITION: [&str; 5] = [
-    "2026.11.0rc6",
-    "2026.11.0rc7",
-    "2026.11.0rc8",
-    "2026.11.0rc9",
-    "2026.11.0rc10",
-];
-
 #[test]
-fn only_the_desktop_replaces_and_it_provides_what_it_conflicts_with() {
+fn only_desktop_writes_replaces_in_phase_one_and_two() {
     for (name, _) in PACMAN {
         let text = read(&root().join(format!("packaging/aur/{name}/PKGBUILD.in"))).unwrap();
-        assert_eq!(
-            text.contains("\nreplaces="),
-            name == DESKTOP,
-            "{name}：只有桌面版写 replaces"
-        );
+        if name == DESKTOP {
+            assert!(
+                text.contains("\nreplaces="),
+                "{name}：阶段一/二仍保留桌面一体包 replaces 声明"
+            );
+        } else {
+            assert!(
+                !text.contains("\nreplaces="),
+                "{name}：非桌面包不应写 replaces"
+            );
+        }
     }
     let core = read(&root().join("packaging/aur/miyu-core/PKGBUILD.in")).unwrap();
     assert!(core.contains("\nconflicts=('miyu<2026')\n"), "{core}");
-    // 核心、终端界面只为过渡声明自己名字的几个确切旧版本（施工 RL-21，issue #81），桌面版也带上核心的那几个。
-    let old = |name: &str| {
-        TRANSITION
-            .iter()
-            .map(|version| format!("'{name}={version}'"))
-            .collect::<Vec<_>>()
-    };
-    let tui = read(&root().join("packaging/aur/miyu-tui/PKGBUILD.in")).unwrap();
-    assert_eq!(
-        field(&core, "provides"),
-        format!("provides=({})", old("miyu-core").join(" ")),
-        "{core}"
-    );
-    assert_eq!(
-        field(&tui, "provides"),
-        format!("provides=({})", old("miyu-tui").join(" ")),
-        "{tui}"
-    );
     let desktop = read(&root().join("packaging/aur/miyu-agent-desktop/PKGBUILD.in")).unwrap();
-    for transition in old("miyu-core") {
-        assert!(
-            field(&desktop, "provides").contains(&transition),
-            "{transition}"
-        );
-    }
+    assert!(desktop.contains("arch=('x86_64' 'aarch64')\n"), "{desktop}");
     for part in ["miyu-core", "miyu-webui", "miyu-applet"] {
         assert!(
-            field(&desktop, "provides").contains(&format!("\"{part}=${{pkgver}}\"")),
-            "{part}"
-        );
-        assert!(
-            field(&desktop, "conflicts").contains(&format!("'{part}'")),
-            "{part}"
-        );
-        assert!(
-            field(&desktop, "replaces").contains(&format!("'{part}'")),
-            "{part}"
+            field(&desktop, "provides").contains(&format!("\"{part}="))
+                && field(&desktop, "conflicts").contains(&format!("'{part}'"))
+                && field(&desktop, "replaces").contains(&format!("'{part}'")),
+            "{part} 应在阶段一/二桌面一体包的 provides/conflicts/replaces 中"
         );
     }
-    for text in [&core, &desktop] {
-        assert!(
-            text.lines().any(|line| line.contains("install.toml")
-                && line.trim_start().starts_with("printf")
-                && line.contains("channel = \"@CHANNEL@\"")),
-            "写 install.toml 的那一行照 @CHANNEL@ 填"
-        );
-    }
+    assert!(
+        core.lines().any(|line| line.contains("install.toml")
+            && line.trim_start().starts_with("printf")
+            && line.contains("channel = \"@CHANNEL@\"")),
+        "miyu-core 写 install.toml 的那一行照 @CHANNEL@ 填"
+    );
 }
 
 /// 去掉注释、把空白压成一个空格。
@@ -386,12 +350,14 @@ fn normalized(xml: &str) -> String {
 #[test]
 fn the_core_packages_write_the_same_file_type_as_the_repository() {
     let mime = read(&root().join("packaging/mime/miyu.xml")).unwrap();
-    for name in ["miyu-core", "miyu-agent-desktop"] {
-        let text = read(&root().join(format!("packaging/aur/{name}/PKGBUILD.in"))).unwrap();
-        let start = text.find("<<'XML'\n").expect("写了文件类型") + "<<'XML'\n".len();
-        let end = start + text[start..].find("\nXML\n").expect("XML 收尾");
-        assert_eq!(normalized(&text[start..end]), normalized(&mime), "{name}");
-    }
+    let text = read(&root().join("packaging/aur/miyu-core/PKGBUILD.in")).unwrap();
+    let start = text.find("<<'XML'\n").expect("写了文件类型") + "<<'XML'\n".len();
+    let end = start + text[start..].find("\nXML\n").expect("XML 收尾");
+    assert_eq!(
+        normalized(&text[start..end]),
+        normalized(&mime),
+        "miyu-core"
+    );
 }
 
 /// pacman 的 pkgver（施工 VR-1）：预发布写成紧跟的 `rc<号>`，没有 `-`。

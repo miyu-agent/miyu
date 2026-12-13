@@ -5,7 +5,7 @@
 name: miyu-applet
 arch: "@ARCH@"
 platform: linux
-version: "@VERSION@"
+version: "@PKG_VERSION@"
 version_schema: none
 section: utils
 priority: optional
@@ -17,18 +17,25 @@ description: "Miyu, an AI assistant that runs on your own computer: the tray app
 overrides:
   deb:
     depends:
-      - miyu-core (= @VERSION@)
-      - miyu-webui (= @VERSION@)
+      - miyu-core (>= @MIN_CORE_VERSION@)
+      - miyu-webui (>= @MIN_WEBUI_VERSION@)
       - libc6 (>= 2.39)
       - libgcc-s1
       - libgtk-3-0
+    # 阶段一/二接管旧一体包拥有的文件，上限写成阶段三元包化版本（施工 IR-3）。
+    breaks:
+      - miyu-agent-desktop (<< 2026.13.0)
+    replaces:
+      - miyu-agent-desktop (<< 2026.13.0)
   rpm:
     depends:
-      - miyu-core = @VERSION@
-      - miyu-webui = @VERSION@
+      - miyu-core >= @MIN_CORE_VERSION@
+      - miyu-webui >= @MIN_WEBUI_VERSION@
       - libc.so.6(GLIBC_2.39)(64bit)
       - libgcc_s.so.1()(64bit)
       - libgtk-3.so.0()(64bit)
+    conflicts:
+      - miyu-agent-desktop < 2026.13.0
 contents:
   # 托盘照 /usr 摆的那几样逐个列（不整层放进 /usr：rpm 会认成这个包也拥有 /usr、/usr/bin，和 Fedora 的 filesystem 包权限不同就冲突）。
   - src: "@PARTS@/applet/bin/miyu-applet"
