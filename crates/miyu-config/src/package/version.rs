@@ -76,6 +76,11 @@ pub fn needs_newer(running: &str, wanted: &str) -> bool {
     }
 }
 
+/// 比较两个版本号的先后（施工 IR-2）：都按 semver 读，任一边读不成的返回 `None`。
+pub fn version_cmp(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    Some(Semver::parse(a)?.cmp(&Semver::parse(b)?))
+}
+
 /// 清单 `text` 的 `[package] miyu`（施工 FX-7：收录进软件源索引时照它写）：写了、又是 semver 写法的原样交回，别的是空的。
 pub fn wanted(text: &str) -> Option<String> {
     let document = Document::parse(text).ok()?;

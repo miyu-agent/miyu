@@ -20,6 +20,7 @@ fn ui(id: &str, program: &str, opens: &[&str]) -> Found {
         layer: Layer::Home,
         path: PathBuf::from(format!("/data/packages/{id}/package.toml")),
         read: Ok(miyu_config::package::read(&text).expect("清单合写法")),
+        overlay_fallback: None,
     }
 }
 

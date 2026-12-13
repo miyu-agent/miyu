@@ -58,6 +58,7 @@ pub(crate) async fn install(
     let arrival = Arrival {
         approve: params.approve.as_ref(),
         came: None,
+        managed_overlay: false,
     };
     match (params.path, params.package, params.preview) {
         (Some(path), None, preview) => {

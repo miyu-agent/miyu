@@ -24,6 +24,17 @@ pub(super) fn listed(
     if removed {
         item["removed"] = json!(true);
     }
+    if let Some(fallback) = found.overlay_fallback {
+        item["overlay_fallback"] = json!(fallback.as_str());
+        if fallback.is_warning() {
+            tracing::warn!(
+                target: super::TARGET,
+                package = found.id.as_str(),
+                reason = fallback.as_str(),
+                "managed overlay fell back to shipped package"
+            );
+        }
+    }
     match &found.read {
         Ok(manifest) => {
             fill::fill(&mut item, &found.id, manifest, language);

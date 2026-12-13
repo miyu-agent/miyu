@@ -49,6 +49,8 @@ pub(crate) struct Came {
 pub(crate) struct Arrival<'a> {
     pub(crate) approve: Option<&'a Approve>,
     pub(crate) came: Option<&'a Came>,
+    /// 是不是经官方软件源升级出厂组件时写下的受管覆盖副本（施工 IR-2）。
+    pub(crate) managed_overlay: bool,
 }
 
 /// 来路没变：装之前本地库记的 `old` 和这一次 `came` 一样都是从软件源装的，来源仓库、软件源都一样。

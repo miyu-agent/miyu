@@ -78,7 +78,7 @@ pub use status_words::{
 pub use system::{System, fits_here};
 pub use target::Target;
 pub use theme::Theme;
-pub use version::{maybe_newer, needs_newer, wanted as wanted_miyu};
+pub use version::{maybe_newer, needs_newer, version_cmp, wanted as wanted_miyu};
 pub use widget::{MOST as WIDGETS_MOST, Place as WidgetPlace, Widget};
 
 use reader::{Reader, line_of};

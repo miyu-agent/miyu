@@ -312,6 +312,7 @@ fn the_builtin_port_sets_up_the_local_model_from_the_list() {
         read: read(
             "[package]\nprotocol = [1, 1]\nname = { en = \"Model\" }\n\n[worker]\nprogram = \"miyu-embed\"\n",
         ),
+        overlay_fallback: None,
     };
     let mut with: Vec<&Found> = shipped.iter().collect();
     assert!(port.embed(&with).is_none(), "出厂不装");

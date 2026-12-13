@@ -43,6 +43,7 @@ pub(crate) mod preview;
 pub(crate) mod progress;
 pub(crate) mod providers;
 mod remove;
+pub(crate) mod reset;
 mod services;
 pub(crate) mod setting_refs;
 pub mod settings_left;

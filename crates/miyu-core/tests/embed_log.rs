@@ -16,6 +16,7 @@ fn memory(dir: &Path) -> Found {
         layer: Layer::Home,
         path: dir.join("memory.toml"),
         read: miyu_config::package::read(MEMORY).map_err(Issue::Wrong),
+        overlay_fallback: None,
     }
 }
 

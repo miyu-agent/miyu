@@ -157,6 +157,12 @@
 | `package.upgrades` | 无 | `{"upgrades": [{"package", "from", "to"}], "moved": [{"package", "was", "now"}], "gone", "blocked": [{"package", "reason"}], "held", "needs_newer_miyu": [{"package", "to", "miyu"}], "generated", "stale"?}`：依次是可以升级的；来源仓库变了、因此不升级的；软件源里已经没有的；被拉黑的；被系统配置 `packages.hold` 跳过的；新版要求更新的 Miyu、因此不升级的（`to` 是索引里的版本，`miyu` 是它要求的 Miyu 版本） |
 | `package.upgrade` | `packages`（可以不写，写了时只升级这几个）、`preview`、`approve`（和 `package.install` 相同） | 预览时返回 `{"upgrades", "download", "with", "notice"?}`：`upgrades` 的每一项多 `source`、`feed`、`capabilities`（新版声明的能力，带 `held`），`with` 是一起安装的新依赖（和 `package.install` 预览的那一格相同）；真正升级时返回 `{"upgraded": [{"package", "from", "to"}]}`，下载时和 `package.install {"source"}` 一样推送进度 |
 
+出厂组件（`shipped` 层且没有同编号的 `distro` 层系统包）如果收录在官方软件源中且版本严格高于当前有效版本，也可以通过 `package.upgrades` / `package.upgrade` 升级到数据根里（记为受管覆盖副本，绝不自动降级；若之后出厂版升到同版或更新版本，核心自动回退到出厂版）。
+
+## `package.reset`
+
+**参数**：`package`。移除该软件包在数据根中的受管覆盖副本，让出厂版本重新生效，保留用户的配置、状态与开关；返回恢复后生效的那一份软件包信息（与 `package.list` 的一项相同）。该软件包没有受管覆盖副本时返回 `bad_params`。
+
 ## `package.enable`、`package.disable`、`package.restart`
 
 **参数**：`package`；`enable` 另外可以带 `approve`：批准它声明的能力（见 [扩展](extensions.md) 的「能力」）。**回应**：和 `package.list` 的一项相同。

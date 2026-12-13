@@ -43,6 +43,9 @@ pub(crate) fn call<'a>(
         "package.remove" => {
             answer(move || async move { super::asked::remove(core, params(request)?).await })
         }
+        "package.reset" => {
+            answer(move || async move { super::reset::reset(core, peer, params(request)?).await })
+        }
         "package.info" => {
             answer(move || async move { super::info::info(core, peer, params(request)?).await })
         }

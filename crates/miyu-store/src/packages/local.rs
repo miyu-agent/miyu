@@ -44,6 +44,10 @@ pub struct Desc {
     /// 核心起来时照能推出来的推一次、写回（`miyu-endpoint` 的 `local::infer`），推不出来的一直没有，协议上说 `unknown`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<Kind>,
+    /// 是不是经官方软件源升级出厂组件时写下的受管覆盖副本（施工 IR-2，设计 `74-组件独立发版.md` IR3）。
+    /// 只有这种副本参与自动版本选择与回退；用户主动安装的 `home` 包不标此格，保留原有无条件覆盖语义。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub managed_overlay: bool,
 }
 
 /// 家目录里的一个包是怎么来的（施工 PK-6）：取值同 PK-3 上看一眼的 `source` 里家目录那几种。出厂的、系统加装的不进本地库，

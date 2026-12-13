@@ -22,6 +22,7 @@ fn found(dir: &Path, id: &str, text: &str) -> Found {
         layer: Layer::Home,
         path: dir.join(id).join("package.toml"),
         read: miyu_config::package::read(text).map_err(miyu_store::packages::Issue::Wrong),
+        overlay_fallback: None,
     }
 }
 

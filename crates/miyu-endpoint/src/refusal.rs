@@ -114,6 +114,12 @@ impl Refusal {
         reason: "unknown_package",
         data: None,
     };
+    /// 该软件包不是从官方源升级得到的受管覆盖副本，没有可恢复的出厂版本（施工 IR-2）。
+    pub(crate) const NOT_MANAGED_OVERLAY: Refusal = Refusal {
+        code: REFUSED,
+        reason: "not_managed_overlay",
+        data: None,
+    };
     /// 这个包是界面，不是核心拉起的扩展（施工 9-4 上）。
     pub(crate) const NOT_AN_EXTENSION: Refusal = Refusal {
         code: REFUSED,
