@@ -70,11 +70,11 @@ jobs:
           set -euo pipefail
           py=python3; "$py" --version > /dev/null 2>&1 || py=python
           rustup toolchain install
-          "$py" packaging/version.py --tag "${TAG}"
           # stage.py 照原来的样子摆好 dist/，托盘程序放进 target/release/（Tauri 的打包工具照 mainBinaryName 找它）：用暂存目录里
           # dist 编好的那一份，不再编。
           "$py" packaging/stage.py --from "../_stage/desktop-${{ matrix.target }}" --triple "$(rustc -vV | sed -n 's/^host: //p')" --out dist
-          "$py" packaging/version.py --overlay "$(echo "$RUNNER_OS" | tr A-Z a-z)" --out "$RUNNER_TEMP/version.json"
+          # 方案 A（IR-0）：安装包版本（MSI ProductVersion、macOS CFBundleShortVersionString）统一跟核心 TAG，不改托盘 Cargo.toml。
+          "$py" ../packaging/installer-version.py --overlay "$(echo "$RUNNER_OS" | tr A-Z a-z)" --tag "${TAG}" --out "$RUNNER_TEMP/version.json"
           cargo tauri bundle --ci --config ${{ matrix.config }} --config "$RUNNER_TEMP/version.json"
       - name: 改成我们的名字
         run: |
@@ -109,14 +109,18 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           set -euo pipefail
+          py=python3; "$py" --version > /dev/null 2>&1 || py=python
           version="${TAG#v}"
+          expected_plist=$("$py" packaging/installer-version.py --expect macos --tag "${TAG}")
           mnt=$(mktemp -d)
           hdiutil attach out/*.dmg -nobrowse -readonly -mountpoint "$mnt"
           app="$mnt/Miyu.app"
           plist="$app/Contents/Info.plist"
           plutil -lint "$plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$plist")" = true || { echo "::error::LSUIElement 不是 true"; exit 1; }
-          echo "CFBundleShortVersionString: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
+          got_plist=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
+          echo "CFBundleShortVersionString: ${got_plist}"
+          [ "$got_plist" = "$expected_plist" ] || { echo "::error::Info.plist 的 CFBundleShortVersionString 是 ${got_plist}，该是 ${expected_plist}"; exit 1; }
           said=$("$app/Contents/MacOS/miyu" --version)
           [ "$said" = "miyu ${version}" ] || { echo "::error::包里的 miyu --version 报的是 ${said}"; exit 1; }
           said=$("$app/Contents/MacOS/miyu-applet" --version)
@@ -135,9 +139,24 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:TAG.Substring(1)
+          $py = if (Get-Command python3 -ErrorAction SilentlyContinue) { 'python3' } else { 'python' }
+          $expectedMsi = (& $py packaging/installer-version.py --expect msi --tag $env:TAG).Trim()
           $all = @(Get-ChildItem out -Filter *.msi)
           if ($all.Count -ne 1) { throw "该有一个 msi，有 $($all.Count) 个：$($all.Name -join ' ')" }
           foreach ($msi in $all) {
+            $installer = New-Object -ComObject WindowsInstaller.Installer
+            $db = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($msi.FullName, 0))
+            $view = $db.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $db, @("SELECT Value FROM Property WHERE Property = 'ProductVersion'"))
+            $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null) | Out-Null
+            $rec = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)
+            $gotMsi = $rec.GetType().InvokeMember('StringData', 'GetProperty', $null, $rec, @(1))
+            $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null) | Out-Null
+            [System.Runtime.InteropServices.Marshal]::ReleaseComObject($rec) | Out-Null
+            [System.Runtime.InteropServices.Marshal]::ReleaseComObject($view) | Out-Null
+            [System.Runtime.InteropServices.Marshal]::ReleaseComObject($db) | Out-Null
+            [System.Runtime.InteropServices.Marshal]::ReleaseComObject($installer) | Out-Null
+            Write-Output "MSI ProductVersion: $gotMsi"
+            if ($gotMsi -ne $expectedMsi) { throw "$($msi.Name)：ProductVersion 是 $gotMsi，该是 $expectedMsi" }
             $x = Join-Path $env:RUNNER_TEMP $msi.BaseName
             $run = Start-Process msiexec.exe -ArgumentList @('/a', "`"$($msi.FullName)`"", '/qn', "TARGETDIR=`"$x`"") -Wait -PassThru
             if ($run.ExitCode -ne 0) { throw "$($msi.Name)：msiexec /a 退出码 $($run.ExitCode)" }
