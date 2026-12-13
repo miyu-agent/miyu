@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use serde_json::Value;
 
-use miyu_store::packages::{install, local};
+use miyu_store::packages::{Layer, install, local};
 
 use super::manage::{blocking, home, leaving, refs};
 use super::{TARGET, listed, packages};
@@ -47,6 +47,12 @@ pub(crate) async fn reset(
         return Err(Refusal::BAD_PARAMS);
     }
     let before = core.system_packages();
+    if !before
+        .iter()
+        .any(|one| one.id == id && one.layer != Layer::Home)
+    {
+        return Err(Refusal::BAD_PARAMS);
+    }
     let all = refs(&before);
     let without = leaving(&all, &id);
     core.switch_packages(&all, &without).await;

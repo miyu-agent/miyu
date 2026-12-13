@@ -156,14 +156,13 @@ pub(crate) async fn upgrade(
         return Ok(answer);
     }
     for (id, ..) in &wanted {
-        let one = match feed_of(id) {
-            Some(feed) => SourceParams::from(id, &feed),
-            None => SourceParams::of(id),
-        };
         let one = if survey.managed.contains(id) {
-            one.managed()
+            SourceParams::of(id).managed()
         } else {
-            one
+            match feed_of(id) {
+                Some(feed) => SourceParams::from(id, &feed),
+                None => SourceParams::of(id),
+            }
         };
         let one = one.approving(params.approve.clone());
         fetch::install(core, peer, caller, one).await?;
