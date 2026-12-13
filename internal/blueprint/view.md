@@ -199,6 +199,7 @@
 | `persona`、`preset` | 同订阅回应的那几格；中途换了的（P-13）照会话这一刻的跟着推（施工 9-8 十四补对齐蓝图，代码 P-13 起就是这样） |
 | `jobs` | 这个会话直接派出去的任务：在跑的和最近做完的 20 个，照派出的先后。一项 `{job, what, title, state, started, ended?, session?, command?, exit_code?, signal?, why?, nested?, fork?}`（`fork` 施工 A-F 补：fork 子代理写 `true`，照 `job.started`；别的不写）（`nested` 是后台命令下面脚本里调过的工具，「脚本里调的工具」，施工 M-5 上）：`what` 是 `command`、`agent`；`state` 是 `running`、`done`（命令退出码 0；子代理那一轮结束了，还能留言叫醒，叫醒了回到 `running`）、`failed`（退出码不是 0、被信号杀了）、`stopped`（`why` 是 `stopped` 人停或她自己停的、`undone` 撤销时停的、`restarted` 有计划重启时停的、`timed_out` 跑到最长时间停的、`too_large` 输出太多停的，施工 7-12 下；`too_chatty` 监视的命令一小时记满了 120 批停的，施工 MN-1 下）、`aborted`（核心崩了，断了）。翻页、订阅时切点前派出、了结的照日志补上 |
 | `title` | 会话的标题（施工 VW-2）：起了的才有，照会话列表的算法（`view/status.rs` 的 `title_of`）取，之后照落了盘的 `session.meta_changed` 换，变了推整份。场所会话不在会话列表里，头只能从这里、订阅回应的 `title` 拿会话名（im 用 `session.set_meta` 设成群名、对方的名字） |
+| `parent` | 父会话编号：照日志第一条 `session.created` 的 `parent`，有父会话的才写（主会话不写）。订阅回应和会话状态都带它；场所会话的子代理、并行支线不在会话列表里，头刷新页面也能靠它还原左上角路径与返回按钮 |
 
 | `running_deep` | 这个会话在跑的任务一共几个，连子孙的（施工 9-8 补下） |
 | `usage_tree` | 连子代理一起累计用了多少，写法同 `usage`：自己的加上每个子代理那一支的（施工 9-8 补下） |
