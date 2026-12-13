@@ -20,6 +20,7 @@ fn old(id: &str, origin: Option<&str>, feed: Option<&str>, source: &str) -> Desc
         origin: origin.map(str::to_string),
         feed: feed.map(str::to_string),
         kind: None,
+        managed_overlay: false,
     }
 }
 

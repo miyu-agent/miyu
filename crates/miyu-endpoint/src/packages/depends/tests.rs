@@ -24,6 +24,7 @@ fn package(id: &str, depends: &[&str], broken: bool) -> Found {
         layer: Layer::Home,
         path: PathBuf::from(format!("{id}/package.toml")),
         read,
+        overlay_fallback: None,
     }
 }
 

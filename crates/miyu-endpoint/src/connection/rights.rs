@@ -165,6 +165,7 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
         | "persona.delete"
         | "package.install"
         | "package.remove"
+        | "package.reset"
         | "package.enable"
         | "package.disable"
         | "package.restart"

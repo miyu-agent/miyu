@@ -117,6 +117,7 @@ package.owns
 package.page
 package.progress
 package.remove
+package.reset
 package.restart
 package.search
 package.sync

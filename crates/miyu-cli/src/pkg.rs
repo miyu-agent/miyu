@@ -94,6 +94,11 @@ pub enum PkgCommand {
         #[arg(long, short = 'n')]
         purge: bool,
     },
+    /// 移除受管覆盖副本，恢复出厂版（施工 IR-2）。
+    Reset {
+        /// 恢复哪一个。
+        package: String,
+    },
     /// 把一个包文件夹打成 `.miyu`（施工 G-1）：不连核心。
     Pack {
         /// 哪个文件夹，相对的照现在的目录算。
@@ -333,6 +338,7 @@ async fn act(
         PkgCommand::Remove { package, purge } => {
             group::remove(rpc, plan, (&package, purge), (input, out, err)).await
         }
+        PkgCommand::Reset { package } => switch::reset(rpc, plan, &package, (out, err)).await,
         PkgCommand::Enable { packages } => {
             switch::enable(rpc, plan, &packages, (input, out, err)).await
         }

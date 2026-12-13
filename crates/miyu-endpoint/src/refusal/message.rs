@@ -74,6 +74,11 @@ pub(super) fn of(reason: &str) -> (&'static str, &'static str) {
         "unknown_package" => ("软件包不存在。", "Package not found."),
         // 施工 PK-13：只写编号装回、却没卸过的。
         "already_installed" => ("软件包已安装。", "Package is already installed."),
+        // 施工 IR-2：对非受管覆盖包执行 package.reset。
+        "not_managed_overlay" => (
+            "这个包不是从官方源升级来的出厂组件，没有可恢复的出厂版本。",
+            "This package is not a managed overlay upgraded from the official source and has no shipped version to restore.",
+        ),
         "unknown_source" => ("软件源不存在。", "No such package source."),
         "unknown_project" => ("项目不存在。", "Project not found."),
         "not_a_ui_package" => ("不是界面软件包。", "Not a UI package."),

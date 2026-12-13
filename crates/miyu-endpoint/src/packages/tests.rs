@@ -16,6 +16,7 @@ fn package(id: &str, text: &str) -> Found {
         layer: Layer::Shipped,
         path: PathBuf::from(format!("{id}/package.toml")),
         read,
+        overlay_fallback: None,
     }
 }
 

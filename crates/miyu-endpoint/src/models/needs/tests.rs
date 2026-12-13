@@ -18,6 +18,7 @@ fn packages() -> Vec<Found> {
         layer: Layer::Home,
         path: PathBuf::from("gravity/package.toml"),
         read: Ok(miyu_config::package::read(text).expect("合写法")),
+        overlay_fallback: None,
     }]
 }
 

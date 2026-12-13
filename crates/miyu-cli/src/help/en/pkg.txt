@@ -7,6 +7,8 @@ Commands:
   install <package>  Install a package (alias: -U)
   remove <id>        Remove a package with its settings and state,
                      keeping its config (alias: -R)
+  reset <id>         Remove a managed overlay update and restore the
+                     shipped version, keeping config and state
   enable <id>…       Enable packages
   disable <id>…      Disable packages
   info <package>     Show package details, from the source if not installed;

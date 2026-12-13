@@ -234,6 +234,7 @@ async fn a_changed_item_list_rewrites_the_files() {
         layer: miyu_store::packages::Layer::Home,
         path: root.path().join("xcfg").join("package.toml"),
         read: Ok(manifest),
+        overlay_fallback: None,
     }];
     let packaged = Packaged::of(&mut found);
     let manifests = packaged.manifests.clone();
@@ -270,6 +271,7 @@ fn an_extension_search_source_joins_the_dropdown() {
         layer: miyu_store::packages::Layer::Home,
         path: root.path().join("finder").join("package.toml"),
         read: Ok(miyu_config::package::read(FINDER).expect("合写法")),
+        overlay_fallback: None,
     }];
     let packaged = Packaged::as_released(&mut found);
     let all = packaged.all();
@@ -329,6 +331,7 @@ fn an_extension_driver_joins_the_provider_dropdown() {
         layer: miyu_store::packages::Layer::Home,
         path: root.path().join("gravity").join("package.toml"),
         read: Ok(miyu_config::package::read(GRAVITY).expect("合写法")),
+        overlay_fallback: None,
     }];
     let packaged = Packaged::as_released(&mut found);
     let all = packaged.all();

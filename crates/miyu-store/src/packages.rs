@@ -31,6 +31,8 @@ pub mod install;
 mod launch;
 pub mod leftovers;
 pub mod local;
+mod overlay;
+pub use overlay::OverlayFallback;
 pub mod settings_left;
 
 pub use launch::{Launch, first_line, launcher};
@@ -76,6 +78,8 @@ pub struct Found {
     pub path: PathBuf,
     /// 读成的样子，或者问题。
     pub read: Result<Manifest, Issue>,
+    /// 若同编号存在受管覆盖副本但未生效而回退到本层，记录具体回退原因（施工 IR-2）。
+    pub overlay_fallback: Option<OverlayFallback>,
 }
 
 impl Found {
@@ -207,6 +211,7 @@ impl Packages {
             (&one.id, std::cmp::Reverse(one.layer))
                 .cmp(&(&other.id, std::cmp::Reverse(other.layer)))
         });
+        overlay::settle(&self.local, &mut found);
         covered(&mut found);
         reserved(&mut found);
         taken(&mut found);
@@ -246,6 +251,7 @@ impl Packages {
                 id,
                 layer,
                 path,
+                overlay_fallback: None,
             })
             .collect()
     }
@@ -482,6 +488,7 @@ fn read_one(layer: Layer, id: String, path: PathBuf) -> Found {
         id,
         layer,
         path,
+        overlay_fallback: None,
     }
 }
 

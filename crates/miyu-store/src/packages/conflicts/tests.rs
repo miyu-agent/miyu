@@ -23,6 +23,7 @@ fn package(dir: &Path, id: &str, manifest: &str, files: &[(&str, &str)]) -> Foun
         layer: Layer::Home,
         path,
         read: package::read(manifest).map_err(crate::packages::Issue::Wrong),
+        overlay_fallback: None,
     }
 }
 
