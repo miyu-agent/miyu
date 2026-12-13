@@ -2535,3 +2535,25 @@ miyu_tui::markdown::stream::cuts
 core::ptr::drop_glue::<miyu_tui::app::sessions::Parked>
 core::slice::sort::stable::driftsort_main::<usize, <[usize]>::sort_by_key<usize, miyu_tui::ui::row_cache::build::{closure#7}>::{closure#0}, alloc::vec::Vec<usize>>
 core::slice::sort::stable::drift::sort::<usize, <[usize]>::sort_by_key<usize, miyu_tui::ui::row_cache::build::{closure#7}>::{closure#0}>
+<hashbrown::raw::RawTable<(alloc::string::String, alloc::string::String)> as hashbrown::raw::RawTableClone>::clone_from_spec
+<str>::trim_start_matches::<<char>::is_whitespace>
+miyu_tui::core::compat::parse_semver
+miyu_tui::core::status_words::pushed
+<hashbrown::raw::RawTableInner>::drop_inner_table::<(alloc::string::String, alloc::string::String), alloc::alloc::Global>
+<miyu_tui::app::App>::files_page_update
+core::ptr::drop_glue::<miyu_tui::core::notices::Notice>
+<miyu_tui::pulse::Words>::read
+core::ptr::drop_glue::<miyu_tui::pulse::Words>
+<core::marker::PhantomData<core::option::Option<miyu_kernel::tool::subject::Subject>> as serde_core::de::DeserializeSeed>::deserialize::<serde_json::value::Value>
+<serde_json::value::Value as serde_core::de::Deserializer>::__deserialize_content_v1::<serde::private::de::content::ContentVisitor>
+<alloc::collections::btree::map::IntoIter<alloc::string::String, miyu_store::human::Face>>::dying_next
+<miyu_tui::notify::Notifier>::send
+miyu_tui::ui::rows::reply::cache_key
+<miyu_kernel::tool::subject::Subject>::pick
+<miyu_tui::app::App>::pick_command
+<miyu_tui::app::App>::open_pick_box
+miyu_tui::ui::session_list::tag::of
+<miyu_tui::app::App>::new_session_preset
+<miyu_tui::app::App>::notify_drawer
+miyu_tui::jobs::name::is_job_id
+<miyu_tui::transcript::steps::Step>::picked
