@@ -2558,3 +2558,6 @@ miyu_tui::ui::session_list::tag::of
 miyu_tui::jobs::name::is_job_id
 <miyu_tui::transcript::steps::Step>::picked
 <serde::private::de::content::ContentRefDeserializer<serde_json::error::Error> as serde_core::de::Deserializer>::deserialize_str::<serde_core::de::impls::StringVisitor>
+<miyu_tui::app::seen::Seen>::agents_top
+miyu_tui::ui::agents::lines::{closure#1}
+miyu_tui::ui::agents::indent
