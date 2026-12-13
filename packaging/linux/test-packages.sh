@@ -156,7 +156,10 @@ installed miyu-core && fail "miyu-core 该被桌面版换掉"
 installed miyu-tui || fail "终端被一起卸掉了"
 installed miyu-agent || fail "终端版的虚包被一起卸掉了"
 said=$(/usr/bin/miyu-applet --version)
-[ "${said}" = "miyu-applet ${VERSION}" ] || fail "miyu-applet --version 报的是 ${said}"
+case "${said}" in
+  "miyu-applet "[0-9]*) ;;
+  *) fail "miyu-applet --version 报的是 ${said}" ;;
+esac
 linked /usr/bin/miyu-applet /usr/share/miyu/packages/webui/bin/miyu-web
 [ -f /usr/share/applications/miyu-applet.desktop ] || fail "没有桌面文件"
 

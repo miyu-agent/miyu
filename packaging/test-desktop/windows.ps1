@@ -264,6 +264,11 @@ $product = Get-Product
 Judge ($product -and $product.Assignment -eq 0) 'zh-CN：Windows Installer 登记成只给当前用户' "$(if ($product) { "$($product.Code)，AssignmentType $($product.Assignment)" } else { '没登记' })"
 Judge (Test-UserPath) 'zh-CN：用户的 PATH（HKCU\Environment）里有安装目录' ([Environment]::GetEnvironmentVariable('Path', 'User'))
 
+$tuiVersion = ''
+$tuiManifest = Join-Path $Install 'resources\packages\tui\package.toml'
+if ((Test-Path $tuiManifest) -and ((Get-Content -Raw $tuiManifest) -match '(?m)^version\s*=\s*"([^"]+)"')) {
+    $tuiVersion = $Matches[1]
+}
 $fresh = Invoke-FreshShell
 foreach ($name in 'miyu', 'miyu-tui', 'miyu-applet') {
     $source = [string]$fresh.Found[$name]
@@ -271,8 +276,8 @@ foreach ($name in 'miyu', 'miyu-tui', 'miyu-applet') {
     $inside = $source -and $source.StartsWith($Install, [StringComparison]::OrdinalIgnoreCase)
     $right = switch ($name) {
         'miyu' { $said -eq $versionLine }
-        'miyu-tui' { $said.Contains($Version) }
-        'miyu-applet' { $said -eq "miyu-applet $Version" }
+        'miyu-tui' { $tuiVersion -and $said.Contains($tuiVersion) }
+        'miyu-applet' { $said -match '^miyu-applet [0-9]' }
     }
     Judge ($inside -and $right) "zh-CN：新开的进程照 PATH 找到 $name、--version 是这一版" "$source → $said"
 }

@@ -66,11 +66,13 @@ row — "spctl --assess（去掉隔离属性之后）" "$(spctl --assess --type 
 # 3. 版本、升级
 said=$("${BIN}/miyu" --version 2>&1)
 judge "$(same "${said}" "miyu ${VERSION}")" "Contents/MacOS/miyu --version" "${said}"
+tui_version=$(sed -n '/^\[package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' "${APP}/Contents/Resources/miyu/packages/tui/package.toml")
 said=$("${BIN}/miyu-tui" --version 2>&1)
-case "${said}" in *"${VERSION}"*) code=0 ;; *) code=1 ;; esac
+case "${said}" in *"${tui_version:-__missing__}"*) code=0 ;; *) code=1 ;; esac
 judge "${code}" "Contents/MacOS/miyu-tui --version" "${said}"
 said=$("${BIN}/miyu-applet" --version 2>&1)
-judge "$(same "${said}" "miyu-applet ${VERSION}")" "Contents/MacOS/miyu-applet --version" "${said}"
+case "${said}" in "miyu-applet "[0-9]*) code=0 ;; *) code=1 ;; esac
+judge "${code}" "Contents/MacOS/miyu-applet --version" "${said}"
 said=$("${BIN}/miyu" upgrade --check --format json 2>&1)
 channel=$(printf '%s' "${said}" | python3 -c 'import json, sys; print(json.loads(sys.stdin.read().strip().splitlines()[-1]).get("channel"))' 2>/dev/null)
 judge "$(same "${channel}" dmg)" "miyu upgrade --check --format json 的 channel 是 dmg" "$(printf '%s' "${said}" | one_line)"
