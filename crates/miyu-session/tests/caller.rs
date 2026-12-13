@@ -176,7 +176,20 @@ async fn the_round_resumed_after_a_restart_is_not_the_owners() {
     let note = Fake::new("note", Access::Read, Act::Echo);
     let tools = catalog(&[&note]);
     let before = Script::new([Play::Holds]);
-    let handle = session(&home, &before, &tools, GROUP).await;
+    let opening = Opening {
+        permission: Permission {
+            level: Level::Full,
+            read_only: false,
+        },
+        attended: false,
+        ..Opening::default()
+    };
+    let lines = Lines {
+        venue: VenueId::parse(GROUP).expect("场所合写法"),
+        confined: true,
+        ..Lines::default()
+    };
+    let handle = home.create_full(&before, &tools, opening, lines).await;
     let session_id = handle.id().clone();
     let mut pushes = watch(&handle).await;
     say_as(&handle, owner_in_group()).await;
@@ -198,6 +211,51 @@ async fn the_round_resumed_after_a_restart_is_not_the_owners() {
         seen(&calls[0].caller),
         caller(GROUP, false),
         "拿不到的照最严"
+    );
+    assert_eq!(
+        calls[0].caller.as_ref().map(|caller| &caller.log),
+        Some(&None),
+        "关起来的会话不交日志目录"
+    );
+}
+
+/// 没关起来的场所会话（例如语音助手 `voice:local`、主人本人的私聊，施工 VL-2）：没人开口的那一轮（例如后台任务结束、重启恢复）
+/// 照样是主人，不再掉成 `MIYU_CALLER_OWNER=0`。
+#[tokio::test]
+async fn an_unconfined_venue_round_without_speakers_is_still_the_owners() {
+    const VOICE: &str = "voice:local";
+    let home = Home::new();
+    let note = Fake::new("note", Access::Read, Act::Echo);
+    let tools = catalog(&[&note]);
+    let before = Script::new([Play::Holds]);
+    let handle = session(&home, &before, &tools, VOICE).await;
+    let session_id = handle.id().clone();
+    let mut pushes = watch(&handle).await;
+    say_as(
+        &handle,
+        By::Person(miyu_kernel::origin::Person {
+            via: Some(ExternalId::parse("voice:owner").expect("合写法")),
+            head: None,
+        }),
+    )
+    .await;
+    until_delta(&mut pushes).await;
+    stop(&handle).await;
+
+    let after = Script::new([Play::calls(&[("note", "{}")]), Play::Says("好。")]);
+    let _loaded = home.load_with(&session_id, &after, &tools).await;
+    until_logged(&home, &session_id, |log| {
+        log.iter().any(|event| {
+            matches!(&event.body, Body::TurnEnded(ended) if ended.reason == EndReason::Completed)
+        })
+    })
+    .await;
+    let calls = note.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        seen(&calls[0].caller),
+        caller(VOICE, true),
+        "没关起来的场所会话没人开口的那一轮仍是主人"
     );
     log_given(&calls[0].caller, &session_id);
 }

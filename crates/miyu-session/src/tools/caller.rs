@@ -1,7 +1,8 @@
-//! 调用的事实（施工 X-43，`internal/blueprint/skills.md`「脚本」第 2 条）：本机的会话开口的就是主人；场所会话回合开始照这一轮的 `speakers`（施工 E-0）算一次开口的是不是机器主人，记在这一轮
-//! 上；派工具（直接调的、脚本里调的）时照派它的那一轮交 [`Caller`]。内核不动。拿不到的照最严：回合中途核心重启、载入以后接着
-//! 干的那一轮由那一条结束开，没有人开口，场所会话里不是主人。施工 E-M：另记这一轮的模型（交限额时换）和会话日志的目录
-//! （没关起来的会话才有），一起交出去。
+//! 调用的事实（施工 X-43、VL-2，`internal/blueprint/skills.md`「脚本」第 2 条）：本机的会话和没关起来的场所会话（例如语音助手
+//! `voice:local`、主人本人的私聊）开口的就是主人，后台任务回报、重启恢复这类没人开口的回合也仍是主人（只有这一轮明确有非主人
+//! 发言时才不是）；关起来的场所会话（群、陌生人的私聊）回合开始照这一轮的 `speakers`（施工 E-0）算一次开口的是不是机器主人，
+//! 记在这一轮上，拿不到的照最严（没有人开口或重启恢复的回合不是主人）。派工具（直接调的、脚本里调的）时照派它的那一轮交
+//! [`Caller`]。内核不动。施工 E-M：另记这一轮的模型（交限额时换）和会话日志的目录（没关起来的会话才有），一起交出去。
 
 use std::path::PathBuf;
 
@@ -14,6 +15,7 @@ use crate::agents::LOCAL;
 /// 一个会话的：它的场所，最近开始的那一轮和那一轮开口的是不是主人，现在的模型，日志的目录，这一轮的人格（施工 TC-1）。
 pub(crate) struct Callers {
     venue: VenueId,
+    confined: bool,
     round: Option<(TurnId, bool)>,
     model: Option<InUse>,
     log: Option<PathBuf>,
@@ -25,9 +27,15 @@ pub(crate) struct Callers {
 impl Callers {
     /// 场所是 `venue` 的会话：还没有开始的一轮，还没解析过模型。`log`：交出去的日志目录；`voice_max_ms`：这个场所一段语音
     /// 至多多长（施工 SD-1）。
-    pub(crate) fn new(venue: VenueId, log: Option<PathBuf>, voice_max_ms: Option<u64>) -> Callers {
+    pub(crate) fn new(
+        venue: VenueId,
+        confined: bool,
+        log: Option<PathBuf>,
+        voice_max_ms: Option<u64>,
+    ) -> Callers {
         Callers {
             venue,
+            confined,
             round: None,
             model: None,
             log,
@@ -38,14 +46,20 @@ impl Callers {
 
     /// 回合 `turn` 开始了，开口的是 `speakers`。
     pub(crate) fn start(&mut self, turn: TurnId, speakers: &[Speaker]) {
-        self.round = Some((turn, owner(speakers)));
+        self.round = Some((turn, owner(self.confined, speakers)));
     }
 
-    /// 派在 `turn` 这一轮的调用的事实：本机的会话是主人；场所会话照
-    /// 记下的那一轮，不是这一轮的、没记下的不是。
+    /// 派在 `turn` 这一轮的调用的事实：本机的会话是主人；别的地方有记下这一轮的照记下的，没记下或不是这一轮的照关没关起来
+    /// （没关起来的是主人，关起来的不是）。
     pub(crate) fn of(&self, turn: Option<TurnId>) -> Caller {
-        let owner = self.venue.as_str() == LOCAL
-            || matches!(self.round, Some((round, true)) if Some(round) == turn);
+        let owner = if self.venue.as_str() == LOCAL {
+            true
+        } else {
+            match self.round {
+                Some((round, is_owner)) if Some(round) == turn => is_owner,
+                _ => !self.confined,
+            }
+        };
         Caller {
             venue: self.venue.clone(),
             owner,
@@ -90,9 +104,10 @@ impl super::Tools {
     }
 }
 
-/// 这一轮开口的是不是主人：有人开口、每个都是才是（群里几个人有一个不是的就不是，宁严）。
-fn owner(speakers: &[Speaker]) -> bool {
-    !speakers.is_empty() && speakers.iter().all(|speaker| speaker.owner)
+/// 这一轮开口的是不是主人：关起来的会话要有人开口且每个都是（群里几个人有一个不是的就不是，宁严）；没关起来的会话没人开口
+/// （例如后台任务回报、重启恢复）仍是主人，只有明确出现非主人发言才不是。
+fn owner(confined: bool, speakers: &[Speaker]) -> bool {
+    (!confined || !speakers.is_empty()) && speakers.iter().all(|speaker| speaker.owner)
 }
 
 #[cfg(test)]
