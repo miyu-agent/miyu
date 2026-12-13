@@ -104,6 +104,37 @@ async fn a_venue_view_shows_names_branches_and_the_title() {
     let result = &reply["result"];
     assert_eq!(result["title"], "主人的私聊", "订阅回应带标题：{reply}");
     assert_eq!(result["status"]["title"], "主人的私聊", "会话状态带标题");
+    assert!(result.get("parent").is_none(), "主线没有父会话：{reply}");
+    assert!(
+        result["status"].get("parent").is_none(),
+        "主线会话状态没有父会话：{reply}"
+    );
+
+    // 场所会话的子/支线会话不在会话列表里，订阅它的视图流时回应与 status 都带 `parent`，刷新网页也能还原路径。
+    let child_reply = watcher
+        .call(
+            "w_child",
+            "subscribe",
+            json!({"session": one, "stream": "view"}),
+        )
+        .await;
+    assert_eq!(
+        child_reply["result"]["parent"],
+        main.as_str(),
+        "子会话订阅回应带父会话：{child_reply}"
+    );
+    assert_eq!(
+        child_reply["result"]["status"]["parent"],
+        main.as_str(),
+        "子会话状态带父会话：{child_reply}"
+    );
+    watcher
+        .call(
+            "u_child",
+            "unsubscribe",
+            json!({"session": one, "stream": "view"}),
+        )
+        .await;
     let user = result["entries"]
         .as_array()
         .and_then(|entries| entries.iter().find(|entry| entry["kind"] == "user"))

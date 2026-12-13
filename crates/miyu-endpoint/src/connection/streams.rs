@@ -293,6 +293,7 @@ async fn view(
         venue: created_of(core, &session)
             .await
             .is_some_and(|created| created.venue.as_str() != crate::list::LOCAL),
+        parent: reply.get("parent").cloned(),
     };
     let view = View::start(
         Arc::clone(core),
@@ -326,6 +327,9 @@ async fn head(core: &Core, handle: &Handle, session: &SessionId) -> Value {
             crate::presets::shown(&mut reply, "");
         } else if let Some(preset) = created.preset {
             reply["preset"] = json!(preset);
+        }
+        if let Some(parent) = created.parent {
+            reply["parent"] = json!(parent);
         }
     }
     // 标题（施工 VW-2）：起了的才写；场所会话不在会话列表里，头照它写会话名。视图流之后变了推 `view.status`。

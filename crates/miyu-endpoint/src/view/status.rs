@@ -20,6 +20,8 @@ pub(crate) struct Fixed {
     pub(crate) no_tools: bool,
     /// 是场所会话（施工 VW-2）：桥分出去的并行支线列进 `jobs`（`branches.rs`）。
     pub(crate) venue: bool,
+    /// 父会话编号（照 `session.created` 的 `parent`，没有的是 `None`）：场所子会话不在会话列表里，头靠它还原路径。
+    pub(crate) parent: Option<Value>,
 }
 
 /// 会话这一刻的标题（施工 VW-2）：照会话列表的算法（索引那一行补到日志末尾），没起标题的、读不出来的没有。订阅回应、会话状态
@@ -100,6 +102,9 @@ pub(crate) fn whole(
                 status["no_tools"] = json!(true);
             }
         }
+    }
+    if let Some(parent) = &fixed.parent {
+        status["parent"] = parent.clone();
     }
     status
 }
