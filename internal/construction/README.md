@@ -1913,6 +1913,7 @@ flowchart LR
 | SF-1 | 核心的事实出 system | 项目主人 12-12 定（经 core1 转）：实测 system 里除了人格还有核心的字时干活质量降。核心的几行（本机系统、harness 版本、权限规则）不再拼进新会话的 system，改成回合开始的事实 `host`、`permission_rule`，原文不改、照别的事实比着注入；本机路径那一句删掉。快照多一格 `layout` 区分新旧摆法，旧会话照快照原样发。第二步 clicall、show、供应商侧工具说明、技能和知识库目录也出 system，成了内核事实，变了换快照、关了说一句（拟稿等主人过目）；技能目录不再从回合尾巴另交。「注入环境信息」多一项「对话场合」`env-channel`，「无功能」的新会话一个字都不加。施工单见 `SF-1-事实出system.md` |
 | SF-1补 | 回合中途自动压缩后补上「对话场合」 | 真模型实测观察到回合中途自动压缩把原有 `<channel>` 压掉后，这一轮后续请求里没有它、直到下一轮开头才补（无人值守定时任务在此期间不知道没人看着）。只在回合中途自动压缩的补发点（`Session::compacted`），照这一轮真正的触发来源（`turn.asked`）、`env-channel` 开关与去重规矩补一块 `channel`，排在 `model` 后面，先记事件再算压后用量；权限刷新、手动压缩和旧摆法（`layout` 为 0）不补。 |
 | VL-3 | 场所会话找回不拿关不关不一样的，没有过对话的不进会话列表 | 项目主人 12-14 定（经 core1 转），核心不认识具体的包和平台。rc.2 升级窗口里同一个场所留下过一个关着的空会话。①`venue.session` 照「场所加关不关」找回：两种都有时各找各的、找不到一样的另造，现在本来如此，只补测试（`tests/venue_find_confined.rs`）；空会话不删，人的头删不了它（`session_not_found`）。②声明了 `sessions` 的平台上，没有过对话的场所会话（索引那一行 `last_spoken`、`preview`、`tokens` 都没有）不进 `session.list`、订阅的回应、`sessions.changed`，有了第一句话推出来；判法补到日志末尾以后再挑（`list.rs` 的 `scan_kept`，`list/shown.rs` 的 `Shown::heard`）。`venue.sessions` 每个场所只给最新的，没跟着改。施工单 [VL-3](VL-3-场所会话找回和空会话不列.md)。 |
+| SM-2 | 子代理继承思考强度 | 没用模型池的主会话设了会话思考强度后，派子代理（含 `fork: true`）原来只继承模型引用不继承思考强度，导致配置未写默认值时前端显示无思考强度而供应商仍默认思考、或落回配置默认值。`Inherit` 挪到 `agents/spawner.rs` 并带上 `Session::effort()`；没选 `pool` 且父会话引用不是 `@池` 时，在子会话造好后、发 `/prompt` 前发 `Command::SetEffort`（`<父会话>/<编号>/effort`），选了池或父会话用池时跳过。补 `miyu-session` 单测 `spawn/effort.rs` 与 `miyu-endpoint` 端到端测试 `subagent_effort.rs`。施工单 [SM-2](SM-2-子代理继承思考强度.md)。 |
 
 ### 四、施工单的格式
 

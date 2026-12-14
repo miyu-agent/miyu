@@ -13,7 +13,7 @@
 | `crates/miyu-session/src/tools/checked.rs` | 权限策略判过的真实位置：照调用编号记下、派的时候取走、回合结束扔掉没派出去的（施工 5-18，第 1 条第 3 款） |
 | `crates/miyu-session/src/tools/nested.rs`、`tools/nested/port.rs`、`tools/nested/asking.rs`、`actor/nested.rs`、`actor/run.rs` | 脚本调工具（施工 M-2、M-3）：直接调的 `shell` 的端口、收下来送进内核、判、跑、掐、落了盘答回去；下面的在等人确认时告诉那次 `shell`（施工 M-7 上）（「1g. 脚本调工具」） |
 | `crates/miyu-session/src/tools/sandboxed.rs` | 给一次调用写上沙盒（施工 M-2 从 `tools.rs` 挪来）：直接调用、嵌套调用都经它 |
-| `crates/miyu-session/src/agents.rs` | 派子代理：一个会话一份要照抄的，每一次调用一个端口（施工 7-5）；子会话用哪个模型（`Inherit`，施工 8-8）；造会话时定的工具面（施工 7-7 从 `open.rs` 挪来），`subagent` 的 `pool` 那一格照那时的配置拼、列着的池照快照读回（施工 8-8 补） |
+| `crates/miyu-session/src/agents.rs`、`agents/spawner.rs` | 派子代理：一个会话一份要照抄的，每一次调用一个端口（施工 7-5）；子会话用哪个模型和思考强度（`Inherit`，施工 8-8、SM-2）；造会话时定的工具面（施工 7-7 从 `open.rs` 挪来），`subagent` 的 `pool` 那一格照那时的配置拼、列着的池照快照读回（施工 8-8 补） |
 | `crates/miyu-session/src/messages.rs` | 父子之间留言：每一次调用照内核交的派出去的子代理造一个端口（施工 7-7） |
 | `crates/miyu-session/src/peers.rs` | 「空了告诉我」等的这一边：照内核在等的去订、计时（施工 C-6，「1c2. 订、计时、再订」） |
 | `crates/miyu-session/src/sessions.rs` | 列会话：本机的主会话每一次调用造一个端口，经会话表要本机的主会话（施工 C-3） |
@@ -97,11 +97,11 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 1. 任务编号：一个会话一份（`JobIds`），造会话、载入以后照内核的 `last_job_number()`（日志里用过的编号最后一段最大的数，撤掉的、不认识的种类也算，没有是 0）往下数。几次调用一起跑的，各领各的，不重不漏。领了没派成的不回收；载入以后照日志里记下的数，没记下的那几个号没人用过，照样可以再发。
    - 子会话领的号前面带上它自己在父会话里的编号（施工 7-1 补，`agents.md`「对外的样子」）：造会话时照 `Create` 的命令编号、载入时照 `session.created` 的 `cause`，读 `<父会话>/<编号>`（`agents::job_in`，和向上回报读的是同一个）。`j2` 这个子会话领的是 `j2.1`、`j2.2`；主会话、读不出编号的子会话没有前缀，领的是 `j1`、`j2`。以前的日志里子会话派的 `j1` 照样占着 1：接着领的是 `j2.2`。
 2. 一个会话一份要照抄的（`Agents`）：会话表交进来的端口 `SessionPort`，这个会话的编号、场所、第几层（主会话是 0）、父会话（主会话没有，施工 7-7 留言用），快照里有没有人能确认，快照里列着的池（`pools`：工具面上 `subagent` 的 `pool` 的 `enum`，没有这一格的是空的，`ToolEntry::offered`，施工 8-8 补）。造会话时照交进来的；载入时场所、第几层、父会话照 `session.created`，能不能确认、列着的池照快照。会话表没交端口的（测试里自己造的会话），没有这一份，每次调用的 `agents` 是空的。
-3. 每一次调用（第 1 条第 3 步）照这一轮的工作目录、加进来的目录、派出去那一刻实际的权限造一个端口交给工具，另带子会话用哪个模型要的（`Inherit`，施工 8-8）：这个会话这时生效的引用（请求模型的端口的 `reference()`，路由钉着的那一个）。端口的 `pools()` 交出这一份列着的池，工具照它查 `pool`（施工 8-8 补）。
+3. 每一次调用（第 1 条第 3 步）照这一轮的工作目录、加进来的目录、派出去那一刻实际的权限造一个端口交给工具，另带子会话用哪个模型和思考强度要的（`Inherit`，施工 8-8、SM-2）：这个会话这时生效的引用（请求模型的端口的 `reference()`，路由钉着的那一个）和内核记着的思考强度（`Session::effort()`）。端口的 `pools()` 交出这一份列着的池，工具照它查 `pool`（施工 8-8 补）。
 4. 工具调它 `spawn(description, prompt, pool)`：
    1. 领一个编号。
    2. 交给会话表造子会话（`Child`）：父会话和第几层（这个会话的加一），命令编号 `<父会话>/<编号>`，人格软件工程师，场所、关不关起来、能不能确认照这一份，权限、工作目录、加进来的目录照这一次调用的；模型（`model`，施工 8-8，`models.md`「怎么走」第三条第 4 条）：写了 `pool` 的是 `@<池>`（施工 8-8 补；8-8 写的是挡位 `tier`，照这一轮的配置解析），没写的是这个会话这时的引用，都没有的空着（子会话照它造出来那时的 `models.chat`）。造不成：记一行 `WARN` `subagent not created`（`job`、`error`），交回派不了。
-   3. 把交代作为父会话发来的话（`by` 是这个会话，命令编号 `<父会话>/<编号>/prompt`）经会话表发给子会话，原样一块字。回应不是接受（被拒、子会话停了、核心正在停）：记一行 `WARN` `subagent not given its task`（`job`、`child`、`error`，被拒的写 `the task was refused: <原因码>`），交回派不了；子会话留着，是空的。
+   3. 没写 `pool` 且父会话当前引用不是池（不以 `@` 开头）时，若父会话记着思考强度（施工 SM-2），在送交代前先经会话表给子会话发 `Command::SetEffort { level: Some(level) }`（`by` 是这个会话，命令编号 `<父会话>/<编号>/effort`），普通和 `fork: true` 子代理都走这一步；回应不是接受照交代失败处理。再把交代作为父会话发来的话（`by` 是这个会话，命令编号 `<父会话>/<编号>/prompt`）经会话表发给子会话，原样一块字。回应不是接受（被拒、子会话停了、核心正在停）：记一行 `WARN` `subagent not given its task`（`job`、`child`、`error`，被拒的写 `the task was refused: <原因码>`），交回派不了；子会话留着，是空的。
    4. 记一行 `INFO` `subagent started`（`job`、`child`），交回编号和子会话的编号。
 5. 标题、交代的字一个都不进运行日志。
 6. 问顾问（施工 ADV-1，设计 69，`tools/advisor.md`）也经这一个端口：工具调它 `advise(question, continue)`，照这一份填好 `Advice`（父会话和第几层、命令编号 `<父会话>/advisor/<调用>`、场所、关不关起来、显示图片照这一份，工作目录、加进来的目录、权限照这一次调用的，只读开关打开），交给会话表的 `SessionPort::advise`，同步等它答完；不领任务编号、不报 `job.started`。问到了记一行 `INFO` `advisor answered`（`child`），没问到记一行 `WARN` `advisor did not answer`（`error`）；问题、回答的字不进运行日志。
@@ -259,6 +259,7 @@ The tool "{name}" stopped because of an internal error. It may have been partly 
 | `crates/miyu-session/tests/sandbox_log.rs` | 沙盒写不成：记一行 `ERROR sandbox not set up`，带原因，再照崩了记一行，没跑（施工 5-4 上） |
 | `crates/miyu-session/tests/spawn.rs` | 派子代理（施工 7-5）：交给会话表的子会话抄对了父会话的每一样（场所、权限连同只读、能不能确认、工作目录、加进来的目录、第几层、命令编号、人格），交代原样、`by` 是父会话；一步里调两次派两个、各领各的编号；造不成的不送交代、编号不回收，载入以后接着数、照日志和快照抄；子会话派的带上它在父会话里的编号，载入以后照 `cause` 读回（施工 7-1 补）；没有会话表的派不了；主会话和第 1 层有 `subagent`、没有 `agent`，第 2 层、群里没有、调了照没有的工具拒掉，子会话的 system 接上场所说明；`spawn/renamed.rs`：新会话调 `agent` 照没有的工具拒掉，改名以前造的会话换现在的核心载入以后工具面一个字节不变、调 `agent` 照样派得出去（施工 7-5 再补） |
 | `crates/miyu-session/tests/spawn/pool.rs` | 子会话用哪个模型（施工 8-8 补，取代 8-8 的 `tier.rs`）：写了 `pool` 的记 `@池`，没写的、写 `tier` 的抄父会话钉着的引用；工具面照造会话时的配置拼，配置改了这个会话（连同载入以后）一字不变、新会话变，老会话里写新会话才列的池照参数不对 |
+| `crates/miyu-session/tests/spawn/effort.rs`、`crates/miyu-endpoint/tests/subagent_effort.rs` | 子代理继承思考强度（施工 SM-2）：没选池且父会话没用池时，普通与 `fork: true` 子代理在开第一轮前继承父会话记着的思考强度，`subscribe` 报出的 `model.effort`、第一轮模型事实和重启载入后都跟着它；选了池或父会话在用池时跳过 |
 | `crates/miyu-session/tests/spawn_log.rs` | 派出去、造不成、交代被拒各一行，标题、交代的字不进日志（施工 7-5） |
 | `crates/miyu-session/src/job_ids.rs` | 编号接着用过的往下数；几个线程一起领，不重不漏（施工 7-5）；带前缀的、孙会话的三段、旧日志里的 `j1` 占着 1（施工 7-1 补） |
 | `crates/miyu-session/src/jobs/tests/early.rs`（施工 RB-1） | 起它的那次调用的结果落盘以前：结束扣着、别的调用落了盘不算、落了盘才交；监视的行、到时停掉的那一条一起扣着、落了盘照先后交；结果先落了盘再收下的不扣 |

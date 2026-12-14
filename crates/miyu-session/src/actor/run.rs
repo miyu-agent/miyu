@@ -45,7 +45,7 @@ impl Actor {
                 trusted,
                 jobs,
                 subagents: self.session.subagents(),
-                inherit: Inherit::of(&*self.model),
+                inherit: Inherit::of(&*self.model, self.session.effort()),
                 usage,
                 turn: self.session.turn_cause().map(|(turn, _)| turn),
                 compacted: self.session.compacted_upto(),
