@@ -11,11 +11,53 @@ use miyu_kernel::session::{Command, Outcome};
 use miyu_store::blob::Blobs;
 use miyu_tool::{Advising, AgentPort, NotSpawned, Order, Spawned, Spawning};
 
-use super::{Agents, Inherit, JOB_DEPTH, command_id};
+use super::{Agents, JOB_DEPTH, command_id};
 use crate::TARGET;
 use crate::attached::{blocks, kept_for};
 use crate::job_ids::JobIds;
 use crate::spawn::{Advice, Child, ForkChild, Lineage};
+
+/// 子会话继承父会话的模型和思考强度要的（施工 8-8、SM-2）：父会话这时生效的引用和思考强度。
+#[derive(Debug)]
+pub(crate) struct Inherit {
+    /// 父会话这时生效的引用：模型或 `@池`；没有的是空的（子会话照它那时的 `models.chat`）。
+    pub(crate) reference: Option<String>,
+    /// 父会话记的思考强度（施工 SM-1、SM-2）：没有使用模型池时子会话继承它。
+    pub(crate) effort: Option<String>,
+}
+
+impl Inherit {
+    /// 照会话请求模型的端口 `model`（它这时生效的引用）和会话记的思考强度 `effort` 抄一份。
+    pub(crate) fn of(model: &dyn crate::port::ModelPort, effort: Option<&str>) -> Inherit {
+        Inherit {
+            reference: model.reference(),
+            effort: effort.map(str::to_string),
+        }
+    }
+
+    /// 子会话记下的引用：写了池 `pool` 的是 `@<池>`（施工 8-8 补：这时还解析不解析得出不查，解析不出的子会话照它的路由退回
+    /// `models.chat`），没写的是父会话的。
+    fn model(&self, pool: Option<&str>) -> Option<String> {
+        match pool {
+            Some(pool) => Some(format!("@{pool}")),
+            None => self.reference.clone(),
+        }
+    }
+
+    /// 子会话继承的思考强度（施工 SM-2）：没有指定模型池且父会话没有使用模型池时继承父会话的思考强度；
+    /// 使用模型池时不继承（设计 51 第二节第 2 条：池不用会话记的那一档）。
+    fn effort(&self, pool: Option<&str>) -> Option<String> {
+        if pool.is_some()
+            || self
+                .reference
+                .as_deref()
+                .is_some_and(|r| r.starts_with('@'))
+        {
+            return None;
+        }
+        self.effort.clone()
+    }
+}
 
 /// 一次调用的派子代理的端口。
 pub(super) struct Spawner {
@@ -110,6 +152,29 @@ impl AgentPort for Spawner {
                 })?;
             // 交代原样送进去，不加包装：子会话的场所说明已经说了它来自父会话（第一条第 2 条）。
             let by = By::Session(Session { id: parent.clone() });
+            // 没有使用模型池时继承父会话的思考强度（施工 SM-2）：在交代之前记下，子会话第一轮就生效，订阅也能立刻看到。
+            if let Some(level) = self.inherit.effort(pool) {
+                let configured = agents
+                    .port
+                    .command(
+                        session.clone(),
+                        command_id(parent, &job, "/effort"),
+                        by.clone(),
+                        Command::SetEffort { level: Some(level) },
+                    )
+                    .await;
+                let failed = match configured {
+                    Ok(Outcome::Accepted { .. } | Outcome::Recapped { .. }) => None,
+                    Ok(Outcome::Rejected { reason, .. }) => {
+                        Some(format!("the effort was refused: {}", reason.code()))
+                    }
+                    Err(error) => Some(error),
+                };
+                if let Some(why) = failed {
+                    tracing::warn!(target: TARGET, job = job_text.as_str(), child = session.as_str(), error = why.as_str(), "subagent effort not configured");
+                    return Err(NotSpawned);
+                }
+            }
             let send = Command::Send {
                 blocks,
                 urgent: false,

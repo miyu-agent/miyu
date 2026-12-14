@@ -40,6 +40,10 @@ mod recorded;
 #[path = "spawn/read_only.rs"]
 mod read_only;
 
+/// 子代理在没有使用模型池时继承父会话的思考强度（施工 SM-2）。
+#[path = "spawn/effort.rs"]
+mod effort;
+
 /// 场所说明的原文。
 const VENUE: &str = include_str!("../../../resources/core/jobs/subagent-venue.txt");
 /// 核心的几行（施工 2-7 补）：施工 SF-1 起是两块事实，交回 `host`（本机是什么系统、跑的是哪一版，一句一行）和

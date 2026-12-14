@@ -40,6 +40,7 @@ use crate::spawn::{Lineage, SessionPort};
 pub(crate) mod clicall;
 mod spawner;
 
+pub(crate) use spawner::Inherit;
 use spawner::Spawner;
 
 /// 本机这个场所（`protocol.md` 的 `session.create` 第 2 条）：只有它的会话能派子代理；回合索引也只收它的（施工 R-2 再补，
@@ -395,31 +396,6 @@ impl Agents {
             inherit,
             blobs,
         })
-    }
-}
-
-/// 子会话用哪个模型要的（施工 8-8）：父会话这时生效的引用（她没写池时子会话记下它）。
-#[derive(Debug)]
-pub(crate) struct Inherit {
-    /// 父会话这时生效的引用：模型或 `@池`；没有的是空的（子会话照它那时的 `models.chat`）。
-    pub(crate) reference: Option<String>,
-}
-
-impl Inherit {
-    /// 照会话请求模型的端口 `model`（它这时生效的引用）抄一份。
-    pub(crate) fn of(model: &dyn crate::port::ModelPort) -> Inherit {
-        Inherit {
-            reference: model.reference(),
-        }
-    }
-
-    /// 子会话记下的引用：写了池 `pool` 的是 `@<池>`（施工 8-8 补：这时还解析不解析得出不查，解析不出的子会话照它的路由退回
-    /// `models.chat`），没写的是父会话的。
-    fn model(&self, pool: Option<&str>) -> Option<String> {
-        match pool {
-            Some(pool) => Some(format!("@{pool}")),
-            None => self.reference.clone(),
-        }
     }
 }
 
