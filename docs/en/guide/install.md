@@ -260,7 +260,7 @@ The terminal UI and the web UI are two packages, and you can see them in `miyu p
 
 | System | Where packages installed by the system package manager are looked for |
 |---|---|
-| Linux | `miyu/packages/` under each directory in `XDG_DATA_DIRS`; if it is not set, `/usr/local/share:/usr/share` is used. Of these, only directories under the same prefix as the core count (a core in `/usr/lib/miyu/` reads `/usr/share`), so a Miyu installed into your home folder by the install script does not read this layer. Packages installed by Linuxbrew are not found automatically; you need to add Linuxbrew's `share` directory to `XDG_DATA_DIRS` yourself |
+| Linux | `miyu/packages/` under each directory in `XDG_DATA_DIRS`, always falling back to `/usr/local/share:/usr/share` at the end. Of these, only directories under the same prefix as the core count (a core in `/usr/lib/miyu/` reads `/usr/share`), so a Miyu installed into your home folder by the install script does not read this layer. Packages installed by Linuxbrew are not found automatically; you need to add Linuxbrew's `share` directory to `XDG_DATA_DIRS` yourself |
 | macOS | `share/miyu/packages/` under the Homebrew prefix, where the prefix is the parent of the directory `miyu` is in |
 | Windows | There is no such place; only packages in the install directory and the data root are looked for |
 

@@ -68,6 +68,46 @@ fn a_core_in_the_home_folder_reads_no_system_packages() {
     );
 }
 
+/// 终端的 shell 集成（例如 kitty 启 fish）会在 shell 初始化早期临时改写 `XDG_DATA_DIRS`，只放自己的目录；
+/// 同前缀下的默认系统目录（`/usr/local/share`、`/usr/share`）仍要兜底接在后面，不让系统层包在那一瞬间失踪，
+/// 也不破坏家目录核心的隔离，且保留 `XDG_DATA_DIRS` 里原本排在前面的顺序。
+#[cfg(unix)]
+#[test]
+fn linux_falls_back_to_default_dirs_when_xdg_data_dirs_omits_them() {
+    let mut linux = place(Platform::Linux);
+    linux.xdg_data_dirs = Some(OsString::from("/usr/lib/kitty/shell-integration"));
+    assert_eq!(
+        dirs(&linux, Path::new("/usr/lib/miyu/resources/packages")),
+        vec![PathBuf::from("/usr/share/miyu/packages")],
+        "XDG_DATA_DIRS 只剩别的目录时，/usr 下的核心仍能找到 /usr/share/miyu/packages"
+    );
+    assert_eq!(
+        dirs(&linux, Path::new("/usr/local/lib/miyu/resources/packages")),
+        vec![
+            PathBuf::from("/usr/local/share/miyu/packages"),
+            PathBuf::from("/usr/share/miyu/packages")
+        ],
+        "/usr/local 下的核心照默认先后兜底两处"
+    );
+    assert!(
+        dirs(
+            &linux,
+            Path::new("/home/a/.local/lib/miyu/releases/1.0.0/resources/packages")
+        )
+        .is_empty(),
+        "家目录里的核心照旧不读系统包"
+    );
+    linux.xdg_data_dirs = Some(OsString::from("/usr/share:/usr/local/share"));
+    assert_eq!(
+        dirs(&linux, Path::new("/usr/local/lib/miyu/resources/packages")),
+        vec![
+            PathBuf::from("/usr/share/miyu/packages"),
+            PathBuf::from("/usr/local/share/miyu/packages")
+        ],
+        "显式列在前面的顺序保留，兜底的默认目录去重不倒序"
+    );
+}
+
 // 路径写的是 Unix 的绝对路径：Windows 上它们不算绝对路径。
 #[cfg(unix)]
 #[test]

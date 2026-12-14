@@ -260,7 +260,7 @@ miyu --version
 
 | 系统 | 系统包管理器安装的软件包的查找位置 |
 |---|---|
-| Linux | `XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/`；没有设置时使用 `/usr/local/share:/usr/share`。只认和核心装在同一个前缀下的目录（核心在 `/usr/lib/miyu/` 时认 `/usr/share`），用安装脚本装在家目录里的 Miyu 不读这一层。Linuxbrew 安装的软件包不会被自动找到，需要你自己把 Linuxbrew 的 `share` 目录加进 `XDG_DATA_DIRS` |
+| Linux | `XDG_DATA_DIRS` 里每一个目录下的 `miyu/packages/`，末尾始终兜底接上 `/usr/local/share:/usr/share`。只认和核心装在同一个前缀下的目录（核心在 `/usr/lib/miyu/` 时认 `/usr/share`），用安装脚本装在家目录里的 Miyu 不读这一层。Linuxbrew 安装的软件包不会被自动找到，需要你自己把 Linuxbrew 的 `share` 目录加进 `XDG_DATA_DIRS` |
 | macOS | Homebrew 前缀下的 `share/miyu/packages/`，前缀是 `miyu` 所在目录的上一级 |
 | Windows | 没有这个位置，只查找安装目录和数据根里的软件包 |
 
