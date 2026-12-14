@@ -16,6 +16,7 @@ fn recast(n: u64, persona: Option<Option<&str>>, preset: Option<&str>) -> Input 
         command: Command::Recast {
             persona: persona.map(|persona| persona.map(str::to_string)),
             preset: preset.map(str::to_string),
+            auto_compaction: true,
         },
     })
 }

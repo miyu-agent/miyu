@@ -73,7 +73,7 @@
 
 两格都写，少一格读不进来。不认识的级别按最严的算（`kernel/blocks.md` 第 19 条）。每一级能做什么，见 `session/guard.md`。
 
-**`session.policy_changed`**：换了策略快照，或者换了权限，或者换了模型、思考强度、上下文上限、看图模型、压缩触发线、场所的语音上限，也可以一起换。
+**`session.policy_changed`**：记录策略快照或会话设置的变化，一条事件可以包含多项。
 
 | 格 | 写法 | 有没有 | 是什么 |
 |---|---|---|---|
@@ -87,6 +87,7 @@
 | `context` | 对象 | 可以没有 | 人换的会话的上下文上限（施工 CTX-1，设计 68）：`{"tokens": 整数或 null}`，`null` 是去掉；记下当场生效，撤掉的回合里的也算。`by` 是人。写在 `effort` 后面。内核记下，交限额时照它把窗口压到不超过它 |
 | `vision` | 字符串 | 可以没有 | 人钉的会话的看图模型（施工 VM-1，`models.md`「事件」）：写法同 `model`，模型 `<供应商>/<模型>` 或池 `@<池>`；空的是去掉，回到跟着 `models.vision`。下一个回合开始时生效，撤掉的回合里的也算，换模型不清它。`by` 是人，`cause` 是 `<session.configure 或 session.create 那条命令>/vision`。写在 `context` 后面。内核只记不解读 |
 | `compaction_line` | 对象 | 可以没有 | 人钉的会话的压缩触发线（施工 CT-1，`compaction.md` 第二条第 2 条）：`{"percent": 整数或 null}`，窗口的百分之几，`percent` 总是写，`null` 是去掉、回到跟着 `compaction.line`。下一个回合开始时会话那一层照它换快照里的数（换了的另记一条只写 `policy` 的），撤掉的回合里的也算，换模型不清它。`by` 是人，`cause` 是 `<session.configure 或 session.create 那条命令>/compaction_line`。写在 `vision` 后面。内核只记不解读，范围协议那一头查过 |
+| `auto_compaction_disabled` | 布尔 | 可以没有 | `true` 表示此会话单独关闭自动压缩，`false` 表示恢复跟随系统设置。不带这一格不改变会话选择。撤掉的回合里的也算。 |
 | `from` | 权限 | 可以没有 | 换以前人设的权限（施工 PL-1，2026-11-17 项目主人定）：内核切权限时写，是切以前那一刻会话的权限（`session.created` 的，或者上一次切成的），两格都写。头读老会话不用往前翻，就知道一页里第一次切以前是哪一级。只和 `permission` 一起出现，账本查（`from comes only with permission`）。会话造的时候就有权限，所以内核切的总带着它。写在 `compaction_line` 后面，以前的日志没有这一格，照没有读（头照以前的办法往前找） |
 | `voice_max_ms` | 整数 | 可以没有 | 场所一段语音的上限换了，毫秒（施工 VM-2，`venues.md`「`venue.session`」）：桥找回场所会话时报的和记过的不一样（含造的时候没报的），当场生效，之后派给扩展的 `tool.call` 照它；撤掉的回合里的也算，分叉照分叉点那一刻的。只设不去：桥没报的照记过的，没有去掉的写法。`by` 是报的那个桥的包（`module`），`cause` 是 `<venue.session 那条请求>/voice`。写在 `from` 后面，以前的日志没有这一格。内核只记不解读，正不正协议那一头查过 |
 | `sandbox` | 布尔 | 可以没有 | 场所会话的沙盒开关换了（施工 SEC-10，`venues.md`「`venue.session`」）：`false` 是关掉（每一轮不管谁叫的都照会话的级别跑），`true` 是开回来；来回都能换。桥找回会话（`venue.session`）、改会话（`session.configure`）时报的和记过的不一样才记，当场生效（已经交给链的调用不追溯），撤掉的回合里的也算，分叉照分叉点那一刻的。`by` 是报的那个桥的包（`module`），`cause` 是 `<那条请求>/sandbox`。写在 `voice_max_ms` 后面，以前的日志没有这一格。内核只记，谁能写协议那一头查过 |

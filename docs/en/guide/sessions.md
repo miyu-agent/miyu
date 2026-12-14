@@ -162,17 +162,21 @@ To compact by hand, you can use:
 miyu compact -s <id> keep only the conclusions      # on the command line
 ```
 
-There are two settings for automatic compaction. They are on the settings page under `Advanced → Compaction`, and you can also change them with `miyu config set`:
+There are three settings for automatic compaction. They are on the settings page under `Advanced → Compaction`, and you can also change them with `miyu config set`:
 
 | Key | On the settings page | Shipped value | What it does |
 |---|---|---|---|
+| `compaction.auto` | Global automatic compaction | `true` | The switch for the whole instance. Turning it off disables compaction at the line, background preparation, compaction and retry after an oversized request, and compaction when switching the persona or preset. Manual compaction, context usage, and saved compaction lines are unchanged. |
 | `compaction.line` | Compaction line | `85` | The percentage of the window the context must reach before it is compacted automatically; it can be `20` to `95`. A model with a small window needs to leave room for the answer, so it actually compacts earlier: with a 200,000-token window, setting it above 85 has no effect, and only a million-token window can reach 95 |
 | `compaction.prepare` | Pre-compaction | `true` | When the context gets close to the line, the older part is compacted in the background ahead of time, and the result is swapped in when the line is reached, so there is no need to stop and wait. When it is turned off, compaction happens only when the line is reached |
 
-Both settings take effect from the next turn. To change them only for the current session:
+These settings all take effect from the next turn. To change them only for the current session:
 
+- `/auto-compact off` turns off automatic compaction for this session only, even after restart. `/auto-compact on` makes the session follow the global setting again. Enter `/auto-compact` without arguments to see what the next turn will use.
 - `/compact-line 70`: this session compacts when it reaches 70%, and the value can be `20` to `95`; `/compact-line off` goes back to following the settings; typing just `/compact-line` shows the current value and where it comes from.
 - `/context 128k`: sets a context limit for this session; the number can be followed by `k` (thousand) or `m` (million); `/context off` or `/context unset` removes the limit, and the model's window is used instead. A limit so small that a compaction line cannot be worked out is not accepted, and the web interface shows `The context cap must be at least …`.
+
+If you can change system settings, enter `/auto-compact off all` or `/auto-compact on all` in an open session to change the global switch. Turning it back on does not turn it on for sessions you individually turned off.
 
 If you no longer want the earlier content:
 

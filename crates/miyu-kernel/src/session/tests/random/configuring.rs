@@ -39,6 +39,7 @@ pub(super) fn with_fallback(rng: &mut Rng, watch: &Watch, input: Input) -> Input
             injected,
             replaced: None,
             prepare,
+            auto,
             confirm_ms,
         } if rng.below(3) == 0 => {
             let from = match rng.below(4) {
@@ -48,6 +49,7 @@ pub(super) fn with_fallback(rng: &mut Rng, watch: &Watch, input: Input) -> Input
             Input::TurnStartHooksDone {
                 policy: None,
                 prepare,
+                auto,
                 confirm_ms,
                 at,
                 turn,

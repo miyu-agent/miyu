@@ -6,8 +6,7 @@
 //! 还用得上：有效历史里 N 以前的没变。起压时照检查点和 N 以前还算数的事件的序号算一个指纹（[`Session::prefix_key`]），换上前
 //! 再算一次比：撤销撤到了 N 或更早、清空、中间压过一次、撤掉压缩，都会让它变。
 //!
-//! 出错、取不出摘要的扔掉，不重试、不数进熔断；fork 式调了工具、策略里有隔离式的，照隔离式再发一次。只在内存里：载入、
-//! 重启以后没有，到了起压线再压一次。
+//! 出错、取不出摘要的扔掉，不重试、不数进熔断；fork 式调了工具、策略里有隔离式的，照隔离式再发一次。只在内存里，重启会丢。
 //!
 //! 到线了不停（施工 6-11 补，2026-10-10 项目主人定：压缩不等）：手里没有压好的、请求还放得下（加上输出预留不超过窗口）的，
 //! 照常发主请求；那一次还在路上就让它接着跑，没有的这时在后台起压。回来了放着，下一次发请求前到线就换上。尾巴照到线以后
@@ -37,9 +36,10 @@ use crate::time::Timestamp;
 /// 提前压好的账：这一轮开没开，在路上的那一次或者压好了的那一份。只在内存里。
 #[derive(Debug, Default)]
 pub(super) struct Prepare {
-    /// 这一轮开着（[`super::Input::TurnStartHooksDone`] 的 `prepare`）：回合开始时执行器照配置交；造会话、载入以后还没开过
-    /// 回合的是关着。
+    /// 这一轮允许提前压缩；自动压缩关闭时也关闭（施工 AC-1）。
     pub(super) on: bool,
+    /// 自动压缩关着（施工 AC-1）：开轮时取系统和会话两处的开关，回合中不改。
+    pub(super) auto_off: bool,
     /// 在路上的那一次，或者压好了的那一份。
     state: Option<State>,
 }
@@ -75,6 +75,14 @@ pub(super) struct Awaiting {
 }
 
 impl Prepare {
+    /// 开轮时换开关，关闭时丢掉已经压好的结果。在途请求留到收尾，仍要记账。
+    pub(super) fn configure(&mut self, auto: bool, prepare: bool) {
+        self.auto_off = !auto;
+        self.on = auto && prepare;
+        if !auto && matches!(self.state, Some(State::Ready(_))) {
+            self.state = None;
+        }
+    }
     /// 有一次在路上（[`super::Session::resting`] 看它）。
     pub(super) fn asking(&self) -> bool {
         matches!(self.state, Some(State::Asking { .. }))
@@ -200,7 +208,7 @@ impl Session {
         let isolates = !isolated
             && !self.restarting
             && self.policy.compaction.as_ref().is_some_and(|c| c.isolate);
-        let again = isolates && blocks.as_deref().is_ok_and(called_tool);
+        let again = !self.prepare.auto_off && isolates && blocks.as_deref().is_ok_and(called_tool);
         let summary = blocks.and_then(|blocks| self.summary_of(&blocks, isolates));
         if let Err(error) = &summary {
             failed(&mut called, error);
@@ -237,7 +245,7 @@ impl Session {
             return actions;
         }
         match summary {
-            Ok(summary) => {
+            Ok(summary) if !self.prepare.auto_off => {
                 self.prepare.state = Some(State::Ready(Prepared {
                     upto,
                     key,
@@ -249,7 +257,7 @@ impl Session {
             Err(_) if again && self.prefix_key(upto) == key => {
                 actions.push(self.prepare_ask(upto, key, true));
             }
-            Err(_) => {}
+            Ok(_) | Err(_) => {}
         }
         actions
     }

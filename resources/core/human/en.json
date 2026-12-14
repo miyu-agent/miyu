@@ -6,6 +6,10 @@
         "description": "A command the AI runs in the background is stopped after this long, and the AI is told. 0 means no limit."
       },
       "show.system_hint": {"name": "Show hint", "description": "Has the AI hand over images, web pages, documents, video and audio it makes or fetches with Show, so you see them right away instead of just a path."},
+      "compaction.auto": {
+        "name": "Global automatic compaction",
+        "description": "Turn this off to stop automatic compaction in all sessions. Manual compaction is still available. Applies from the next turn. Requests beyond the model window may fail."
+      },
       "compaction.line": {
         "name": "Compaction line",
         "description": "Compact automatically once the context fills this percent of the window. Small windows keep room for the reply, so compaction may start earlier. With a 200K window, values above 85 have no effect. A 1M window can reach 95."
@@ -505,6 +509,19 @@
     "commands/usage/loop/fixed": "Send it at a fixed interval, such as 5m or 2h",
     "commands/usage/loop/dynamic": "Let the AI pick when to run next",
     "commands/usage/loop/off": "Stop this session's loops (clear or stop works too)",
+    "commands/summary/auto-compact": "Show or change automatic compaction",
+    "commands/argument/auto-compact": "[on|off] [all]",
+    "commands/usage/auto-compact/show": "Show what the current session will use next turn",
+    "commands/usage/auto-compact/off": "Turn off for this session only",
+    "commands/usage/auto-compact/on": "Follow the global setting again",
+    "commands/usage/auto-compact/off-all": "Turn off automatic compaction for all sessions",
+    "commands/usage/auto-compact/on-all": "Allow automatic compaction again",
+    "commands/auto-compact/on": "Automatic compaction is on for the next turn in this session.",
+    "commands/auto-compact/off-session": "Automatic compaction is off for this session from the next turn.",
+    "commands/auto-compact/off-global": "The global setting turns off automatic compaction for this session from the next turn.",
+    "commands/auto-compact/off-both": "Automatic compaction is off both globally and for this session from the next turn.",
+    "commands/auto-compact/global-on": "Global automatic compaction is on from the next turn. Sessions individually turned off remain off.",
+    "commands/auto-compact/global-off": "Global automatic compaction is off from the next turn.",
     "commands/summary/context": "Context limit",
     "commands/argument/context": "[<tokens> | unset]",
     "commands/placeholder/context": "<tokens>",

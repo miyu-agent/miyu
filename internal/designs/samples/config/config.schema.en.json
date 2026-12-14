@@ -42,6 +42,12 @@
     },
     "compaction": {
       "properties": {
+        "auto": {
+          "default": true,
+          "description": "Turn this off to stop automatic compaction in all sessions. Manual compaction is still available. Applies from the next turn. Requests beyond the model window may fail. Allowed values: true or false. Can be set only in the system config. Takes effect next turn.",
+          "title": "Global automatic compaction",
+          "type": "boolean"
+        },
         "line": {
           "default": 85,
           "description": "Compact automatically once the context fills this percent of the window. Small windows keep room for the reply, so compaction may start earlier. With a 200K window, values above 85 have no effect. A 1M window can reach 95. Allowed values: a whole number from 20 to 95. Can be set only in the system config. Takes effect next turn.",

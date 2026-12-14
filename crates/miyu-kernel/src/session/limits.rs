@@ -28,12 +28,27 @@ pub struct ContextLimits {
 }
 
 impl Session {
+    /// 初始化还没有开新回合的会话（施工 AC-1）：对外显示的压缩线也照系统和会话的开关。提前压缩等开轮才启用。
+    pub fn initial_auto_compaction(&mut self, system_auto: bool) {
+        self.prepare
+            .configure(system_auto && !self.auto_compaction_disabled(), false);
+    }
+
     /// 给头看的限额（施工 6-3 补）：执行器交完 `Input::Limits` 向内核要一份，交给头（`session/actor.md`）。
     pub fn context_limits(&self) -> ContextLimits {
         ContextLimits {
             window: self.limits.as_ref().and_then(|limits| limits.window),
-            compaction_line: self.line(),
+            compaction_line: self.reported_line(),
             context: self.context(),
+        }
+    }
+
+    /// 对外报的压缩线（施工 AC-1）：自动压缩关着的不报，头也就不画线；手动压缩、算尾巴时照旧用 [`Session::line`]。
+    fn reported_line(&self) -> Option<u64> {
+        if self.prepare.auto_off {
+            None
+        } else {
+            self.line()
         }
     }
 

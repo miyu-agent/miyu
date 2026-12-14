@@ -1,5 +1,5 @@
-//! 会话中途换人格、预设（recast）（施工 P-13，`internal/designs/16-人格与预设.md` Y5，2026-10-17 项目主人改）：人换，内核记下要换成的，马上
-//! 单开一轮压缩（同手动压缩：摘要照旧人格的前缀写）；真换在下一个回合开始时，由会话那一层照 [`Session::persona`]、
+//! 会话中途换人格、预设（recast）（施工 P-13，`internal/designs/16-人格与预设.md` Y5，2026-10-17 项目主人改）：人换，内核记下要换成的，
+//! 自动压缩开着、又有内容可压时单开一轮压缩（同手动压缩：摘要照旧人格的前缀写）；真换在下一个回合开始时，由会话那一层照 [`Session::persona`]、
 //! [`Session::preset`] 重拼快照。压缩那一轮不跑回合开始的挂接点，压缩的请求一定还是旧人格。
 //!
 //! 有回合在进行的拒绝（`turn_running`）；和现在一样的格去掉，一格都不剩的接受、什么都不记；没有能压的不开那一轮。
@@ -30,6 +30,7 @@ impl Session {
         by: By,
         at: Timestamp,
         (persona, preset): (Option<Option<String>>, Option<String>),
+        auto_compaction: bool,
     ) -> Vec<Action> {
         if self.turn.is_some() {
             return vec![rejected(id, Reason::TurnRunning)];
@@ -48,7 +49,11 @@ impl Session {
             ..PolicyChanged::default()
         }));
         let mut events = vec![self.record(at, by, Some(id.clone()), body)];
-        if let Some(upto) = self.manual_upto() {
+        // 换人格、预设时的那一次隐式压缩也归自动压缩管（施工 AC-1）：关着的只记一条，不压。
+        if auto_compaction
+            && !self.auto_compaction_disabled()
+            && let Some(upto) = self.manual_upto()
+        {
             events.push(self.open_manual(&id, at, upto, None));
         }
         self.accept(id, events.iter().map(|event| event.seq).collect());

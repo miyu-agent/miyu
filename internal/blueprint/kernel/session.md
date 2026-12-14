@@ -42,7 +42,7 @@
 | `crates/miyu-kernel/src/session/configure.rs` | 换模型：会话的引用和最近一次换模型写在第几条（`Reference`，施工 P-13 起也记要用的人格、预设），收命令，回合开始退回默认的记下（施工 8-10，`models.md`「怎么走」第六条）。换思考强度：会话的一档从日志算、收 `SetEffort`（施工 SM-1；8-18 那时每个模型一格，8-18（补）去掉了）。钉看图模型：会话钉的那一个从日志算、收 `SetVision`（施工 VM-1）。钉压缩触发线：会话钉的百分数从日志算、收 `SetCompactionLine`（施工 CT-1） |
 | `crates/miyu-kernel/src/session/voice.rs` | 场所的语音上限：从日志算（`Reference` 记）、收 `SetVoiceLimit`（施工 VM-2，「换场所的语音上限」） |
 | `crates/miyu-kernel/src/session/sandbox.rs` | 场所会话的沙盒开关：从日志算（`Reference` 记）、收 `SetSandbox`（施工 SEC-10，「这一轮谁叫的」第 7 条、「换场所会话的沙盒开关」） |
-| `crates/miyu-kernel/src/session/recast.rs` | 中途换人格、预设（施工 P-13）：收命令、记下要换成的、马上单开一轮压缩（「换人格、预设」） |
+| `crates/miyu-kernel/src/session/recast.rs` | 中途换人格、预设（施工 P-13）：收命令、记下要换成的、自动压缩开启且有内容可压时单开一轮压缩（「换人格、预设」） |
 | `crates/miyu-kernel/src/session/send.rs` | 发一条消息（施工 8-10 从 `session.rs` 挪出来，那边放不下了） |
 | `crates/miyu-kernel/src/session/restart.rs`、`load.rs` | 有计划的重启；从日志载入（认出哪次压缩还算数，`history.md`「载入」）、崩了的收尾、重启后接着干 |
 | `crates/miyu-kernel/src/session/shelve.rs` | 闲下来收成槽（施工 LW-10 下）：歇着没有（`resting()`）、收、从哪条读回、放回、哪些输入要先放回（施工 LW-36：旁听的话、`events.append`、空闲时的「落了盘」不放回；施工 PERF-5：没有回合时的「要重启了」不放回） |
@@ -73,7 +73,8 @@
 | `context_used()` | 这时的上下文用量（施工 8-15）：照有效历史组装这时的请求，用和压缩线同一个算法估（`compaction.md` 第一条）。没交过限额的、策略里没有压缩的没有。只读，不出动作。执行器派 `session_usage` 时向它要一份（`tools/session_usage.md`） |
 | `assembled()`、`used(请求)` | 照有效历史组装这时的请求；照压缩线的算法估一份请求的用量（`context_used()` 就是这两步）。只读，不出动作。执行器开着 `DEBUG` 时各重跑一遍，量它们用多久（施工 YC-14，`session/actor.md`「运行日志」的 `request timed`：内核自己不读时钟） |
 | `busy_ms(此刻)` | 到此刻她在这个会话里干活的毫秒数（施工 E-M 下）：每一轮从开始到结束，等人批准、等人回答的那几段不算（`miyu_kernel::waits`：起 `tool.approval_requested`、`question.asked`，止 `tool.approval_decided`、`question.answered`、`tool.result`，几件一起等算一段），轮间不算，撤销、压缩不减；在跑的这一轮算到此刻。提交、载入都喂，载入以后一样。只读，不出动作。执行器派 `session_usage` 时向它要一份 |
-| `context_limits()` | 给头看的限额 `ContextLimits`（施工 6-3 补）：`window` 上下文窗口，`compaction_line` 压缩线，和内核判到线用的是同一条（`compaction.md` 第二条第 2 条）。没交过限额的、没报窗口的，两格都没有；策略里没有压缩的、算不出正数的，没有压缩线。只读，不出动作。协议照它回 `subscribe`（`protocol.md`） |
+| `auto_compaction_disabled()` | 会话是否单独关闭自动压缩（施工 AC-1）：照最后一条带 `auto_compaction_disabled` 的 `session.policy_changed`，撤掉的回合里的也算；没有写过的是 `false`，跟随系统配置。 |
+| `context_limits()` | 给头看的限额 `ContextLimits`（施工 6-3 补）：`window` 上下文窗口，`compaction_line` 压缩线，和内核判到线用的是同一条（`compaction.md` 第二条第 2 条）。没交过限额的、没报窗口的，两格都没有；策略里没有压缩的、算不出正数的、全局或这个会话的自动压缩关着的（施工 AC-1），没有压缩线。只读，不出动作。协议照它回 `subscribe`（`protocol.md`） |
 | `turn_cause()` | 在跑的回合的编号和它的 `cause`；没有在跑的回合的没有（施工 8-9）。只读，不出动作。会话 actor 推 `model.changed` 时照它写 `turn`、`cause`（`models.md`「瞬时事件」） |
 | `sandboxed()` | 场所会话的沙盒开着没有（施工 SEC-10，「换场所会话的沙盒开关」）：`session.created` 的 `sandbox`，被后来带 `sandbox` 的 `session.policy_changed` 盖掉；没写过的开着。只读，不出动作。会话 actor 记 `turn trust` 时照它写为什么（关掉的是 `unsandboxed`） |
 | `trust()` | 在跑的回合的编号和它这时算哪种（`Trust`，施工 SEC-9，「这一轮谁叫的」）；没有在跑的回合的没有。只读，不出动作。会话 actor 每送进一条输入前后各取一次，关起来的会话里变了就记一行运行日志（`session/actor.md`「运行日志」的 `turn trust`） |
@@ -88,7 +89,7 @@
 | `Stored { at, upto }` | 落完盘的时刻（执行器的时钟），落了盘的最后一条的序号。时刻是给「接着发请求」时熔断要写的事件用的（施工 6-6 上） | 「命令和回应」第 8 条 |
 | `Environment(Environment)` | `offset` 时区、`cwd` 工作目录（头报的、人看到的写法）、`dirs` 加进来的目录（施工 5-10 上） | 换掉会话的环境，什么都不出；下一个边界才用 |
 | `Limits(Limits)` | `model` 发给哪个端点的哪个模型、`window` 上下文窗口、`max_output` 最大输出，没报的是 `None`（施工 6-2 上）；`images` 一张图怎么算（`estimate::ImagePrice`，驱动交的，没有的照策略里的固定数，施工 6-3 上）；`blind` 看不了图（施工 8-17，池里有一个成员看不了就算） | 换掉会话的模型限额，什么都不出；只在内存里，载入以后执行器再交一次。没交过的不主动压缩（`compaction.md` 第二条） |
-| `TurnStartHooksDone { at, turn, injected, replaced, policy, prepare }` | 哪个回合；各模块的注入 `Injection { module, fact }`，照固定的先后；执行器重新解析时钉着的没了、退回了默认的 `Replaced { from, to }`（原来的、退回的，施工 8-10），没有的是没有；人格的文件改了的新快照的哈希（施工 P-1 再补）；这一轮开不开提前压好（`compaction.prepare`，施工 6-11 上，`compaction.md` 第十五条） | 「回合」第 4 条，「换模型」第 3 条 |
+| `TurnStartHooksDone { at, turn, injected, replaced, policy, prepare, auto }` | 哪个回合；各模块的注入 `Injection { module, fact }`，照固定的先后；执行器重新解析时钉着的没了、退回了默认的 `Replaced { from, to }`（原来的、退回的，施工 8-10），没有的是没有；人格的文件改了的新快照的哈希（施工 P-1 再补）；这一轮开不开提前压好（`compaction.prepare`，施工 6-11 上，`compaction.md` 第十五条）；这一轮开不开自动压缩（`compaction.auto` 开启且会话没有单独关闭，施工 AC-1，`compaction.md` 第十五条第 7 条） | 「回合」第 4 条，「换模型」第 3 条 |
 | `RequestSent { at, seen, model, request }` | 哪次请求；发给了哪个端点的哪个模型（`Model { endpoint, model }`）；驱动编码以后的请求字节的哈希 | 「收回复」 |
 | `ModelDelta { at, seen, delta }` | 一段增量：`Start { index, kind }`、`Text { index, text }`、`Private { index, private }`、`Outcome { index, text, failed }`（供应商侧工具的结果，施工 HT-1）、`End { index }`、`Truncated` | 「收回复」 |
 | `ModelEnded { at, seen, usage, cost, error, wait_ms, excess, failover }` | 用量；金额（施工 8-15：执行器照价格算好的，原样记进 `model.called` 的 `cost`，内核不碰价格）；出错的分类和原话；供应商说要等多少毫秒（换了端点的是别的候选都在冷却时要等多久）；超长的超了多少 token（施工 6-6 中，不进日志）；端口换了端点（`failover`，施工 8-9，不进日志）。没发出去就失败的不报 `RequestSent`，直接报这一条 | 「收回复」「出错再来」 |
@@ -121,10 +122,11 @@
 | `SetMeta { title, pinned }` | `session.set_meta` | 新的标题（空的是去掉标题）、置顶，不改的是 `None`（施工 3-8 三补） | 「改标题、置顶」 |
 | `Retitle` | `session.retitle` | 没有（施工 TT-1） | 「起标题」第 9 条 |
 | `Configure { model }` | `session.configure` | 换成的引用：模型或 `@池`（施工 8-10），协议那一头已经查过 | 「换模型」 |
-| `Recast { persona, preset }` | `session.configure` | 换成的人格（外层没有是不换，`Some(None)` 是无人格）、预设（施工 P-13），协议那一头已经查过 | 「换人格、预设」 |
+| `Recast { persona, preset, auto_compaction }` | `session.configure` | 换成的人格（外层没有是不换，`Some(None)` 是无人格）、预设（施工 P-13），协议那一头已经查过；`auto_compaction` 是此时的全局开关 | 「换人格、预设」 |
 | `Answer { call_id, answer }` | `session.answer` | `Answer::Approval { decision, reason }` 或 `Answer::Questions(回答)` | `asking.md` |
 | `Revert { turn }`、`Unrevert` | `session.revert`、`session.unrevert` | 从哪一轮起，`None` 是最后一轮 | `history.md` |
 | `Redo { text, attachments }` | `session.redo` | 开这一轮的那一句里的字、附件各换成的块，`None` 是照原来的，两样都没有的原样重发（施工 4-7 再补） | `history.md`「重做」 |
+| `SetAutoCompactionDisabled { disabled }` | `command.run` | `/auto-compact off` 单独关闭，`on` 取消单独关闭，值没变不追加设置事件 | `compaction.md` 第十五条第 7 条 |
 | `Compact { instructions }` | `session.compact` | 人附的要求，`None` 是没附（施工 6-8） | 「手动压缩」 |
 | `Clear` | `session.clear` | 没有（施工 6-8 补） | 「清空」 |
 | `Report(回报)` | 没有：子会话的执行器经端口交（施工 7-6，`session/actor.md`「向上回报」） | `child.reported` 的 `body`；发命令的一方是子会话（施工 7-2） | 「回报」 |
@@ -699,7 +701,7 @@
 
 1. 会话要用的人格、预设从日志算：`session.created` 的 `persona`、`preset`，被后来带这两格的 `session.policy_changed` 盖掉（空的人格是无人格）。`persona()`、`preset()` 只读交给执行器，分叉照分叉点为止的算（`ForkFeed`）。
 2. 有回合在进行的拒，`turn_running`。和现在一样的格去掉；一格都不剩的接受、什么都不记、编号照记。
-3. 别的：追加一条 `session.policy_changed`，写 `persona`（无人格写空的）、`preset`，`by` 是换的人；能压的话紧跟着照手动压缩单开一轮（同「手动压缩」，没有要求），没有能压的不开。两条都落了盘才回应，附上两条的序号。
+3. 别的：追加一条 `session.policy_changed`，写 `persona`（无人格写空的）、`preset`，`by` 是换的人；只在全局允许、会话没有单独关闭且有内容可压时，紧跟着单开一轮压缩（同「手动压缩」，没有要求）。这次不走回合开始挂接点，查命令带来的全局开关和会话日志里的设置，不沿用上一轮的值。落盘后回应，附上实际写入的序号。
 4. 真换在下一个回合开始：执行器照 `persona()`、`preset()` 和手里快照的不一样，重拼快照，照「换策略快照」交进来。压缩那一轮不跑挂接点，摘要一定照旧人格的前缀写。压缩没成也照样换。
 
 **换策略快照**（施工 P-1 再补，`policy.rs`，`02-内核.md` K3，`personas.md`「怎么走」第 6 条）：人格的文件改了，下一个回合换上；预设的文件改了也是（施工 P-2 下，`presets.md`「改了文件」），包的工具变了也是（施工 O-2 中，`providers.md`「目录换代」），几样一起改了的换一次。

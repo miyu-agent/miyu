@@ -288,6 +288,7 @@ impl Session {
             replaced,
             policy,
             prepare,
+            auto,
             confirm_ms,
         } = hooked
         else {
@@ -299,7 +300,8 @@ impl Session {
         if current.id != turn || !matches!(current.stage, Stage::Hooking) {
             return Vec::new();
         }
-        self.prepare.on = prepare;
+        // 自动压缩关着的时候提前压好也一并关着（施工 AC-1）：`prepare_due` 等各处只看 `on`。
+        self.prepare.configure(auto, prepare);
         current.confirm_ms = confirm_ms;
         current.stage = Stage::Ready;
         let cause = current.cause.clone();

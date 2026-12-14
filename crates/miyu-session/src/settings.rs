@@ -35,6 +35,15 @@ miyu_config::settings! {
 miyu_config::settings! {
     /// 压缩的配置。
     pub struct CompactionSettings in "compaction" {
+        /// 自动压缩（施工 AC-1）：到线自动压缩、提前压好、供应商报超长以后压了重发、换人格或预设时的
+        /// 隐式压缩，一起开、一起关。关掉以后这些都不做，手动压缩（`/compact`、`miyu compact`）照常；超出窗口的请求照发，
+        /// 供应商报了超长就如实报错。留给在核心外面自己压缩的（例如 billion-context）。
+        auto: bool = true {
+            kind: bool,
+            layers: [System],
+            applies: next_turn,
+            ui: { page: "advanced", group: "compaction", control: toggle },
+        },
         /// 压缩触发线（施工 CT-1，2026-11-12 项目主人定）：上下文用到窗口的百分之几时自动压缩。压缩线照旧和「窗口 − 输出预留
         /// − 余量」取小的（`compaction.md` 第二条第 2 条）：20 万窗口调到 85 以上不起作用，百万窗口才到得了 95。回合开始照它换
         /// 策略快照里的数，会话钉了的照会话的。

@@ -51,6 +51,10 @@ impl Session {
     /// 发主请求之前：暂停着的，放得下照发、放不下不发；没暂停的，到线要压时先算这一次是不是压完很快又到线，连着到了
     /// 次数的改成暂停。
     pub(super) fn before_asking(&self, request: &Request) -> Before {
+        // 自动压缩关着（施工 AC-1）：不判到线、不判暂停、不拦，照发；超出窗口由供应商报，如实报错。
+        if self.prepare.auto_off {
+            return Before::Send;
+        }
         if self.paused() {
             return self
                 .cannot_fit(request)

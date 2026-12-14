@@ -70,6 +70,8 @@ pub enum Command {
         persona: Option<Option<String>>,
         /// 换成的预设：没有是不换。
         preset: Option<String>,
+        /// 当时系统是否允许隐式压缩（施工 AC-1）。换人格单开的压缩回合不走回合开始挂接点。
+        auto_compaction: bool,
     },
     /// `session.configure`：换模型（施工 8-10），`configure.rs`。下一个回合开始时生效；和现在的一样的不记。
     Configure {
@@ -101,6 +103,11 @@ pub enum Command {
     SetCompactionLine {
         /// 窗口的百分之几，协议那一头照 `compaction.line` 的范围查过。`None` 是去掉，回到跟着 `compaction.line`。
         percent: Option<u64>,
+    },
+    /// `/auto-compact`（施工 AC-1）：单独关掉这个会话的自动压缩，或者恢复跟随系统设置。
+    SetAutoCompactionDisabled {
+        /// 是否单独关闭，下一轮起生效。
+        disabled: bool,
     },
     /// `venue.session` 找回场所会话时报的 `voice_max_ms`：换场所一段语音的上限（施工 VM-2，`voice.rs`）。当场生效；和现在的
     /// 一样的不记。

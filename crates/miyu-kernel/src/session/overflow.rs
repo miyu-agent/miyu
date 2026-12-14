@@ -29,7 +29,7 @@ impl Session {
     /// 里面是要排在 `turn.ended` 前面的事件（暂停）。
     ///
     /// 照出错结束的：这一步被动压过、重发还超长的（算一次失败，数到了写暂停）；收到过输出的（免得半截回答、重复执行）；
-    /// 暂停着的；快照里没有压缩的。
+    /// 暂停着的；自动压缩关着的（施工 AC-1：不自动压、不重试）；快照里没有压缩的。
     pub(super) fn overflow(
         &mut self,
         at: Timestamp,
@@ -40,7 +40,7 @@ impl Session {
         if turn.overflowed {
             return Some(self.after_failure(at, cause, None).into_iter().collect());
         }
-        if replied || self.paused() || self.policy.compaction.is_none() {
+        if replied || self.prepare.auto_off || self.paused() || self.policy.compaction.is_none() {
             return Some(Vec::new());
         }
         let turn = self.turn.as_mut()?;

@@ -106,7 +106,7 @@ When you hover over a row, `⋮` appears on the right. Its menu has: Pin (or Unp
 
 ### Conversation area
 
-- The top left shows the session title; for a session in a project, the project name comes in front of it. Click the title for a card listing the session ID (click to copy), persona, preset and workspace. Click the persona or preset row to switch; it asks you first, and compacts the context before switching. The pen on the persona row opens the persona's edit card, and clicking the workspace row changes the working directory.
+- The top left shows the session title; for a session in a project, the project name comes in front of it. Click the title for a card listing the session ID (click to copy), persona, preset and workspace. Click the persona or preset row to switch; if there is content to compact, the web interface asks for confirmation. With automatic compaction off, switching leaves the context intact even if you see this prompt. The pen on the persona row opens the persona's edit card, and clicking the workspace row changes the working directory.
 - For a subagent session, the levels above it are listed in front of the title; click one to go to that level. Right above the input box, the `Back` button (its tooltip says `Back to “…”`) takes you back to the session that dispatched it.
 - The middle holds the timeline; for details, see "Timeline" below. After you scroll up, `Jump to bottom` appears at the bottom.
 - A jump bar runs along the right side of the conversation area, with a short dash for each message you sent. Move the pointer close to it to list every message, and click one to scroll to it.

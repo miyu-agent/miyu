@@ -8,7 +8,7 @@ use crate::session::{Compaction, Notes, Rebuild};
 use crate::template::Template;
 
 /// 提前压的那几次的 `model.called`。
-fn prepared_calls(stage: &Stage) -> Vec<&ModelCalled> {
+pub(super) fn prepared_calls(stage: &Stage) -> Vec<&ModelCalled> {
     stage
         .model_calls()
         .into_iter()

@@ -42,6 +42,7 @@ pub(super) async fn checked(
         return Err(Refusal::bad_field(field));
     }
     Ok(Some(Command::Recast {
+        auto_compaction: crate::config::auto_compaction(core),
         persona: persona.map(|persona| persona.map(str::to_string)),
         preset: preset.map(str::to_string),
     }))

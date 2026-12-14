@@ -96,7 +96,7 @@ async fn without_the_package_remember_is_refused_and_not_listed() {
         .await;
     assert_eq!(
         names(&reply),
-        ["clear", "context", "stop", "workspace"],
+        ["auto-compact", "clear", "context", "stop", "workspace"],
         "{reply}"
     );
     restore(&mut client).await;
@@ -106,6 +106,7 @@ async fn without_the_package_remember_is_refused_and_not_listed() {
     assert_eq!(
         names(&reply),
         [
+            "auto-compact",
             "clear",
             "clear-memory",
             "context",

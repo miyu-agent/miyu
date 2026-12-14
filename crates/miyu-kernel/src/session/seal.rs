@@ -103,6 +103,7 @@ pub(super) fn taken_when_sealed(command: &Command) -> bool {
         | Command::SetContext { .. }
         | Command::SetVision { .. }
         | Command::SetCompactionLine { .. }
+        | Command::SetAutoCompactionDisabled { .. }
         | Command::SetVoiceLimit { .. }
         | Command::SetSandbox { .. }
         | Command::Recast { .. }

@@ -1,4 +1,5 @@
 //! `compaction.prepare`：默认开，配置能写，项目配置不能，下一轮生效。`compaction.line`（施工 CT-1）同样只在系统层。
+//! `compaction.auto`（施工 AC-1）：默认开，同样只在系统层、下一轮生效。
 
 use super::*;
 use miyu_config::{Applies, Layer, Values};
@@ -7,10 +8,24 @@ use miyu_config::{Applies, Layer, Values};
 fn preparing_is_on_by_default_and_applies_next_turn() {
     let defaults = CompactionSettings::from(&Values::defaults(CompactionSettings::ITEMS));
     assert!(defaults.prepare);
-    let item = &CompactionSettings::ITEMS[1];
+    let item = &CompactionSettings::ITEMS[2];
     assert_eq!(item.key, "compaction.prepare");
     assert_eq!(item.layers, &[Layer::System]);
     assert_eq!(item.applies, Applies::NextTurn);
+}
+
+/// `compaction.auto`（施工 AC-1）：出厂开着，只在系统层，下一轮生效，设置页「高级」页「压缩」一组。
+#[test]
+fn automatic_compaction_is_on_by_default_and_applies_next_turn() {
+    let defaults = CompactionSettings::from(&Values::defaults(CompactionSettings::ITEMS));
+    assert!(defaults.auto);
+    let item = &CompactionSettings::ITEMS[0];
+    assert_eq!(item.key, "compaction.auto");
+    assert_eq!(item.kind, miyu_config::Kind::Bool);
+    assert_eq!(item.layers, &[Layer::System]);
+    assert_eq!(item.applies, Applies::NextTurn);
+    assert_eq!(item.ui.page, "advanced");
+    assert_eq!(item.ui.group, "compaction");
 }
 
 /// `compaction.line`（施工 CT-1，2026-11-12 项目主人定）：出厂 85，20 到 95 的整数，19、96 超范围；只在系统层，下一轮生效；
@@ -19,7 +34,7 @@ fn preparing_is_on_by_default_and_applies_next_turn() {
 fn the_compaction_line_is_85_percent_between_20_and_95() {
     let defaults = CompactionSettings::from(&Values::defaults(CompactionSettings::ITEMS));
     assert_eq!(defaults.line, 85);
-    let item = &CompactionSettings::ITEMS[0];
+    let item = &CompactionSettings::ITEMS[1];
     assert_eq!(item.key, "compaction.line");
     assert_eq!(item.layers, &[Layer::System]);
     assert_eq!(item.applies, Applies::NextTurn);

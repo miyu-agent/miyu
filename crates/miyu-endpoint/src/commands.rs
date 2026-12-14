@@ -82,6 +82,7 @@ pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
 /// 核心起来时的登记表：核心自己的、记忆的、跟着包走的（施工 O-6 三补）。
 pub(crate) fn builtin() -> Commands {
     let mut commands = Commands::default();
+    auto_compact::register(&mut commands);
     basic::register(&mut commands);
     context::register(&mut commands);
     crate::memory::slash::register(&mut commands);
@@ -192,6 +193,7 @@ fn fresh<'a>(
             rest,
             text: params.text.trim(),
             head: params.cwd.as_deref(),
+            system_settings: params.person && params.as_external.is_none() && peer.for_owner,
         };
         let Ran { mut events, said } = slash.run(call).await?;
         let note = Command::Ran {
@@ -339,6 +341,7 @@ pub(crate) fn sentence(human: &Human, said: &Said) -> String {
     Words::sentence(human, said.key, &fields).unwrap_or_default()
 }
 
+mod auto_compact;
 mod basic;
 mod catalog;
 mod context;

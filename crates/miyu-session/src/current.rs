@@ -45,6 +45,8 @@ pub struct Current {
     /// 会话钉的压缩触发线，窗口的百分之几（施工 CT-1）：内核照日志算的，刚钉了、还没开回合的也是钉的；没钉的（跟着
     /// `compaction.line`）没有。`view.status` 的 `compaction_line` 照它写。
     pub compaction_line: Option<u64>,
+    /// 当前会话是否单独关闭自动压缩（施工 AC-1）。系统设置另查。
+    pub auto_compaction_disabled: bool,
     /// 这时的上下文用量（同 `session.context` / `Session::context_used`）：收成了槽、策略没开压缩或没交限额时没有。
     pub context_used: Option<u64>,
 }

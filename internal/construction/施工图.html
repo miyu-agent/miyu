@@ -724,6 +724,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step done" href="#s6-11c"><span class="n">6-11 补</span>压缩不等<span class="st">✓</span></a></li>
         <li><a class="step done" href="#s6-11d"><span class="n">6-11 再补</span>压缩线 85%<span class="st">✓</span></a></li>
         <li><a class="step done" href="#s6-11e"><span class="n">6-11 三补</span>真满了才停<span class="st">✓</span></a></li>
+        <li><a class="step done" href="#sAC1"><span class="n">AC-1</span>关闭自动压缩<span class="st">已完成</span></a></li>
       </ol>
     </li>
     <li>
@@ -23422,6 +23423,24 @@ a.step:hover{border-color:var(--primary)}
       </ul>
     </div>
   </div>
+</section>
+
+<section class="sheet" id="sAC1" aria-labelledby="h-sAC1">
+  <div class="sheet-head"><h2 id="h-sAC1"><span class="no">AC-1</span>关闭自动压缩</h2><span class="pill done">已完成</span></div>
+  <p class="purpose">用户可以关闭当前会话或整个实例的自动压缩，手动压缩仍然可用。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <ol class="pipe" aria-label="自动压缩开关的生效顺序">
+        <li>不带 <code>all</code> 的命令把当前会话的选择记入会话日志。</li>
+        <li>带 <code>all</code> 的命令和设置页共用系统配置 <code>compaction.auto</code>。</li>
+        <li>两处都没有关闭时，下一轮允许自动压缩。</li>
+      </ol>
+    </div>
+    <figcaption class="titleblock"><dl>
+      <div><dt>图号</dt><dd class="mono">AC-1</dd></div>
+      <div><dt>验收</dt><dd>隔离核心、网页与 <code>cargo xtask check</code> 均通过，见 AC-1 施工单</dd></div>
+    </dl></figcaption>
+  </figure>
 </section>
 
 <section class="sheet" id="s7-1" aria-labelledby="h-s71">

@@ -17,7 +17,7 @@ const PAUSE: Pause = Pause {
 };
 
 /// 一个会压缩的替身；`pause` 是熔断的数，没有的不熔断。
-fn manual(pause: Option<Pause>) -> Stage {
+pub(super) fn manual(pause: Option<Pause>) -> Stage {
     let make = move || {
         let mut policy = policy();
         policy.compaction = Some(Compaction {
@@ -42,7 +42,7 @@ fn manual(pause: Option<Pause>) -> Stage {
 }
 
 /// 第一轮说一句就完：日志到 8。窗口大到不会自动压。
-fn after_one_turn(stage: &mut Stage) {
+pub(super) fn after_one_turn(stage: &mut Stage) {
     stage.limits(Some(100_000), None);
     stage.model([Line::says("好。")]);
     stage.say("hi");

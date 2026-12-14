@@ -6,6 +6,10 @@
         "description": "AI 放到后台运行的命令最多运行这么久，到时间就会被停止，并通知 AI。0 表示不限时。"
       },
       "show.system_hint": {"name": "展示提示", "description": "让 AI 把生成或获取的图片、网页、文档、音视频用「展示」直接显示给你，而不是只给出路径。"},
+      "compaction.auto": {
+        "name": "全局自动压缩",
+        "description": "关闭后，所有会话都不再自动压缩；手动压缩仍可用。下一轮生效，超出模型窗口时仍可能报错。"
+      },
       "compaction.line": {
         "name": "压缩触发线",
         "description": "上下文用到窗口的百分之几时自动压缩。窗口小的模型要给回答留出空间，实际可能更早压缩。20 万的窗口调到 85 以上不起作用，百万的窗口才能调到 95。"
@@ -501,6 +505,19 @@
     "commands/usage/loop/fixed": "按固定间隔发送，例如 5m、2h",
     "commands/usage/loop/dynamic": "由 AI 决定下一次运行的时间",
     "commands/usage/loop/off": "停止这个会话的循环（也可以使用 clear、stop）",
+    "commands/summary/auto-compact": "查看或切换自动压缩",
+    "commands/argument/auto-compact": "[on|off] [all]",
+    "commands/usage/auto-compact/show": "查看当前会话下一轮的设置",
+    "commands/usage/auto-compact/off": "只关闭当前会话",
+    "commands/usage/auto-compact/on": "让当前会话恢复跟随全局",
+    "commands/usage/auto-compact/off-all": "关闭所有会话的自动压缩",
+    "commands/usage/auto-compact/on-all": "重新允许会话自动压缩",
+    "commands/auto-compact/on": "当前会话下一轮已开启自动压缩。",
+    "commands/auto-compact/off-session": "当前会话已单独关闭自动压缩，下一轮生效。",
+    "commands/auto-compact/off-global": "当前会话的自动压缩已被全局关闭，下一轮生效。",
+    "commands/auto-compact/off-both": "全局和当前会话都已关闭自动压缩，下一轮生效。",
+    "commands/auto-compact/global-on": "全局自动压缩已开启，下一轮生效。单独关闭的会话仍保持关闭。",
+    "commands/auto-compact/global-off": "全局自动压缩已关闭，下一轮生效。",
     "commands/summary/context": "上下文上限",
     "commands/argument/context": "[<数值> | unset]",
     "commands/placeholder/context": "<数值>",

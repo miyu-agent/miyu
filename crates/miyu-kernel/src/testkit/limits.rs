@@ -37,6 +37,11 @@ impl Stage {
         })
     }
 
+    /// 这时的限额（`Session::context_limits`，施工 AC-1 起测报不报压缩线）。
+    pub fn context_limits(&self) -> crate::session::ContextLimits {
+        self.session.context_limits()
+    }
+
     /// 到替身的此刻为止她干活的毫秒数，等人不算（施工 E-M 下，`Session::busy_ms`）。
     pub fn busy_ms(&self) -> u64 {
         self.session.busy_ms(self.now)
