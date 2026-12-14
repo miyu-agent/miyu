@@ -178,6 +178,7 @@ async fn real_sessions_lay_alike_whole_or_piece_by_piece() {
     let recast = Command::Recast {
         persona: Some(Some("miyu".to_string())),
         preset: None,
+        auto_compaction: true,
     };
     let mut pushes = watch(&main).await;
     assert!(ask(&main, "c6", recast).await.is_ok());

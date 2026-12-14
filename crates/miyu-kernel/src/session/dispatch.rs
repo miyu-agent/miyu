@@ -211,11 +211,16 @@ impl Session {
             Command::SetCompactionLine { percent } => {
                 apart::sync(|| self.set_line(id, by, at, percent))
             }
+            Command::SetAutoCompactionDisabled { disabled } => {
+                apart::sync(|| self.set_auto_compaction_disabled(id, by, at, disabled))
+            }
             Command::SetVoiceLimit { ms } => apart::sync(|| self.set_voice_limit(id, by, at, ms)),
             Command::SetSandbox { on } => apart::sync(|| self.set_sandbox(id, by, at, on)),
-            Command::Recast { persona, preset } => {
-                apart::sync(|| self.recast(id, by, at, (persona, preset)))
-            }
+            Command::Recast {
+                persona,
+                preset,
+                auto_compaction,
+            } => apart::sync(|| self.recast(id, by, at, (persona, preset), auto_compaction)),
             Command::SetPermission { level, read_only } => {
                 apart::sync(|| self.set_permission(id, by, at, level, read_only))
             }

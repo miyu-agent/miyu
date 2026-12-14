@@ -33,6 +33,7 @@ fn the_built_in_commands_are_registered_in_name_order() {
     assert_eq!(
         names,
         [
+            "auto-compact",
             "clear",
             "clear-memory",
             "context",

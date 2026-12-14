@@ -138,7 +138,7 @@
 
 `events` 回应里的 `model` 表示会话下一次请求哪个模型：`ref`（会话的模型或 `@池`）、`endpoint` 和 `model`（下一次请求发给谁；轮换的池两样都没有），还有 `effort` `{"level", "from"}`：那个模型使用的思考深度，`from` 是 `session`（由 `session.configure` 设置）或 `system`（来自配置）。轮换的池，以及请求不带思考深度的情况，没有 `effort`。
 
-`events` 回应顶层的 `compaction_line` 是会话钉住的压缩触发线，是窗口的百分之几（由 `session.configure` 设置）；`vision` 是会话钉住的多模态模型（模型或 `@池`）。它们和 `view.status` 里的同名两格相同：没有钉住（跟随配置）时不写，之后根据推送过来的 `session.policy_changed` 更新。`limits.compaction_line` 名字一样，但是意思不同：它是正在生效的压缩线，单位是 token 数，钉住新的值以后要到下一个回合开始时才更新。
+`events` 回应顶层的 `compaction_line` 是会话钉住的压缩触发线，是窗口的百分之几（由 `session.configure` 设置）；`vision` 是会话钉住的多模态模型（模型或 `@池`）。它们和 `view.status` 里的同名两格相同：没有钉住（跟随配置）时不写，之后根据推送过来的 `session.policy_changed` 更新。`limits.compaction_line` 名字一样，但是意思不同：它是正在生效的压缩线，单位是 token 数，钉住新的值以后要到下一个回合开始时才更新。系统或当前会话关闭自动压缩时，核心从下一轮起不在 `limits` 中报告压缩线。
 
 每一条流推送什么，详细的见[推送](pushes.md)。
 

@@ -487,3 +487,10 @@ impl Config {
         }
     }
 }
+
+/// 读这一刻的系统自动压缩开关（施工 AC-1）：斜杠命令查状态、换人格或预设时用。
+pub(crate) fn auto_compaction(core: &crate::Core) -> bool {
+    core.reread_config();
+    let values = core.config().resolved().values();
+    miyu_session::settings::CompactionSettings::from(&values).auto
+}

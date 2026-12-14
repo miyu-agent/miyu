@@ -52,6 +52,7 @@ impl Stage {
         self.command(Command::Recast {
             persona: Some(persona.map(str::to_string)),
             preset: None,
+            auto_compaction: !self.prepare.auto_off,
         })
     }
 
@@ -60,6 +61,7 @@ impl Stage {
         self.command(Command::Recast {
             persona: None,
             preset: Some(preset.to_string()),
+            auto_compaction: !self.prepare.auto_off,
         })
     }
 

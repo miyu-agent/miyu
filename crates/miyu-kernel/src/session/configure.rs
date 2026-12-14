@@ -48,6 +48,8 @@ pub(super) struct Reference {
     vision: Option<String>,
     /// 会话钉的压缩触发线，窗口的百分之几（施工 CT-1）：没钉的、去掉了的没有（跟着 `compaction.line`）。
     line: Option<u64>,
+    /// 当前会话是否单独关闭自动压缩（施工 AC-1）。
+    auto_compaction_disabled: bool,
     /// 场所一段语音的上限，毫秒（施工 VM-2，`voice.rs`）：`session.created` 的，被后来带 `voice_max_ms` 的
     /// `session.policy_changed` 盖掉。没有上限的没有。
     voice: Option<u64>,
@@ -116,6 +118,9 @@ impl Reference {
             // 钉压缩触发线（施工 CT-1）：同换上下文上限。
             if let Some(pin) = &changed.compaction_line {
                 self.line = pin.percent;
+            }
+            if let Some(disabled) = changed.auto_compaction_disabled {
+                self.auto_compaction_disabled = disabled;
             }
             // 场所的语音上限（施工 VM-2）：只设不去。
             if let Some(ms) = changed.voice_max_ms {
@@ -322,6 +327,32 @@ impl Session {
         }
         let body = Body::PolicyChanged(Box::new(PolicyChanged {
             compaction_line: Some(LinePin { percent }),
+            ..PolicyChanged::default()
+        }));
+        let event = self.record(at, by, Some(id.clone()), body);
+        self.accept(id, vec![event.seq]);
+        vec![Action::Append(vec![event])]
+    }
+
+    /// 会话单独关闭了自动压缩没有（施工 AC-1）：照日志算，撤销对话不改变用户的选择。
+    pub fn auto_compaction_disabled(&self) -> bool {
+        self.reference.auto_compaction_disabled
+    }
+
+    /// 单独关闭自动压缩或恢复跟随系统设置。已经开始的回合仍用开头冻结的值。
+    pub(super) fn set_auto_compaction_disabled(
+        &mut self,
+        id: CommandId,
+        by: By,
+        at: Timestamp,
+        disabled: bool,
+    ) -> Vec<Action> {
+        if self.auto_compaction_disabled() == disabled {
+            self.recent.insert(id.clone(), Vec::new());
+            return vec![accepted(id, Vec::new())];
+        }
+        let body = Body::PolicyChanged(Box::new(PolicyChanged {
+            auto_compaction_disabled: Some(disabled),
             ..PolicyChanged::default()
         }));
         let event = self.record(at, by, Some(id.clone()), body);

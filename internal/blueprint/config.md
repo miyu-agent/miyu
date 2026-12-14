@@ -251,6 +251,7 @@ miyu_config::settings! {
 | `ui.head` | 名字（软件包的编号） | `tui` | 系统 | 不能写 | `head_start` | 9-3（`cli/main.md`「怎么走」第 3 条）：直接敲 `miyu`、`miyu config` 时打开哪个界面；主程序每次敲的时候经 `config.get` 读，照清单找这个包的程序。界面提示：通用页的「显示」组，文字 |
 | `ui.welcomed` | 布尔 | `false` | 系统 | 不能写 | `now` | 8-11 四补（2026-10-08 终端、网页两个头要的，`cli/setup.md` 以外的第一次引导）：走完了第一次引导。头走完写 `true`（`config.set`），以后不再进引导，缺什么去配置页补；进不进只看它，不看有没有模型。核心不读它。设置页不画（`hidden`） |
 | `ui.status_words` | 文字的列表，每个最多 40 字 | 没有 | 系统 | 不能写 | `now` | RW-1（`status-words.md`）：运行状态行的自定义词，接在开着的词包后面，核心合好经 `status.words` 交头、变了推 `status.words.changed`。界面提示：`general` 页的 `status_line` 组（「运行状态行」），列表。2026-12-12 起替代两个头各自的 `web.status_words(_only)`、`tui.status_words(_only)`，起来时并进来 |
+| `compaction.auto` | 开关 | `true` | 系统 | 不能写 | `next_turn` | AC-1（`compaction.md` 第十五条第 7 款）：整个实例的自动压缩开关。设置页「高级 → 压缩」按清单画成开关；与 `/auto-compact on all`、`off all` 共用这一项。 |
 | `compaction.prepare` | 开关 | `true` | 系统 | 不能写 | `next_turn` | 6-11 上（`compaction.md` 第十五条）：提前压好，会话 actor 回合开始时读、交给内核。设置页在「高级」那一页的「压缩」一组，排在「运行日志」前面 |
 | `jobs.max_running` | 时长，`0` 或者 60 秒到一周 | `0`（不限，施工 TO-1 起；原来 `30m`、最多 2 小时） | 系统 | 不能写 | `next_turn` | 7-12 下（`agents.md`「后台命令」第 7 条，照 Claude Code）：后台命令最多跑多久，派活时照这一轮的配置读。设置页在「通用」那一页的「会话」一组 |
 | `memory.extract_idle` | 时长，60 秒到 1 小时 | `30m` | 系统 | 不能写 | `next_turn` | R-6 上（`memory.md` 第六条第 1 款）：会话闲了多久才抽新的一段；`memory.*` 几项由核心替人格记忆这个内置包声明，施工 F-4 起归它那一组（`miyu_core::settings` 的 `OWNED`），包没装的照样认、设置页不画。整理用哪个模型原来是 `memory.organizer`，施工 Q-2 去掉了：照登记的档位走 `normal` 池（`models.md`「旁路请求」），写了的照不认识的键警告；设置页在「软件包」那一页、人格记忆那一组（施工 F-4 从「高级」那一页挪过来），记忆包没装的不画 |
@@ -1011,6 +1012,10 @@ $ miyu provider logout bigmodel-2
 # access =
 
 [compaction]
+# 全局自动压缩：关闭后，所有会话都不再自动压缩；手动压缩仍可用。下一轮生效，超出模型窗口时仍可能报错。
+# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
+auto = true
+
 # 压缩触发线：上下文用到窗口的百分之几时自动压缩。窗口小的模型要给回答留出空间，实际可能更早压缩。20 万的窗口调到 85 以上不起作用，百万的窗口才能调到 95。
 # 取值：20 到 95 之间的整数。只能在系统配置中设置。下一轮生效。
 line = 85

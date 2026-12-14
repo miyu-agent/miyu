@@ -40,6 +40,13 @@ async fn without_a_session_every_command_is_listed_in_the_connections_language()
     assert_eq!(
         json!(commands(&reply)),
         json!([
+            {"name": "auto-compact", "aliases": [], "summary": "查看或切换自动压缩", "argument": "[on|off] [all]", "usage": [
+                {"form": "/auto-compact", "summary": "查看当前会话下一轮的设置"},
+                {"form": "/auto-compact off", "summary": "只关闭当前会话"},
+                {"form": "/auto-compact on", "summary": "让当前会话恢复跟随全局"},
+                {"form": "/auto-compact off all", "summary": "关闭所有会话的自动压缩"},
+                {"form": "/auto-compact on all", "summary": "重新允许会话自动压缩"},
+            ]},
             {"name": "clear", "aliases": ["reset"], "summary": "清空上下文"},
             {"name": "clear-memory", "aliases": ["reset-memory"], "summary": "清除这个会话添加的记忆"},
             {"name": "context", "aliases": [], "summary": "上下文上限", "argument": "[<数值> | unset]", "usage": [
@@ -101,7 +108,7 @@ async fn with_a_session_only_what_would_be_accepted_is_listed() {
         .await;
     assert_eq!(
         names(&reply),
-        ["clear", "context", "stop", "workspace"],
+        ["auto-compact", "clear", "context", "stop", "workspace"],
         "这个会话没开记忆"
     );
 
@@ -115,6 +122,7 @@ async fn with_a_session_only_what_would_be_accepted_is_listed() {
     assert_eq!(
         names(&reply),
         [
+            "auto-compact",
             "clear",
             "clear-memory",
             "context",

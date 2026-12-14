@@ -39,6 +39,8 @@ pub(crate) struct Call<'a> {
     pub(crate) text: &'a str,
     /// 头所在的目录（`command.run` 的 `cwd`）。
     pub(crate) head: Option<&'a str>,
+    /// 直接从有权改系统设置的人的界面发来，没有代外部用户。
+    pub(crate) system_settings: bool,
 }
 
 impl Call<'_> {

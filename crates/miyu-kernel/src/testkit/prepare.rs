@@ -16,6 +16,8 @@ use crate::session::Input;
 pub(super) struct Prepares {
     /// 回合开始时交给内核的开关（`TurnStartHooksDone` 的 `prepare`）：默认关着。
     pub(super) on: bool,
+    /// 回合开始时交给内核的自动压缩关着（`TurnStartHooksDone` 的 `auto` 取反，施工 AC-1）：默认不关，照出厂的配置。
+    pub(super) auto_off: bool,
     /// 提前压的请求，照先后：照到第几条，和请求本身。
     pub(super) asked: Vec<(Seq, Request)>,
     /// 接下来几次怎么回，没排的不回。
@@ -28,6 +30,11 @@ impl Stage {
     /// 之后的回合开着、关着提前压好。
     pub fn prepare(&mut self, on: bool) {
         self.prepare.on = on;
+    }
+
+    /// 之后的回合开着、关着自动压缩（施工 AC-1）。
+    pub fn auto_compaction(&mut self, auto: bool) {
+        self.prepare.auto_off = !auto;
     }
 
     /// 提前压的请求接下来几次，照先后这样回。没排的只记下、不回。

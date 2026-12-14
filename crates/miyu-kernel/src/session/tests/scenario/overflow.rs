@@ -16,7 +16,7 @@ const PAUSE: Pause = Pause {
 
 /// 一个会被动压缩的替身：尾巴的预算 3，只够留最后一句人的话（替身的事件一条几个 token，预算大了整段都成了尾巴，前面
 /// 没有能压的）。
-fn overflowing() -> Stage {
+pub(super) fn overflowing() -> Stage {
     overflowing_with(PAUSE)
 }
 
@@ -62,7 +62,7 @@ fn narrow(stage: &mut Stage) {
 }
 
 /// 供应商报上下文超长。
-fn too_long() -> Line {
+pub(super) fn too_long() -> Line {
     Line::fails(
         ErrorClass::ContextTooLong,
         "maximum context length exceeded",

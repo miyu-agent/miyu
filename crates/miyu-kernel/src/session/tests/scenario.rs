@@ -4,6 +4,7 @@
 
 mod approval_expiry;
 mod asking;
+mod auto;
 mod breaker;
 mod busy;
 mod chain;

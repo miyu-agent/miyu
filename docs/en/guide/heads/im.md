@@ -183,7 +183,7 @@ Click a card to open it. A card has the following pages:
 | Live log | What the AI does in this session, one line per event: what it received, how it judged, what it thought, which tools it called, and what it sent. |
 | View session | This page exists only when the web interface is installed: it opens this session's timeline in a new tab, read-only. |
 
-When you change the persona, preset or model, existing sessions switch too: the model switches at once; the persona and preset first compact the context once and take effect from the next turn. If you clear the persona or preset on a card, existing sessions stay as they are; to switch back, pick one again on the card.
+When you change the persona, preset or model, existing sessions switch too: the model switches at once; the persona and preset take effect next turn. If automatic compaction is on, Miyu compacts the context first. If you clear the persona or preset on a card, existing sessions stay as they are; to switch back, pick one again on the card.
 
 If you want the AI to start fresh in a group: on the `Chat records` page of the dashboard, click into the group, then click `Delete AI session` in the top right corner (you need to click it twice). This deletes only the AI's context; the chat records are kept.
 

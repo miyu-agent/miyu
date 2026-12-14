@@ -6,6 +6,10 @@
         "description": "AI がバックグラウンドで実行するコマンドは、この時間が経つと停止し、AI に伝えます。0 は無制限です。"
       },
       "show.system_hint": {"name": "表示のヒント", "description": "AI が作ったり取ってきたりした画像、ウェブページ、文書、動画や音声を、パスだけでなく「表示」でそのまま見せるようにします。"},
+      "compaction.auto": {
+        "name": "自動圧縮（全体）",
+        "description": "オフにするとすべての会話で自動圧縮を停止します。手動圧縮は引き続き使えます。次のターンから適用し、モデルの上限を超えた場合はエラーになることがあります。"
+      },
       "compaction.line": {
         "name": "圧縮のしきい値",
         "description": "コンテキストがウィンドウのこの割合に達すると自動で圧縮します。ウィンドウの小さいモデルは返答の分を残すため、もっと早く圧縮することがあります。20 万のウィンドウでは 85 より上は効かず、95 に届くのは 100 万のウィンドウです。"
@@ -501,6 +505,19 @@
     "commands/usage/loop/fixed": "一定の間隔で送ります（例：5m、2h）",
     "commands/usage/loop/dynamic": "次の実行は AI が決めます",
     "commands/usage/loop/off": "このセッションのループを止めます（clear、stop でも可）",
+    "commands/summary/auto-compact": "自動圧縮の確認・切り替え",
+    "commands/argument/auto-compact": "[on|off] [all]",
+    "commands/usage/auto-compact/show": "この会話の次のターンで使う設定を表示",
+    "commands/usage/auto-compact/off": "この会話だけオフにする",
+    "commands/usage/auto-compact/on": "この会話を全体設定に戻す",
+    "commands/usage/auto-compact/off-all": "すべての会話の自動圧縮をオフにする",
+    "commands/usage/auto-compact/on-all": "自動圧縮を再び許可する",
+    "commands/auto-compact/on": "この会話の次のターンでは自動圧縮がオンです。",
+    "commands/auto-compact/off-session": "この会話の自動圧縮は次のターンからオフです。",
+    "commands/auto-compact/off-global": "全体設定により、この会話の自動圧縮は次のターンからオフです。",
+    "commands/auto-compact/off-both": "全体設定とこの会話の設定の両方で、自動圧縮は次のターンからオフです。",
+    "commands/auto-compact/global-on": "全体の自動圧縮は次のターンからオンです。個別にオフにした会話はオフのままです。",
+    "commands/auto-compact/global-off": "全体の自動圧縮は次のターンからオフです。",
     "commands/summary/context": "コンテキスト上限",
     "commands/argument/context": "[<トークン数> | unset]",
     "commands/placeholder/context": "<トークン数>",

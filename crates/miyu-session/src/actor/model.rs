@@ -192,7 +192,12 @@ impl Actor {
         let values = self.config.current().resolved.values();
         // 等确认等多久也照这一轮的配置（施工 CD-1）。
         let confirm = crate::settings::ConfirmSettings::from(&values);
-        let prepare = CompactionSettings::from(&values).prepare;
+        // 自动压缩、提前压好一起交（施工 AC-1、6-11 上）：关掉的总开关也由内核记着，手动压缩不看它。
+        let compaction = CompactionSettings::from(&values);
+        let (prepare, auto) = (
+            compaction.prepare,
+            compaction.auto && !self.session.auto_compaction_disabled(),
+        );
         // 技能照这一刻的快照先找起来，和刷新人格并着等（施工 PERF-2）：两样都在阻塞线程里读盘，原来技能排在人格后面干等。
         // 人格、预设真换了的（交回新快照的哈希，很少见），工具面跟着变，照新的再找一次。
         let speculated = self.skills_turn(&present, &values);
@@ -238,6 +243,7 @@ impl Actor {
         Input::TurnStartHooksDone {
             policy,
             prepare,
+            auto,
             confirm_ms: confirm.wait_ms(),
             at: self.clock.now(),
             turn,

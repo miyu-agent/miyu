@@ -163,6 +163,7 @@ impl InputKind {
                 | Command::SetContext { .. }
                 | Command::SetVision { .. }
                 | Command::SetCompactionLine { .. }
+                | Command::SetAutoCompactionDisabled { .. }
                 | Command::SetVoiceLimit { .. }
                 | Command::SetSandbox { .. } => InputKind::Configure,
                 Command::Answer {

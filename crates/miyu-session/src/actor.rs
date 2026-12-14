@@ -147,7 +147,7 @@ impl Actor {
         reason = "造 actor 的几样各不相干，拼成一个结构体也只是换个地方列"
     )]
     pub(crate) fn new(
-        session: Session,
+        mut session: Session,
         store: Box<dyn Store>,
         model: Arc<dyn ModelPort>,
         tools: ToolKit,
@@ -165,6 +165,9 @@ impl Actor {
         let busy_seen = !session.vacant();
         // 造会话、载入时已经把端口的限额交给了内核（`open.rs`）：记下交的是哪一份。
         let handed = model.limits();
+        let compaction =
+            crate::settings::CompactionSettings::from(&config.current().resolved.values());
+        session.initial_auto_compaction(compaction.auto);
         let shown = Arc::new(Mutex::new(Shown::new(
             session.context_limits(),
             Next::of(&*model),
@@ -301,9 +304,15 @@ impl Actor {
             }
             // 闲下来收成了槽的，要看历史以前先读回来（施工 LW-10 下，`actor/shelf.rs`）。
             self.unshelve_for(&input).await?;
+            let previous = matches!(input, Input::TurnStartHooksDone { .. })
+                .then(|| self.session.context_limits());
             let told = self.trust_now();
             let actions = crate::timing::handle(&mut self.session, input, &mut self.asked);
             self.tell_trust(told);
+            // 只变了自动压缩开关时，策略快照和模型限额都可能没改，也要让头看到当前的压缩线。
+            if previous.is_some_and(|limits| limits != self.session.context_limits()) {
+                self.follow_policy();
+            }
             // 内核一收下就写「有没有在跑的回合」：回应在批中间就发出去了，回合开头慢的那一阵不能算闲着（`tests/busy.rs`）。
             self.settle_busy();
             for action in actions {

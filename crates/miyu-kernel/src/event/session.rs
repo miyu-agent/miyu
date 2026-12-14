@@ -204,6 +204,9 @@ pub struct PolicyChanged {
     /// 时锚照旧用，加上锚以后每次换快照的差（`estimate::anchor`）。写在最后一格，以前的日志没有这一格：锚照以前的规矩作废。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shift: Option<Shift>,
+    /// 只关闭这个会话的自动压缩（施工 AC-1）。`false` 恢复跟随系统配置；没有这一格的不改。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_compaction_disabled: Option<bool>,
 }
 
 /// `session.policy_changed` 的 `shift`（施工 PH-2）：换策略快照时请求前缀变了多少，新的减旧的，可正可负。两格总是写。

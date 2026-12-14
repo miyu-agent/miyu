@@ -63,6 +63,7 @@ fn switched_to(event: &Event) -> Option<&Permission> {
                 voice_max_ms: None,
                 sandbox: None,
                 shift: None,
+                auto_compaction_disabled: None,
             } => Some(permission),
             _ => None,
         },

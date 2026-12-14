@@ -8,7 +8,7 @@ use crate::event::{CompactionStarted, TransientBody};
 use crate::session::Compaction;
 
 /// 会提前压的替身：窗口 500，压缩线至多窗口的 80%；回合开始交开着。
-fn capped() -> Stage {
+pub(super) fn capped() -> Stage {
     let make = || {
         let mut policy = policy();
         policy.compaction = Some(Compaction {

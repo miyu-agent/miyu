@@ -222,6 +222,7 @@ These keys control automatic compaction of the context. They are on the settings
 
 | Key | Type | Default | Allowed values | Description | Takes effect | Project config |
 |---|---|---|---|---|---|---|
+| `compaction.auto` | Switch | `true` | | The switch for the whole instance. Turning it off disables compaction at the line, background preparation, compaction and retry after an oversized request, and compaction when switching the persona or preset. Manual compaction, context usage, and saved compaction lines are unchanged. | Next turn | No |
 | `compaction.line` | Integer | `85` | `20` to `95` | The percentage of the window the context must reach before it is compacted automatically. | Next turn | No |
 | `compaction.prepare` | Switch | `true` | | When the context gets close to the line, it is compacted in the background ahead of time, and the result is swapped in as soon as the line is reached. | Next turn | No |
 

@@ -56,6 +56,7 @@ impl Stage {
                     replaced,
                     policy,
                     prepare: self.prepare.on,
+                    auto: !self.prepare.auto_off,
                     confirm_ms: self.expiries.wait,
                 }]
             }
