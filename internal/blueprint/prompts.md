@@ -3939,9 +3939,9 @@ on {platform}
 #### `packages/base-authoring/skills/package-creator/SKILL.md`
 
 - 什么时候加进来：同上，`skill-package-creator`
-- token：那一行 68（施工 PN-3 路径同上多 10 个字符，PN-5 去掉 `miyu-` 少 5 个，没重量）；正文 845（施工 AU-1 2026-12-15 照 tiktoken `o200k_base` 量整份文件：改前 740；开头多日文的名字、摘要 +46，正文参数改从标准输入读、沙盒那一句照现在的权限改写、先试跑的命令、MCP 包装好以后 `miyu pkg enable`、装好这一轮先直接跑脚本、`miyu pkg remove`、指到作者文档的一行 +59；2026-10-12 第一次量 741）
-- 为什么加：同上：脚本的开头怎么写、参数和输出、沙盒，MCP 服务的写法，检查和装
-- 指纹：`993906d2`
+- token：那一行 68（施工 PN-3 路径同上多 10 个字符，PN-5 去掉 `miyu-` 少 5 个，没重量）；正文 937（施工 DL-4 2026-12-15 照 tiktoken `o200k_base` 量整份文件：改前 845；加「Publish」一节 +92，发布用官方打包模板、包文件和 `.miyu.json` 元数据一起传、社区仓库要 `miyu-package` 话题；施工 AU-1 2026-12-15 量：改前 740；开头多日文的名字、摘要 +46，正文参数改从标准输入读、沙盒那一句照现在的权限改写、先试跑的命令、MCP 包装好以后 `miyu pkg enable`、装好这一轮先直接跑脚本、`miyu pkg remove`、指到作者文档的一行 +59；2026-10-12 第一次量 741）
+- 为什么加：同上：脚本的开头怎么写、参数和输出、沙盒，MCP 服务的写法，检查和装，发布到软件源
+- 指纹：`3fd048e2`
 
 ````text
 ---
@@ -4020,6 +4020,10 @@ Run these in a shell command:
 1. `miyu pkg info ./<folder>`: lists the scripts it will add; anything under `skipped` will not load, fix it first.
 2. `miyu pkg install ./<folder>`. The person is asked first. New tools appear from the next turn; until then, run the script itself.
 3. To change it, edit the files and install the folder again. `miyu pkg remove <package-id>` takes it away.
+
+## Publish
+
+Publish from the package's own GitHub repository with the official pack workflow (`miyu-agent/packages/.github/workflows/pack.yml@main`) by pushing a `v<version>` tag. It uploads each `.miyu` with its `.miyu.json` metadata file. Never upload a `.miyu` by hand without it. Repositories outside the official list also need the `miyu-package` topic.
 
 Slash commands, knowledge bases, personas and more: https://github.com/miyu-agent/miyu/blob/main/docs/en/dev/packages.md
 ````

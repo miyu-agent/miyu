@@ -37,12 +37,17 @@ async fn pkg_packs_a_folder_that_installs_again() {
     let size = std::fs::metadata(&file).expect("打出来了").len();
     let text = stdout(&packed);
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines.len(), 3, "{text}");
+    assert_eq!(lines.len(), 4, "{text}");
     let printed = lines[0].strip_prefix("已打包 ").expect("第一行是路径");
     assert!(same_file(printed, &file), "{text}");
     let sha = lines[1].strip_prefix("SHA-256: ").expect("第二行是哈希");
     assert_eq!(sha.len(), 64, "{text}");
     assert_eq!(lines[2], format!("大小：{size} 字节"));
+    // 旁边的元数据文件（施工 DL-4 D）。
+    let meta = lines[3]
+        .strip_prefix("元数据：")
+        .expect("第四行是元数据文件");
+    assert!(same_file(meta, &cwd.join("xpkg-1.0.miyu.json")), "{text}");
 
     let again = run(
         &root,
@@ -59,6 +64,11 @@ async fn pkg_packs_a_folder_that_installs_again() {
     let path = shown["path"].as_str().expect("有路径");
     assert!(
         same_file(path, &cwd.join("out").join("xpkg-1.0.miyu")),
+        "{shown}"
+    );
+    let meta = shown["meta"].as_str().expect("有元数据文件");
+    assert!(
+        same_file(meta, &cwd.join("out").join("xpkg-1.0.miyu.json")),
         "{shown}"
     );
 

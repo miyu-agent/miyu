@@ -47,6 +47,11 @@ impl Fetch for Asked<'_> {
         self.urls.borrow_mut().push(url.to_string());
         self.net.get(url, limit)
     }
+
+    fn save(&self, url: &str, limit: u64, to: &std::path::Path) -> Result<Saved, String> {
+        self.urls.borrow_mut().push(url.to_string());
+        self.net.save(url, limit, to)
+    }
 }
 
 /// 只有社区来源的规则；`official` 列的仓库也写进 `official.toml`。

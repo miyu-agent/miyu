@@ -52,7 +52,7 @@ name = { en = "Open IM connections", zh = "打开通讯平台接入界面" }
 
 ### 软件源里的图标（施工 F-18 下）
 
-1. 收录（`miyu-index build`）从包文件里取出清单写的图标：在包目录里、开头是 PNG / WebP、不超过 256 KiB 的才收，写进输出目录的 `logos/<SHA-256>.png`（或 `.webp`），和 `index.json` 一起发；索引那一条多 `logo: {"path", "sha256", "size"}`（`path` 相对软件源的地址）、`icon`（清单的 Lucide 名）。不合的这一条不带 `logo`、记一笔，包照收。
+1. 收录（`miyu-index build`）从包文件里取出清单写的图标：在包目录里、开头是 PNG / WebP、不超过 256 KiB 的才收，写进输出目录的 `logos/<SHA-256>.png`（或 `.webp`），和 `index.json` 一起发；索引那一条多 `logo: {"path", "sha256", "size"}`（`path` 相对软件源的地址）、`icon`（清单的 Lucide 名）。不合的这一条不带 `logo`、记一笔，包照收。没变的包文件照上一份索引沿用、不再下载时（施工 DL-4，`packages.md` 第 13 条），图标照输出目录里上一份的那一份读（Actions 取上一份时一起取），哈希、大小对不上的这个仓库照旧下载。
 2. `package.search` 每一行多 `icon`、`logo`（图标的版本，同 `package.list` 那一格）：索引里有的才写。搜索不带图，头要图照 `source` 那一格调 `package.logo {"package", "from"}`。
 3. 核心读：照那个源的地址先后（官方的先镜像）下 `<地址><path>`，大小、哈希都对上才收，先写临时文件、对上了才改名；存在那个源自己的目录 `logos/` 下，下一次哈希对得上的不再下，存下一张以后目录里索引已经不提的删掉。
 4. 别人的软件源写的索引不全信：`path` 不是正好 `logos/<sha256>.png`、`.webp` 的（出了 `logos/`、带 `..`、带查询串），`size` 超过 256 KiB 的当没有图标，搜索不带、读回 `null`、不去下。下来的再照装着的包那一套认（PNG / WebP、每边不超过 512），不合的同样当没有。

@@ -145,3 +145,39 @@ fn a_tool_with_an_enum_on_an_integer_is_not_packed() {
     assert_eq!(code, exit::OK, "{err}");
     std::fs::remove_dir_all(&dir).expect("删得掉");
 }
+
+/// 打包旁边另写元数据文件（施工 DL-4 D）：照软件源收录现读的那一套写，哈希、大小是这个包文件的；解开用的目录删掉。
+#[test]
+fn a_metadata_file_is_written_next_to_the_package_file() {
+    let dir = scratch("meta");
+    std::fs::write(dir.join("kit/art/logo.png"), png(64, 64)).expect("写得进");
+    let (code, out, err) = run(&dir);
+    assert_eq!(code, exit::OK, "{err}");
+    let file = dir.join("out").join(archive::file_name("kit", "1.0", None));
+    let meta_file = dir
+        .join("out")
+        .join(miyu_source::collect::meta::file_name("kit-1.0.miyu"));
+    assert!(
+        out.contains(&format!("Metadata: {}", meta_file.display())),
+        "{out}"
+    );
+    let meta: miyu_source::collect::meta::Meta =
+        serde_json::from_slice(&std::fs::read(&meta_file).expect("写了")).expect("读得成");
+    let bytes = std::fs::read(&file).expect("在");
+    assert_eq!(meta.size, bytes.len() as u64);
+    assert_eq!(meta.name, "kit-1.0.miyu");
+    assert_eq!(meta.entry.id, "kit");
+    let names: Vec<String> = std::fs::read_dir(dir.join("out"))
+        .expect("在")
+        .map(|entry| {
+            entry
+                .expect("读得了")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(names.len(), 2, "只有包文件和元数据：{names:?}");
+    assert!(meta.logo.is_some(), "图标跟着写进元数据");
+    std::fs::remove_dir_all(&dir).expect("删得掉");
+}

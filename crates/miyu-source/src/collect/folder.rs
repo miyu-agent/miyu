@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{Collected, Gathered, MOST_FILE, read_package};
+use super::{Collected, Gathered, MOST_FILE, hash_file, read_package};
 use crate::archive;
 use crate::index::{Entry, Index, VERSION};
 
@@ -33,8 +33,9 @@ pub fn from_folder(
     let mut notes = Vec::new();
     let mut found: BTreeMap<String, Gathered> = BTreeMap::new();
     for (n, name) in names.iter().enumerate() {
-        let bytes = match read_small(&folder.join(name)) {
-            Ok(bytes) => bytes,
+        let file = folder.join(name);
+        let saved = match hash_file(&file, MOST_FILE) {
+            Ok(saved) => saved,
             Err(why) => {
                 notes.push(format!("{name}: skipped, {why}"));
                 continue;
@@ -42,9 +43,8 @@ pub fn from_folder(
         };
         let place = scratch.join(n.to_string());
         let read = read_package(
-            name,
-            &format!("{base}/files/{name}"),
-            &bytes,
+            (name, &format!("{base}/files/{name}")),
+            (&file, &saved),
             &place,
             (base, false),
         );
@@ -99,18 +99,9 @@ pub fn from_folder(
         names: BTreeMap::new(),
         notes,
         logos,
+        record: super::Record::default(),
+        counts: super::Counts::default(),
     })
-}
-
-/// 读一个包文件：超过 [`MOST_FILE`] 的不收。
-fn read_small(file: &Path) -> Result<Vec<u8>, String> {
-    let size = std::fs::metadata(file)
-        .map_err(|error| error.to_string())?
-        .len();
-    if size > MOST_FILE {
-        return Err("too big".to_string());
-    }
-    std::fs::read(file).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
