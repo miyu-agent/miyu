@@ -314,10 +314,10 @@ In groups, the reply to a successful command is recalled after 3 seconds for the
 
 ## What the AI can do in groups
 
-Group sessions, and private chats that are not with you, are locked-down sessions, whatever the permission level:
+Group sessions, and private chats that are not with you, are locked-down sessions. Apart from a turn in which you call the AI directly and sessions whose sandbox is turned off, the limits below apply whatever the permission level:
 
-- File tools can reach only this session's workspace, and skill folders are read-only.
-- Commands run in a sandbox that also confines reads to the workspace. Commands cannot run on Windows; on Linux, they cannot run either if the sandbox cannot confine Unix sockets.
+- File tools can reach only this session's workspace, and skill folders and the data root without its secrets are read-only.
+- Commands run in a sandbox that also confines reads. Commands cannot run on Windows; on Linux, they cannot run either if the sandbox cannot confine Unix sockets.
 - It cannot install or remove packages.
 - Anything that needs confirmation is never done.
 

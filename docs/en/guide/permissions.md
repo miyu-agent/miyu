@@ -92,11 +92,16 @@ When the working directory is too broad: the root counts as too broad on all thr
 
 ## Sessions on chat platforms
 
-If you have connected chat platforms, group sessions and private chats with someone other than you are locked down separately, whatever the permission level (only accounts you have put in `Advanced → Platform accounts` on the settings page count as you):
+If you have connected chat platforms, group sessions and private chats with someone other than you are locked down separately (only accounts you have put in `Advanced → Platform accounts` on the settings page count as you). In these sessions, apart from the two cases described further down, every turn is under the limits below, whatever the permission level:
 
-- File tools can only reach this session's workspace, and the folders of enabled skills can only be read.
-- Commands run in a sandbox that confines reading to the workspace as well. Commands cannot run on Windows, nor on Linux where the sandbox cannot confine Unix sockets.
+- File tools can only reach this session's workspace. They can also read the folders of enabled skills and Miyu's data root, except the folders in the data root that hold secrets and local tokens. This means session records, memories and the knowledge base can be read here but not changed.
+- Commands run in a sandbox that confines reading as well: a command can only read the workspace, the system folders that running commands needs, the folders of enabled skills, and the data root without its secrets and local tokens. Commands cannot run on Windows, nor on Linux where the sandbox cannot confine Unix sockets.
 - Packages cannot be installed or removed.
+
+Two cases are not under these limits and go by the session's permission level:
+
+- A turn in which you, or someone the package that connects the platform vouches for, calls the AI directly. Whether a message calls the AI directly (for example by mentioning the AI, or by starting with the AI's name) is decided by the package that connects the platform. If someone else's message joins the turn midway, the limits above apply again from that moment.
+- The package that connects the platform has turned off this session's sandbox switch. Every turn in this session then goes by the permission level, whoever caused it. The switch is on by default, and whether to offer a setting that turns it off is up to each package.
 
 ## Common problems
 
