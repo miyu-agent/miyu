@@ -189,21 +189,49 @@ impl Sandbox {
 
 /// `path` 是一个真的目录（施工 AU-001）：命令换成了链接、文件的先删掉再建，不顺着链接在核心这边建目录。
 ///
+/// 同一批并行的调用会一齐走到这里（施工 SB-4）：别人先删掉了的、先换成了真目录的当删成了，别人先建好的真目录当建成
+/// 了；删、建时撞上的不是真目录（链接、文件）照原错误报。
+///
 /// # Errors
 ///
 /// 删不掉、建不成。
 fn fresh_dir(path: &Path) -> io::Result<()> {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => return Ok(()),
-        // Windows 上指向目录的链接要按目录删；这里走不到 Windows（关不住读的平台不进这里），照样写全。
-        Ok(meta) if meta.file_type().is_symlink() => {
-            std::fs::remove_file(path).or_else(|_| std::fs::remove_dir(path))?;
-        }
-        Ok(_) => std::fs::remove_file(path)?,
+        Ok(meta) if meta.file_type().is_symlink() => gone(path, unlink(path))?,
+        Ok(_) => gone(path, std::fs::remove_file(path))?,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(error),
     }
-    std::fs::create_dir(path)
+    match std::fs::create_dir(path) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists && real_dir(path) => Ok(()),
+        made => made,
+    }
+}
+
+/// 删掉链接 `path` 本身，不碰它指到的。
+///
+/// Windows 上指向目录的链接要按目录删；这里走不到 Windows（关不住读的平台不进这里），照样写全。别的平台不退到删目录：
+/// 并行的调用刚建好的真目录会被它删掉（施工 SB-4）。
+fn unlink(path: &Path) -> io::Result<()> {
+    if cfg!(windows) {
+        std::fs::remove_file(path).or_else(|_| std::fs::remove_dir(path))
+    } else {
+        std::fs::remove_file(path)
+    }
+}
+
+/// 删 `path` 的结果：没删成，可它已经不在了、或者已经是真目录了（并行的调用先删了、先建好了），算删成。
+fn gone(path: &Path, removed: io::Result<()>) -> io::Result<()> {
+    match removed {
+        Err(error) if error.kind() != io::ErrorKind::NotFound && !real_dir(path) => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// `path` 本身是一个目录，不是链接。
+fn real_dir(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }
 
 #[cfg(test)]

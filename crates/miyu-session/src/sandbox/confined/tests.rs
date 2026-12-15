@@ -290,3 +290,54 @@ fn a_trusted_turn_goes_by_the_level_not_the_workspace() {
         .expect("不可信的照旧进沙盒");
     assert!(untrusted.spec.read.is_some(), "读只限名单");
 }
+
+/// 同一批并行的调用一齐对还没建的 `path` 调 `fresh_dir`，每个都成、最后是一个真目录（施工 SB-4）。`plant` 先在那摆上
+/// 命令会换上的东西（链接、文件），几个调用一齐看到要删。修以前后建的拿到 `AlreadyExists`、后删的拿到 `NotFound`，
+/// 工具结果成了内部错误。轮数、线程数照修前稳定报红定。
+fn fresh_dir_races(name: &str, plant: impl Fn(&Path)) {
+    const THREADS: usize = 16;
+    const ROUNDS: usize = 200;
+    let scratch = Scratch::new(name);
+    for round in 0..ROUNDS {
+        let path = scratch.base.join(format!("tmp-{round}"));
+        plant(&path);
+        let barrier = std::sync::Barrier::new(THREADS);
+        let results: Vec<_> = std::thread::scope(|scope| {
+            let calls: Vec<_> = (0..THREADS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        barrier.wait();
+                        super::fresh_dir(&path)
+                    })
+                })
+                .collect();
+            calls
+                .into_iter()
+                .map(|call| call.join().expect("没 panic"))
+                .collect()
+        });
+        for result in results {
+            assert!(result.is_ok(), "第 {round} 轮有一个没建成：{result:?}");
+        }
+        let meta = std::fs::symlink_metadata(&path).expect("在");
+        assert!(
+            meta.is_dir() && !meta.file_type().is_symlink(),
+            "第 {round} 轮不是真目录"
+        );
+    }
+}
+
+/// 第一次建 `.tmp` 时两个并行调用一齐看到没有、一齐去建。
+#[test]
+fn parallel_calls_create_the_same_tmp_together() {
+    fresh_dir_races("race-new", |_| {});
+}
+
+/// `.tmp` 是命令换上的链接，几个并行调用一齐看到、一齐去删。
+#[cfg(unix)]
+#[test]
+fn parallel_calls_replace_the_same_tmp_link_together() {
+    fresh_dir_races("race-link", |path| {
+        std::os::unix::fs::symlink(std::env::temp_dir(), path).expect("建得了链接");
+    });
+}
