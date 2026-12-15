@@ -154,7 +154,7 @@ For colors, write only the color variables of the color scheme (for example `var
 - It may carry `@font-face`, `@media` and `@supports`; your own animation names start with `skin-<your id>-`.
 - If even one rule breaks these rules, the whole style sheet is not used; a rule whose part name isn't recognized has no effect. The reason something isn't accepted is written to the console of the browser's developer tools (a warning that the skin with that id was not recognized, followed by the reason).
 
-A complete example to copy from is `web-demo/packages/skin-pixel/` in the web repository (the `Pixel` theme, with styles, a pixel font and icons).
+A complete example to copy from is the `web/` folder of the community package [`webui-theme-pixel`](https://github.com/SHORiN-KiWATA/miyu-webui-theme-pixel) (the `Pixel` theme, with styles, a pixel font and icons).
 
 ### Example: Mint
 

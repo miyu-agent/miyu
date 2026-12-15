@@ -154,7 +154,7 @@ ctx.slots.mount('skin.packs', { id, name, tokens, css, icons, palette, signin })
 - 可以带 `@font-face`、`@media`、`@supports`；自己的动画名以 `skin-<你的 id>-` 开头。
 - 只要有一条规则不守规定，整份样式都不会使用；部件名不认识的那一条规则不起作用。不认的原因会写在浏览器开发者工具的控制台里（`皮肤 <id> 不认：…`）。
 
-可以照着抄的完整例子是网页仓库的 `web-demo/packages/skin-pixel/`（`像素风` 主题，带有样式、像素字体和图标）。
+可以照着抄的完整例子是社区软件包 [`webui-theme-pixel`](https://github.com/SHORiN-KiWATA/miyu-webui-theme-pixel) 的 `web/` 目录（`像素风` 主题，带有样式、像素字体和图标）。
 
 ### 例子：薄荷
 
