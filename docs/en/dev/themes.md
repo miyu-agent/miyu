@@ -127,7 +127,7 @@ ctx.slots.mount('theme.palettes', { id, name, render });
 Mount the theme into the position `skin.packs`:
 
 ```js
-ctx.slots.mount('skin.packs', { id, name, tokens, css, icons, palette });
+ctx.slots.mount('skin.packs', { id, name, tokens, css, icons, palette, signin });
 ```
 
 | Field | Description |
@@ -138,6 +138,7 @@ ctx.slots.mount('skin.packs', { id, name, tokens, css, icons, palette });
 | `css` | Optional: the address of a style file (rules below). |
 | `icons` | Optional: the address of an icon table, written like the web UI's `resources/lucide.json`; only the shapes `path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse` and `g` and drawing attributes are accepted. |
 | `palette` | Optional: the id of a recommended color scheme. When a person picks this theme, that scheme is switched on along with it, and they can still pick another one later. |
+| `signin` | Optional: the address of a style file for the sign-in page. The sign-in page is shown before packages load, so the web interface fetches this file once after you sign in and keeps it in the browser, then uses it the next time the sign-in page opens. The rules are the same as for `css`, except that the sign-in page has no part names, so you can use class names. `@import` is not allowed, and the file must not exceed 64 KiB. Write fonts and images as `data:` addresses. The colors of the default sign-in page are variables starting with `--si-` on `.si`, and changing those is the easiest way. If the file cannot be fetched or breaks the rules, the sign-in page keeps its default look. |
 
 The variables the web UI recognizes are in `web-demo/styles/tokens.css` in the web repository, in two layers:
 

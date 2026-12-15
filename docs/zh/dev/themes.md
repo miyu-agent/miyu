@@ -127,7 +127,7 @@ ctx.slots.mount('theme.palettes', { id, name, render });
 把主题挂进 `skin.packs` 这个位置：
 
 ```js
-ctx.slots.mount('skin.packs', { id, name, tokens, css, icons, palette });
+ctx.slots.mount('skin.packs', { id, name, tokens, css, icons, palette, signin });
 ```
 
 | 字段 | 说明 |
@@ -138,6 +138,7 @@ ctx.slots.mount('skin.packs', { id, name, tokens, css, icons, palette });
 | `css` | 可选：样式文件的地址（规则见下文）。 |
 | `icons` | 可选：图标表的地址，写法和网页的 `resources/lucide.json` 相同；只认 `path`、`circle`、`rect`、`line`、`polyline`、`polygon`、`ellipse`、`g` 这几种图形和画图用的属性。 |
 | `palette` | 可选：推荐的配色方案的编号。人选择这个主题时会顺带换上这个配色方案，之后仍然可以另选。 |
+| `signin` | 可选：登录页样式文件的地址。登录页在软件包加载之前显示，网页会在你登录以后取一次这份样式并记在浏览器里，下次打开登录页时直接使用。规则和 `css` 相同，但登录页没有部件名，可以写类名，不能写 `@import`，大小不超过 64 KiB。字体和图片请写成 `data:` 地址。默认登录页的颜色都在 `.si` 上以 `--si-` 开头的变量里，改这些变量最简单。取不到、不符合规则时，登录页照默认样子显示。 |
 
 网页认识的变量在网页仓库的 `web-demo/styles/tokens.css` 里，分为两层：
 
