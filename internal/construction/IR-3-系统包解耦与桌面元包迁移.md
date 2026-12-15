@@ -17,10 +17,20 @@
 
 ## 变更清单
 
-- `packaging/linux/nfpm/{miyu-core,miyu-tui,miyu-webui,miyu-applet,miyu-agent}.yaml`：分包切换为 `@PKG_VERSION@` 与 `>= @MIN_CORE_VERSION@` / `@MIN_TUI_VERSION@` / `@MIN_WEBUI_VERSION@`；`miyu-core`、`miyu-webui`、`miyu-applet` 增加带上限接管声明（deb：`breaks` + `replaces: miyu-agent-desktop (<< 2026.13.0)`；rpm：`conflicts: miyu-agent-desktop < 2026.13.0`）。`miyu-agent-desktop.yaml` 维持阶段一/二一体包形态。
+- `packaging/linux/nfpm/{miyu-core,miyu-tui,miyu-webui,miyu-applet,miyu-agent}.yaml`：分包的包内版本切换为 `@PKG_VERSION@`（文件名仍带核心版本，见上） 与 `>= @MIN_CORE_VERSION@` / `@MIN_TUI_VERSION@` / `@MIN_WEBUI_VERSION@`；`miyu-core`、`miyu-webui`、`miyu-applet` 增加带上限接管声明（deb：`breaks` + `replaces: miyu-agent-desktop (<< 2026.13.0)`；rpm：`conflicts: miyu-agent-desktop < 2026.13.0`）。`miyu-agent-desktop.yaml` 维持阶段一/二一体包形态。
 - `packaging/aur/{miyu-tui,miyu-webui,miyu-applet,miyu-agent}/PKGBUILD.in`：依赖改由 `@MIN_CORE_PKGVER@` 等占位填入；`miyu-agent-desktop/PKGBUILD.in` 维持阶段一/二一体包形态。
 - `packaging/homebrew/miyu-webui.rb.in`：新增独立 WebUI Homebrew formula 模板。
 - `xtask/src/packaging.rs`、`xtask/src/linux_packages.rs` 及对应测试：`FILES` 纳入 `miyu-webui.rb.in`；`Release` 支持 `--min-core` 与 `with_min_core`；从组件 `package.toml` 读取 `[package].version` 和 `[package].miyu` 填入 nfpm 与 pacman 模板。
+
+## Release 文件名规则（2026-12-15 复核补）
+
+- Release 里六个系统包的**文件名一律带核心版本**：`<包>-<核心版本>-linux-<架构>.<后缀>`（终端版虚包写 `any`），和 v2026.12.1 一样；包**里**写的版本、依赖下限才照组件自己的版本与 `>=` 最低核心（本 PR 的新做法）。
+- 原因：已发布的 2026.12.0、2026.12.1 的 `miyu upgrade` 照核心版本精确拼文件名，在新 Release 的 `SHA256SUMS` 里找不到就报缺文件、不升级。终端、网页独立发版（版本和核心不同）以后文件名若跟着组件版本走，装着这两版的 deb/rpm/pacman 用户就升不上来。
+- 守卫：`xtask/src/linux_packages/tests.rs` 的 `release_file_names_stay_findable_by_the_released_upgrader`（照抄 v2026.12.1 的拼名规则逐个去找）；`makepkg.sh`、`test-packages.sh`、`linux-packages.yml` 同样按核心版本起名、找文件。新的 `resolve_asset` 两种名字都认。
+
+## 留待后续
+
+- 核心发新版而终端、网页版本没变时，同一个组件版本号的系统包会随核心发版重新打一遍（内容可能不同），和设计 74 第三节「版本不可变」有冲突；要么组件版本不变时沿用上一份产物，要么只改打包时递增 Debian revision / RPM release / pkgrel。本 PR 不处理。
 
 ## Arch / pacman 升级路径（回应审查意见四.3）
 

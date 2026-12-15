@@ -319,3 +319,64 @@ fn a_missing_arch_is_skipped_in_the_pacman_templates() {
     assert!(core.contains("sha256sums_aarch64=('SKIP')"), "{core}");
     assert!(!core.contains("sha256sums_x86_64=('SKIP')"), "{core}");
 }
+
+/// 已发布的 2026.12.0、2026.12.1 里 `miyu upgrade` 拼系统包文件名的规则，照抄自
+/// `git show v2026.12.1:crates/miyu-cli/src/upgrade/system.rs` 的 `file_name`（v2026.12.0 相同）：版本一律是核心版本，
+/// 终端版虚包 `miyu-agent` 的架构写 `any`。装着这两版的用户升级时只认这种名字，在 SHA256SUMS 里找不到就不升级。
+fn released_upgrader_file_name(
+    package: &str,
+    core_version: &str,
+    arch: &str,
+    suffix: &str,
+) -> String {
+    let arch = if package == "miyu-agent" { "any" } else { arch };
+    format!("{package}-{core_version}-linux-{arch}.{suffix}")
+}
+
+/// 终端、网页独立发版（版本和核心不同）时，Release 里六个系统包三种格式的文件名仍要让已发布的旧升级器找得到（施工 IR-3）。
+#[test]
+fn release_file_names_stay_findable_by_the_released_upgrader() {
+    let meta = PackageMeta {
+        core_version: "2026.12.2".to_string(),
+        tui_version: "2026.12.3".to_string(),
+        tui_min_core: "2026.12.0".to_string(),
+        webui_version: "2026.12.4".to_string(),
+        webui_min_core: "2026.12.0".to_string(),
+    };
+    let mut published = Vec::new();
+    for (arch, _) in ARCHES {
+        for (name, per_arch) in PACKAGES {
+            let arch = if per_arch { arch } else { "any" };
+            for format in FORMATS {
+                published.push(release_file_name(name, &meta, arch, format));
+            }
+        }
+    }
+    for (arch, _) in ARCHES {
+        for (name, _) in PACKAGES {
+            for suffix in ["deb", "rpm"] {
+                let wanted = released_upgrader_file_name(name, &meta.core_version, arch, suffix);
+                let same: Vec<&String> = published
+                    .iter()
+                    .filter(|one| {
+                        one.starts_with(&format!("{name}-")) && one.ends_with(&format!(".{suffix}"))
+                    })
+                    .filter(|one| {
+                        !one.starts_with("miyu-agent-desktop-") || name == "miyu-agent-desktop"
+                    })
+                    .collect();
+                assert!(
+                    published.contains(&wanted),
+                    "旧升级器找 {wanted}，Release 里这个包是 {same:?}"
+                );
+            }
+        }
+    }
+    // pacman 的文件名在 makepkg.sh 里起：照核心版本（脚本收到的 <版本>）。
+    let makepkg = read(&root().join("packaging/linux/makepkg.sh")).unwrap();
+    assert!(
+        makepkg
+            .contains(r#"mv "${built}" "${OUT}/${name}-${VERSION}-linux-${suffix}.pkg.tar.zst""#),
+        "makepkg.sh 的 pacman 包要照核心版本起名"
+    );
+}

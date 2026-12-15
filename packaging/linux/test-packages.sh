@@ -36,19 +36,11 @@ case "${KIND}" in
   *) fail "不认识的装法 ${KIND}" ;;
 esac
 
-# <目录> <包名>：那个包的文件。版本段照包自己的版本（终端、网页独立发版时和核心不同，施工 IR-3），只认数字开头的，
-# miyu-agent 不会配上 miyu-agent-desktop；正好一个才算找到。
+# <目录> <包名>：那个包的文件。文件名的版本段一律是核心版本（包里的版本是组件自己的，施工 IR-3）：已发布的旧升级器照这个拼。
 file() {
   suffix="${arch}"
   [ "$2" = miyu-agent ] && suffix=any
-  wanted="$2"
-  # shellcheck disable=SC2046
-  set -- $(ls "$1/$2"-[0-9]*-linux-"${suffix}.${ext}" 2>/dev/null)
-  if [ "$#" -ne 1 ]; then
-    printf 'FAIL: 该有正好一个 %s-<版本>-linux-%s.%s，有 %s 个\n' "${wanted}" "${suffix}" "${ext}" "$#" >&2
-    return 1
-  fi
-  printf '%s' "$1"
+  printf '%s/%s-%s-linux-%s.%s' "$1" "$2" "${VERSION}" "${suffix}" "${ext}"
 }
 
 prepare() {
@@ -66,7 +58,8 @@ add() {
   shift
   files=""
   for name in "$@"; do
-    one=$(file "${dir}" "${name}") || fail "找不到 ${name} 的包"
+    one=$(file "${dir}" "${name}")
+    [ -f "${one}" ] || fail "没有 ${one}"
     files="${files} ${one}"
   done
   # shellcheck disable=SC2086
