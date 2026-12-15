@@ -30,9 +30,9 @@ use std::process::ExitCode;
 
 use std::time::Duration;
 
-use miyu_http::{Get, Got, Proxy};
+use miyu_http::{Get, Got, Proxy, Streamed};
 use miyu_source::collect::reuse::{self, Previous, Record};
-use miyu_source::collect::{self, Fetch, Rules};
+use miyu_source::collect::{self, Fetch, Rules, Saved};
 use miyu_source::index::Index;
 use miyu_source::sign::{self, PublicKey};
 use miyu_source::stats::{self, Stats};
@@ -326,16 +326,13 @@ fn last_record(out: &Path, notes: &mut Vec<String>) -> Option<Record> {
     record
 }
 
-/// 这个程序文件的 SHA-256（施工 DL-4，[`Record::collector`]）：核心换了一版、重新编过的都不一样。读不了的没有，不沿用。
+/// 这个程序文件的 SHA-256（施工 DL-4，[`Record::collector`]）：核心换了一版、重新编过的都不一样。边读边算（调试版的程序文件
+/// 有一百多兆）；读不了的没有，不沿用。
 fn collector() -> Option<String> {
-    use sha2::{Digest, Sha256};
-    let bytes = std::fs::read(std::env::current_exe().ok()?).ok()?;
-    Some(
-        Sha256::digest(&bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect(),
-    )
+    let exe = std::env::current_exe().ok()?;
+    collect::hash_file(&exe, u64::MAX)
+        .ok()
+        .map(|saved| saved.sha256)
 }
 
 /// 从一个文件夹收（施工 G-13）：收成索引，收了的包文件拷进 `<out>/files/`。
@@ -448,6 +445,31 @@ impl Fetch for Net {
             Ok(Got::Body { bytes, .. }) => Ok(bytes),
             Ok(Got::NotModified) => Err(format!("{url}: not modified")),
             Err(why) => Err(format!("{url}: {why}")),
+        }
+    }
+
+    /// 包文件边收边写盘（施工 DL-4 C2）：下包文件不带令牌、不带别的头。
+    fn save(&self, url: &str, limit: u64, to: &Path) -> Result<Saved, String> {
+        let file = to.to_path_buf();
+        let got = self.runtime.block_on(miyu_http::get_streamed(
+            Get {
+                client: &self.client,
+                url,
+                headers: &[],
+                etag: None,
+                timeout: Duration::from_secs(600),
+                limit: usize::try_from(limit).unwrap_or(usize::MAX),
+            },
+            move |from| collect::save(from, limit, &file),
+        ));
+        match got {
+            Ok(Streamed::Read { value, .. }) => Ok(value),
+            Ok(Streamed::NotModified) => Err(format!("{url}: not modified")),
+            Err(why) => {
+                // 收的那一头先出了错（断了、超了上限）时读的一方写了半截。
+                drop(std::fs::remove_file(to));
+                Err(format!("{url}: {why}"))
+            }
         }
     }
 }

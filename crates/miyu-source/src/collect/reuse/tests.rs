@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use miyu_config::package::Target;
 use sha2::{Digest, Sha256};
 
-use super::super::{Collected, Fetch, Rules, Source, collect_from, hex};
+use super::super::{Collected, Fetch, Rules, Saved, Source, collect_from, hex};
 use super::{Previous, Record};
 use crate::index::Blocked;
 use crate::test_support::{Scratch, package, put};
@@ -25,10 +25,19 @@ struct Net {
 impl Fetch for Net {
     fn get(&self, url: &str, _limit: u64) -> Result<Vec<u8>, String> {
         self.asked.borrow_mut().push(url.to_string());
+        if url.ends_with(".miyu") {
+            return Err(format!("{url}: a package file read into memory"));
+        }
         self.routes
             .get(url)
             .cloned()
             .ok_or_else(|| format!("{url}: 404"))
+    }
+
+    fn save(&self, url: &str, limit: u64, to: &Path) -> Result<Saved, String> {
+        self.asked.borrow_mut().push(url.to_string());
+        let bytes = self.routes.get(url).ok_or_else(|| format!("{url}: 404"))?;
+        crate::collect::save(&mut bytes.as_slice(), limit, to)
     }
 }
 

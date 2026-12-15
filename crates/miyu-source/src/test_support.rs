@@ -1,11 +1,40 @@
 //! 测试用的临时目录：用完删掉。路径照真实位置给（macOS 的 `/var` 是链接）。
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use miyu_config::package::Target;
 
 use crate::archive;
+use crate::collect::{Fetch, Saved};
+
+/// 内存里的网络：地址到字节，拿不到的报 404。包文件只许走写盘的入口（[`Fetch::save`]）：`get` 拿 `.miyu` 的报错（施工
+/// DL-4 C2，收录不把包文件整个读进内存）。
+#[derive(Default)]
+pub(crate) struct Net(pub(crate) BTreeMap<String, Vec<u8>>);
+
+impl Fetch for Net {
+    fn get(&self, url: &str, limit: u64) -> Result<Vec<u8>, String> {
+        if url.ends_with(&format!(".{}", archive::EXTENSION)) {
+            return Err(format!("{url}: a package file read into memory"));
+        }
+        let bytes = self
+            .0
+            .get(url)
+            .cloned()
+            .ok_or_else(|| format!("{url}: 404"))?;
+        if bytes.len() as u64 > limit {
+            return Err("too big".to_string());
+        }
+        Ok(bytes)
+    }
+
+    fn save(&self, url: &str, limit: u64, to: &Path) -> Result<Saved, String> {
+        let bytes = self.0.get(url).ok_or_else(|| format!("{url}: 404"))?;
+        crate::collect::save(&mut bytes.as_slice(), limit, to)
+    }
+}
 
 /// 一个临时目录。
 pub(crate) struct Scratch(PathBuf);

@@ -7,27 +7,12 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::index::Blocked;
-use crate::test_support::{Scratch, package, put};
+use miyu_config::package::Target;
+use sha2::{Digest, Sha256};
+
+use crate::test_support::{Net, Scratch, package, put};
 
 const API: &str = "https://api.example.invalid";
-
-/// 内存里的网络：地址到字节。
-#[derive(Default)]
-struct Net(BTreeMap<String, Vec<u8>>);
-
-impl Fetch for Net {
-    fn get(&self, url: &str, limit: u64) -> Result<Vec<u8>, String> {
-        let bytes = self
-            .0
-            .get(url)
-            .cloned()
-            .ok_or_else(|| format!("{url}: 404"))?;
-        if bytes.len() as u64 > limit {
-            return Err("too big".to_string());
-        }
-        Ok(bytes)
-    }
-}
 
 impl Net {
     /// 仓库 `repo` 最新的 Release 带这几个文件：名字、字节。
@@ -495,6 +480,7 @@ fn with_several_targets_the_biggest_installed_size_is_kept_in_either_order() {
 mod carried;
 mod hosted;
 mod reserved;
+mod saved;
 mod several;
 mod tools;
 mod topic;

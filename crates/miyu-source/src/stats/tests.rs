@@ -20,6 +20,15 @@ impl Fetch for Net {
             .cloned()
             .ok_or_else(|| format!("{url}: 404"))
     }
+
+    fn save(
+        &self,
+        url: &str,
+        _limit: u64,
+        _to: &std::path::Path,
+    ) -> Result<crate::collect::Saved, String> {
+        Err(format!("{url}: counting downloads never downloads a file"))
+    }
 }
 
 impl Net {
