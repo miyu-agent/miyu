@@ -75,4 +75,8 @@ Run these in a shell command:
 2. `miyu pkg install ./<folder>`. The person is asked first. New tools appear from the next turn; until then, run the script itself.
 3. To change it, edit the files and install the folder again. `miyu pkg remove <package-id>` takes it away.
 
+## Publish
+
+Publish from the package's own GitHub repository with the official pack workflow (`miyu-agent/packages/.github/workflows/pack.yml@main`) by pushing a `v<version>` tag. It uploads each `.miyu` with its `.miyu.json` metadata file. Never upload a `.miyu` by hand without it. Repositories outside the official list also need the `miyu-package` topic.
+
 Slash commands, knowledge bases, personas and more: https://github.com/miyu-agent/miyu/blob/main/docs/en/dev/packages.md

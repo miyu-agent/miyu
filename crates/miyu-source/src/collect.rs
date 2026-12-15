@@ -14,6 +14,7 @@
 //! - 文件没变的不再下载（施工 DL-4）：GitHub 把收录的下载也算进下载次数，照上一份沿用（[`reuse`]，[`collect_from`]）。
 
 mod folder;
+pub mod meta;
 mod read;
 pub mod reuse;
 pub mod rules;
@@ -180,7 +181,7 @@ pub fn collect_from(
             (&origin, official),
             (fetch, api),
             &place,
-            (previous, &mut record, &mut counts),
+            (previous, &mut record, &mut counts, &mut notes),
         );
         discard(&place);
         let gathered = match gathered {
@@ -228,7 +229,12 @@ fn one_repo(
     (origin, official): (&str, bool),
     (fetch, api): (&dyn Fetch, &str),
     place: &Path,
-    (previous, record, counts): (Option<&Previous<'_>>, &mut Record, &mut Counts),
+    (previous, record, counts, notes): (
+        Option<&Previous<'_>>,
+        &mut Record,
+        &mut Counts,
+        &mut Vec<String>,
+    ),
 ) -> Result<Vec<Gathered>, String> {
     let url = format!("{}/repos/{repo}/releases/latest", api.trim_end_matches('/'));
     let release: Release = serde_json::from_slice(&fetch.get(&url, MOST_RELEASE)?)
@@ -247,8 +253,18 @@ fn one_repo(
     }
     let mut gathered: Vec<(Gathered, Vec<File>)> = Vec::new();
     for (n, asset) in assets.iter().enumerate() {
-        counts.downloaded += 1;
-        let read = download(fetch, asset, &place.join(n.to_string()), (origin, official))?;
+        let meta = release
+            .assets
+            .iter()
+            .find(|meta| meta.name == meta::file_name(&asset.name));
+        let dir = place.join(n.to_string());
+        let read = obtain(
+            fetch,
+            (asset, meta),
+            &dir,
+            (origin, official),
+            (counts, notes),
+        )?;
         let Read {
             gathered: one,
             file,
@@ -282,6 +298,35 @@ fn one_repo(
             one
         })
         .collect())
+}
+
+/// 一个包文件读成一条（施工 DL-4 D）：官方的有元数据文件的照它，不下载包文件；用不了的记一笔、退回下载现读。社区的照旧
+/// 下载现读，有元数据的顺带比一下，对不上的不收（[`meta`]）。
+fn obtain(
+    fetch: &dyn Fetch,
+    (asset, meta): (&Asset, Option<&Asset>),
+    dir: &Path,
+    (origin, official): (&str, bool),
+    (counts, notes): (&mut Counts, &mut Vec<String>),
+) -> Result<Read, String> {
+    if official && let Some(meta) = meta {
+        match meta::fetched(fetch, meta).and_then(|got| got.read(asset, (origin, official))) {
+            Ok(read) => {
+                counts.metadata += 1;
+                return Ok(read);
+            }
+            Err(why) => notes.push(format!("{origin}: {why}, downloading the package file")),
+        }
+    }
+    counts.downloaded += 1;
+    let read = download(fetch, asset, dir, (origin, official))?;
+    if !official
+        && let Some(meta) = meta
+        && let Some(note) = meta::compare(meta::fetched(fetch, meta), asset, &read)?
+    {
+        notes.push(format!("{origin}: {note}"));
+    }
+    Ok(read)
 }
 
 /// 下载一个包文件到 `dir` 里、读成一条（施工 DL-4 C2）：边收边写盘；GitHub 给了 `digest` 的，下下来的哈希要和它一样。

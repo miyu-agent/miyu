@@ -246,8 +246,8 @@ fn build(rules_dir: &Path, out: &Path, github: bool) -> Result<String, String> {
         eprintln!("{}: {error}", scratch.display());
     }
     collected.notes.push(format!(
-        "downloaded {} files, reused {}",
-        collected.counts.downloaded, collected.counts.reused
+        "downloaded {} files, reused {}, read {} from metadata",
+        collected.counts.downloaded, collected.counts.reused, collected.counts.metadata
     ));
     collected.record.collector = collector;
     let file = out.join(reuse::FILE);

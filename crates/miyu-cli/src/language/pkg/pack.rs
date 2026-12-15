@@ -13,6 +13,14 @@ impl Language {
         }
     }
 
+    /// 包文件旁边的元数据文件写在 `path`（施工 DL-4 D）：要和包文件一起传进 Release。
+    pub(crate) fn packed_meta(&self, path: &str) -> String {
+        match self {
+            Language::Chinese => format!("元数据：{path}"),
+            Language::English => format!("Metadata: {path}"),
+        }
+    }
+
     /// 包文件多大。
     pub(crate) fn packed_size(&self, size: u64) -> String {
         match self {

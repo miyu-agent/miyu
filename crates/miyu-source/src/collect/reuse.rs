@@ -81,13 +81,15 @@ impl Previous<'_> {
     }
 }
 
-/// 一趟下了几个包文件、沿用了几个：印给 Actions 的摘要。
+/// 一趟下了几个包文件、沿用了几个、照元数据收了几个：印给 Actions 的摘要。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Counts {
     /// 下载了的。
     pub downloaded: usize,
     /// 沿用的。
     pub reused: usize,
+    /// 照元数据文件收的、没下载的（施工 DL-4 D，[`super::meta`]）。
+    pub metadata: usize,
 }
 
 /// 来源 `origin` 的仓库最新的 Release 里这几个 `.miyu`（`assets`）能不能整个沿用：能的交回照资产先后、编号第一次出现排的几条

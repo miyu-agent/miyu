@@ -79,7 +79,7 @@ hello/
 ## 发到软件源
 
 1. **写版本**：清单里的 `[package] version` 按 semver 写（例如 `0.1.0`）。不写版本的包可以安装，但是无法打包，也无法进入软件源。每发布一次都要提高一次版本：软件源只看版本，同一个版本重新发布不算更新。
-2. **打包**：`miyu pkg pack ./hello` 按安装时的那一套规则检查清单，打成 `hello-<版本>.miyu`，并输出 SHA-256 和大小；用 `-o <目录>` 可以换输出的位置。如果清单里写了 `targets`，每种系统打一个包：例如 `--target linux-x86_64`，文件名里会多一段系统名。版本库和缓存不会打进去：`.git`、`.github`、`.hg`、`.svn`、`__pycache__`、`.DS_Store`、`*.pyc`，在哪一层都一样；其他文件都会打进去，所以要留在包外面的东西，打包之前先挪走。打出来的文件可以先在一份单独的数据里试着安装：`miyu pkg install ./hello-0.1.0.miyu`。
+2. **打包**：`miyu pkg pack ./hello` 按安装时的那一套规则检查清单，打成 `hello-<版本>.miyu`，并输出 SHA-256 和大小；旁边还会写一个元数据文件 `hello-<版本>.miyu.json`，软件源收录时读它。用 `-o <目录>` 可以换输出的位置。如果清单里写了 `targets`，每种系统打一个包：例如 `--target linux-x86_64`，文件名里会多一段系统名。版本库和缓存不会打进去：`.git`、`.github`、`.hg`、`.svn`、`__pycache__`、`.DS_Store`、`*.pyc`，在哪一层都一样；其他文件都会打进去，所以要留在包外面的东西，打包之前先挪走。打出来的文件可以先在一份单独的数据里试着安装：`miyu pkg install ./hello-0.1.0.miyu`。
 3. **发布**：把包放在你自己的 GitHub 仓库里，加一份 `.github/workflows/release.yml`，使用官方的打包模板：
 
    ```yaml
@@ -96,7 +96,7 @@ hello/
          package: hello
    ```
 
-   打一个 tag（`v` 加上清单里的 `version`，例如 `v0.1.0`）并推送上去，模板就会按 Miyu 安装软件包时的那一套规则检查清单、打成 `.miyu`，并上传到这个 tag 的 Release；tag 和 `version` 对不上时会当场报错。如果包文件夹不在仓库根目录，就写上 `folder`；如果打包之前要先编译程序，就写上 `build`（一段 bash）；如果写了 `targets`，就用 `strategy.matrix` 每种系统运行一遍（`runs-on`、`target`）。详细的见 [miyu-agent/packages](https://github.com/miyu-agent/packages)。也可以不用模板，自己运行 `miyu pkg pack`，再把 `.miyu` 上传到 Release：此时不要改文件名，因为收录时会根据文件名核对编号、版本和系统。
+   打一个 tag（`v` 加上清单里的 `version`，例如 `v0.1.0`）并推送上去，模板就会按 Miyu 安装软件包时的那一套规则检查清单、打成 `.miyu`，并上传到这个 tag 的 Release；tag 和 `version` 对不上时会当场报错。如果包文件夹不在仓库根目录，就写上 `folder`；如果打包之前要先编译程序，就写上 `build`（一段 bash）；如果写了 `targets`，就用 `strategy.matrix` 每种系统运行一遍（`runs-on`、`target`）。详细的见 [miyu-agent/packages](https://github.com/miyu-agent/packages)。模板会把 `.miyu` 和它的元数据文件 `.miyu.json` 一起上传，用官方的打包模板不用管这件事。也可以不用模板，自己运行 `miyu pkg pack`，再把 `.miyu` 和同名的 `.miyu.json` 一起上传到 Release：此时不要改文件名，因为收录时会根据文件名核对编号、版本和系统。只传 `.miyu` 也能被收录，只是收录要下载整个包文件。
 4. **进入社区收录**：给仓库加上话题（topic）`miyu-package`。软件源每天收录一次（UTC 03:17 前后），每个仓库只看最新的那个正式 Release（草稿、预发布的不算），收录里面的 `.miyu`，签名以后发布出去，标为「社区」：所以发布以后最多要等一天。一个 Release 里可以放好几个包，同一个包的几份文件版本必须相同。分叉出来的仓库、已经存档的仓库不会被收录；如果 Release 里有一个 `.miyu` 无法读取，这个仓库这一次整个都不会被收录。
 5. **编号先到先得**：第一个被收录了某个编号的仓库会一直占用这个编号（记录在软件源的 `names.toml` 里），其他仓库再用这个编号时不会被收录；如果同一次收录里有两个仓库第一次争同一个编号，创建得早的那个仓库得到它。改名就等于换一个新的编号。
 6. **确认有没有收录进来**：先运行 `miyu pkg update`，再运行 `miyu pkg search <编号>`。如果没有找到，就看软件源仓库的 Actions 里最近一次 collect 的摘要，每个没有收录的仓库都有一行原因（`skipped, a fork`、`no package file in the latest release`、`hello-0.1.0.miyu should be …` 这类）。作恶的包和仓库会被拉黑（记在 `blocked.toml` 里）；进入官方列表需要项目主人同意。

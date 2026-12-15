@@ -1,8 +1,10 @@
 //! `miyu pkg pack`（施工 G-1，设计 `37-软件源.md` 第二节第 4 条）：照装的那一套读清单，把包文件夹打成 `.miyu`，印文件名、
 //! SHA-256、大小。不连核心：作者在自己的机器、CI 上打。清单写错的照界面语言说（施工 WD-6），字从资源目录读。
+//! 旁边另写一份元数据文件 `<包文件名>.json`（施工 DL-4 D，`miyu_source::collect::meta`）：照软件源收录现读的那一套写，官方
+//! 仓库的收录照它写索引、不下载包文件；打包模板把两样一起传进 Release。
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
@@ -11,6 +13,7 @@ use std::collections::BTreeMap;
 use miyu_config::Words;
 use miyu_config::package::{self, LOGO_MAX_BYTES, LOGO_MAX_SIDE, Target};
 use miyu_source::archive;
+use miyu_source::collect::meta;
 use miyu_store::env::Env;
 use miyu_store::human::Human;
 use miyu_tool::picture::{Encoding, shrink_as};
@@ -38,12 +41,13 @@ pub(super) fn pack(
     (out, err): (&mut dyn Write, &mut dyn Write),
 ) -> u8 {
     match packed(wanted, cwd, language) {
-        Ok(((packed, shrunk), id, version, target)) if json => {
+        Ok(((packed, shrunk), id, version, target, meta)) if json => {
             let shown = json!({
                 "package": id,
                 "version": version,
                 "target": target.map(Target::as_str),
                 "path": packed.path,
+                "meta": meta,
                 "sha256": packed.sha256,
                 "size": packed.size,
                 "logo_shrunk": shrunk.is_some(),
@@ -51,13 +55,14 @@ pub(super) fn pack(
             say(out, &shown.to_string());
             exit::OK
         }
-        Ok(((packed, shrunk), ..)) => {
+        Ok(((packed, shrunk), .., meta)) => {
             if let Some(shrunk) = shrunk {
                 say(out, &shrunk);
             }
             say(out, &language.packed(&packed.path.display().to_string()));
             say(out, &format!("SHA-256: {}", packed.sha256));
             say(out, &language.packed_size(packed.size));
+            say(out, &language.packed_meta(&meta.display().to_string()));
             exit::OK
         }
         Err(problem) => {
@@ -67,12 +72,13 @@ pub(super) fn pack(
     }
 }
 
-/// 打好的（连同图标缩过的那一句）、编号、版本、系统。
+/// 打好的（连同图标缩过的那一句）、编号、版本、系统、元数据文件在哪。
 type Made = (
     (archive::Packed, Option<String>),
     String,
     String,
     Option<Target>,
+    PathBuf,
 );
 
 /// 打包时换进去的文件（相对包文件夹）和图标缩过的那一句（施工 F-18 上）。
@@ -118,7 +124,18 @@ fn packed(wanted: &Wanted<'_>, cwd: &Path, language: &Language) -> Result<Made, 
     let file = dir.join(archive::file_name(&id, &version, target));
     let packed = archive::pack_replacing(&folder, &id, &file, &replaced)
         .map_err(|error| language.cannot_pack(&error.to_string()))?;
-    Ok(((packed, shrunk), id, version, target))
+    // 解开用的目录放在输出目录里、点开头，写完删掉；写不成的连包文件一起删，不留只有一半的产物。
+    let scratch = dir.join(format!(
+        ".{}.meta",
+        archive::file_name(&id, &version, target)
+    ));
+    let meta = meta::write(&packed.path, &scratch);
+    drop(std::fs::remove_dir_all(&scratch));
+    let meta = meta.map_err(|why| {
+        drop(std::fs::remove_file(&packed.path));
+        language.cannot_pack(&why)
+    })?;
+    Ok(((packed, shrunk), id, version, target, meta))
 }
 
 /// 清单哪里不对：照界面语言说，和核心装包时说的是同一句（`package-problems/<代码>`），知道第几行的照 `package.toml:<行>`
