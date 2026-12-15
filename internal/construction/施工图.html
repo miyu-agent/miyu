@@ -1635,6 +1635,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH3"><span class="n">PH-3</span>请求头填上模型、窗口、最大输出<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sRCA1"><span class="n">RCA-1</span>Responses 会话标识<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRW1"><span class="n">RW-1</span>运行状态行的词归核心<span class="st">…</span></a></li>
         <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
@@ -64411,6 +64412,34 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/PH-3-请求头的请求级字段.md</code>；蓝图 <code>models.md</code>、<code>config.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sRCA1" aria-labelledby="h-sRCA1">
+  <div class="sheet-head"><h2 id="h-sRCA1"><span class="no">RCA-1、RCA-2</span>Responses 会话标识</h2><span class="pill review">待合</span></div>
+  <p class="purpose">有的服务靠会话标识把同一会话的连续请求分给同一个上游。RCA-1 起头做成供应商开关，RCA-2 照项目主人的决定改成默认带，和参考客户端 Codex 一样。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <ol class="pipe" aria-label="发送请求">
+        <li>会话的请求（主请求、旁路请求）真发给内置 openai-responses 驱动时才带，没有开关。</li>
+        <li>标识照路由的种子算成 UUIDv7 文本，不存文件：重启不变，分叉沿用来源会话的。</li>
+        <li>补上没配置的 session-id、thread-id，用户或档案写了同名头的照写的。</li>
+        <li>驱动把标识写进 prompt_cache_key，不读请求头。一次性调用、试连接、别的驱动不带。</li>
+      </ol>
+    </div>
+    <figcaption class="titleblock"><dl>
+      <div><dt>图号</dt><dd class="mono">RCA-1、RCA-2</dd></div>
+      <div><dt>日期</dt><dd class="mono">2026-12-15</dd></div>
+      <div><dt>验收</dt><dd>同一会话三样同值、重启不变、分叉相同，一次性调用和别的驱动不带，同名头照用户的。</dd></div>
+    </dl></figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/RCA-1-Responses会话亲和性.md</code>、<code>RCA-2-Responses会话标识默认带.md</code>；蓝图 <code>drivers/openai-responses.md</code>「缓存」、<code>models.md</code>。</li>
       </ul>
     </div>
   </div>

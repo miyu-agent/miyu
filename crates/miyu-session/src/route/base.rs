@@ -209,6 +209,7 @@ impl Routes {
                 hosted: Vec::new(),
                 // 有思考档位的会思考（施工 ME-2）：openai-responses 照它没定强度也要加密的思考。
                 thinks: !facts.levels().is_empty(),
+                prompt_cache_key: None,
             },
             learn: Learn {
                 data: Arc::clone(&self.data),

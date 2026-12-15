@@ -30,6 +30,8 @@ use crate::port::{Cancel, Reports};
 
 /// 挑定了的这一次：底子备好的、编码要的 blob 在哪、说完了会话记什么。
 pub(super) struct Chosen {
+    /// 这个会话的 Responses 标识（施工 RCA-2，`route/affinity.rs`）：真发给内置 Responses 驱动时才用上。
+    pub(super) thread: Arc<str>,
     pub(super) ready: Ready,
     pub(super) blobs: Blobs,
     /// 会话留着的编好的历史（施工 V-42，没有主请求满 3 分钟放掉，施工 LW-3）：主请求有，旁路请求没有。
@@ -136,6 +138,11 @@ pub(super) async fn attempt(
     if let Speaker::Extension(reached) = &mut chosen.ready.speaker {
         reached.asker = reports.asker();
     }
+    super::affinity::apply(
+        &chosen.thread,
+        &mut chosen.ready,
+        &chosen.tried.picked.choice.target.provider,
+    );
     let ready = &chosen.ready;
     let mut reports = reports.billed(ready.tariff.clone());
     let mut received = false;

@@ -64,7 +64,8 @@ pub struct ForSession {
     /// 会话编号。
     pub id: SessionId,
     /// 路由挑 key、换另配的头（opencode 的会话头）照哪个会话的编号（施工 8-6，`models.md` 第一条第 6 条）：一般是自己；分叉
-    /// 出来的照来源会话（施工 FC-1）：前缀和来源会话一样，上游认同一个会话头才吃得到它的缓存。
+    /// 出来的照来源会话（施工 FC-1）：前缀和来源会话一样，上游认同一个会话头才吃得到它的缓存。Responses 的会话标识也照它算
+    /// （施工 RCA-2）。
     pub seed: SessionId,
     /// 造会话、载入时取的那一份配置（施工 8-6）：会话用哪个模型、限额照它定。
     pub config: TurnConfig,

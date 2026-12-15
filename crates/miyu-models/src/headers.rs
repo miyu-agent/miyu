@@ -10,15 +10,19 @@
 //! 施工 PH-3 起还认 `{model}`、`{context_window}`、`{max_output}`：照这一次请求的实际值填，没有值的整条头不发
 //! （[`Filled::finish`]，`headers/request.rs`）。
 //!
+//! 施工 RCA-2 起，Responses 的会话标识也照同一个种子算（[`responses_thread`]，`headers/thread.rs`）。
+//!
 //! 换好的头由路由挂到端点上（`miyu-session` 的 `route/choice.rs`、`route/probe.rs`），HTTP 执行器照端点另配的头发。
 
 use miyu_config::secret::{Reference, Secret};
 use sha2::{Digest, Sha256};
 
 mod request;
+mod thread;
 
 use request::Part;
 pub use request::{Field, Filled, Sent};
+pub use thread::responses_thread;
 
 /// 模板里照种子换的那一个字段。
 pub const SESSION_DIGEST: &str = "{session_digest}";

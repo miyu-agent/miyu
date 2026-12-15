@@ -2,7 +2,7 @@
 //! 说这一种。
 //!
 //! 不存对话：每次请求带全部历史、`"store":false`，不用 `previous_response_id`，对话的真相只在我们的日志里。统一的请求照那一页
-//! 写成一个 JSON：顶层照 `model`、`instructions`、`input`、`tools`、`store`、`stream`、`max_output_tokens`、思考强度的先后，
+//! 写成一个 JSON：顶层照 `model`、`instructions`、`input`、`tools`、`store`、`stream`、`max_output_tokens`、温度、思考强度、可选的 `prompt_cache_key` 的先后，
 //! `input` 里一项一项照 `openai_responses/input.rs` 写，同样的输入字节一定一样。缓存是自动的、按前缀，不打点。响应是 SSE
 //! 流，[`Decoder`] 解成内核的四种增量。列模型和 openai-chat 一样（[`crate::openai_chat::parse_models`]）。
 
@@ -36,7 +36,7 @@ pub const FAMILY: &str = "openai-responses";
 /// 请求发到供应商地址后面的这一截。
 pub const PATH: &str = "/responses";
 
-/// 编码：顶层照 `model`、`instructions`、`input`、`tools`、`"store":false`、`"stream":true`、`max_output_tokens`、思考强度的
+/// 编码：顶层照 `model`、`instructions`、`input`、`tools`、`"store":false`、`"stream":true`、`max_output_tokens`、温度、思考强度、可选的 `prompt_cache_key` 的
 /// 先后写，别的字段一概不发。`tools` 里函数工具在前，`call.hosted` 的供应商工具声明接在后面（施工 DSR-3）。带着接着写
 /// 记号的照原样发（这一家没有前缀续写），发到 [`PATH`]。请求体整份写成字节（[`fragments`] 拼起来）。
 ///
@@ -134,7 +134,7 @@ fn head(call: &Call) -> Builder {
     body
 }
 
-/// 工具面后面的：`store`、`stream`、输出上限、温度、思考强度，收尾的 `}`。
+/// 工具面后面的：`store`、`stream`、输出上限、温度、思考强度、缓存键，收尾的 `}`。
 fn rest(body: &mut Builder, call: &Call) {
     body.extend_from_slice(b",\"store\":false,\"stream\":true");
     if let Some(limit) = call.max_output {
@@ -142,6 +142,10 @@ fn rest(body: &mut Builder, call: &Call) {
     }
     crate::write_temperature(body, call.temperature);
     effort::write(body, call.effort.as_deref(), call.thinks);
+    if let Some(key) = &call.prompt_cache_key {
+        body.extend_from_slice(b",\"prompt_cache_key\":");
+        body.json(key);
+    }
     body.push(b'}');
 }
 
