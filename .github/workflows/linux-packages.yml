@@ -70,11 +70,12 @@ jobs:
             n=$(ls *."${ext}" | wc -l)
             [ "${n}" -eq "${want}" ] || { echo "::error::${ext} 该有 ${want} 个，有 ${n} 个"; exit 1; }
           done
-          # 核心照发版的版本；终端、网页照自己的版本（文件名里的版本段和包里写的一致，施工 IR-3）。
+          # 文件名一律带核心版本（已发布的旧升级器照它拼名字）；包里的版本：核心照发版版本，终端、网页照各自压缩包的版本（施工 IR-3）。
           [ "$(dpkg-deb -f "miyu-core-${version}-linux-x86_64.deb" Version)" = "${version/-/\~}" ] || { echo "::error::deb 的版本不对"; exit 1; }
-          for deb in miyu-tui-*-linux-x86_64.deb miyu-webui-*-linux-x86_64.deb; do
-            own="${deb#miyu-*ui-}"; own="${own%-linux-x86_64.deb}"
-            [ "$(dpkg-deb -f "${deb}" Version)" = "${own/-/\~}" ] || { echo "::error::${deb} 包里的版本和文件名对不上"; exit 1; }
+          for head in tui webui; do
+            archive=$(ls ../../dist/${head}-*-linux-x86_64.tar.gz)
+            own="${archive##*/${head}-}"; own="${own%-linux-x86_64.tar.gz}"
+            [ "$(dpkg-deb -f "miyu-${head}-${version}-linux-x86_64.deb" Version)" = "${own/-/\~}" ] || { echo "::error::miyu-${head} 包里的版本该是 ${own}"; exit 1; }
           done
       - uses: actions/upload-artifact@v7
         with:

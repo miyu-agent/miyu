@@ -117,7 +117,7 @@ fn packages(
                     &config,
                     &fill(&template, &values).map_err(|e| format!("{name}.yaml：{e}"))?,
                 )?;
-                let target = out.join(file_name(name, meta.raw_version(name), arch, format));
+                let target = out.join(release_file_name(name, &meta, arch, format));
                 say(&format!("打 {}", target.display()));
                 status(
                     Command::new(&options.nfpm)
@@ -318,6 +318,13 @@ pub(crate) fn package_version(version: &str, next: bool) -> String {
 /// 发布的文件名：`<包>-<版本>-linux-<架构>.<格式>`（虚包的架构是 `any`）；版本照发版标签的写法，不带 `~`。
 pub(crate) fn file_name(name: &str, version: &str, arch: &str, format: &str) -> String {
     format!("{name}-{version}-linux-{arch}.{format}")
+}
+
+/// Release 里这个包的文件名（deb、rpm；pacman 的由 `makepkg.sh` 照同一规则起）：版本段一律是核心版本，包里写的版本、
+/// 依赖下限才是组件自己的（施工 IR-3）。已发布的 2026.12.0、2026.12.1 的 `miyu upgrade` 照核心版本拼名字、找不到就不升级，
+/// 终端、网页独立发版以后文件名也不能跟着组件版本走。
+fn release_file_name(name: &str, meta: &PackageMeta, arch: &str, format: &str) -> String {
+    file_name(name, &meta.core_version, arch, format)
 }
 
 /// `dist` 里有核心那一份的架构。
