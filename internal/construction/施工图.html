@@ -64423,7 +64423,7 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
   <figure class="frame">
     <div class="drawing">
       <ol class="pipe" aria-label="发送请求">
-        <li>供应商开启 session_affinity，实际驱动是 openai-responses，并且是会话请求。</li>
+        <li>供应商表单提供「会话亲和性」开关。开启后只用于 openai-responses 的会话请求。</li>
         <li>路由生成或读回独立的 UUIDv7 线程编号，补上未配置的 Session-Id 和 Thread-Id。</li>
         <li>驱动把线程编号写入 prompt_cache_key，不读取请求头。</li>
       </ol>

@@ -66,7 +66,7 @@ miyu_config::settings! {
             kind: bool,
             layers: [System],
             applies: next_turn,
-            ui: { page: "models", group: "providers", control: toggle, hidden: true },
+            ui: { page: "models", group: "providers", control: toggle },
         },
         /// 手写指定这一家对应目录里的哪一家：照它找档案、认目录（`models.md`「怎么走」第二条第 4 条第 2 层）。
         catalog: Option<String> = none {

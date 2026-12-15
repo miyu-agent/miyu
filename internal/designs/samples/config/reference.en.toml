@@ -317,7 +317,7 @@ default = "full"
 # Allowed values: a number from 0 to 1000. Can be set only in the system config. Takes effect next turn.
 # price_multiplier =
 
-# Session affinity: Config file only. Send a separate UUIDv7 thread ID in Session-Id, Thread-Id and prompt_cache_key on OpenAI Responses session requests so a gateway can route them to the same upstream. Explicit headers take precedence.
+# Session affinity: Send a stable thread ID so a gateway can route requests in the same session to the same upstream. OpenAI Responses only. Explicit headers take precedence.
 # Allowed values: true or false. Can be set only in the system config. Takes effect next turn.
 session_affinity = false
 

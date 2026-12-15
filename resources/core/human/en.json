@@ -251,7 +251,7 @@
       },
       "providers.<id>.session_affinity": {
         "name": "Session affinity",
-        "description": "Config file only. Send a separate UUIDv7 thread ID in Session-Id, Thread-Id and prompt_cache_key on OpenAI Responses session requests so a gateway can route them to the same upstream. Explicit headers take precedence."
+        "description": "Send a stable thread ID so a gateway can route requests in the same session to the same upstream. OpenAI Responses only. Explicit headers take precedence."
       },
       "providers.<id>.headers": {
         "name": "Request headers",
