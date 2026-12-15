@@ -4,8 +4,10 @@ description: "Write a new Miyu skill or change one. Use when asked to make, writ
 metadata:
   display_name: Write a skill
   display_name_zh: 写技能
+  display_name_ja: スキルを書く
   summary: Write a skill as a package, check it, install it
   summary_zh: 照包的样子写一个技能，检查后装上
+  summary_ja: スキルをパッケージの形で書き、確認してインストールします
 ---
 
 # Write a skill
@@ -31,7 +33,7 @@ Skills are installed as packages. Write the package in the workspace, then insta
 name = { en = "Notes", zh = "笔记" }
 ```
 
-The folder name is the package id: lowercase letters, digits, `-`, `_`, starting with a letter. Do not write into the Miyu data folder: it is closed to file tools.
+The folder name is the package id: lowercase letters, digits, `-`, `_`, starting with a letter. Do not put the skill straight into the Miyu data folder: installing keeps it as a package the person can update and remove.
 
 ## The head
 
@@ -48,17 +50,19 @@ metadata:
 ```
 
 - `name`: 1 to 64 lowercase letters, digits and single `-`, the same as the folder.
-- `description`: English, what it does and when to use it, up to 1024 characters. A few words people really say may be in Chinese. Put it in double quotes: a bare `: ` inside breaks the YAML and the skill is skipped.
+- `description`: English, what it does and when to use it, up to 1024 characters. A few words people really say may be in Chinese. Put it in double quotes: a bare `: ` inside breaks the YAML.
 - `metadata`: names and a one-line summary for people, `_zh` and `_ja` for other languages. Optional.
 
 ## The body
 
 - One task per skill. Steps in order, short sentences, the commands or file formats to use.
-- Put long references in separate files next to `SKILL.md` and say when to read them.
+- Put long references in separate files next to `SKILL.md` and say when to read them. A script there is not a tool: give the command that runs it.
 - Do not repeat what every task needs; write what is special to this one.
 
 ## Check and install
 
-1. `miyu pkg info ./<folder>` in a shell command: it says whether it installs and lists the skills; anything under `skipped` will not load, fix it first.
-2. `miyu pkg install ./<folder>` the same way. The person is asked before it is installed. The skill shows up from the next turn.
-3. To change it later, edit the files in the workspace and install the folder again: the same id replaces the old one.
+Run these in a shell command:
+
+1. `miyu pkg info ./<folder>`: says whether it installs and lists the skills; anything under `skipped` will not load, fix it first.
+2. `miyu pkg install ./<folder>`. The person is asked first. The skill shows up from the next turn.
+3. To change it, edit the files in the workspace and install the folder again: the same id replaces the old one. `miyu pkg remove <package-id>` takes it away.

@@ -3939,9 +3939,9 @@ on {platform}
 #### `packages/base-authoring/skills/package-creator/SKILL.md`
 
 - 什么时候加进来：同上，`skill-package-creator`
-- token：那一行 68（施工 PN-3 路径同上多 10 个字符，PN-5 去掉 `miyu-` 少 5 个，没重量）；正文 741（2026-10-12 量；施工 BS-1 中下检查和装两步改写成 `miyu pkg`，约多 10；施工 SK-1 同上，+2；施工 FH-4 沙盒那一句能写的地方换成新的变量名 `MIYU_CACHE_DIR`、`MIYU_STATE_DIR`，约 +6，没重量）
+- token：那一行 68（施工 PN-3 路径同上多 10 个字符，PN-5 去掉 `miyu-` 少 5 个，没重量）；正文 845（施工 AU-1 2026-12-15 照 tiktoken `o200k_base` 量整份文件：改前 740；开头多日文的名字、摘要 +46，正文参数改从标准输入读、沙盒那一句照现在的权限改写、先试跑的命令、MCP 包装好以后 `miyu pkg enable`、装好这一轮先直接跑脚本、`miyu pkg remove`、指到作者文档的一行 +59；2026-10-12 第一次量 741）
 - 为什么加：同上：脚本的开头怎么写、参数和输出、沙盒，MCP 服务的写法，检查和装
-- 指纹：`5f77ebf3`
+- 指纹：`993906d2`
 
 ````text
 ---
@@ -3950,13 +3950,15 @@ description: "Write a Miyu package with scripts as new tools, or MCP servers. Us
 metadata:
   display_name: Write a package
   display_name_zh: 写脚本和包
+  display_name_ja: スクリプトとパッケージを書く
   summary: Turn scripts into tools in a package, check it, install it
   summary_zh: 把脚本做成工具放进包里，检查后装上
+  summary_ja: スクリプトをツールにしてパッケージに入れ、確認してインストールします
 ---
 
 # Write a package
 
-A package folder in the workspace, installed with the `package` tool, can carry skills (see skill-creator), scripts and MCP servers. Each script becomes one tool.
+A package folder in the workspace can carry skills (see skill-creator), scripts and MCP servers. Each script becomes one tool.
 
 ## Layout
 
@@ -3972,7 +3974,7 @@ A package folder in the workspace, installed with the `package` tool, can carry 
 name = { en = "Dice", zh = "掷骰子" }
 ```
 
-The folder name is the package id. Do not write into the Miyu data folder: it is closed to file tools.
+The folder name is the package id. Do not put files straight into the Miyu data folder: install the package instead.
 
 ## A script
 
@@ -3986,8 +3988,8 @@ The tool name is the file name without its extension. The comment lines at the t
 # Timeout: 30
 # Parameters:
 # {"type": "object", "properties": {"count": {"type": "integer"}, "sides": {"type": "integer"}}, "required": ["count", "sides"]}
-import json, os, random
-args = json.loads(os.environ["MIYU_ARGS_JSON"])
+import json, random, sys
+args = json.load(sys.stdin)
 faces = [random.randint(1, args["sides"]) for _ in range(args["count"])]
 print(json.dumps({"faces": faces, "total": sum(faces)}))
 ```
@@ -3995,9 +3997,9 @@ print(json.dumps({"faces": faces, "total": sum(faces)}))
 - `Description`: English, one or two short sentences; it is sent with every request.
 - `Parameters`: a JSON Schema object; it may span several comment lines. Leave it out for no parameters.
 - `Timeout`: seconds, 60 if left out. `Display name`, `显示名称`, `描述` are for people.
-- Arguments come as JSON in `MIYU_ARGS_JSON` and on standard input. Standard output is the result; a non-zero exit code is an error.
-- It runs like a command in the sandbox: it can write only in the workspace, `MIYU_CACHE_DIR` and `MIYU_STATE_DIR`. Use only what the machine already has (python3, sh); say in `Description` if it needs more.
-- Start with `#!`. Run it once with `shell` before packaging it.
+- Arguments come as one JSON object on standard input. Standard output and error are the result; a non-zero exit code is an error.
+- Keep its own files in `MIYU_STATE_DIR` (kept) or `MIYU_CACHE_DIR` (may be cleared): in read-only and group sessions it runs in a sandbox that blocks most other writes. Use only what the machine already has (python3, sh).
+- Start with `#!`. Test it first: `echo '{"count": 2, "sides": 6}' | python3 scripts/dice.py`.
 
 ## MCP servers
 
@@ -4009,15 +4011,17 @@ name = "files"
 command = ["npx", "-y", "@modelcontextprotocol/server-filesystem", "/srv/notes"]
 ```
 
-A package with MCP servers is installed off; the person turns it on in the package page.
+A package with MCP servers is installed turned off: after installing, run `miyu pkg enable <package-id>`.
 
 ## Check and install
 
 Run these in a shell command:
 
 1. `miyu pkg info ./<folder>`: lists the scripts it will add; anything under `skipped` will not load, fix it first.
-2. `miyu pkg install ./<folder>`. The person is asked first. New tools appear from the next turn.
-3. To change it, edit the files and install the folder again.
+2. `miyu pkg install ./<folder>`. The person is asked first. New tools appear from the next turn; until then, run the script itself.
+3. To change it, edit the files and install the folder again. `miyu pkg remove <package-id>` takes it away.
+
+Slash commands, knowledge bases, personas and more: https://github.com/miyu-agent/miyu/blob/main/docs/en/dev/packages.md
 ````
 
 #### `software/knowledge/list/named.txt`
@@ -6155,9 +6159,9 @@ No skills are available now.
 #### `packages/base-authoring/skills/skill-creator/SKILL.md`
 
 - 什么时候加进来：出厂包 `base-authoring`（施工 PN-3 以前叫 `authoring`，PN-3 起是 `miyu-base-authoring`，PN-5 起去掉 `miyu-`）装着、预设开着 `skill-skill-creator`、工具面上有读文件的工具（施工 XG-2 上起照职能 `read_file` 认，老快照照名字 `read`） 的会话（施工 X-13 下；那一行每次请求都带，正文用到才读）
-- token：那一行 56（路径按 `/usr/share/miyu/packages/…` 算；施工 PN-3 包目录改名 `miyu-base-authoring`，路径多 10 个字符，估计多 3 左右；PN-5 改成 `base-authoring`，少 5 个，没重量）；正文 667（2026-10-12 量；施工 BS-1 中下检查和装两步改写成 `miyu pkg`，约少 5；施工 SK-1 两步的目录写成 `./<folder>`，+2）
-- 为什么加：出厂带两个技能（`skills.md`「定了的」第 5 条）：她自己写技能照包的样子写在工作区、`packages` 检查、`package` 装（设计 31 第六节第 2 条）；说明加引号那一条是 F-10 下上真模型写技能时撞上的
-- 指纹：`ba5c9c94`
+- token：那一行 56（路径按 `/usr/share/miyu/packages/…` 算；施工 PN-3 包目录改名 `miyu-base-authoring`，路径多 10 个字符，估计多 3 左右；PN-5 改成 `base-authoring`，少 5 个，没重量）；正文 736（施工 AU-1 2026-12-15 照 tiktoken `o200k_base` 量整份文件：改前 671；开头多日文的名字、摘要 +37，正文写清数据目录那一句、技能文件夹里的脚本不是工具、`miyu pkg remove` +28；2026-10-12 第一次量 667）
+- 为什么加：出厂带两个技能（`skills.md`「定了的」第 5 条）：她自己写技能照包的样子写在工作区，在命令里跑 `miyu pkg info` 检查、`miyu pkg install` 装（设计 31 第六节第 2 条；经 `packages`、`package` 两件，施工 BS-1 中下）；说明加引号那一条是 F-10 下上真模型写技能时撞上的
+- 指纹：`75beb3be`
 
 ````text
 ---
@@ -6166,8 +6170,10 @@ description: "Write a new Miyu skill or change one. Use when asked to make, writ
 metadata:
   display_name: Write a skill
   display_name_zh: 写技能
+  display_name_ja: スキルを書く
   summary: Write a skill as a package, check it, install it
   summary_zh: 照包的样子写一个技能，检查后装上
+  summary_ja: スキルをパッケージの形で書き、確認してインストールします
 ---
 
 # Write a skill
@@ -6193,7 +6199,7 @@ Skills are installed as packages. Write the package in the workspace, then insta
 name = { en = "Notes", zh = "笔记" }
 ```
 
-The folder name is the package id: lowercase letters, digits, `-`, `_`, starting with a letter. Do not write into the Miyu data folder: it is closed to file tools.
+The folder name is the package id: lowercase letters, digits, `-`, `_`, starting with a letter. Do not put the skill straight into the Miyu data folder: installing keeps it as a package the person can update and remove.
 
 ## The head
 
@@ -6210,20 +6216,22 @@ metadata:
 ```
 
 - `name`: 1 to 64 lowercase letters, digits and single `-`, the same as the folder.
-- `description`: English, what it does and when to use it, up to 1024 characters. A few words people really say may be in Chinese. Put it in double quotes: a bare `: ` inside breaks the YAML and the skill is skipped.
+- `description`: English, what it does and when to use it, up to 1024 characters. A few words people really say may be in Chinese. Put it in double quotes: a bare `: ` inside breaks the YAML.
 - `metadata`: names and a one-line summary for people, `_zh` and `_ja` for other languages. Optional.
 
 ## The body
 
 - One task per skill. Steps in order, short sentences, the commands or file formats to use.
-- Put long references in separate files next to `SKILL.md` and say when to read them.
+- Put long references in separate files next to `SKILL.md` and say when to read them. A script there is not a tool: give the command that runs it.
 - Do not repeat what every task needs; write what is special to this one.
 
 ## Check and install
 
-1. `miyu pkg info ./<folder>` in a shell command: it says whether it installs and lists the skills; anything under `skipped` will not load, fix it first.
-2. `miyu pkg install ./<folder>` the same way. The person is asked before it is installed. The skill shows up from the next turn.
-3. To change it later, edit the files in the workspace and install the folder again: the same id replaces the old one.
+Run these in a shell command:
+
+1. `miyu pkg info ./<folder>`: says whether it installs and lists the skills; anything under `skipped` will not load, fix it first.
+2. `miyu pkg install ./<folder>`. The person is asked first. The skill shows up from the next turn.
+3. To change it, edit the files in the workspace and install the folder again: the same id replaces the old one. `miyu pkg remove <package-id>` takes it away.
 ````
 
 ### 事实 `knowledge` 的头一行（施工 SF-1 第二步起；以前造的快照在 system 第 4 块）

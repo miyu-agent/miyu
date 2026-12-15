@@ -102,8 +102,8 @@ async fn skills_are_listed_once_each_with_where_they_come_from() {
     assert_eq!(shipped["from"], "shipped", "{shipped}");
     assert_eq!(shipped["package"], "base-authoring", "{shipped}");
     assert_eq!(
-        shipped["display_name"], "Write a skill",
-        "没写日文的照英文：{shipped}"
+        shipped["display_name"], "スキルを書く",
+        "出厂的照日文（没写日文的照英文，上面自己放的 `package-creator` 守着）：{shipped}"
     );
     assert!(
         shipped["path"].as_str().is_some_and(|path| path
