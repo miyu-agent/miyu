@@ -160,8 +160,8 @@ impl Models for Routes {
         Arc::new_cyclic(|me| Route {
             me: me.clone(),
             shared: self.clone(),
+            thread: affinity::thread(&session.seed),
             seed: session.seed,
-            thread: Arc::new(affinity::Thread::new(session.dir)),
             texts: RwLock::new(session.texts),
             blobs: session.blobs,
             pinned: Arc::new(Mutex::new(Pinned {
@@ -205,7 +205,8 @@ struct Route {
     shared: Routes,
     /// 挑 key、换会话头照它（[`ForSession::seed`]，施工 FC-1）。
     seed: SessionId,
-    thread: Arc<affinity::Thread>,
+    /// Responses 会话标识（施工 RCA-2）：照 [`Route::seed`] 造路由时算好，主请求、旁路请求共用。
+    thread: Arc<str>,
     /// 驱动的占位：取自会话的策略快照，换快照时跟着换（施工 P-1 三补）。
     texts: RwLock<DriverTexts>,
     /// 供应商自己的联网工具（设计 72，`search.rs`）：模型这边给不给得了、快照钉着要声明的。

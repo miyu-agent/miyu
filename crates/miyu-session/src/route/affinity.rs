@@ -1,113 +1,43 @@
-//! Responses 会话亲和性（施工 RCA-1）：首次发送时单独建线程编号，恢复会话时读回。主请求和旁路请求可能同时到，
-//! 在阻塞线程里只取一次。分叉有自己的会话目录，不沿用换请求头模板的种子。
+//! Responses 会话标识（施工 RCA-1 起头，RCA-2 改成默认带，`internal/blueprint/drivers/openai-responses.md`「缓存」）：会话的
+//! 请求（主请求和旁路请求）真发给内置 `openai-responses` 驱动时，请求体带 `prompt_cache_key`，请求头带 `session-id`、
+//! `thread-id`，三样同一个值，照参考客户端（Codex）的做法，没有开关。
+//!
+//! 值照路由的种子算（[`miyu_models::headers::responses_thread`]）：重启以后不变，分叉出来的照来源会话（施工 FC-1），上游认同
+//! 一个标识才吃得到来源会话的缓存。不存文件，造路由时算好。一次性调用、`provider.test`、别的驱动都不走这里。
 
-use std::fs::{self, File};
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
+use miyu_drivers::openai_responses::FAMILY;
+use miyu_kernel::id::SessionId;
 use miyu_models::provider::Provider;
-use uuid::Uuid;
 
-use super::base::Ready;
-use crate::TARGET;
-use crate::blocking::blocking;
+use super::base::{Ready, Speaker};
 
-/// 在同一个会话端口上共用的 Responses 线程。不启用时不碰磁盘。
-pub(super) struct Thread {
-    dir: PathBuf,
-    id: OnceLock<Option<String>>,
+/// 自动补的两个头，小写照参考客户端。
+const HEADERS: [&str; 2] = ["session-id", "thread-id"];
+
+/// 种子 `seed` 的会话标识：造路由时算一次，主请求、旁路请求共用。
+pub(super) fn thread(seed: &SessionId) -> Arc<str> {
+    Arc::from(miyu_models::headers::responses_thread(seed.as_str()))
 }
 
-impl Thread {
-    pub(super) fn new(dir: PathBuf) -> Self {
-        Self {
-            dir,
-            id: OnceLock::new(),
-        }
+/// 这一次真发给内置 Responses 驱动的，补上会话标识 `thread`。供应商（用户配置或档案）已经配了同名头的（不分大小写，连发送时
+/// 才填的模板也算，施工 PH-3）不加也不盖；请求体的缓存键照旧是我们算的值，不把那个头的值抄进来（头里可能是令牌）。
+pub(super) fn apply(thread: &Arc<str>, ready: &mut Ready, provider: &Provider) {
+    if !matches!(&ready.speaker, Speaker::Builtin(driver) if driver.family() == FAMILY) {
+        return;
     }
-
-    /// 文件读写失败时照原样发，不拿本机会话编号顶替，也不把手写的头复制进请求体。
-    pub(super) async fn apply(self: &Arc<Self>, ready: &mut Ready, provider: &Provider) {
-        if self.id.get().is_none() {
-            let thread = Arc::clone(self);
-            blocking(move || {
-                thread.id.get_or_init(|| match load(&thread.dir.join("responses-thread-id")) {
-                    Ok(id) => Some(id),
-                    Err(error) => {
-                        tracing::warn!(target: TARGET, error = %error, "Responses thread ID unavailable");
-                        None
-                    }
-                });
-            }).await;
-        }
-        let Some(Some(id)) = self.id.get() else {
-            return;
-        };
-        // 比对模板名，连发送时才填的头也照用户或档案的配置（PH-3）。
-        let configured = |name: &str| {
-            provider
-                .headers
-                .keys()
-                .any(|key| key.eq_ignore_ascii_case(name))
-        };
-        for name in ["Session-Id", "Thread-Id"] {
-            if !configured(name) {
-                ready.endpoint.headers.push((name.to_string(), id.clone()));
-            }
-        }
-        if !configured("User-Agent") {
-            ready.endpoint.headers.push((
-                "User-Agent".to_string(),
-                default_user_agent().await.to_string(),
-            ));
-        }
-        ready.call.prompt_cache_key = Some(id.clone());
-    }
-}
-
-/// 照交互式 Codex CLI 0.177.4 的格式。核心可能没有终端，也不探测 Codex 的安装或配置。
-async fn default_user_agent() -> &'static str {
-    static UA: OnceLock<String> = OnceLock::new();
-    if let Some(ua) = UA.get() {
-        return ua;
-    }
-    blocking(|| {
-        UA.get_or_init(|| {
-            let version = include_str!("../../../../resources/models/codex-cli-version.txt").trim();
-            let os = miyu_store::env::os_name().replace(|c: char| !matches!(c, ' '..='~'), "_");
-            let arch = std::env::consts::ARCH;
-            format!("codex-tui/{version} ({os}; {arch}) unknown (codex-tui; {version})")
-        })
-        .as_str()
-    })
-    .await
-}
-
-/// 只在没有文件时建，不覆盖已有编号。只接受本功能写出的标准 UUIDv7 文本。
-fn load(path: &Path) -> io::Result<String> {
-    match File::create_new(path) {
-        Ok(mut file) => {
-            let id = Uuid::now_v7().to_string();
-            file.write_all(id.as_bytes())?;
-            return Ok(id);
-        }
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-        Err(error) => return Err(error),
-    }
-    let meta = fs::symlink_metadata(path)?;
-    if meta.is_file() && meta.len() == 36 {
-        let text = fs::read_to_string(path)?;
-        if let Ok(id) = Uuid::parse_str(&text)
-            && id.get_version_num() == 7
-            && id.get_variant() == uuid::Variant::RFC4122
-            && id.to_string() == text
+    for name in HEADERS {
+        if !provider
+            .headers
+            .keys()
+            .any(|key| key.eq_ignore_ascii_case(name))
         {
-            return Ok(text);
+            ready
+                .endpoint
+                .headers
+                .push((name.to_string(), thread.to_string()));
         }
     }
-    Err(io::Error::new(
-        io::ErrorKind::InvalidData,
-        "invalid Responses thread ID",
-    ))
+    ready.call.prompt_cache_key = Some(thread.to_string());
 }

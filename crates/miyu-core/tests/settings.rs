@@ -52,12 +52,6 @@ fn sample(name: &str, language: &str) -> PathBuf {
 fn the_registered_list_is_well_formed() {
     let items = items();
     assert_eq!(miyu_config::list::check(&items), Vec::<String>::new());
-    let affinity = items
-        .iter()
-        .find(|item| item.key == "providers.<id>.session_affinity")
-        .expect("会话亲和性");
-    assert!(!affinity.ui.hidden);
-    assert_eq!(affinity.ui.control.as_str(), "toggle");
     let keys: Vec<&str> = items.iter().map(|item| item.key).collect();
     assert_eq!(
         keys,
@@ -97,7 +91,6 @@ fn the_registered_list_is_well_formed() {
             "providers.<id>.base_url",
             "providers.<id>.key",
             "providers.<id>.headers",
-            "providers.<id>.session_affinity",
             "providers.<id>.catalog",
             "providers.<id>.price_multiplier",
             "providers.<id>.local",

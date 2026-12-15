@@ -112,7 +112,7 @@
 ├── root/                       你的东西
 │   ├── personas/ presets/ prompts/ tools/ skills/ scripts/ commands/   你的，同名的盖出厂的、包带的
 │   ├── avatar.<png|jpg|webp>   你的头像
-│   ├── sessions/<会话编号>/     会话日志，一段一个文件；attachments/ 落成文件的附件；jobs/<编号>.out 后台命令的输出（和末尾的段 .out.<数>）；shell/<序号>.out 人跑的命令跑着时的输出（施工 BG-1，跑完删掉）；imported.json 导进来的会话的标记（施工 SE-1 下）；responses-thread-id 按需保存的 Responses 线程编号，不随会话导出（施工 RCA-1）
+│   ├── sessions/<会话编号>/     会话日志，一段一个文件；attachments/ 落成文件的附件；jobs/<编号>.out 后台命令的输出（和末尾的段 .out.<数>）；shell/<序号>.out 人跑的命令跑着时的输出（施工 BG-1，跑完删掉）；imported.json 导进来的会话的标记（施工 SE-1 下）
 │   ├── memory/<人格>/           跟着人格的记忆日志（memory.md）
 │   ├── kb/<编号>/               你的知识库（knowledge.md）
 │   ├── blobs/<前两位>/<哈希>     blob；存的时候的临时文件、分块上传在 blobs/tmp/；大图缩好的那一份是哪个记在 blobs/scaled-<边长>/（第 9 条第 7 款）

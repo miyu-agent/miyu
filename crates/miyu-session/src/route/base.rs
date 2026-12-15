@@ -50,8 +50,6 @@ pub(super) struct Seat<'a> {
 
 /// 备好了的这一次：发给谁、怎么编码、空闲多久算断，报了上限记到哪。
 pub(super) struct Ready {
-    /// 仅在选中内置 Responses 驱动且供应商开启会话亲和性时，允许会话入口补线程编号。
-    pub(super) session_affinity: bool,
     /// 照地址挑的客户端。
     pub(super) client: Client,
     /// 记进 `model.called` 的端点和模型。
@@ -164,8 +162,6 @@ impl Routes {
             false => self.client.clone(),
         };
         Ok(Ready {
-            session_affinity: speaking.session_affinity
-                && speaking.driver == miyu_models::provider::Driver::OpenAiResponses,
             client,
             search: miyu_models::provider_search::offered(&speaking, effort.as_deref())
                 .map(|search| search.effort.clone()),

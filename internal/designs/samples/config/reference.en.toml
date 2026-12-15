@@ -317,10 +317,6 @@ default = "full"
 # Allowed values: a number from 0 to 1000. Can be set only in the system config. Takes effect next turn.
 # price_multiplier =
 
-# Session affinity: Send a stable thread ID so a gateway can route requests in the same session to the same upstream. OpenAI Responses only. Uses a Codex CLI-style User-Agent by default. Explicit headers take precedence.
-# Allowed values: true or false. Can be set only in the system config. Takes effect next turn.
-session_affinity = false
-
 [providers."<id>".models."<model>"]
 # Catalog model: Which models.dev entry to use: <provider>/<model>. When unset, it is found by name.
 # Allowed values: text of at most 256 characters. Can be set only in the system config. Takes effect next turn.

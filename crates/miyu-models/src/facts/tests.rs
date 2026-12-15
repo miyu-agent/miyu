@@ -443,7 +443,6 @@ fn a_missing_hand_pick_borrows_nothing() {
         catalog: "deepseek".to_string(),
         recognized: None,
         local: false,
-        session_affinity: false,
         driver_written: false,
         base_url_written: false,
         driver_from: crate::provider::DriverFrom::Profile,

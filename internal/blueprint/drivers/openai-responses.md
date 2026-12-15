@@ -24,6 +24,8 @@
 | `crates/miyu-drivers/src/media.rs` | 图片、文件发不了时换成的字、要哪些 blob，三个驱动共用（`drivers/anthropic.md`「在哪」）；8-13 起 user 的字照 openai-chat 拼的那一步（`join`）也挪进来，openai-chat 的样本一个字节不变 |
 | `crates/miyu-drivers/src/sse.rs`、`classify.rs`、`texts.rs`、`text_file.rs`、`base64.rs` | 和 openai-chat 共用 |
 | `crates/miyu-drivers/src/openai_chat/models.rs` | 列模型：OpenAI 的 `/models` 写法一样，共用 `parse_models` |
+| `crates/miyu-models/src/headers/thread.rs` | 会话标识照种子怎么算（施工 RCA-2，「缓存」） |
+| `crates/miyu-session/src/route/affinity.rs` | 会话的请求真发给这个驱动时挂上会话标识：两个头、`Call.prompt_cache_key`（施工 RCA-2） |
 
 每个文件不超过 500 行。
 
@@ -52,7 +54,7 @@
 
 ### 怎么走：编码
 
-1. **顶层**，照这个先后，别的字段一概不发：`model`、`instructions`（第 2 条）、`input`、`tools`（第 7 条）、`"store":false`、`"stream":true`、`max_output_tokens`（`Call.max_output` 有才写）、温度（`Call.temperature` 有才写，施工 8-22：`"temperature":<数>`，最短的十进制）、思考强度（「思考强度」：`reasoning`、`include`，有才写）、可选的 `prompt_cache_key`（见「缓存」）。紧凑的 JSON，结构体照声明的先后写，参数格式原样照抄。
+1. **顶层**，照这个先后，别的字段一概不发：`model`、`instructions`（第 2 条）、`input`、`tools`（第 7 条）、`"store":false`、`"stream":true`、`max_output_tokens`（`Call.max_output` 有才写）、温度（`Call.temperature` 有才写，施工 8-22：`"temperature":<数>`，最短的十进制）、思考强度（「思考强度」：`reasoning`、`include`，有才写）、`prompt_cache_key`（`Call.prompt_cache_key` 有才写，见「缓存」）。紧凑的 JSON，结构体照声明的先后写，参数格式原样照抄。
    - 不发：`previous_response_id`、`tool_choice`、`parallel_tool_calls`（默认就是能并行）、`truncation`（默认不截，超长报错，交给压缩）、`user`、`metadata`、`text`、`service_tier`。
 2. **system**：写进 `instructions`，一整段；空的不发这一格。
 3. **user**：`{"role":"user","content":…}`。
@@ -90,9 +92,17 @@
 6. 留着编好的历史（`fragments_memo`）时，工具面拿函数工具的原样比较，相同时接着用留着的 `[…]`；`Call.hosted` 不进留着的那一份，每次去掉 `[…]` 收尾的 `]`，按这一次的 `hosted` 接上声明再收尾（`wire::write_tools`，施工 DSR-3）。所以前后两次的 `hosted` 不一样时，各自编出和整份编码一样的字节，不会用上旧的那一截。
 7. 守着它：请求形状探针多一张 Responses 的脸（`internal/designs/samples/probe/terminal/openai-responses/`），每次请求是上一次的前缀延伸，照 openai-chat 那一套直接比（没有打点要去掉）。
 
-供应商开启 `session_affinity` 时，路由在首次发送前用 `Uuid::now_v7()` 创建独立的 Responses 线程编号，保存在会话目录的 `responses-thread-id`。同一会话的主请求和辅助请求共用，恢复时读回，持久分叉另建。它不是 Miyu 会话编号，也不取自请求头模板的种子（FC-1）。文件损坏或读写失败时不自动添加标识。路由把线程编号填入 `Session-Id` 和 `Thread-Id`，同名的自定义或档案请求头优先，不区分大小写。请求体末尾的 `prompt_cache_key` 始终取线程编号，不读取请求头的内容。从头编码和复用历史时都单独写入这一项。默认关闭，没有会话的一次性调用也不自动添加这些字段。服务端是否复用缓存由供应商决定（RCA-1）。
+会话标识（施工 RCA-1 起头，RCA-2 改成默认带，2026-12-15 项目主人定：不要开关，照参考客户端的做法）：会话的请求（主请求和这个会话的旁路请求）真发给内置的这个驱动时，一律带三样，值相同：请求体末尾的 `prompt_cache_key`（`Call.prompt_cache_key`），请求头 `session-id`、`thread-id`（小写）。Codex 就是这样：无条件发 `prompt_cache_key`（默认照会话编号）和这两个头，不看供应商，用户配置里没有开关。这不是给哪一家做的适配：前缀稳的请求在不分流的线路上命中已经到顶，有的服务靠会话标识决定把请求分给哪个上游，带上它，同一段对话才落在同一处的缓存上。
 
-同一处还补 `User-Agent`：自定义或档案中的同名头优先，不区分大小写。默认按交互式 Codex CLI 格式生成 `codex-tui/<版本> (<系统>; <架构>) unknown (codex-tui; <版本>)`，版本取依据本地抓包钉住的资源 `resources/models/codex-cli-version.txt`，系统和架构取 Miyu 自己运行的系统。核心不探测终端或运行外部程序，不发送 `originator` 或其他 Codex 专用头。会话线程编号读写失败时也不改 UA。
+1. **值**：照路由的种子算（`miyu_models::headers::responses_thread`，`headers/thread.rs`），种子和 `{session_digest}` 是同一个（`models.md`「怎么走」第八条第 1 条）。形状是合法的 UUIDv7 文本（36 个字符、小写、带连字符），照参考客户端发的样子，上游最不容易挑剔：前 48 位是种子自己的毫秒数（种子是 UUIDv7 时取它记的，不是的照 `FIXED_MS`），其余照 `SHA-256("responses-thread:" + 种子)` 的前 10 个字节填，再设版本 7 和 RFC 4122 变体位。不等于会话编号本身，同一个种子永远同一个值。
+2. **不存文件**：造路由时算好，主请求、旁路请求共用。重启以后种子还是会话编号，值不变；分叉出来的会话种子照来源会话（施工 FC-1），沿用来源会话的标识：前缀和来源一样，上游认同一个标识才吃得到它的缓存。
+3. **谁不带**：没有会话的一次性调用（种子是用途，不能把用途相同的请求都当成一个会话）、`provider.test` 的探测、别的驱动（openai-chat、anthropic、扩展提供的）。
+4. **用户写了同名的头**：用户配置或档案的 `headers` 里已有 `session-id`、`thread-id`（不分大小写，连发送时才填的模板也算，施工 PH-3）的，这个头不加、不盖；请求体的 `prompt_cache_key` 照旧是算出来的值，不把那个头的值抄进来（头里可能是令牌）。
+5. **编码**：缓存键写在 `rest()` 收尾那一截，从头编码和复用历史（`fragments_memo`）都单独写，换了或去掉都不会沿用旧值。
+6. **升级**：这是传输层的改动，以前开的、走这个驱动的会话升级后也带上，不进策略快照。请求指纹（`Fingerprint`）只算工具面、system、消息，不算请求体的这一格和请求头，升级后第一次请求不报差异。
+7. **DeepSeek**：联网搜索那条线（档案 `[providers.deepseek]` 的 `search` 要的是这个驱动）同样带。2026-12-15 实测 DeepSeek 官方 Responses 接口接受这三样（不带、只带缓存键、只带两个头、三样都带四组请求都 200），所以不留关掉的项；以后真遇到拒收的服务，再加档案里的开关。
+
+服务端认不认、命中多少由供应商决定。
 
 ### 思考强度
 
@@ -226,7 +236,9 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 | `crates/miyu-drivers/tests/openai_responses_phase.rs`（施工 ME-2） | 真实的流里带 `phase` 的正文交私有数据；只在 `output_item.done` 给的也收、值照原样、空的不交；编码写成完整的 `message` 项、同一种接成一项（样本 `phase.json`）；同一条回复里调用后面的 `commentary` 不写 `phase`、`final_answer` 照写；老日志读回来的正文、别家的 `phase` 编出的字节和以前一样 |
 | `crates/miyu-drivers/tests/openai_responses_streams.rs` | 流的样本；从哪里切开喂都一样；解出来的编码回去：`call_id`、加密内容原样；驱动的接口走一遍；`finished()` 在收尾事件以后才说是 |
 | `crates/miyu-assemble/tests/probe.rs`、`random_logs.rs`、`tests/support` | 加 Responses 的脸：每个探针、每段随机日志的每一次请求编码以后是上一次的前缀延伸；主会话（`terminal`）的存档多 `openai-responses/` |
-| `crates/miyu-session/tests/route_responses.rs` | 路由照供应商的 `driver` 造驱动：发到 `/responses`、带 `Bearer`；输出上限不替它填、写了的照它；思考强度照这一家的写法；有思考档位的模型没配强度只发 `include`、没有档位的不加（施工 ME-2）；回来的流照这一家解 |
+| `crates/miyu-session/tests/route_responses.rs` | 路由照供应商的 `driver` 造驱动：发到 `/responses`、带 `Bearer`；输出上限不替它填、写了的照它；思考强度照这一家的写法；有思考档位的模型没配强度只发 `include`、没有档位的不加（施工 ME-2）；回来的流照这一家解；会话标识（施工 RCA-2）：不写配置就带、主请求和旁路请求同一个值、不写文件，用户写了同名头的照用户的、请求体照旧，一次性调用和 openai-chat 不带，载入后不变、分叉沿用来源的，出厂的 DeepSeek 档案下同样带 |
+| `crates/miyu-drivers/tests/openai_responses.rs` 的 `responses_affinity_key_is_written_fresh_even_when_reusing_history`（施工 RCA-1） | 缓存键从头编码和复用历史时一字不差，换了、去掉都不沿用旧值 |
+| `crates/miyu-models/src/headers/tests/thread.rs`（施工 RCA-2） | 会话标识：固定种子的期望值、版本和变体位、和种子不同、不同种子不同、不是 UUIDv7 的种子照固定时间 |
 | `crates/miyu-models/src/provider/tests.rs`、`facts/tests.rs` | `openai-responses` 认得了、没有开关，目录有开关的模型也不多 `off` |
 | `crates/miyu-core/src/models/tests.rs` | 出厂的档案有 `[providers.openai]` |
 
@@ -266,7 +278,7 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 | 7 | 一项开一块；一项里几段摘要用空行接成一块 | 和 openai-chat 一样一块一段字；回传时一项一块对得上 | 一段摘要一块：回传时拆不回一项 |
 | 8 | 工具调用的编号只用自己家私有数据里的 `call_id` | 同 Anthropic：别家的编号写法不一定收 | 原样用别家的 |
 | 9 | 出错分类共用一份 | 错误体和 openai-chat 一样 | 另写 |
-| 10 | 起初不发 `prompt_cache_key`，RCA-1 改为可选 | 一台机器一个人用，按前缀分流就够；它要会话编号，`Call` 里没有 | 照会话编号发：要 `Call` 多一格 |
+| 10 | 起初不发 `prompt_cache_key`；RCA-2 起会话的请求一律发，和 `session-id`、`thread-id` 同一个值（见「缓存」） | 参考客户端无条件发；有的服务靠会话标识分配上游 | RCA-1 的供应商开关：项目主人不要开关（2026-12-15） |
 | 11 | 一张图算多少 token 照策略的固定数 | 官方公式随模型变，先不做 | 照官方公式 |
 | 12 | 没配思考强度的什么都不加：不要摘要、不要加密内容、不回传（2026-10-03 主会话照 8-12 项目主人定的 A 定，原「要项目主人拍板的」第 1 题）。施工 ME-2 改了一半（2026-12-10 项目主人定，照文档发）：有思考档位的模型没配强度也要加密内容、回传（`Call.thinks`），摘要照旧不要 | 和 Anthropic 一个规矩，`models.md` 定的第 12 条；想看思考的在头上选一档 | 会思考的模型没配也要摘要、回传：`Call` 多一格，三个驱动都改 |
 

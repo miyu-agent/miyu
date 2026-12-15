@@ -164,8 +164,6 @@ pub struct Provider {
     pub reasoning_written: bool,
     /// 档案另配的头：名字 → 模板（施工 8-14，[`crate::headers`]）。
     pub headers: BTreeMap<String, String>,
-    /// 是否为 Responses 会话请求添加会话标识和缓存键（RCA-1）。
-    pub session_affinity: bool,
     /// 档案点名的占位工具（施工 8-14 补）：工具面里缺这几件时补同名的占位声明（`models.md`「八、opencode Zen」第 2 条）。
     pub placeholders: Vec<String>,
     /// 查额度的接口（施工 QU-1）：档案写了的，地址照配置的 `[providers.<id>.quota]` 盖；说话的地址不在档案认的官方主机上的
@@ -432,7 +430,6 @@ pub fn provider(values: &Values, knowledge: &Knowledge<'_>, id: &str) -> Result<
             .as_ref()
             .is_some_and(|compat| compat.reasoning.is_some()),
         quota,
-        session_affinity: settings.session_affinity,
         headers: written::written_headers(id, settings.headers.as_deref(), profile.headers)?,
         placeholders: profile.placeholder_tools,
         search: profile.search,

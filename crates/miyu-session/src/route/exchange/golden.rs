@@ -197,7 +197,6 @@ pub(super) fn ready(
     placeholders: Vec<(String, String)>,
 ) -> Ready {
     Ready {
-        session_affinity: false,
         client: client(Proxy::Off).expect("造得出客户端"),
         model: Model {
             endpoint: ProviderId::parse("golden").expect("供应商名合写法"),

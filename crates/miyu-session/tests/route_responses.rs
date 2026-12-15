@@ -125,135 +125,145 @@ async fn a_thinking_model_asks_for_the_encrypted_thinking_without_an_effort() {
 
 const MIYU_UA: &str = concat!("miyu/", env!("CARGO_PKG_VERSION"));
 
-/// 同一个会话的主请求和起标题的请求使用独立于本机会话编号的同一个 UUIDv7，不把手写的头复制进请求体。
+/// 会话的请求真发给 Responses 时带的三样（施工 RCA-2）：请求体的 `prompt_cache_key`、请求头 `session-id`、`thread-id`，没有开关。
+/// 期望的值照 [`responses_thread`] 算。
+fn assert_identified(request: &miyu_http::testkit::Received, thread: &str) {
+    let sent: serde_json::Value = serde_json::from_slice(&request.body).expect("JSON");
+    assert_eq!(sent["prompt_cache_key"], thread, "{sent}");
+    assert_eq!(request.header("session-id"), Some(thread));
+    assert_eq!(request.header("thread-id"), Some(thread));
+}
+
+/// 什么都没带：没有会话的、别的驱动。
+fn assert_anonymous(request: &miyu_http::testkit::Received) {
+    let sent: serde_json::Value = serde_json::from_slice(&request.body).expect("JSON");
+    assert!(sent.get("prompt_cache_key").is_none(), "{sent}");
+    assert_eq!(request.header("session-id"), None);
+    assert_eq!(request.header("thread-id"), None);
+}
+
+/// 不写任何配置，同一个会话的主请求和起标题的旁路请求都带同一个标识：照会话编号算、不是会话编号本身，不写文件。`User-Agent`
+/// 照旧是 Miyu 自己的。
 #[tokio::test]
-async fn responses_affinity_follows_the_session_and_respects_explicit_headers() {
+async fn responses_session_ids_are_sent_without_any_setting() {
     use crate::support::Home;
     use crate::support::routing::{configs, turn};
+    use miyu_models::headers::responses_thread;
 
+    let server = Server::start(hellos(4)).await;
+    let mut home = Home::new();
+    home.configs = configs(&config(&server.base_url, ""), &key());
     let routes = routes(json!({}), Duration::from_secs(60));
-    let version = include_str!("../../../resources/models/codex-cli-version.txt").trim();
-    let os = miyu_store::env::os_name().replace(|c: char| !matches!(c, ' '..='~'), "_");
-    let ua = format!(
-        "codex-tui/{version} ({os}; {}) unknown (codex-tui; {version})",
-        std::env::consts::ARCH
+    let handle = home.create(&routes).await;
+    turn(&handle, "cmd-1").await;
+    turn(&handle, "cmd-2").await;
+    let thread = responses_thread(handle.id().as_str());
+    assert_ne!(thread, handle.id().as_str());
+    let received = server.received();
+    assert!(received.len() >= 3, "两轮主请求加起标题的");
+    for request in &received {
+        assert_identified(request, &thread);
+        assert_eq!(request.header("user-agent"), Some(MIYU_UA));
+        for name in ["session-id", "thread-id"] {
+            let count = request
+                .headers
+                .iter()
+                .filter(|(key, _)| key.eq_ignore_ascii_case(name))
+                .count();
+            assert_eq!(count, 1, "{name}");
+        }
+    }
+    let dir = home.root.session_dir(handle.id());
+    let names: Vec<String> = std::fs::read_dir(&dir)
+        .expect("会话目录在")
+        .map(|entry| {
+            entry
+                .expect("读得出")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert!(
+        names.iter().all(|name| !name.contains("thread")),
+        "{names:?}"
     );
-    for (settings, enabled, custom, expected_ua) in [
-        ("", false, false, MIYU_UA),
-        ("session_affinity = true", true, false, &ua),
-        (
-            "session_affinity = true\nheaders = [\"sEssion-Id: mine\", \"uSer-AGent: explicit/{model}\"]",
-            true,
-            true,
-            "explicit/m",
-        ),
-    ] {
-        let server = Server::start(hellos(4)).await;
-        let mut home = Home::new();
-        home.configs = configs(&config(&server.base_url, settings), &key());
-        let handle = home.create(&routes).await;
-        let file = home
-            .root
-            .session_dir(handle.id())
-            .join("responses-thread-id");
-        assert!(!file.exists());
-        turn(&handle, "cmd-1").await;
-        turn(&handle, "cmd-2").await;
-        let received = server.received();
-        assert!(received.len() >= 2);
-        let expected = received[0].header("thread-id");
-        assert_eq!(expected.is_some(), enabled);
-        if let Some(key) = expected {
-            let id = uuid::Uuid::parse_str(key).expect("UUID");
-            assert_eq!(id.get_version_num(), 7);
-            assert_eq!(id.to_string(), key);
-            assert_ne!(key, handle.id().as_str());
-            assert_eq!(std::fs::read_to_string(file).expect("已保存"), key);
-        } else {
-            assert!(!file.exists());
-        }
-        for request in &received {
-            assert_eq!(request.header("user-agent"), Some(expected_ua));
-            assert_eq!(request.header("originator"), None);
-            assert_eq!(
-                request
-                    .headers
-                    .iter()
-                    .filter(|(name, _)| name.eq_ignore_ascii_case("user-agent"))
-                    .count(),
-                1
-            );
-            let sent: serde_json::Value = serde_json::from_slice(&request.body).expect("JSON");
-            assert_eq!(
-                sent.get("prompt_cache_key"),
-                expected.map(|key| json!(key)).as_ref()
-            );
-            assert_eq!(request.header("thread-id"), expected);
-            assert_eq!(
-                request.header("session-id"),
-                if custom { Some("mine") } else { expected }
-            );
-            assert_eq!(
-                request
-                    .headers
-                    .iter()
-                    .filter(|(name, _)| name.eq_ignore_ascii_case("session-id"))
-                    .count(),
-                usize::from(enabled)
-            );
-        }
+}
+
+/// 用户写了同名的头（不分大小写，连发送时才填的模板也算）的照用户的，不加第二条；请求体的缓存键照旧是算出来的值，不抄头的值。
+#[tokio::test]
+async fn responses_session_ids_leave_written_headers_alone() {
+    use crate::support::Home;
+    use crate::support::routing::{configs, turn};
+    use miyu_models::headers::responses_thread;
+
+    let server = Server::start(hellos(2)).await;
+    let mut home = Home::new();
+    let written = "headers = [\"sEssion-Id: mine\", \"THREAD-ID: t-{model}\"]";
+    home.configs = configs(&config(&server.base_url, written), &key());
+    let handle = home
+        .create(&routes(json!({}), Duration::from_secs(60)))
+        .await;
+    turn(&handle, "cmd-1").await;
+    let request = &server.received()[0];
+    let thread = responses_thread(handle.id().as_str());
+    assert_eq!(body(&server, 0)["prompt_cache_key"], thread.as_str());
+    assert_eq!(request.header("session-id"), Some("mine"));
+    assert_eq!(request.header("thread-id"), Some("t-m"));
+    for name in ["session-id", "thread-id"] {
+        let count = request
+            .headers
+            .iter()
+            .filter(|(key, _)| key.eq_ignore_ascii_case(name))
+            .count();
+        assert_eq!(count, 1, "{name}");
     }
 }
 
-/// 一次性调用只有用途，不能把所有用途相同的请求当成同一个会话。
+/// 一次性调用只有用途，不能把所有用途相同的请求当成同一个会话：什么都不带。
 #[tokio::test]
-async fn responses_affinity_skips_one_shot_calls() {
+async fn responses_session_ids_skip_one_shot_calls() {
     let server = Server::start(hellos(1)).await;
-    let config = frozen(&config(&server.base_url, "session_affinity = true"), &key());
+    let config = frozen(&config(&server.base_url, ""), &key());
     let routes = routes(json!({}), Duration::from_secs(60));
     let (_scratch, blobs) = blobs();
     entry(&routes)
         .call(&config, &blobs, asking(None, "platform", "hi"))
         .await
         .expect("答得上来");
-    assert!(body(&server, 0).get("prompt_cache_key").is_none());
-    assert_eq!(server.received()[0].header("session-id"), None);
-    assert_eq!(server.received()[0].header("thread-id"), None);
-    assert_eq!(server.received()[0].header("user-agent"), Some(MIYU_UA));
+    assert_anonymous(&server.received()[0]);
 }
 
-/// 同一家供应商切到其他协议时，不自动发送 Responses 的字段。
+/// 同一家供应商切到 Chat Completions 时，不发 Responses 的这三样。
 #[tokio::test]
-async fn responses_affinity_does_not_affect_chat_completions() {
+async fn responses_session_ids_do_not_affect_chat_completions() {
     use crate::support::Home;
     use crate::support::routing::{configs, turn};
 
     let server = Server::start(crate::support::routing::hellos(2)).await;
-    let source = config(&server.base_url, "session_affinity = true")
-        .replace("openai-responses", "openai-chat");
+    let source = config(&server.base_url, "").replace("openai-responses", "openai-chat");
     let mut home = Home::new();
     home.configs = configs(&source, &key());
     let handle = home
         .create(&routes(json!({}), Duration::from_secs(60)))
         .await;
     turn(&handle, "cmd-1").await;
-    assert!(body(&server, 0).get("prompt_cache_key").is_none());
-    assert_eq!(server.received()[0].header("session-id"), None);
-    assert_eq!(server.received()[0].header("thread-id"), None);
-    assert_eq!(server.received()[0].header("user-agent"), Some(MIYU_UA));
+    assert_anonymous(&server.received()[0]);
 }
 
-/// 载入时读回原来的线程，持久分叉是独立的线程，不借用父会话的编号。
+/// 重启（载入）以后照旧是这个值；持久分叉沿用来源会话的标识（种子照来源，施工 FC-1），不换成分叉自己的编号。
 #[tokio::test]
-async fn responses_affinity_resumes_a_thread_but_not_in_a_fork() {
+async fn responses_session_ids_survive_a_restart_and_carry_into_a_fork() {
     use crate::support::routing::{configs, turn};
     use crate::support::{Home, alice, id, now, stop};
+    use miyu_models::headers::responses_thread;
 
     let server = Server::start(hellos(8)).await;
     let mut home = Home::new();
-    home.configs = configs(&config(&server.base_url, "session_affinity = true"), &key());
+    home.configs = configs(&config(&server.base_url, ""), &key());
     let routes = routes(json!({}), Duration::from_secs(60));
     let handle = home.create(&routes).await;
+    let original = responses_thread(handle.id().as_str());
     turn(&handle, "cmd-1").await;
     stop(&handle).await;
     let parent = home.load(handle.id(), &routes).await;
@@ -262,8 +272,9 @@ async fn responses_affinity_resumes_a_thread_but_not_in_a_fork() {
     stop(&parent).await;
     let received = server.received();
     assert!(received.len() > before);
-    let original = received[0].header("thread-id").expect("有线程编号");
-    assert_eq!(received[before].header("thread-id"), Some(original));
+    for request in &received {
+        assert_identified(request, &original);
+    }
     let child = miyu_session::new_id(now());
     miyu_session::fork(miyu_session::Fork {
         root: &home.root,
@@ -280,39 +291,42 @@ async fn responses_affinity_resumes_a_thread_but_not_in_a_fork() {
     .expect("分叉得了");
     let fork = home.load(&child, &routes).await;
     turn(&fork, "cmd-3").await;
-    let index = received.len();
     let requests = server.received();
-    let thread = requests[index]
-        .header("thread-id")
-        .expect("分叉有自己的线程");
-    assert_ne!(thread, original);
-    assert_ne!(thread, child.as_str());
-    assert_eq!(requests[index].header("session-id"), Some(thread));
-    assert_eq!(body(&server, index)["prompt_cache_key"], thread);
+    assert!(requests.len() > received.len());
+    assert_ne!(responses_thread(child.as_str()), original);
+    for request in &requests[received.len()..] {
+        assert_identified(request, &original);
+    }
 }
 
-/// 不能把磁盘上的任意文本带进请求，也不能在读不出编号时退回到本机会话编号。
+/// DeepSeek 联网搜索那条线（出厂档案里 `deepseek` 的 `search` 要的是 openai-responses）和别家一样带这三样：出厂档案里这一家
+/// 没有关掉它的项。地址是回环的，搜索工具本身不声明（只认官方地址），这里守的是「换成 Responses 去问 DeepSeek」这一截。
 #[tokio::test]
-async fn responses_affinity_ignores_an_invalid_file() {
+async fn responses_session_ids_are_sent_to_deepseek_as_well() {
     use crate::support::Home;
     use crate::support::routing::{configs, turn};
+    use miyu_models::headers::responses_thread;
 
+    let shipped: serde_json::Value =
+        toml_edit::de::from_str(include_str!("../../../resources/models/profiles.toml"))
+            .expect("出厂的档案读得进来");
+    let deepseek = shipped["providers"]["deepseek"].clone();
+    assert_eq!(deepseek["search"]["driver"], "openai-responses");
     let server = Server::start(hellos(2)).await;
+    let source = format!(
+        "[providers.deepseek]\ndriver = \"openai-responses\"\nbase_url = \"{}\"\nkey = {{ env = \"GPT_KEY\" }}\n\n[models]\nchat = \"deepseek/deepseek-flash\"\n",
+        server.base_url
+    );
     let mut home = Home::new();
-    home.configs = configs(&config(&server.base_url, "session_affinity = true"), &key());
-    let handle = home
-        .create(&routes(json!({}), Duration::from_secs(60)))
-        .await;
-    let file = home
-        .root
-        .session_dir(handle.id())
-        .join("responses-thread-id");
-    let invalid = "00000000-0000-4000-8000-000000000000";
-    std::fs::write(&file, invalid).expect("写得进");
+    home.configs = configs(&source, &key());
+    let routes = routes(
+        json!({"providers": {"deepseek": deepseek}}),
+        Duration::from_secs(60),
+    );
+    let handle = home.create(&routes).await;
     turn(&handle, "cmd-1").await;
-    assert_eq!(std::fs::read_to_string(file).expect("读得出"), invalid);
-    assert!(body(&server, 0).get("prompt_cache_key").is_none());
-    assert_eq!(server.received()[0].header("session-id"), None);
-    assert_eq!(server.received()[0].header("thread-id"), None);
-    assert_eq!(server.received()[0].header("user-agent"), Some(MIYU_UA));
+    assert_identified(
+        &server.received()[0],
+        &responses_thread(handle.id().as_str()),
+    );
 }

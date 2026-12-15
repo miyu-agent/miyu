@@ -5,6 +5,7 @@ use crate::test_support::lookup;
 use miyu_config::secret::{Reference, Secret};
 
 mod request;
+mod thread;
 
 /// 不是模型请求时换出来的值（施工 PH-3 起 [`fill`] 交回的要再 `finish`）：用到请求那几格的是 `None`。
 fn plain(
