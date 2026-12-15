@@ -734,6 +734,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step done" href="#s7-1b"><span class="n">7-1</span>编号带上父会话的编号（补）<span class="st">✓</span></a></li>
         <li><a class="step done" href="#s7-2"><span class="n">7-2</span>回报到了<span class="st">✓</span></a></li>
         <li><a class="step done" href="#s7-2c"><span class="n">7-2</span>人停的回报写明是人停的（补）<span class="st">✓</span></a></li>
+        <li><a class="step review" href="#sSA1"><span class="n">SA-1</span>回报里写还有谁在跑<span class="st">…</span></a></li>
         <li><a class="step done" href="#s7-3"><span class="n">7-3</span>后台命令<span class="st">✓</span></a></li>
         <li><a class="step done" href="#s7-4"><span class="n">7-4</span>jobs 和 job.stop<span class="st">✓</span></a></li>
         <li><a class="step done" href="#s7-4b"><span class="n">7-4</span>协议读后台命令的输出（补）<span class="st">✓</span></a></li>
@@ -23666,6 +23667,24 @@ a.step:hover{border-color:var(--primary)}
       </ul>
     </div>
   </div>
+</section>
+
+<section class="sheet" id="sSA1" aria-labelledby="h-sSA1">
+  <div class="sheet-head"><h2 id="h-sSA1"><span class="no">SA-1</span>回报里写还有谁在跑</h2><span class="pill review">待合</span></div>
+  <p class="purpose">#91：父会话派了几个子代理，最后一份回报到了以后她还说要等别的。子代理的回报记下的那一刻，内核照账本记下别的子代理里还有谁在跑，渲染在那一块的末尾。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <ol class="pipe" aria-label="还在跑的那一句怎么来">
+        <li>子会话交来回报（<code>Report</code>），过了账本。</li>
+        <li>快照里有那三份字的：内核照账本的还在跑的任务取子代理（不含这一个、派它的那一轮没撤掉），记进 <code>child.reported</code> 的 <code>running</code>。</li>
+        <li>组装在 <code>&lt;/subagent-report&gt;</code> 后面写 <code>Still running: j2 "…", j3 "…".</code>，空的写 <code>No other subagents are running.</code>；记下就不变，每次请求照原样。</li>
+      </ol>
+    </div>
+    <figcaption class="titleblock"><dl>
+      <div><dt>图号</dt><dd class="mono">SA-1</dd></div>
+      <div><dt>验收</dt><dd>内核、组装测试先红后绿，旧快照和探针存档逐字节不变，真模型对照，见 SA-1 施工单</dd></div>
+    </dl></figcaption>
+  </figure>
 </section>
 
 <section class="sheet" id="s7-3" aria-labelledby="h-s73">

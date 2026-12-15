@@ -148,6 +148,7 @@ pub fn policy() -> Policy {
         reports: miyu_kernel::session::Reports {
             chars: 30_000,
             omitted: miyu_kernel::template::Template::parse("").expect("空的模板读得进来"),
+            others: false,
         },
         titles: None,
         peers: miyu_kernel::session::Peers {

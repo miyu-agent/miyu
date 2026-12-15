@@ -320,6 +320,14 @@ fn jobs() -> crate::JobTexts {
         shell_open: include_str!("../../../resources/core/jobs/shell-open.txt").to_string(),
         shell_command: include_str!("../../../resources/core/jobs/shell-command.txt").to_string(),
         shell_close: include_str!("../../../resources/core/jobs/shell-close.txt").to_string(),
+        subagent_running: include_str!("../../../resources/core/jobs/subagent-running.txt")
+            .to_string(),
+        subagent_running_job: include_str!("../../../resources/core/jobs/subagent-running-job.txt")
+            .to_string(),
+        subagent_none_running: include_str!(
+            "../../../resources/core/jobs/subagent-none-running.txt"
+        )
+        .to_string(),
     }
 }
 

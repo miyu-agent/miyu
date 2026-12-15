@@ -104,6 +104,9 @@ pub struct Reports {
     /// 截在中间的那一行：字段 `count` 是省掉的字数（`core/jobs/subagent-omitted.txt`）。以前造的快照没有，是空的：头尾
     /// 之间只空一行。
     pub omitted: Template,
+    /// 父会话记子代理的回报时，记不记那一刻还有哪些别的子代理在跑（`child.reported` 的 `running`，施工 SA-1）：快照里有
+    /// 写还在跑的那几份字的才记。以前造的快照没有，不记，回报照原来的写；后来换了快照也不会改写已经记下的那几条。
+    pub others: bool,
 }
 
 /// 检查点里代码写的几段的模板（施工 6-5）：`compaction/notes-*.txt`。

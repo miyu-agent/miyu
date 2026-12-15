@@ -141,6 +141,7 @@ pub(super) async fn stopped_report(
         truncated,
         person: false,
         by_model,
+        running: None,
     });
     let from_child = By::Session(Session { id: child.clone() });
     (id, from_child, report)

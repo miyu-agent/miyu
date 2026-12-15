@@ -187,7 +187,7 @@
 1. 回报不带回合编号，照它在日志里的位置排：闲着时到的，就是开这一轮的那一条，照触发挪到回合开始的地方，排在开始时注入的事实后面（「组装」第 6 条）；回合中途到的，照请求看到的范围排在那一步的工具结果后面（`kernel/history.md`「照请求看到的范围排」）；只记下的，排在下一轮触发的那句前面。
 2. 标签那一行带任务编号 `job`、标题 `title`（派它时给的，照有效历史记着的派出去过的任务取，派它的那一条压缩掉了也在）、结束的原因 `reason`（不认识的原样），三个字段照模板的规矩转义。里面一行一句，最后一行是收尾的标签；每一份以一个换行结尾。
 3. 后台命令结束（`command-*.txt`）：人停的（`reason` 是 `stopped`、不带 `by_model`：人用 `job.stop` 停的）标签那一行后面先写一句 `stopped-by-user.txt`，和子代理的回报共用（施工 7-2 补）：人停的叫醒她，不写她会当成任务自己停了（2026-09-30 网页演示接真核心实测撞见）。她自己用 `jobs` 停的（`by_model`）不写：那种不叫醒她，停它的那次调用本来就在上下文里。以前造的快照里没有这一份的，不写。接着，有退出码的写退出码（带符号，照原样），被信号杀掉的写信号，有用时的写用时（毫秒），存下了输出的写它有多少字、用 `jobs` 的 `output` 看；回报带着输出的最后一段的（施工 7-13，最多 2000 个字）接着写它，整份的写一句开头、截过的写一共多少字和全文怎么看（原来写「不带输出本身」，7-13 改了以后没跟上，施工 AS-10 补）。载入时补的 `aborted` 什么都没有，只有标签。
-4. 子代理的回报（`subagent-*.txt`）：人停的（`stopped`、不带 `by_model`：人用 `job.stop` 停的、删掉这个子会话的）标签那一行后面先写 `stopped-by-user.txt` 那一句，规矩同第 3 条；人插过话的（`person`）注明一句，正文截过的（`truncated`）注明一句，接着是正文 `text`，原样放、不转义（和检查点里的摘要一样，是模型写的多行正文），末尾没有换行的补一个；一个字都没说的，正文换成它没说话就结束了那一句。
+4. 子代理的回报（`subagent-*.txt`）：人停的（`stopped`、不带 `by_model`：人用 `job.stop` 停的、删掉这个子会话的）标签那一行后面先写 `stopped-by-user.txt` 那一句，规矩同第 3 条；人插过话的（`person`）注明一句，正文截过的（`truncated`）注明一句，接着是正文 `text`，原样放、不转义（和检查点里的摘要一样，是模型写的多行正文），末尾没有换行的补一个；一个字都没说的，正文换成它没说话就结束了那一句。收尾标签后面再写一句那一刻别的子代理里还有谁在跑（施工 SA-1，#91）：`child.reported` 记着 `running` 的（父会话的内核记下时填，`kernel/session.md`「回报」第 4 条），一个一个照 `subagent-running-job.txt` 写编号和标题（标题照有效历史记着的派出去过的任务取，字段照模板的规矩转义），用 `, ` 接起来换进 `subagent-running.txt`（接好的不再转义）；空的写 `subagent-none-running.txt`。写在收尾标签外面：正文只中和了收尾标签，伪造不了这一句。记下就不变，之后每次请求照原样渲染；以前的日志没记的、以前造的快照没有这三份的，不写。完整的样子见 `internal/designs/samples/reports/subagent-running.txt`、`subagent-none-running.txt`。
 5. 派它的那一轮撤掉了的不渲染：派它的调用已经不在上下文里了（`agents.md` 第七条第 2 条）；这种回报内核也不叫醒她（`kernel/session.md`「回报」第 5 条）。恢复了撤销，照常渲染。
 6. 监视的命令出的行（`job.lines`，`lines-*.txt`，施工 MN-1 上）：标签那一行带任务编号 `job`、标题 `title`（字段照转义的规矩），接着是这一批的行，原样、不转义（截过的中间已经有一行省了多少），只中和提前写出的本标签收尾，末尾没有换行的补一个，最后是收尾的标签。快照里没有这两份字的（以前造的会话，出不了 `job.lines`）不渲染。排法同第 1 条。完整的样子见 `internal/designs/samples/reports/lines.txt`。
 
@@ -448,6 +448,9 @@
 | `jobs/subagent-silent.txt` | `The subagent ended without saying anything.` | 一个字都没说，代替正文 |
 | `jobs/subagent-close.txt` | `</subagent-report>` | 收尾 |
 | `jobs/stopped-by-user.txt` | `The user stopped this.` | 人停的（`stopped`、不带 `by_model`），两种回报共用，紧跟标签那一行（施工 7-2 补） |
+| `jobs/subagent-running.txt` | `Still running: {jobs}.` | 子代理的回报，收尾标签后面：那一刻别的子代理里还有在跑的（施工 SA-1） |
+| `jobs/subagent-running-job.txt` | `{job} "{title}"`（末尾没有换行） | 还在跑的一个，几个用 `, ` 接起来换进上一行的 `jobs`（施工 SA-1） |
+| `jobs/subagent-none-running.txt` | `No other subagents are running.` | 子代理的回报，收尾标签后面：别的子代理都不在跑（施工 SA-1） |
 
 每种原因（停掉的分她停的、人停的，施工 7-2 补）、截过的、人插过话的、没说话的各一份样本，在 `internal/designs/samples/reports/`，由出厂的字渲染出来逐字节比（`crates/miyu-assemble/src/jobs/tests.rs`）。
 

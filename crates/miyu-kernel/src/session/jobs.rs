@@ -12,7 +12,9 @@ use super::action::{Action, Reason, StopReason};
 use super::input::Input;
 use super::turn::Stage;
 use super::{Session, rejected};
-use crate::event::{Body, ChildReason, ChildReported, Event, JobReason, JobReported, Span};
+use crate::event::{
+    Body, ChildReason, ChildReported, Event, JobKind, JobReason, JobReported, Span,
+};
 use crate::id::{CommandId, JobId, Seq, SessionId};
 use crate::ledger::{Ledger, LedgerError};
 use crate::origin::By;
@@ -88,13 +90,14 @@ impl Session {
 
     /// 子会话交来的回报：记一条 `child.reported`，`by` 是发命令的子会话，`cause` 是这个命令；落了盘回应，附上它的序号。
     /// 对不上一个还会报的子代理的（账本的几条），拒绝，`unknown_job`，什么都不记。这个子代理最近一次回报就是这个命令
-    /// 交来的，是重交的：照上一次回应，什么都不记（施工 7-6）。
+    /// 交来的，是重交的：照上一次回应，什么都不记（施工 7-6）。快照里有写还在跑的那几份字的，记下这一刻别的子代理里还有
+    /// 谁在跑（[`Session::other_subagents`]，施工 SA-1）。
     pub(super) fn report(
         &mut self,
         id: CommandId,
         by: By,
         at: Timestamp,
-        reported: ChildReported,
+        mut reported: ChildReported,
     ) -> Vec<Action> {
         // 同一份回报再交一次（子会话载入时，施工 7-6）：最近一次回报就是这个命令交来的，照上一次回应，不再记。记着的最近
         // 1024 个编号以外的，也认得出。
@@ -102,6 +105,11 @@ impl Session {
             self.recent.insert(id.clone(), vec![seq]);
             return self.reply_when_stored(id, vec![seq]);
         }
+        reported.running = self
+            .policy
+            .reports
+            .others
+            .then(|| self.other_subagents(&reported.job));
         let job = reported.job.clone();
         let body = Body::ChildReported(Box::new(reported));
         let Ok(mut events) = self.arrive(at, by, Some(id.clone()), body) else {
@@ -110,6 +118,23 @@ impl Session {
         self.accept(id, vec![events[0].seq]);
         events.extend(self.heard(at, &job));
         vec![Action::Append(events)]
+    }
+
+    /// 这个会话派的子代理里除了 `job` 还在跑的，照编号（施工 SA-1，#91）：账本的还在跑的任务（[`Ledger::running_started`]：
+    /// 欠着一份回报、没被停掉）里是子代理的，派它的那一轮撤掉了的不算（她看不到派它的那次调用，回报也不渲染）。孙代理是
+    /// 子会话自己的账，别的会话的子代理不在这个账本里，都不会混进来。
+    fn other_subagents(&self, job: &JobId) -> Vec<JobId> {
+        self.ledger
+            .running_started()
+            .into_iter()
+            .filter(|started| started.what == JobKind::Agent && started.job != *job)
+            .filter(|started| {
+                self.history
+                    .dispatched(&started.job)
+                    .is_some_and(|dispatched| !dispatched.undone)
+            })
+            .map(|started| started.job)
+            .collect()
     }
 
     /// 等着的前台子代理 `job` 报回来了（施工 T-1 下）：这一步不再等它；都报回来、调用也都有了结果的，这一步齐了，落了盘请求

@@ -62,6 +62,7 @@ impl Stage {
             truncated,
             person,
             by_model: false,
+            running: None,
         };
         self.command_as(by, Command::Report(reported))
     }
@@ -86,6 +87,7 @@ impl Stage {
             truncated: false,
             person: false,
             by_model,
+            running: None,
         };
         self.command_as(by, Command::Report(reported))
     }
@@ -116,6 +118,7 @@ impl Stage {
             truncated: false,
             person: false,
             by_model: false,
+            running: None,
         };
         let at = self.tick();
         self.run(Input::Command(Received {

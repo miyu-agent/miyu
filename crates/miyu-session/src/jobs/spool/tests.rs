@@ -59,6 +59,7 @@ fn cut() -> Reports {
     Reports {
         chars: 100,
         omitted: Template::parse("[... {count} characters omitted ...]\n").unwrap(),
+        others: false,
     }
 }
 

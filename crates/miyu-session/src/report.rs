@@ -115,6 +115,7 @@ impl Upstream {
             truncated: upward.truncated,
             person: upward.person,
             by_model: false,
+            running: None,
         };
         let parent = self.parent.as_str();
         let (mut wait, mut waited) = (RETRY_FIRST_MS, 0);

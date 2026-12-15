@@ -4304,6 +4304,41 @@ Output:
 Output, the last {shown} of {chars} characters (all of it in jobs output):
 ```
 
+### 人这边：任务的回报（一块带标签的事实），收尾标签后面
+
+#### `core/jobs/subagent-running.txt`
+
+- 什么时候加进来：子代理的回报记着那一刻别的子代理里还有在跑的（`child.reported` 的 `running` 不空，父会话的内核记下时填）；之后每次请求照原文带
+- token：6（`{jobs}` 按空的算，带行尾换行，2026-12-15 照 tiktoken `o200k_base` 量）；整句带两个 16
+- 为什么加：#91（施工 SA-1，2026-12-15 项目主人定做法）：她只能自己数派了几个、回来几份，长上下文里数错，最后一份回报到了还说要等别的，回合停在那里。只陈述还有谁在跑，不写指令；写在收尾标签外面，子代理的正文伪造不了
+- 指纹：`e8068b65`
+
+```text
+Still running: {jobs}.
+```
+
+#### `core/jobs/subagent-running-job.txt`
+
+- 什么时候加进来：`subagent-running.txt` 那一句的 `jobs` 里，一个在跑的子代理一份，`, ` 接起来
+- token：6（`j3`、`看日志`，没有行尾换行，2026-12-15 照 tiktoken `o200k_base` 量），每多一个加 1 个逗号
+- 为什么加：编号和派它时的标题，写法照 `Started subagent j1: "title"` 和 `jobs` 列出的那一行：她认得出是哪一个（施工 SA-1）
+- 指纹：`319e0bf8`
+
+```text
+{job} "{title}"
+```
+
+#### `core/jobs/subagent-none-running.txt`
+
+- 什么时候加进来：子代理的回报记着那一刻别的子代理一个都不在跑（`running` 是空的）
+- token：7（带行尾换行，2026-12-15 照 tiktoken `o200k_base` 量）
+- 为什么加：#91 那一次正是这种情形：都报完了，她还说要等三个。明说没有，她不用再数（施工 SA-1）
+- 指纹：`7808ba2f`
+
+```text
+No other subagents are running.
+```
+
 ### 人这边：任务的回报（一块带标签的事实），正文中间
 
 #### `core/jobs/subagent-omitted.txt`

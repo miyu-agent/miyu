@@ -115,6 +115,7 @@ fn child_reports(rng: &mut Rng, watch: &Watch, next_id: &mut u64) -> Input {
             truncated: rng.below(4) == 0,
             person: rng.below(4) == 0,
             by_model,
+            running: None,
         }),
     })
 }

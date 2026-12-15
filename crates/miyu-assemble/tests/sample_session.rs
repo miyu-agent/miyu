@@ -105,6 +105,9 @@ fn job_texts() -> JobTexts {
         shell_open: template(job!("shell-open.txt")),
         shell_command: template(job!("shell-command.txt")),
         shell_close: job!("shell-close.txt"),
+        subagent_running: template(job!("subagent-running.txt")),
+        subagent_running_job: template(job!("subagent-running-job.txt")),
+        subagent_none_running: job!("subagent-none-running.txt"),
     }
 }
 

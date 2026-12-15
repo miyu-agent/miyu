@@ -257,7 +257,7 @@
 
 **九、上下文**
 
-1. `child.reported`、`job.reported` 渲染成一块带标签的事实：她闲着时就是开这一轮的那条消息，正忙时排在那一步的工具结果后面（`08-上下文投影.md` 第三节）。写法、标签见 `kernel/request.md`「回报」，原文在 `resources/core/jobs/`，登记在 `26-提示词.md` 第十节（施工 7-2）。
+1. `child.reported`、`job.reported` 渲染成一块带标签的事实：她闲着时就是开这一轮的那条消息，正忙时排在那一步的工具结果后面（`08-上下文投影.md` 第三节）。写法、标签见 `kernel/request.md`「回报」，原文在 `resources/core/jobs/`，登记在 `26-提示词.md` 第十节（施工 7-2）。子代理的回报末尾写着记下它的那一刻别的子代理里还有谁在跑（编号和标题），一个都没有就写没有（施工 SA-1，#91：派了四个、陆续回来，最后一份到了以后她自己数错，说还要等三个，回合就停在那里）：她不用自己数派了几个、回来几份。这一句记在 `child.reported` 的 `running` 里，写下就不变（`kernel/session.md`「回报」第 4 条）。后台命令的回报不写：常驻的服务、监视的命令本来就一直跑，写了也不是她该等的。
    - 后台命令结束写结束了、退出码（或信号、为什么停）、用时，再带上输出的最后一段（`job.reported` 的 `tail`）：整份不超过 2000 个字的带整份，写 `Output:`；长的带最后 2000 个字以内、从行首起，写带了最后几个、一共多少、全文用 `jobs` 的 `output` 读（施工 7-13，2026-10-20 项目主人定：输出很少的话直接给，省她再调一次）。以前的日志没有 `tail`、以前的快照没有这两份字的，照原来只写输出有多少字。
    - 子代理的回报带正文（照 Claude Code、opencode：子代理的通知直接带最后的回复）。
 2. `job.started` 不单独渲染：派它的调用和结果就在历史里。
@@ -335,6 +335,7 @@
 | `crates/miyu-session/tests/watched.rs`（施工 7-9） | 有头订阅着的一次性会话，回报叫醒她；走了一个头还有一个照样叫醒；头都走了只记下；造会话以后没人订阅过的当没人看着，后来有头订阅也不因为以前的开轮 |
 | `crates/miyu-cli/tests/agents.rs`、`tests/commands.rs`、`src/ask/follow/tests/waiting.rs`、`src/ask/follow/jobs/tests.rs`（施工 7-9、AP-4） | `miyu ask` 等子代理、后台命令（`cli/ask.md`「守着它的」）：跟着的时候回报叫醒她，头走了以后只记下 |
 | `crates/miyu-kernel/src/session/tests/scenario/harness.rs`、`crates/miyu-endpoint/tests/from.rs`、`crates/miyu-assemble/src/harness/tests.rs`、`tests/probe_harness.rs`、`crates/miyu-basesystem/src/history/tests/harness.rs`、`crates/miyu-cli/tests/from.rs`、`src/ask/follow/tests/joining.rs`（施工 7-10） | 别的 harness 发来的话：内核照子代理的留言收（`kernel/session.md`「守着它的」）；协议上的 `from`（`protocol.md`「守着它的」）；渲染和请求形状（`kernel/request.md`「守着它的」）；`history` 注明来处（`tools/history.md`）；`miyu ask --from`、正忙时跟住听到它的那一轮（`cli/ask.md`「守着它的」） |
+| `crates/miyu-kernel/src/session/tests/scenario/others_running.rs`、`crates/miyu-assemble/src/jobs/tests/running.rs`、`tests/still_running.rs`（施工 SA-1） | 子代理的回报记下那一刻别的子代理里还有谁在跑：先后三份写两个、一个、没有；停掉的、报完的、后台命令、撤掉的那一轮派的不算，别的会话的回报混不进来；渲染在收尾标签后面、标题转义；以前的快照、没记的和原来逐字节一样 |
 | `crates/miyu-kernel/src/session/tests/scenario/reports.rs` 的 `a_subagent_she_stopped_herself_only_records`，`event/job/tests.rs` | 她停的子代理只记下；`child.reported` 的 `by_model` 读写一字不差；随机测试里子代理的回报也有她停的（`random/reporting.rs`）（施工 7-4） |
 
 | `crates/miyu-kernel/src/session/tests/scenario/undo_jobs.rs`、`random/watch/jobs.rs` 的 `stop_checked`（施工 7-8） | 撤销停那一轮派出去的子代理和后台命令，`by`、`cause` 是撤销的；结束了的、别的回合派的不停；报过以后又被留了言的照停；`undone` 的只记下；恢复不停也不起、回报照渲染；重做一样停；先停任务再改回文件；随机测试里停的正好是撤掉的那几轮派出去、还在跑的 |

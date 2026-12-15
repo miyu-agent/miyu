@@ -12,6 +12,7 @@ fn cut(chars: usize) -> Reports {
     Reports {
         chars,
         omitted: Template::parse("[{count} cut]\n").expect("合写法"),
+        others: false,
     }
 }
 

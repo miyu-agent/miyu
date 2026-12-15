@@ -201,6 +201,12 @@ fn the_core_texts_are_read_and_the_persona_texts_are_as_given() {
             &jobs.subagent_message_close,
             job!("subagent-message-close.txt"),
         ),
+        (&jobs.subagent_running, job!("subagent-running.txt")),
+        (&jobs.subagent_running_job, job!("subagent-running-job.txt")),
+        (
+            &jobs.subagent_none_running,
+            job!("subagent-none-running.txt"),
+        ),
     ];
     for (got, file) in read {
         assert_eq!(got, file);

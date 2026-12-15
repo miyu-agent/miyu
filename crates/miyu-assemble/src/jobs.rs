@@ -11,6 +11,9 @@
 //! 人停的（`stopped`、不带 `by_model`：`job.stop`、删子会话），两种都在标签那一行后面先写一句是人停的（施工 7-2
 //! 补）：人停的叫醒她，不写她会当成任务自己停了。她自己用 `jobs` 停的不写：不叫醒她，停它的那次调用就在上下文里。以前
 //! 造的快照里没有这一句，是空的，照原来的写。
+//!
+//! 子代理的回报记着那一刻别的子代理里还有谁在跑的（施工 SA-1，#91），收尾标签后面接一句还有谁、或者没有别的在跑：她不用
+//! 自己数派了几个、回来几份。记下就不变，每次请求照原样渲染。
 
 use std::collections::BTreeMap;
 
@@ -156,7 +159,37 @@ pub(crate) fn subagent(
         }
     }
     block.push_str(&texts.subagent_close);
+    if let Some(running) = &reported.running {
+        block.push_str(&others(history, running, texts));
+    }
     Some(block)
+}
+
+/// 回报那一块末尾、收尾标签后面那一句（施工 SA-1，#91，`kernel/request.md`「回报」第 4 条）：父会话记下这份回报的那一刻
+/// 别的子代理里还有谁在跑，一个一个写编号和标题，逗号接起来；一个都没有的写没有别的在跑。写在收尾标签外面：子代理的正文
+/// 只中和了收尾标签，伪造不了它。以前造的快照没有那几份字的，那几份是空的，换出来也是空的（那种会话内核本来也不记）。
+fn others(history: &History, running: &[JobId], texts: &JobTexts) -> String {
+    if running.is_empty() {
+        return texts.subagent_none_running.clone();
+    }
+    let jobs: Vec<String> = running
+        .iter()
+        .map(|job| {
+            let title = history
+                .dispatched(job)
+                .map_or("", |dispatched| dispatched.title.as_str());
+            fill(
+                &texts.subagent_running_job,
+                &[("job", &job.to_string()), ("title", title)],
+            )
+        })
+        .collect();
+    // 每一个已经照模板转义过，接起来再换进去就不再转义：再转一遍，标题外面的引号也会被写成 `\u0022`。
+    let jobs = jobs.join(", ");
+    texts
+        .subagent_running
+        .fill(&BTreeMap::from([("jobs", jobs.as_str())]), str::to_string)
+        .unwrap_or_default()
 }
 
 /// 人这边的一条消息的块（施工 7-7，`internal/blueprint/kernel/request.md`「子代理的留言」）：发消息的是这个会话派的子代理

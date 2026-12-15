@@ -214,6 +214,7 @@ impl Reports {
         Reports {
             chars: super::LINE_CHARS,
             omitted: self.omitted.clone(),
+            others: self.others,
         }
     }
 }

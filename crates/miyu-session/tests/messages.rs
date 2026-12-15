@@ -329,6 +329,7 @@ async fn a_stopped_subagent_takes_no_more_messages() {
         truncated: false,
         person: false,
         by_model: false,
+        running: None,
     };
     let by = By::Session(Session { id: child_id(1) });
     let report = Command::Report(stopped);

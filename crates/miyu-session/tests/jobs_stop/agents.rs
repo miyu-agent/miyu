@@ -60,6 +60,8 @@ async fn she_stops_a_subagent_it_reports_stopped_and_she_is_not_woken() {
             truncated: false,
             person: false,
             by_model: true,
+            // 父会话的内核记下时填：别的子代理一个都没有（施工 SA-1）。
+            running: Some(Vec::new()),
         }
     );
     assert_eq!(event.by, By::Session(Session { id: child }));

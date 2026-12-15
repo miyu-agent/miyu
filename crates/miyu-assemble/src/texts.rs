@@ -261,6 +261,13 @@ pub struct JobTexts {
     pub shell_command: Template,
     /// 它的收尾（`shell-close.txt`，施工 SH-1 上）。以前造的快照里没有，是空的：那样的会话照原样放那一行命令，输出不渲染。
     pub shell_close: String,
+    /// 子代理的回报末尾写还有谁在跑（`subagent-running.txt`，施工 SA-1）：字段 `jobs`，一个一个照
+    /// [`JobTexts::subagent_running_job`] 写好、逗号接起来，已经转义过，照原样换进去。以前造的快照里没有，是空的。
+    pub subagent_running: Template,
+    /// 还在跑的一个（`subagent-running-job.txt`，施工 SA-1）：字段 `job`、`title`。以前造的快照里没有，是空的。
+    pub subagent_running_job: Template,
+    /// 没有别的子代理在跑（`subagent-none-running.txt`，施工 SA-1）。以前造的快照里没有，是空的：整句都不写。
+    pub subagent_none_running: String,
 }
 
 /// 别的 harness 发来的话的标签（施工 7-10，`internal/blueprint/kernel/request.md`「别的 harness 发来的话」）：一块带标签的事实，

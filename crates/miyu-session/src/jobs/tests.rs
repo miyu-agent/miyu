@@ -64,6 +64,7 @@ fn session(
         cut: miyu_kernel::session::Reports {
             chars: miyu_kernel::session::LINE_CHARS,
             omitted: miyu_kernel::template::Template::parse("").expect("空的合写法"),
+            others: false,
         },
     };
     let jobs = SessionJobs::new(kit, backs);

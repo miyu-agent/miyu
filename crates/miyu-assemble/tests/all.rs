@@ -20,5 +20,6 @@ mod probe_vision;
 mod random_logs;
 mod redo;
 mod sample_session;
+mod still_running;
 mod undo_point;
 mod withdraw_carried;

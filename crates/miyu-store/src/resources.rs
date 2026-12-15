@@ -340,6 +340,9 @@ impl ResourceRoot {
                 shell_open: job("shell-open.txt")?,
                 shell_command: job("shell-command.txt")?,
                 shell_close: job("shell-close.txt")?,
+                subagent_running: job("subagent-running.txt")?,
+                subagent_running_job: job("subagent-running-job.txt")?,
+                subagent_none_running: job("subagent-none-running.txt")?,
             }),
             harness: Some(HarnessTexts {
                 message_open: core(&["harness", "message-open.txt"])?,

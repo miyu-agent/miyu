@@ -8,6 +8,7 @@ fn reports(chars: usize) -> Reports {
     Reports {
         chars,
         omitted: Template::parse("[... {count} characters omitted ...]\n").unwrap(),
+        others: false,
     }
 }
 
@@ -38,6 +39,7 @@ fn an_empty_omitted_line_leaves_a_line_break() {
     let bare = Reports {
         chars: 2,
         omitted: Template::parse("").unwrap(),
+        others: false,
     };
     assert_eq!(bare.cut("abcd"), ("a\nd".to_string(), true));
 }

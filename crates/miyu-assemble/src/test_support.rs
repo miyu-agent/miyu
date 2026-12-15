@@ -199,6 +199,9 @@ fn job_texts() -> JobTexts {
         shell_open: template("<shell {reason}>\n"),
         shell_command: template("$ {command}\n"),
         shell_close: "</shell>\n".to_string(),
+        subagent_running: template("running {jobs}\n"),
+        subagent_running_job: template("{job} {title}"),
+        subagent_none_running: "none running\n".to_string(),
     }
 }
 

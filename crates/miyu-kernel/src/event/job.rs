@@ -99,6 +99,12 @@ pub struct ChildReported {
     /// 父会话（`agents.md` 第三条第 3 条）。人用 `job.stop` 停的是假，叫醒她。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_model: bool,
+    /// 这份回报记下的那一刻，父会话派的别的子代理里还在跑的，照编号（施工 SA-1，#91）：账本的还在跑的任务里是子代理的、
+    /// 派它的那一轮还在的，不含报的这一个。父会话的内核记下时填，子会话交来的这一格不算数。渲染时照它在回报那一块末尾写
+    /// 还有谁在跑，空的写没有别的在跑：她不用自己数派了几个、回来几份。记下就不再变，以后的请求照原样渲染。以前的日志、
+    /// 快照里没有那几份字的会话不记（`None`），渲染照原来的写。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub running: Option<Vec<JobId>>,
 }
 
 text_enum!(

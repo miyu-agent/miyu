@@ -118,6 +118,16 @@ pub struct JobTexts {
     /// 它的收尾（施工 SH-1 上）。以前造的快照里没有，读成空的。
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub shell_close: String,
+    /// 子代理的回报末尾写还有谁在跑：`jobs`，是一个一个照 `subagent_running_job` 写好、用逗号接起来的（施工 SA-1，#91）。
+    /// 以前造的快照里没有，读成空的：父会话不记、回报照原来的写；空的不写，旧快照的字节不变。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub subagent_running: String,
+    /// 还在跑的一个：`job`、`title`（施工 SA-1）。以前造的快照里没有，读成空的。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub subagent_running_job: String,
+    /// 没有别的子代理在跑（施工 SA-1）。以前造的快照里没有，读成空的。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub subagent_none_running: String,
 }
 
 impl JobTexts {
@@ -152,7 +162,21 @@ impl JobTexts {
             shell_open: template(&self.shell_open, &["reason"])?,
             shell_command: template(&self.shell_command, &["command"])?,
             shell_close: self.shell_close.clone(),
+            subagent_running: template(&self.subagent_running, &["jobs"])?,
+            subagent_running_job: template(&self.subagent_running_job, &["job", "title"])?,
+            subagent_none_running: self.subagent_none_running.clone(),
         })
+    }
+
+    /// 写还在跑的那几份字都在（施工 SA-1）：父会话这时才记回报那一刻还有谁在跑，少一份的整句不写。
+    pub(crate) fn tells_others(&self) -> bool {
+        ![
+            &self.subagent_running,
+            &self.subagent_running_job,
+            &self.subagent_none_running,
+        ]
+        .iter()
+        .any(|text| text.is_empty())
     }
 }
 
@@ -180,6 +204,12 @@ impl Snapshot {
         }
     }
 
+    /// 回报的截法和记不记回报那一刻还有谁在跑（施工 7-6、SA-1）：截法见上；三份写还在跑的字都在的快照才记
+    /// （[`JobTexts::tells_others`]），以前造的不记。
+    ///
+    /// # Errors
+    ///
+    /// 截在中间的那一行坏了，或者要了 `count` 以外的字段。
     pub(crate) fn reports(&self) -> Result<Reports, BuildError> {
         let chars = self.jobs.map_or(REPORT_CHARS, |jobs| jobs.report_chars);
         let omitted = self
@@ -187,9 +217,11 @@ impl Snapshot {
             .jobs
             .as_ref()
             .map_or("", |jobs| jobs.subagent_omitted.as_str());
+        let others = self.core.jobs.as_ref().is_some_and(JobTexts::tells_others);
         Ok(Reports {
             chars: usize::try_from(chars).unwrap_or(usize::MAX),
             omitted: template(omitted, &["count"])?,
+            others,
         })
     }
 }

@@ -310,6 +310,7 @@ async fn a_session_waiting_for_its_subagent_is_not_idle() {
         truncated: false,
         person: false,
         by_model: false,
+        running: None,
     };
     let outcome = within(
         "回报",

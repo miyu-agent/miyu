@@ -295,6 +295,7 @@ fn policy() -> Policy {
         reports: Reports {
             chars: 40,
             omitted: crate::template::Template::parse("[{count} cut]\n").unwrap(),
+            others: false,
         },
         titles: None,
         peers: crate::session::Peers {

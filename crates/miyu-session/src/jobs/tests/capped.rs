@@ -22,6 +22,7 @@ fn session_with_seam(
                 "[... {count} characters omitted ...]\n",
             )
             .expect("合写法"),
+            others: false,
         },
     };
     (SessionJobs::new(kit, backs), back)

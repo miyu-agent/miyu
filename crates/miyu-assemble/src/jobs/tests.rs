@@ -14,6 +14,7 @@ use crate::{DefaultAssembler, Stable};
 mod audit;
 mod messages;
 mod person;
+mod running;
 
 const CHILD: &str = "01a0d78c-ca52-7d19-8b64-0e3f5a7c2d91";
 
@@ -68,6 +69,9 @@ pub(crate) fn shipped() -> JobTexts {
         shell_open: template(job!("shell-open.txt")),
         shell_command: template(job!("shell-command.txt")),
         shell_close: job!("shell-close.txt"),
+        subagent_running: template(job!("subagent-running.txt")),
+        subagent_running_job: template(job!("subagent-running-job.txt")),
+        subagent_none_running: job!("subagent-none-running.txt"),
     }
 }
 
@@ -102,6 +106,7 @@ fn child(reason: ChildReason, text: &str, truncated: bool, person: bool) -> Chil
         truncated,
         person,
         by_model: false,
+        running: None,
     }
 }
 

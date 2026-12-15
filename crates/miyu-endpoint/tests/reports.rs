@@ -174,6 +174,8 @@ async fn reports_come_up_one_layer_at_a_time() {
             truncated: false,
             person: false,
             by_model: false,
+            // 父会话的内核记下时填：它派的子代理只有这一个（施工 SA-1）。
+            running: Some(Vec::new()),
         },
         "孙代理报完、它被叫醒的那一轮结束了，才报；报的是那一轮最后说的"
     );

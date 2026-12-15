@@ -160,6 +160,7 @@ fn expected_report(child: &SessionId) -> (SessionId, CommandId, By, Command) {
             truncated: false,
             person: false,
             by_model: false,
+            running: None,
         }),
     )
 }

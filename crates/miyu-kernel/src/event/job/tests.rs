@@ -106,6 +106,7 @@ fn child_reported_from_the_drawing_round_trips() {
                 truncated: false,
                 person: false,
                 by_model: false,
+                running: None,
             })
         ),
         other => panic!("{other:?}"),
