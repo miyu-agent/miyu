@@ -125,7 +125,8 @@ impl Routes {
 
     /// 挑定了 `choice`：照真发的那个模型查资料、换驱动（施工 8-14），温度（施工 8-22）照配置的默认，思考强度照会话记的
     /// `session`（这个模型有的，施工 SM-1）、再照配置的默认，驱动的占位是 `texts`，占位工具照档案（8-14 补），输出上限
-    /// `max_output`（没有的照供应商的默认；一定要写的驱动照模型资料的最大输出，资料也没有的驱动自己兜底，施工 8-12）。
+    /// `max_output`（没有的照供应商的默认；一定要写的驱动照模型资料的最大输出，资料也没有的驱动自己兜底，施工 8-12；
+    /// 档案声明了 `fill_output_limit` 的 `openai-chat` 也照模型资料带，资料没有的不带，施工 MO-1）。
     pub(super) fn ready(
         &self,
         config: &TurnConfig,
@@ -195,11 +196,10 @@ impl Routes {
             call: Call {
                 model,
                 max_output: max_output.or_else(|| {
-                    let driver = &speaking.driver;
                     let written = facts
                         .max_output
                         .value
-                        .filter(|_| driver.needs_max_output())?;
+                        .filter(|_| speaking.fills_max_output())?;
                     Some(u32::try_from(written).unwrap_or(u32::MAX))
                 }),
                 inputs: facts.driver_inputs(),

@@ -15,11 +15,13 @@
 # 余额（施工 QU-2）：GET 这个地址，头带 `Authorization: Bearer <key>`，回能不能用和每种币的余额（官方文档
 # https://api-docs.deepseek.com/api/get-user-balance）。只在供应商的地址是官方的时候查：经中转站跑 DeepSeek 的、地址是环境变量
 # 引用的不查，配置 [providers.<id>.quota] 改了地址也一样。
+# 输出上限（施工 MO-1）：没写的照模型资料的最大输出带 max_tokens。不带时官方按默认截断（思考模式 64K，官方文档
+# https://api-docs.deepseek.com/api/create-chat-completion 写明取值 1 到 393216），deepseek-flash 的思考写满就被截。
 [providers.deepseek]
 driver = "openai-chat"
 base_url = "https://api.deepseek.com"
 image_tokens = "deepseek"
-compat = { reasoning = { replay = "reasoning_content", always = true }, continuation = { field = "prefix", path = "/beta/chat/completions" }, toggle = { field = "thinking", on = { type = "enabled" }, off = { type = "disabled" } } }
+compat = { reasoning = { replay = "reasoning_content", always = true }, continuation = { field = "prefix", path = "/beta/chat/completions" }, toggle = { field = "thinking", on = { type = "enabled" }, off = { type = "disabled" } }, fill_output_limit = true }
 quota = { url = "https://api.deepseek.com/user/balance", format = "deepseek-balance" }
 # 官方 Responses 接口自带的联网工具（设计 72、施工 DSR-3）：「联网服务」选中 deepseek-responses，并且这一家在官方地址上、模型走
 # openai-responses、思考没有关闭时，Miyu 的 web_search 换成 deepseek_web_search 这一件声明，接在工具面末尾；web_fetch 留着。

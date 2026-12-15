@@ -109,6 +109,21 @@ fn the_shipped_profiles_give_deepseek_its_own_search() {
     }
 }
 
+/// 施工 MO-1：出厂的档案里只有 DeepSeek 官方声明了没写输出上限时照模型资料带上；中转（opencode Go 这些）的上限可能更小，不开。
+#[test]
+fn only_the_shipped_deepseek_profile_fills_the_output_limit() {
+    let profiles = profiles(include_str!("../../../../resources/models/profiles.toml"))
+        .expect("出厂的档案读得进来");
+    for (id, profile) in &profiles.providers {
+        let fills = profile
+            .compat
+            .as_ref()
+            .and_then(|compat| compat.fill_output_limit);
+        let expected = (id == "deepseek").then_some(true);
+        assert_eq!(fills, expected, "{id}");
+    }
+}
+
 #[test]
 fn toml_becomes_json_and_bad_profiles_say_so() {
     let read =

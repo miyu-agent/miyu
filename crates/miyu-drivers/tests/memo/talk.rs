@@ -87,6 +87,7 @@ pub(super) fn driver(which: usize, texts: DriverTexts) -> Box<dyn Driver> {
                     path: "/v1/partial".to_string(),
                 },
                 toggle: None,
+                fill_output_limit: false,
             },
             texts,
         )),

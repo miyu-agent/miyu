@@ -12,7 +12,7 @@ use miyu_models::profile::Profiles;
 use miyu_session::{ModelData, Observed};
 
 /// 真目录裁出来的一份（`miyu-models` 的测试也用它）。
-fn trimmed() -> Loaded {
+pub(crate) fn trimmed() -> Loaded {
     let text = include_str!("../../miyu-models/testdata/models-dev-trimmed.json");
     Loaded {
         catalog: Catalog::parse(text).expect("读得进").catalog,

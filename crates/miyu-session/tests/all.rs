@@ -137,6 +137,7 @@ mod route_facts;
 mod route_failover;
 mod route_non_api;
 mod route_ordered;
+mod route_output_limit;
 mod route_pools;
 mod route_quota;
 mod route_request_headers;

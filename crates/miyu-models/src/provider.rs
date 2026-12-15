@@ -119,6 +119,7 @@ impl Driver {
     }
 
     /// 一定要写输出上限（`models.md`「驱动要守的约定」第 11 条，施工 8-12）：`anthropic` 是，路由替它照模型资料填。
+    /// 档案声明了要带的 `openai-chat` 另看 [`Provider::fills_max_output`]（施工 MO-1）。
     pub fn needs_max_output(&self) -> bool {
         *self == Driver::Anthropic
     }
@@ -181,6 +182,13 @@ impl Provider {
             Driver::Anthropic => true,
             Driver::OpenAiResponses | Driver::Extension(_) => false,
         }
+    }
+
+    /// 没写输出上限时路由替它照模型资料的最大输出填（`models.md`「驱动要守的约定」第 11 条）：一定要写的驱动（施工 8-12），
+    /// 和开关写了 `fill_output_limit` 的 `openai-chat`（施工 MO-1）。
+    pub fn fills_max_output(&self) -> bool {
+        self.driver.needs_max_output()
+            || (self.driver == Driver::OpenAiChat && self.compat.fill_output_limit)
     }
 
     /// 照这一家的驱动和开关造一个驱动，占位是 `texts`（施工 8-12）。扩展提供的没有（施工 MD-1，[`Driver::build`]）。

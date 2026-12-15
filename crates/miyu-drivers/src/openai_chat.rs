@@ -51,10 +51,13 @@ pub struct Compat {
     /// 开关思考写在哪个字段（施工 8-18）：没有的不能照开关关思考，`off` 只能发 `reasoning_effort: "none"`。装在盒子里：
     /// 大多数供应商没有它，`Compat` 跟着每个请求的目标走，不为它变大。
     pub toggle: Option<Box<Toggle>>,
+    /// 没写输出上限时照模型资料的最大输出带上（施工 MO-1，`models.md`「驱动要守的约定」第 11 条）。驱动自己不读它：
+    /// 路由照它替这一家填 `Call.max_output`。只给收得下目录里那么大的值的供应商开（中转站的上限可能更小，带大了整条被拒）。
+    pub fill_output_limit: bool,
 }
 
 impl Default for Compat {
-    /// `max_tokens`，思考照来路回传（施工 RP-1），报用量，不会接着写，没有思考的开关。
+    /// `max_tokens`，思考照来路回传（施工 RP-1），报用量，不会接着写，没有思考的开关，不替它带输出上限。
     fn default() -> Compat {
         Compat {
             output_limit: OutputLimit::MaxTokens,
@@ -62,6 +65,7 @@ impl Default for Compat {
             stream_usage: true,
             continuation: Continuation::None,
             toggle: None,
+            fill_output_limit: false,
         }
     }
 }
@@ -82,7 +86,7 @@ impl Compat {
     /// DeepSeek 官方的那一套，测试用（施工 8-6 起出厂的这一套住在档案的 `[providers.deepseek]`，核心的测试守着两边一样）：
     /// 每条 assistant 都带 `reasoning_content`，没有就发空串；接着写用 `prefix: true`，发到 `/beta/chat/completions`，
     /// 半截的思考照常写在 `reasoning_content`。2026-09-27 用真的请求实测过：思考、回复都从截断处接着往下（施工 3-5 补、
-    /// 再补）。思考的开关是 `thinking` 的 `type`（施工 8-18）。
+    /// 再补）。思考的开关是 `thinking` 的 `type`（施工 8-18）。没写输出上限时照模型资料带上（施工 MO-1）。
     #[cfg(any(test, feature = "testkit"))]
     pub fn deepseek() -> Compat {
         Compat {
@@ -99,6 +103,7 @@ impl Compat {
                 on: serde_json::json!({"type": "enabled"}),
                 off: serde_json::json!({"type": "disabled"}),
             })),
+            fill_output_limit: true,
             ..Compat::default()
         }
     }

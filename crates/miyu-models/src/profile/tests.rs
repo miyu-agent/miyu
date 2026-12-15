@@ -13,7 +13,8 @@ fn the_deepseek_profile_reads_into_the_switches() {
         "compat": {
             "reasoning": {"replay": "reasoning_content", "always": true},
             "continuation": {"field": "prefix", "path": "/beta/chat/completions"},
-            "toggle": {"field": "thinking", "on": {"type": "enabled"}, "off": {"type": "disabled"}}
+            "toggle": {"field": "thinking", "on": {"type": "enabled"}, "off": {"type": "disabled"}},
+            "fill_output_limit": true
         }
     }}}))
     .expect("读得进来");
@@ -50,6 +51,10 @@ fn each_switch_lays_over_the_default() {
             ..Compat::default()
         }
     );
+    // 没写输出上限时照模型资料带上（施工 MO-1）：写了的照写的，没写的是关。
+    assert!(compat(json!({"fill_output_limit": true})).fill_output_limit);
+    assert!(!compat(json!({"fill_output_limit": false})).fill_output_limit);
+    assert!(!compat(json!({})).fill_output_limit);
     // 开关思考的字段（施工 8-18）：值照原样的 JSON，什么形状都收。
     assert_eq!(
         compat(json!({"toggle": {"field": "enable_thinking", "on": true, "off": false}})).toggle,

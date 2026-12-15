@@ -92,6 +92,9 @@ pub struct CompatSpec {
     /// 开关思考写在哪个字段（施工 8-18）：`{ field, on, off }`。
     #[serde(default)]
     pub toggle: Option<ToggleSpec>,
+    /// 没写输出上限时照模型资料的最大输出带上（施工 MO-1）。不写是关。
+    #[serde(default)]
+    pub fill_output_limit: Option<bool>,
 }
 
 /// 开关思考的写法（施工 8-18，`models.md`「对外的样子」`compat` 那张表）：顶层的哪个字段，开、关各写什么（照原样的 JSON 发）。
@@ -243,6 +246,9 @@ impl CompatSpec {
                     path: path.clone(),
                 },
             };
+        }
+        if let Some(fill) = self.fill_output_limit {
+            compat.fill_output_limit = fill;
         }
         compat.toggle = self.toggle.as_ref().map(|toggle| {
             Box::new(Toggle {

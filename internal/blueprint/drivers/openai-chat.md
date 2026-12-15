@@ -65,6 +65,7 @@
 | `stream_usage` | 发不发 `stream_options.include_usage` | 发 | 同默认 |
 | `continuation` | `None` 不会接着写；`Prefix { field, path }`：`field` 是 `Prefix`（`prefix`）或 `Partial`（`partial`） | `None` | `Prefix { Prefix, "/beta/chat/completions" }` |
 | `toggle` | 开关思考的字段（施工 8-18）：`Toggle { field, on, off }`，`on`、`off` 照原样的 JSON 发；没有的是没有。装在 `Box` 里 | 没有 | `thinking`：`{"type":"enabled"}`、`{"type":"disabled"}` |
+| `fill_output_limit` | 没写输出上限时路由照模型资料的最大输出填 `Call.max_output`（施工 MO-1，`models.md`「驱动要守的约定」第 11 条）。驱动自己不读它 | 关 | 开 |
 
 常量：`FAMILY` = `openai-chat`，`PATH` = `/chat/completions`，`MESSAGE_LIMIT` = 2000（原话最多几个字节，在 `classify.rs`）。
 
@@ -232,7 +233,7 @@
 
 ### 现在接的是哪一家
 
-照配置（施工 8-6，`models.md`）：`[providers.<编号>]` 写了 `driver = "openai-chat"`，或者档案推得出是它的，或者它对上的目录里那一家的 `npm` 照档案的 `[npm]` 换成它的（施工 8-7），都走这个驱动。开关照档案（写了 `catalog` 的照它指的那一家的档案）；档案里只有 DeepSeek 官方一家：上表那一套开关，一张图照官方计算器的算法。能收哪些输入照模型资料（施工 8-7：手写的，再是目录；都没有的只收字），目录里 DeepSeek 官方的 `deepseek-flash` 收图、不收 PDF。不写输出上限。档案里没有的供应商用默认的开关。
+照配置（施工 8-6，`models.md`）：`[providers.<编号>]` 写了 `driver = "openai-chat"`，或者档案推得出是它的，或者它对上的目录里那一家的 `npm` 照档案的 `[npm]` 换成它的（施工 8-7），都走这个驱动。开关照档案（写了 `catalog` 的照它指的那一家的档案）；档案里只有 DeepSeek 官方一家：上表那一套开关，一张图照官方计算器的算法。能收哪些输入照模型资料（施工 8-7：手写的，再是目录；都没有的只收字），目录里 DeepSeek 官方的 `deepseek-flash` 收图、不收 PDF。输出上限照开关 `fill_output_limit`：开着的（出厂只有 DeepSeek 官方）没写的照模型资料带，关着的不写（施工 MO-1）。档案里没有的供应商用默认的开关。
 
 ### 样子
 

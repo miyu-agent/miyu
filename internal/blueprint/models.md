@@ -119,6 +119,7 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 | `stream_usage` | `true`、`false` |
 | `continuation` | `"none"`，或者 `{ field = "prefix" 或 "partial", path = "…" }` |
 | `toggle` | `{ field = "…", on = <值>, off = <值> }`：开关思考写在哪个字段、开和关各写什么（8-18）。没写的这一家不能照开关关思考（「怎么走」第十一条第 1 条） |
+| `fill_output_limit` | `true`、`false`：没写输出上限时照模型资料的最大输出带上（施工 MO-1，「驱动要守的约定」第 11 条）。不写是关。只给收得下目录里那么大的值的一家开：中转站的上限可能更小，带大了整条被拒。出厂只有 DeepSeek 官方开着 |
 
 **`[providers.<编号>.models."<模型名>"]`**：手写的资料（8-7）。模型名照供应商那边的叫法，照「短名字」的写法（1 到 128 字节，没有控制字符）。每一格都可以不写。8-7 登记了除 `driver` 以外的几格（模型手写的 `driver` 还没登记：8-14 只照目录，见「模型的资料」），8-18 加 `effort`，8-22 加 `temperature`，类型、范围见 `config.md`「M8 的配置项」：`catalog` 是最多 256 个字符的文字，`reasoning` 的每一级最多 32 个字符，价格每一项 0 到 1000000，倍率 0 到 1000；`price` 写成行内表、有表头的表都行，清单里是 `price.input` 这样的五项。
 
@@ -602,7 +603,7 @@ Miyu 怎么接上模型：配置里写几家供应商，每家带驱动、地址
 8. 一张图算多少 token（`ImagePrice`）照那一家的公式。没有的照策略的固定数。
 9. 缓存类别的默认（上面「模型的资料」表）。
 10. 占位的几句照快照里的（`DriverTexts`），新的几句登记。
-11. 输出上限：一定要写的（Anthropic），路由替它填 `Call.max_output`：一次性入口写了的照它，没写的照真发的那个模型资料的最大输出（`facts.max_output`），资料也没有的驱动写 8192（`drivers/anthropic.md`，8-12）。openai-chat 照旧不写（`drivers/openai-chat.md`）。
+11. 输出上限：一定要写的（Anthropic），路由替它填 `Call.max_output`：一次性入口写了的照它，没写的照真发的那个模型资料的最大输出（`facts.max_output`），资料也没有的驱动写 8192（`drivers/anthropic.md`，8-12）。openai-chat 默认不写（`drivers/openai-chat.md`）；开关写了 `fill_output_limit` 的（施工 MO-1）路由照样替它填：一次性入口写了的照它，没写的照模型资料的最大输出（手写的压过目录），资料也没有的不写。DeepSeek 官方不带上限时按服务端的默认截断（思考模式 64K），出厂档案给它开着。openai-responses 不写。请求头模板的 `{max_output}` 照旧先取这一次真写进请求的、再取模型资料（施工 PH-3），开了这一格两者是同一个数。
 12. 接着写被打断的回复：一个开关，实测过的才开（`05-内核接口.md` 第七节）。
 13. **思考强度**（8-18）：`Call.effort` 是这一次要的一档，规整过的名字（`off`、`on`，或者目录里的档位名）；没有的什么都不加，请求和以前一个字节不差。openai-chat 照档案的 `compat`：档位发 `reasoning_effort`；`off` 档案写了开关（`toggle`）的发开关的「关」（DeepSeek 是 `"thinking":{"type":"disabled"}`），没写的发 `"reasoning_effort":"none"`（目录写 `none` 的那种）；`on` 写了开关的发开关的「开」，没写的什么都不加。两样都接在请求最后。Anthropic（8-12）：开关是接口自带的；档位写 `"thinking":{"type":"adaptive","display":"summarized"}` 加 `"output_config":{"effort":"<档位>"}`，`off` 写 `"thinking":{"type":"disabled"}`，`on` 写 `adaptive` 那一格，都接在最后（`drivers/anthropic.md`「思考强度」）；换了思考设置，前面对话的缓存作废（system、工具的照旧），这是人自己改的，认这一次的钱。Responses（8-13）：没有开关；档位写 `"reasoning":{"effort":"<档位>","summary":"auto"}` 加 `"include":["reasoning.encrypted_content"]`（要摘要给人看、要加密的思考好回传），`off` 写 `"reasoning":{"effort":"none"}`，`on` 什么都不加，没有的不加；没有的、这个模型又有思考档位的（`Call.thinks`，路由照资料的档位交，施工 ME-2）只加 `"include":["reasoning.encrypted_content"]`（`drivers/openai-responses.md`「思考强度」）。
 14. **温度**（8-22）：`Call.temperature` 是这一次的温度，路由已经查过这个模型收、不超过驱动的上限；没有的什么都不加，请求和以前一个字节不差。三种驱动都写顶层 `"temperature":<数>`，数照最短的十进制（`0.7`、`1`），接在输出上限后面、思考强度那几样前面。Anthropic 开着思考（这一次的强度是档位或 `on`）不带：它的接口开着思考只能用默认的温度，带了别的整个请求被拒；`off`、没有的照带（`drivers/anthropic.md`「温度」）。
@@ -1280,6 +1281,7 @@ mimo = ["xiaomi"]
 | `crates/miyu-config/src/item/kind/tests.rs` | 小数、文字、时长三种类型：查、从 TOML 和协议读、Schema、说成什么话、宏的写法、类型本身写坏了的（8-7）；给模型看的字：一行、最多几个字、没有控制字符、CJK 的字占一半以上的不收，话里说要英文（8-8 补，`english.rs`） | 8-7、8-8 补 |
 | `crates/miyu-drivers/src/openai_chat/models/tests.rs`、`classify/tests.rs`、`classify/excess/tests.rs`，`crates/miyu-http/tests/get.rs` | 列模型的读法；超长交出上限；一次 GET | 8-7 |
 | `crates/miyu-session/tests/route_facts.rs`、`route_learned.rs`、`http.rs` | 目录读完以前造会话等着、窗口照目录、读不了照样造、换上的新目录新会话用；用出来的窗口记下、写盘、记一行、新会话用上、大的不记、手写的盖过；能收什么照手写的资料 | 8-7 |
+| `crates/miyu-session/tests/route_output_limit.rs`、`crates/miyu-core/src/models/tests.rs` 的 `only_the_shipped_deepseek_profile_fills_the_output_limit` | 开了 `fill_output_limit` 的 openai-chat 没写上限照目录的最大输出带、一次性入口写的先、手写的压过目录；没开的、写成关的一个字节不差、资料没有的不带；出厂只有 DeepSeek 官方开着 | MO-1 |
 | `crates/miyu-models/src/pools/tests.rs` | 钉住从发过的认回（`find`）、候选绕一圈、轮换指针、成员变了取余、指针的字读写、默认的分法（全是按次计费的才轮换）、认不出的成员跳过、没写成员和一个都不剩的解析不出（8-8）；派子代理能选的：开关开着、有认得出的成员的才列，照名字的字节序排，说明照写的（8-8 补） | 8-8 |
 | `crates/miyu-models/src/cooldown/tests.rs` | 翻倍、封顶、连着很多次不溢出，供应商说的更长、更短，成功清零，到期先试、次数不清零，认证失败也只停那个模型（8-9 修），只有四类记冷却（Q-4 中多额度用完；额度用完照供应商说的重置时刻，短的也照，最多一天，没说的 30 分钟、连着也是），规矩照配置、`base` 比 `max` 大的照 `max` | 8-9 |
 | `crates/miyu-models/src/price/tests.rs` | 金额的算式、分档（严格大于、门槛一样取先写的、档里没写的用底价）、缺项不算、思考价不同不算、倍率照资料、用量是 0 的项不要价、币种照价格、本机的是 0、出处的写法、几种币种排先后 | 8-15 |
