@@ -66,6 +66,7 @@ fn written(snapshot: &Snapshot) -> String {
         temperature: None,
         hosted: Vec::new(),
         thinks: false,
+        prompt_cache_key: None,
     };
     let texts = snapshot.driver_texts().unwrap();
     let body = encode(

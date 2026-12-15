@@ -74,6 +74,7 @@ impl Route {
             Err(no_model) => return Picked::Unavailable(no_model.0),
         };
         Picked::Served(Box::new(Chosen {
+            thread: Arc::clone(&self.thread),
             ready,
             blobs: self.blobs.clone(),
             memo: None,

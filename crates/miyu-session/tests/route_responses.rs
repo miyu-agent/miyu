@@ -122,3 +122,175 @@ async fn a_thinking_model_asks_for_the_encrypted_thinking_without_an_effort() {
     assert!(sent.get("include").is_none(), "{sent}");
     assert!(sent.get("reasoning").is_none(), "{sent}");
 }
+
+/// 同一个会话的主请求和起标题的请求使用独立于本机会话编号的同一个 UUIDv7，不把手写的头复制进请求体。
+#[tokio::test]
+async fn responses_affinity_follows_the_session_and_respects_explicit_headers() {
+    use crate::support::Home;
+    use crate::support::routing::{configs, turn};
+
+    let routes = routes(json!({}), Duration::from_secs(60));
+    for (settings, enabled, custom) in [
+        ("", false, false),
+        ("session_affinity = true", true, false),
+        (
+            "session_affinity = true\nheaders = [\"sEssion-Id: mine\"]",
+            true,
+            true,
+        ),
+    ] {
+        let server = Server::start(hellos(4)).await;
+        let mut home = Home::new();
+        home.configs = configs(&config(&server.base_url, settings), &key());
+        let handle = home.create(&routes).await;
+        let file = home
+            .root
+            .session_dir(handle.id())
+            .join("responses-thread-id");
+        assert!(!file.exists());
+        turn(&handle, "cmd-1").await;
+        turn(&handle, "cmd-2").await;
+        let received = server.received();
+        assert!(received.len() >= 2);
+        let expected = received[0].header("thread-id");
+        assert_eq!(expected.is_some(), enabled);
+        if let Some(key) = expected {
+            let id = uuid::Uuid::parse_str(key).expect("UUID");
+            assert_eq!(id.get_version_num(), 7);
+            assert_eq!(id.to_string(), key);
+            assert_ne!(key, handle.id().as_str());
+            assert_eq!(std::fs::read_to_string(file).expect("已保存"), key);
+        } else {
+            assert!(!file.exists());
+        }
+        for request in &received {
+            let sent: serde_json::Value = serde_json::from_slice(&request.body).expect("JSON");
+            assert_eq!(
+                sent.get("prompt_cache_key"),
+                expected.map(|key| json!(key)).as_ref()
+            );
+            assert_eq!(request.header("thread-id"), expected);
+            assert_eq!(
+                request.header("session-id"),
+                if custom { Some("mine") } else { expected }
+            );
+            assert_eq!(
+                request
+                    .headers
+                    .iter()
+                    .filter(|(name, _)| name.eq_ignore_ascii_case("session-id"))
+                    .count(),
+                usize::from(enabled)
+            );
+        }
+    }
+}
+
+/// 一次性调用只有用途，不能把所有用途相同的请求当成同一个会话。
+#[tokio::test]
+async fn responses_affinity_skips_one_shot_calls() {
+    let server = Server::start(hellos(1)).await;
+    let config = frozen(&config(&server.base_url, "session_affinity = true"), &key());
+    let routes = routes(json!({}), Duration::from_secs(60));
+    let (_scratch, blobs) = blobs();
+    entry(&routes)
+        .call(&config, &blobs, asking(None, "platform", "hi"))
+        .await
+        .expect("答得上来");
+    assert!(body(&server, 0).get("prompt_cache_key").is_none());
+    assert_eq!(server.received()[0].header("session-id"), None);
+    assert_eq!(server.received()[0].header("thread-id"), None);
+}
+
+/// 同一家供应商切到其他协议时，不自动发送 Responses 的字段。
+#[tokio::test]
+async fn responses_affinity_does_not_affect_chat_completions() {
+    use crate::support::Home;
+    use crate::support::routing::{configs, turn};
+
+    let server = Server::start(crate::support::routing::hellos(2)).await;
+    let source = config(&server.base_url, "session_affinity = true")
+        .replace("openai-responses", "openai-chat");
+    let mut home = Home::new();
+    home.configs = configs(&source, &key());
+    let handle = home
+        .create(&routes(json!({}), Duration::from_secs(60)))
+        .await;
+    turn(&handle, "cmd-1").await;
+    assert!(body(&server, 0).get("prompt_cache_key").is_none());
+    assert_eq!(server.received()[0].header("session-id"), None);
+    assert_eq!(server.received()[0].header("thread-id"), None);
+}
+
+/// 载入时读回原来的线程，持久分叉是独立的线程，不借用父会话的编号。
+#[tokio::test]
+async fn responses_affinity_resumes_a_thread_but_not_in_a_fork() {
+    use crate::support::routing::{configs, turn};
+    use crate::support::{Home, alice, id, now, stop};
+
+    let server = Server::start(hellos(8)).await;
+    let mut home = Home::new();
+    home.configs = configs(&config(&server.base_url, "session_affinity = true"), &key());
+    let routes = routes(json!({}), Duration::from_secs(60));
+    let handle = home.create(&routes).await;
+    turn(&handle, "cmd-1").await;
+    stop(&handle).await;
+    let parent = home.load(handle.id(), &routes).await;
+    let before = server.received().len();
+    turn(&parent, "cmd-2").await;
+    stop(&parent).await;
+    let received = server.received();
+    assert!(received.len() > before);
+    let original = received[0].header("thread-id").expect("有线程编号");
+    assert_eq!(received[before].header("thread-id"), Some(original));
+    let child = miyu_session::new_id(now());
+    miyu_session::fork(miyu_session::Fork {
+        root: &home.root,
+        parent: parent.id(),
+        id: child.clone(),
+        cause: id("f1"),
+        by: alice(),
+        at: now(),
+        index: None,
+        seal_after: None,
+        within: None,
+    })
+    .await
+    .expect("分叉得了");
+    let fork = home.load(&child, &routes).await;
+    turn(&fork, "cmd-3").await;
+    let index = received.len();
+    let requests = server.received();
+    let thread = requests[index]
+        .header("thread-id")
+        .expect("分叉有自己的线程");
+    assert_ne!(thread, original);
+    assert_ne!(thread, child.as_str());
+    assert_eq!(requests[index].header("session-id"), Some(thread));
+    assert_eq!(body(&server, index)["prompt_cache_key"], thread);
+}
+
+/// 不能把磁盘上的任意文本带进请求，也不能在读不出编号时退回到本机会话编号。
+#[tokio::test]
+async fn responses_affinity_ignores_an_invalid_file() {
+    use crate::support::Home;
+    use crate::support::routing::{configs, turn};
+
+    let server = Server::start(hellos(2)).await;
+    let mut home = Home::new();
+    home.configs = configs(&config(&server.base_url, "session_affinity = true"), &key());
+    let handle = home
+        .create(&routes(json!({}), Duration::from_secs(60)))
+        .await;
+    let file = home
+        .root
+        .session_dir(handle.id())
+        .join("responses-thread-id");
+    let invalid = "00000000-0000-4000-8000-000000000000";
+    std::fs::write(&file, invalid).expect("写得进");
+    turn(&handle, "cmd-1").await;
+    assert_eq!(std::fs::read_to_string(file).expect("读得出"), invalid);
+    assert!(body(&server, 0).get("prompt_cache_key").is_none());
+    assert_eq!(server.received()[0].header("session-id"), None);
+    assert_eq!(server.received()[0].header("thread-id"), None);
+}

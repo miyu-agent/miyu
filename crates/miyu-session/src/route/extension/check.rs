@@ -214,6 +214,7 @@ fn params(driver: &str, request: &Request) -> String {
         temperature: None,
         hosted: Vec::new(),
         thinks: false,
+        prompt_cache_key: None,
     };
     wire::params(&Outgoing {
         call: "check",

@@ -249,6 +249,10 @@
         "name": "目录中的供应商",
         "description": "这家供应商对应模型目录里的哪一家。例如只转发 DeepSeek 的中转服务填 deepseek。"
       },
+      "providers.<id>.session_affinity": {
+        "name": "会话亲和性",
+        "description": "仅在配置文件中设置。开启后，OpenAI Responses 会话请求会把独立的 UUIDv7 线程编号写入 Session-Id、Thread-Id 和 prompt_cache_key，方便中转服务选择同一上游。已配置的同名请求头优先。"
+      },
       "providers.<id>.headers": {
         "name": "请求头",
         "description": "另外加在请求上的头，只写在配置文件里（设置页不显示），每一条写成「名字: 值」。值里可以写 {session_digest}，照会话编号换；可以写 {model}、{context_window}、{max_output}，发请求时换成这一次的模型名、上下文窗口和最大输出，哪一项不知道，用到它的那一条就不发。令牌请写成 {secret:密钥名} 或 {env:环境变量}，发请求时才换成真值，配置文件里不留令牌。同名的（不分大小写）覆盖档案里的同名头。Host、Content-Type、Accept 等几个头不能写。"

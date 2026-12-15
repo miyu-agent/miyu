@@ -61,6 +61,13 @@ miyu_config::settings! {
             applies: next_turn,
             ui: { page: "models", group: "providers", control: list, hidden: true },
         },
+        /// 会话亲和性（RCA-1）：只为内置 Responses 的会话请求发送独立的线程编号，便于中转服务分配上游。
+        session_affinity: bool = false {
+            kind: bool,
+            layers: [System],
+            applies: next_turn,
+            ui: { page: "models", group: "providers", control: toggle, hidden: true },
+        },
         /// 手写指定这一家对应目录里的哪一家：照它找档案、认目录（`models.md`「怎么走」第二条第 4 条第 2 层）。
         catalog: Option<String> = none {
             kind: name,

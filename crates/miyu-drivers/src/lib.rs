@@ -74,6 +74,8 @@ pub struct Call {
     /// 资料交，有思考档位的是真的。只有 openai-responses 认它：没定强度时也要加密的思考（`include`），好原样回传；不发
     /// `reasoning`，发给不会思考的模型会报错。openai-chat、anthropic 不认，有没有都编出同样的字节。
     pub thinks: bool,
+    /// Responses 会话亲和性（RCA-1）：路由为 Responses 单独生成的线程编号。未开启或没有会话时不发送。
+    pub prompt_cache_key: Option<String>,
 }
 
 /// 温度写成一个顶层字段 `,"temperature":<数>`（施工 8-22），接在思考强度那几样的前面。数照最短的十进制写（`0.7`、`1`）。

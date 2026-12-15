@@ -37,6 +37,7 @@ fn params_put_the_request_first_and_skip_what_is_not_there() {
         temperature: Some(0.5),
         hosted: Vec::new(),
         thinks: false,
+        prompt_cache_key: None,
     };
     let blobs = BTreeMap::new();
     let fingerprint = request.fingerprint();

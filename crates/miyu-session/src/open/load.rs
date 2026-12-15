@@ -292,6 +292,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
     let replayed = replaying.elapsed();
     // 路由照内核从日志算的引用造（施工 8-10）：换过模型的是换过以后的；思考强度、上下文上限、钉的看图模型同样照日志算的（SM-1、CTX-1、VM-1）。
     let model = models.port(ForSession {
+        dir: jobs_dir.clone(),
         id: id.clone(),
         seed: ForSession::seed_of(&id, created.forked.as_ref()),
         config: Arc::clone(config.current()),

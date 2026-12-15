@@ -91,6 +91,7 @@ fn the_registered_list_is_well_formed() {
             "providers.<id>.base_url",
             "providers.<id>.key",
             "providers.<id>.headers",
+            "providers.<id>.session_affinity",
             "providers.<id>.catalog",
             "providers.<id>.price_multiplier",
             "providers.<id>.local",

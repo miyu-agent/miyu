@@ -249,6 +249,10 @@
         "name": "Catalog provider",
         "description": "Which provider in the model catalog this one is, for example deepseek for a relay that only forwards DeepSeek."
       },
+      "providers.<id>.session_affinity": {
+        "name": "Session affinity",
+        "description": "Config file only. Send a separate UUIDv7 thread ID in Session-Id, Thread-Id and prompt_cache_key on OpenAI Responses session requests so a gateway can route them to the same upstream. Explicit headers take precedence."
+      },
       "providers.<id>.headers": {
         "name": "Request headers",
         "description": "Extra headers sent with every request. Write them in the config file only; Settings does not show this key. One entry is \"name: value\". A value may contain {session_digest}, filled from the session id, and {model}, {context_window} and {max_output}, filled with this request's model name, context window and maximum output; a header whose value is unknown for a request is not sent. Write tokens as {secret:name} or {env:VARIABLE}: they are filled in only when a request is sent, so the config file holds no token. An entry replaces the profile's header of the same name regardless of case. Host, Content-Type, Accept and a few other headers cannot be set."

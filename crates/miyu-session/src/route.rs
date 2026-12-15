@@ -38,6 +38,7 @@
 //! - 供应商的额度（施工 QU-1，`route/quota.rs`）：一轮结束在后台查一次上一次解析出来的那一家，档案没写查额度接口的不查。
 //! - 换了还没开回合的（施工 MC-1，`route/upcoming.rs`）：照下一个回合开始会怎么解析预演一遍给头看，不改钉着的。
 
+mod affinity;
 mod base;
 mod choice;
 mod driver_port;
@@ -142,10 +143,7 @@ impl Models for Routes {
     fn port(&self, session: ForSession) -> Arc<dyn ModelPort> {
         let config = &session.config;
         let values = config.resolved.values();
-        let reference = session
-            .reference
-            .clone()
-            .or_else(|| provider::chat(&values));
+        let reference = session.reference.or_else(|| provider::chat(&values));
         let resolved = reference
             .as_deref()
             .and_then(|text| self.resolve(&values, text).ok());
@@ -163,6 +161,7 @@ impl Models for Routes {
             me: me.clone(),
             shared: self.clone(),
             seed: session.seed,
+            thread: Arc::new(affinity::Thread::new(session.dir)),
             texts: RwLock::new(session.texts),
             blobs: session.blobs,
             pinned: Arc::new(Mutex::new(Pinned {
@@ -206,6 +205,7 @@ struct Route {
     shared: Routes,
     /// 挑 key、换会话头照它（[`ForSession::seed`]，施工 FC-1）。
     seed: SessionId,
+    thread: Arc<affinity::Thread>,
     /// 驱动的占位：取自会话的策略快照，换快照时跟着换（施工 P-1 三补）。
     texts: RwLock<DriverTexts>,
     /// 供应商自己的联网工具（设计 72，`search.rs`）：模型这边给不给得了、快照钉着要声明的。
@@ -417,6 +417,7 @@ impl Route {
             .clone();
         let ready = routes.ready(config, &picked.choice, texts, None, effort.as_deref())?;
         Ok(send::Chosen {
+            thread: Arc::clone(&self.thread),
             ready: self.search.declared_on(ready),
             blobs: self.blobs.clone(),
             memo: main.then(|| Arc::clone(&self.memo)),

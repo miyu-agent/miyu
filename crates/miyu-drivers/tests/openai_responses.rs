@@ -262,3 +262,27 @@ fn the_driver_says_its_family_headers_and_model_list() {
         .expect("编码得了");
     assert_eq!(through, encoded(&chat(), None));
 }
+
+/// 缓存键属于本次请求，不属于复用的历史。普通编码和复用编码必须一致。
+#[test]
+fn responses_affinity_key_is_written_fresh_even_when_reusing_history() {
+    let driver = OpenAiResponses::new(texts());
+    let mut memo = miyu_drivers::Memo::new();
+    let mut call = gpt(Inputs::default(), None);
+    let blobs = BTreeMap::new();
+    let request = chat();
+    for key in [None, Some("first"), Some("second"), None] {
+        call.prompt_cache_key = key.map(str::to_string);
+        let full = driver.fragments(&request, &call, &blobs).expect("从头编码");
+        let kept = driver
+            .fragments_memo(&request, &call, &blobs, &mut memo)
+            .expect("复用历史");
+        assert_eq!(full, kept);
+        let bytes = full.to_bytes(&blobs).expect("拼接请求体");
+        let sent: Value = serde_json::from_slice(&bytes.body).expect("请求体是 JSON");
+        assert_eq!(
+            sent.get("prompt_cache_key"),
+            key.map(|value| json!(value)).as_ref()
+        );
+    }
+}

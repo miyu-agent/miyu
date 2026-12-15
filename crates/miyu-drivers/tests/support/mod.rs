@@ -100,6 +100,7 @@ pub fn call(inputs: Inputs, max_output: Option<u32>) -> Call {
         temperature: None,
         hosted: Vec::new(),
         thinks: false,
+        prompt_cache_key: None,
     }
 }
 
@@ -175,6 +176,7 @@ pub fn gpt(inputs: Inputs, max_output: Option<u32>) -> Call {
         temperature: None,
         hosted: Vec::new(),
         thinks: false,
+        prompt_cache_key: None,
     }
 }
 
@@ -188,6 +190,7 @@ pub fn claude(inputs: Inputs, max_output: Option<u32>) -> Call {
         temperature: None,
         hosted: Vec::new(),
         thinks: false,
+        prompt_cache_key: None,
     }
 }
 

@@ -167,6 +167,7 @@ impl Talk {
                 temperature: None,
                 hosted: Vec::new(),
                 thinks: false,
+                prompt_cache_key: None,
             },
             retexted: false,
             seq: 1,

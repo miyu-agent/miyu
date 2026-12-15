@@ -317,6 +317,10 @@ default = "full"
 # Allowed values: a number from 0 to 1000. Can be set only in the system config. Takes effect next turn.
 # price_multiplier =
 
+# Session affinity: Config file only. Send a separate UUIDv7 thread ID in Session-Id, Thread-Id and prompt_cache_key on OpenAI Responses session requests so a gateway can route them to the same upstream. Explicit headers take precedence.
+# Allowed values: true or false. Can be set only in the system config. Takes effect next turn.
+session_affinity = false
+
 [providers."<id>".models."<model>"]
 # Catalog model: Which models.dev entry to use: <provider>/<model>. When unset, it is found by name.
 # Allowed values: text of at most 256 characters. Can be set only in the system config. Takes effect next turn.

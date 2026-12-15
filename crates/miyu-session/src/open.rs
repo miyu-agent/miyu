@@ -244,6 +244,7 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
         return Err(CreateError::Stopped);
     }
     let model = models.port(ForSession {
+        dir: jobs_dir.clone(),
         id: id.clone(),
         seed: id.clone(),
         config: Arc::clone(config.current()),

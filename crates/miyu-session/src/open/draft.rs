@@ -202,6 +202,7 @@ async fn previewed(setup: Create<'_>, modeled: bool) -> Result<Context, CreateEr
         true => {
             setup.models.ready().await;
             let model = setup.models.port(ForSession {
+                dir: setup.root.session_dir(&setup.id),
                 id: setup.id.clone(),
                 seed: setup.id.clone(),
                 config: std::sync::Arc::clone(config.current()),

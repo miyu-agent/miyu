@@ -63,6 +63,8 @@ pub trait Models: Send + Sync {
 pub struct ForSession {
     /// 会话编号。
     pub id: SessionId,
+    /// 会话目录：首次使用 Responses 会话亲和性时在这里保存线程编号（施工 RCA-1）。
+    pub dir: std::path::PathBuf,
     /// 路由挑 key、换另配的头（opencode 的会话头）照哪个会话的编号（施工 8-6，`models.md` 第一条第 6 条）：一般是自己；分叉
     /// 出来的照来源会话（施工 FC-1）：前缀和来源会话一样，上游认同一个会话头才吃得到它的缓存。
     pub seed: SessionId,

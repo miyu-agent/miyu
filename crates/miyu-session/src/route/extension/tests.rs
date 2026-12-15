@@ -167,6 +167,7 @@ fn request(private: Option<&str>) -> Request {
 fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
     let port: Arc<dyn DriverPort> = Arc::clone(fake) as Arc<dyn DriverPort>;
     Ready {
+        session_affinity: false,
         client: miyu_http::client(Proxy::Off).expect("造得出客户端"),
         model: Model {
             endpoint: ProviderId::parse("ag").expect("编号"),
@@ -198,6 +199,7 @@ fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
             temperature: None,
             hosted: Vec::new(),
             thinks: false,
+            prompt_cache_key: None,
         },
         idle,
         learn: Learn {

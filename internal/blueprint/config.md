@@ -1312,6 +1312,10 @@ default = "full"
 # 取值：0 到 1000 之间的数。只能在系统配置中设置。下一轮生效。
 # price_multiplier =
 
+# 会话亲和性：仅在配置文件中设置。开启后，OpenAI Responses 会话请求会把独立的 UUIDv7 线程编号写入 Session-Id、Thread-Id 和 prompt_cache_key，方便中转服务选择同一上游。已配置的同名请求头优先。
+# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
+session_affinity = false
+
 [providers."<id>".models."<model>"]
 # 目录中的模型：对应 models.dev 目录里的哪一个模型，填写为 <供应商>/<模型>。不填写时按名字查找。
 # 取值：不超过 256 个字符的文本。只能在系统配置中设置。下一轮生效。

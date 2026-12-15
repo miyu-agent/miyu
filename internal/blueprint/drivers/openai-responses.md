@@ -52,8 +52,8 @@
 
 ### 怎么走：编码
 
-1. **顶层**，照这个先后，别的字段一概不发：`model`、`instructions`（第 2 条）、`input`、`tools`（第 7 条）、`"store":false`、`"stream":true`、`max_output_tokens`（`Call.max_output` 有才写）、温度（`Call.temperature` 有才写，施工 8-22：`"temperature":<数>`，最短的十进制）、思考强度（「思考强度」：`reasoning`、`include`，有才写）。紧凑的 JSON，结构体照声明的先后写，参数格式原样照抄。
-   - 不发：`previous_response_id`、`tool_choice`、`parallel_tool_calls`（默认就是能并行）、`truncation`（默认不截，超长报错，交给压缩）、`prompt_cache_key`、`user`、`metadata`、`text`、`service_tier`。
+1. **顶层**，照这个先后，别的字段一概不发：`model`、`instructions`（第 2 条）、`input`、`tools`（第 7 条）、`"store":false`、`"stream":true`、`max_output_tokens`（`Call.max_output` 有才写）、温度（`Call.temperature` 有才写，施工 8-22：`"temperature":<数>`，最短的十进制）、思考强度（「思考强度」：`reasoning`、`include`，有才写）、可选的 `prompt_cache_key`（见「缓存」）。紧凑的 JSON，结构体照声明的先后写，参数格式原样照抄。
+   - 不发：`previous_response_id`、`tool_choice`、`parallel_tool_calls`（默认就是能并行）、`truncation`（默认不截，超长报错，交给压缩）、`user`、`metadata`、`text`、`service_tier`。
 2. **system**：写进 `instructions`，一整段；空的不发这一格。
 3. **user**：`{"role":"user","content":…}`。
    - 全是文字的，`content` 是一个字符串，照 openai-chat 的拼法（相邻两块之间补一个换行，前一块已经以换行结尾的不补）。
@@ -90,7 +90,7 @@
 6. 留着编好的历史（`fragments_memo`）时，工具面拿函数工具的原样比较，相同时接着用留着的 `[…]`；`Call.hosted` 不进留着的那一份，每次去掉 `[…]` 收尾的 `]`，按这一次的 `hosted` 接上声明再收尾（`wire::write_tools`，施工 DSR-3）。所以前后两次的 `hosted` 不一样时，各自编出和整份编码一样的字节，不会用上旧的那一截。
 7. 守着它：请求形状探针多一张 Responses 的脸（`internal/designs/samples/probe/terminal/openai-responses/`），每次请求是上一次的前缀延伸，照 openai-chat 那一套直接比（没有打点要去掉）。
 
-`prompt_cache_key` 不发（「还没有的」）。
+供应商开启 `session_affinity` 时，路由在首次发送前用 `Uuid::now_v7()` 创建独立的 Responses 线程编号，保存在会话目录的 `responses-thread-id`。同一会话的主请求和辅助请求共用，恢复时读回，持久分叉另建。它不是 Miyu 会话编号，也不取自请求头模板的种子（FC-1）。文件损坏或读写失败时不自动添加标识。路由把线程编号填入 `Session-Id` 和 `Thread-Id`，同名的自定义或档案请求头优先，不区分大小写。请求体末尾的 `prompt_cache_key` 始终取线程编号，不读取请求头的内容。从头编码和复用历史时都单独写入这一项。默认关闭，没有会话的一次性调用也不自动添加这些字段。服务端是否复用缓存由供应商决定（RCA-1）。
 
 ### 思考强度
 
@@ -264,13 +264,13 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 | 7 | 一项开一块；一项里几段摘要用空行接成一块 | 和 openai-chat 一样一块一段字；回传时一项一块对得上 | 一段摘要一块：回传时拆不回一项 |
 | 8 | 工具调用的编号只用自己家私有数据里的 `call_id` | 同 Anthropic：别家的编号写法不一定收 | 原样用别家的 |
 | 9 | 出错分类共用一份 | 错误体和 openai-chat 一样 | 另写 |
-| 10 | `prompt_cache_key` 不发 | 一台机器一个人用，按前缀分流就够；它要会话编号，`Call` 里没有 | 照会话编号发：要 `Call` 多一格 |
+| 10 | 起初不发 `prompt_cache_key`，RCA-1 改为可选 | 一台机器一个人用，按前缀分流就够；它要会话编号，`Call` 里没有 | 照会话编号发：要 `Call` 多一格 |
 | 11 | 一张图算多少 token 照策略的固定数 | 官方公式随模型变，先不做 | 照官方公式 |
 | 12 | 没配思考强度的什么都不加：不要摘要、不要加密内容、不回传（2026-10-03 主会话照 8-12 项目主人定的 A 定，原「要项目主人拍板的」第 1 题）。施工 ME-2 改了一半（2026-12-10 项目主人定，照文档发）：有思考档位的模型没配强度也要加密内容、回传（`Call.thinks`），摘要照旧不要 | 和 Anthropic 一个规矩，`models.md` 定的第 12 条；想看思考的在头上选一档 | 会思考的模型没配也要摘要、回传：`Call` 多一格，三个驱动都改 |
 
 ### 还没有的
 
-- `prompt_cache_key`、连接预热（Responses 的 WebSocket，`15-模型与供应商.md` 第五节）、`previous_response_id`。
+- 连接预热（Responses 的 WebSocket，`15-模型与供应商.md` 第五节）、`previous_response_id`。
 - 服务端工具里，只认得 `web_search_call`（施工 DSR-4）；其他种类的项（`file_search_call`、`code_interpreter_call` 这些）仍然不认。
 - 一张图的官方公式（`ImagePrice`）：现在照策略的固定数。
 - 列模型的窗口：官方的列表不报，照目录。

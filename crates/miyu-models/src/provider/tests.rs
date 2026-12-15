@@ -208,6 +208,7 @@ fn resolving_the_address_follows_the_reference_or_fails_cleanly() {
         catalog: "a".to_string(),
         recognized: None,
         local: false,
+        session_affinity: false,
         driver_written: false,
         base_url_written: false,
         driver_from: crate::provider::DriverFrom::Profile,

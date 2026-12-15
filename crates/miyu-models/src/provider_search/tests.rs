@@ -35,6 +35,7 @@ fn speaking(base_url: Address, driver: Driver, search: Option<ProviderSearch>) -
         catalog: "deepseek".to_string(),
         recognized: None,
         local: false,
+        session_affinity: false,
         driver_written: true,
         base_url_written: true,
         driver_from: DriverFrom::Config,

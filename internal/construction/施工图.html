@@ -1635,6 +1635,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sPH1"><span class="n">PH-1</span>供应商请求头的令牌写成引用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH2"><span class="n">PH-2</span>换策略快照后锚加上前缀差<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPH3"><span class="n">PH-3</span>请求头填上模型、窗口、最大输出<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sRCA1"><span class="n">RCA-1</span>Responses 会话亲和性<span class="st">…</span></a></li>
         <li><a class="step review" href="#sRW1"><span class="n">RW-1</span>运行状态行的词归核心<span class="st">…</span></a></li>
         <li><a class="step review" href="#sME2"><span class="n">ME-2</span>回传 phase<span class="st">…</span></a></li>
         <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
@@ -64414,6 +64415,25 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       </ul>
     </div>
   </div>
+</section>
+
+<section class="sheet" id="sRCA1" aria-labelledby="h-sRCA1">
+  <div class="sheet-head"><h2 id="h-sRCA1"><span class="no">RCA-1</span>Responses 会话亲和性</h2><span class="pill review">待合</span></div>
+  <p class="purpose">中转服务可以根据会话标识，把同一会话的连续请求分给同一个上游。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <ol class="pipe" aria-label="发送请求">
+        <li>供应商开启 session_affinity，实际驱动是 openai-responses，并且是会话请求。</li>
+        <li>路由生成或读回独立的 UUIDv7 线程编号，补上未配置的 Session-Id 和 Thread-Id。</li>
+        <li>驱动把线程编号写入 prompt_cache_key，不读取请求头。</li>
+      </ol>
+    </div>
+    <figcaption class="titleblock"><dl>
+      <div><dt>图号</dt><dd class="mono">RCA-1</dd></div>
+      <div><dt>日期</dt><dd class="mono">2026-12-15</dd></div>
+      <div><dt>验收</dt><dd>同一会话的线程编号稳定，独立会话各自生成，默认不发送。</dd></div>
+    </dl></figcaption>
+  </figure>
 </section>
 <section class="sheet" id="sRW1" aria-labelledby="h-sRW1">
   <div class="sheet-head"><h2 id="h-sRW1"><span class="no">RW-1</span>运行状态行的词归核心，包能带词</h2><span class="pill review">待合</span></div>
