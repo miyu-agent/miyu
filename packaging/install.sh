@@ -821,9 +821,8 @@ packages() {
   [ "${code}" = 0 ] || die "$1 退出码 ${code}" "$1 exited with ${code}"
 }
 
-# 装系统包：$1 是包管理器，$2 是这台的系统（linux-x86_64 这样）。
 # 从已核验的 SHA256SUMS 里找这个包对应的文件名（施工 IR-4）：
-# 优先匹配与核心同版本；组件独立发版时按 <包>-<任意版本>-linux-<架构>.<后缀> 匹配。
+# 优先匹配与核心同版本；组件独立发版时按 <包>-<数字开头的版本>-linux-<架构>.<后缀> 匹配，正好一个才算（同 miyu upgrade）。
 resolve_system_file() {
   name="$1"
   version="$2"
@@ -848,10 +847,11 @@ resolve_system_file() {
         if (index(n, p) == 1 && length(n) > length(p) + length(s) && substr(n, length(n) - length(s) + 1) == s) {
           ver = substr(n, length(p) + 1, length(n) - length(p) - length(s));
           if (ver ~ /^[0-9]/ && index(ver, "/") == 0 && index(ver, "-linux-") == 0) {
-            print n; exit 0
+            hits++; hit = n
           }
         }
       }
+      END { if (hits == 1) print hit }
     ' "${WORK}/SHA256SUMS" 2>/dev/null)
     if [ -n "${found}" ]; then
       echo "${found}"
@@ -861,6 +861,7 @@ resolve_system_file() {
   echo "${name}-${version}-linux-${arch}.${suffix}"
 }
 
+# 装系统包：$1 是包管理器，$2 是这台的系统（linux-x86_64 这样）。
 install_system() {
   pm="$1"
   arch="${2#linux-}"

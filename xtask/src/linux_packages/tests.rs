@@ -219,7 +219,7 @@ fn every_nfpm_template_fills_for_both_formats() {
     for split in ["miyu-core", "miyu-webui", "miyu-applet"] {
         let yaml = read(&root().join(format!("packaging/linux/nfpm/{split}.yaml"))).unwrap();
         assert!(
-            yaml.contains("breaks:\n      - miyu-agent-desktop (<< 2026.13.0)")
+            yaml.contains("\ndeb:\n  breaks:\n    - miyu-agent-desktop (<< 2026.13.0)\n")
                 && yaml.contains("replaces:\n      - miyu-agent-desktop (<< 2026.13.0)")
                 && yaml.contains("conflicts:\n      - miyu-agent-desktop < 2026.13.0"),
             "{split} 缺少对旧一体包的带上限接管声明：{yaml}"
@@ -231,6 +231,43 @@ fn every_nfpm_template_fills_for_both_formats() {
     let applet = read(&root().join("packaging/linux/nfpm/miyu-applet.yaml")).unwrap();
     assert!(applet.contains("dst: /usr/share/applications/miyu-applet.desktop"));
     assert!(desktop.contains("dst: /usr/share/applications/miyu-applet.desktop"));
+}
+
+/// nfpm 的 `overrides.<格式>` 只收这几样（nfpm 的 `Overridables`）；`breaks` 这类 deb 独有的字段写进去，nfpm 当场拒收
+/// （施工 IR-3：试打包在 `field breaks not found in type nfpm.Overridables` 上停下）。
+#[test]
+fn nfpm_overrides_only_use_fields_nfpm_accepts_there() {
+    const ACCEPTED: [&str; 8] = [
+        "depends",
+        "recommends",
+        "suggests",
+        "conflicts",
+        "replaces",
+        "provides",
+        "contents",
+        "scripts",
+    ];
+    for (name, _) in PACKAGES {
+        let template = read(&root().join(format!("packaging/linux/nfpm/{name}.yaml"))).unwrap();
+        let mut in_overrides = false;
+        for line in template.lines() {
+            if line.trim().is_empty() || line.trim_start().starts_with('#') {
+                continue;
+            }
+            let indent = line.len() - line.trim_start().len();
+            if indent == 0 {
+                in_overrides = line == "overrides:";
+                continue;
+            }
+            if in_overrides && indent == 4 {
+                let key = line.trim().trim_end_matches(':');
+                assert!(
+                    ACCEPTED.contains(&key),
+                    "{name}.yaml 的 overrides 里写了 nfpm 不认的 {key}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

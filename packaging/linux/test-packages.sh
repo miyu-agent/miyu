@@ -36,11 +36,19 @@ case "${KIND}" in
   *) fail "不认识的装法 ${KIND}" ;;
 esac
 
-# <目录> <包名>：那个包的文件。
+# <目录> <包名>：那个包的文件。版本段照包自己的版本（终端、网页独立发版时和核心不同，施工 IR-3），只认数字开头的，
+# miyu-agent 不会配上 miyu-agent-desktop；正好一个才算找到。
 file() {
   suffix="${arch}"
   [ "$2" = miyu-agent ] && suffix=any
-  printf '%s/%s-%s-linux-%s.%s' "$1" "$2" "${VERSION}" "${suffix}" "${ext}"
+  wanted="$2"
+  # shellcheck disable=SC2046
+  set -- $(ls "$1/$2"-[0-9]*-linux-"${suffix}.${ext}" 2>/dev/null)
+  if [ "$#" -ne 1 ]; then
+    printf 'FAIL: 该有正好一个 %s-<版本>-linux-%s.%s，有 %s 个\n' "${wanted}" "${suffix}" "${ext}" "$#" >&2
+    return 1
+  fi
+  printf '%s' "$1"
 }
 
 prepare() {
@@ -58,7 +66,8 @@ add() {
   shift
   files=""
   for name in "$@"; do
-    files="${files} $(file "${dir}" "${name}")"
+    one=$(file "${dir}" "${name}") || fail "找不到 ${name} 的包"
+    files="${files} ${one}"
   done
   # shellcheck disable=SC2086
   case "${KIND}" in
@@ -180,12 +189,15 @@ gone
 
 echo "== 6. upgrade the terminal to the next build"
 add "${PKGS}" miyu-core miyu-tui miyu-agent
-before=$(version_of miyu-core)
+before=""
+for name in miyu-core miyu-tui miyu-agent; do before="${before} ${name}=$(version_of "${name}")"; done
 add "${NEXT}" miyu-core miyu-tui miyu-agent
 for name in miyu-core miyu-tui miyu-agent; do
+  # shellcheck disable=SC2086
+  was=$(printf '%s\n' ${before} | sed -n "s/^${name}=//p")
   now=$(version_of "${name}")
-  [ "${now}" != "${before}" ] || fail "${name} 没升上去（还是 ${now}）"
-  echo "${name}: ${before} -> ${now}"
+  [ "${now}" != "${was}" ] || fail "${name} 没升上去（还是 ${now}）"
+  echo "${name}: ${was} -> ${now}"
 done
 one_core miyu-core
 gone

@@ -14,6 +14,10 @@ vendor: miyu-agent
 homepage: https://github.com/miyu-agent/miyu
 license: AGPL-3.0-or-later
 description: "Miyu, an AI assistant that runs on your own computer: the tray app"
+# Breaks 是 deb 独有的字段，nfpm 只认顶层 deb 段里的，写进 overrides.deb 会被拒（施工 IR-3）。
+deb:
+  breaks:
+    - miyu-agent-desktop (<< 2026.13.0)
 overrides:
   deb:
     depends:
@@ -22,9 +26,7 @@ overrides:
       - libc6 (>= 2.39)
       - libgcc-s1
       - libgtk-3-0
-    # 阶段一/二接管旧一体包拥有的文件，上限写成阶段三元包化版本（施工 IR-3）。
-    breaks:
-      - miyu-agent-desktop (<< 2026.13.0)
+    # 阶段一/二接管旧一体包拥有的文件，上限写成阶段三元包化版本（施工 IR-3）；Breaks 写在上面的 deb 段。
     replaces:
       - miyu-agent-desktop (<< 2026.13.0)
   rpm:
