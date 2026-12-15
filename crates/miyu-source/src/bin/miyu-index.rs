@@ -19,6 +19,9 @@
 //!   （任何静态的网页服务都行），用的人在配置里加 `packages.sources.<名字>`，写这个地址和签名的公钥。
 //!
 //! - `build`、`folder` 写 `index.json` 之前先读输出目录里的上一份，沿用每个包的 `published`（[`stats::carry_published`]）。
+//! - `build` 还照输出目录里上一份的 `collect.json` 和图标沿用没变的包文件、不再下载（施工 DL-4，[`collect::reuse`]），写这一趟
+//!   的 `collect.json`（`collector` 是这个程序文件的 SHA-256），印下了几个、沿用了几个。规则目录里有 `download-offsets.toml` 的，
+//!   数下载次数时减掉收录自己造成的（[`stats::Offsets`]）。
 //!
 //! 成了退出码 0，不成 1（原因印在标准错误上），参数不对 2。
 
@@ -28,6 +31,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use miyu_http::{Get, Got, Proxy};
+use miyu_source::collect::reuse::{self, Previous, Record};
 use miyu_source::collect::{self, Fetch, Rules};
 use miyu_source::index::Index;
 use miyu_source::sign::{self, PublicKey};
@@ -221,16 +225,41 @@ fn build(rules_dir: &Path, out: &Path, github: bool) -> Result<String, String> {
     let scratch = out.join(".collect");
     std::fs::create_dir_all(&scratch).map_err(|error| format!("{}: {error}", scratch.display()))?;
     let generated = now()?;
-    let mut collected = collect::collect(&rules, &net, &api, &scratch, &generated);
+    let mut notes = Vec::new();
+    let previous = previous(out, &mut notes);
+    let record = last_record(out, &mut notes);
+    let collector = collector();
+    let reusing = previous
+        .as_ref()
+        .zip(record.as_ref())
+        .map(|(index, record)| Previous {
+            index,
+            record,
+            logos: out,
+            collector: collector.as_deref(),
+        });
+    let mut collected =
+        collect::collect_from(&rules, &net, &api, &scratch, &generated, reusing.as_ref());
+    notes.append(&mut collected.notes);
+    collected.notes = notes;
     if let Err(error) = std::fs::remove_dir_all(&scratch) {
         eprintln!("{}: {error}", scratch.display());
     }
+    collected.notes.push(format!(
+        "downloaded {} files, reused {}",
+        collected.counts.downloaded, collected.counts.reused
+    ));
+    collected.record.collector = collector;
+    let file = out.join(reuse::FILE);
+    let text =
+        serde_json::to_string_pretty(&collected.record).map_err(|error| error.to_string())?;
+    std::fs::write(&file, format!("{text}\n"))
+        .map_err(|error| format!("{}: {error}", file.display()))?;
     if collected.names != rules.names {
         let names = rules_dir.join("names.toml");
         std::fs::write(&names, collect::rules::names_text(&collected.names))
             .map_err(|error| format!("{}: {error}", names.display()))?;
     }
-    let previous = previous(out, &mut collected.notes);
     let counted = if github {
         let date = generated
             .parse::<jiff::Timestamp>()
@@ -247,12 +276,13 @@ fn build(rules_dir: &Path, out: &Path, github: bool) -> Result<String, String> {
             }),
             Err(_) => Stats::default(),
         };
+        let offsets = stats::Offsets::read(rules_dir)?;
         let notes = stats::count(
             &mut collected.index,
             previous.as_ref(),
             &mut stats,
             date,
-            (&net, &api),
+            (&net, &api, &offsets),
         );
         collected.notes.extend(notes);
         Some((file, stats))
@@ -280,6 +310,32 @@ fn previous(out: &Path, notes: &mut Vec<String>) -> Option<Index> {
             ));
         })
         .ok()
+}
+
+/// 输出目录里上一份 `collect.json`（施工 DL-4）：没有的、读不成的没有，这一趟全下，记一笔。
+fn last_record(out: &Path, notes: &mut Vec<String>) -> Option<Record> {
+    let record = std::fs::read(out.join(reuse::FILE))
+        .ok()
+        .and_then(|bytes| Record::parse(&bytes));
+    if record.is_none() {
+        notes.push(format!(
+            "{}: none or unreadable, downloading every file",
+            reuse::FILE
+        ));
+    }
+    record
+}
+
+/// 这个程序文件的 SHA-256（施工 DL-4，[`Record::collector`]）：核心换了一版、重新编过的都不一样。读不了的没有，不沿用。
+fn collector() -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let bytes = std::fs::read(std::env::current_exe().ok()?).ok()?;
+    Some(
+        Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+    )
 }
 
 /// 从一个文件夹收（施工 G-13）：收成索引，收了的包文件拷进 `<out>/files/`。

@@ -11,8 +11,10 @@
 //!   和官方的走同一条路收，`official` 照在不在 `official.toml`。官方来源已经列了的不再列一遍：官方那一条为准。不晾，
 //!   打了话题的最新 Release 下一趟就收；作恶的事后写进 `blocked.toml`（2026-11-02 项目主人定）。
 //! - 来源仓库被拉黑的（`blocked.toml` 写了 `origin`）连 Release 都不问：社区仓库能把包文件做得很大，拉黑了就别再下。
+//! - 文件没变的不再下载（施工 DL-4）：GitHub 把收录的下载也算进下载次数，照上一份沿用（[`reuse`]，[`collect_from`]）。
 
 mod folder;
+pub mod reuse;
 pub mod rules;
 mod tally;
 mod topic;
@@ -28,6 +30,7 @@ use miyu_config::package::{self, LOGO_MAX_BYTES, Manifest, Target};
 use crate::archive;
 use crate::index::{Entry, File, Index, Logo, VERSION};
 pub use folder::from_folder;
+use reuse::{Counts, Previous, Record};
 pub use rules::{Rules, Source};
 use tally::Tally;
 
@@ -58,6 +61,10 @@ pub struct Collected {
     pub notes: Vec<String>,
     /// 收了的包自带的图标（施工 F-18 下）：相对输出目录的位置（同条目里 `logo.path`）到字节。
     pub logos: BTreeMap<String, Vec<u8>>,
+    /// 这一趟的 `collect.json`（施工 DL-4）：收成了的仓库里每个包文件的标识；`collector` 空着，由小程序填。
+    pub record: Record,
+    /// 下了几个包文件、沿用了几个。
+    pub counts: Counts,
 }
 
 /// 一个仓库里的一个包收成的：一条、它的图标、要记的一笔。
@@ -74,14 +81,23 @@ struct Release {
     assets: Vec<Asset>,
 }
 
+/// 发布资产：`id`、`size`、`updated_at`、`digest` 认没变（施工 DL-4，[`reuse`]）；GitHub 没回的空着。
 #[derive(Debug, Deserialize)]
 struct Asset {
     name: String,
     browser_download_url: String,
+    #[serde(default)]
+    id: u64,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    updated_at: String,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
-/// 照 `rules` 收一趟。`api` 是 GitHub API 的地址（`https://api.github.com`），`scratch` 是解包用的空目录，`generated`
-/// 写进索引的时刻。
+/// 照 `rules` 收一趟，每个包文件都下。`api` 是 GitHub API 的地址（`https://api.github.com`），`scratch` 是解包用的空目录，
+/// `generated` 写进索引的时刻。
 pub fn collect(
     rules: &Rules,
     fetch: &dyn Fetch,
@@ -89,7 +105,26 @@ pub fn collect(
     scratch: &Path,
     generated: &str,
 ) -> Collected {
+    collect_from(rules, fetch, api, scratch, generated, None)
+}
+
+/// 同 [`collect`]，有上一趟留下的（`previous`）照它沿用没变的文件、不下载（施工 DL-4，[`reuse`]）。
+pub fn collect_from(
+    rules: &Rules,
+    fetch: &dyn Fetch,
+    api: &str,
+    scratch: &Path,
+    generated: &str,
+    previous: Option<&Previous<'_>>,
+) -> Collected {
     let mut notes = Vec::new();
+    let previous = match previous {
+        Some(previous) if !previous.usable() => {
+            notes.push("collector changed since the last run, downloading every file".to_string());
+            None
+        }
+        other => other,
+    };
     let mut repos: Vec<String> = Vec::new();
     for source in &rules.sources {
         match source {
@@ -114,6 +149,11 @@ pub fn collect(
     let mut names = rules.names.clone();
     let mut packages: Vec<Entry> = Vec::new();
     let mut logos = BTreeMap::new();
+    let mut record = Record {
+        version: reuse::VERSION,
+        ..Record::default()
+    };
+    let mut counts = Counts::default();
     for (n, repo) in repos.iter().enumerate() {
         let origin = rules::origin(repo);
         if let Some(blocked) = rules
@@ -126,7 +166,13 @@ pub fn collect(
         }
         let official = has_repo(&rules.official, repo);
         let place = scratch.join(n.to_string());
-        let gathered = one_repo(repo, &origin, official, fetch, api, &place);
+        let gathered = one_repo(
+            repo,
+            (&origin, official),
+            (fetch, api),
+            &place,
+            (previous, &mut record, &mut counts),
+        );
         discard(&place);
         let gathered = match gathered {
             Ok(all) => all,
@@ -156,6 +202,8 @@ pub fn collect(
         names,
         notes,
         logos,
+        record,
+        counts,
     }
 }
 
@@ -164,14 +212,14 @@ fn has_repo(repos: &[String], repo: &str) -> bool {
     repos.iter().any(|listed| listed.eq_ignore_ascii_case(repo))
 }
 
-/// 一个仓库最新的 Release 收成的几个包，照编号第一次出现的先后。
+/// 一个仓库最新的 Release 收成的几个包，照编号第一次出现的先后。`previous` 有、文件都没变的照它沿用，不下载；收成了的包文件
+/// 记进 `record`，下了几个、沿用了几个记进 `counts`。
 fn one_repo(
     repo: &str,
-    origin: &str,
-    official: bool,
-    fetch: &dyn Fetch,
-    api: &str,
+    (origin, official): (&str, bool),
+    (fetch, api): (&dyn Fetch, &str),
     place: &Path,
+    (previous, record, counts): (Option<&Previous<'_>>, &mut Record, &mut Counts),
 ) -> Result<Vec<Gathered>, String> {
     let url = format!("{}/repos/{repo}/releases/latest", api.trim_end_matches('/'));
     let release: Release = serde_json::from_slice(&fetch.get(&url, MOST_RELEASE)?)
@@ -181,8 +229,16 @@ fn one_repo(
         .iter()
         .filter(|asset| asset.name.ends_with(&format!(".{}", archive::EXTENSION)))
         .collect();
+    if let Some(kept) =
+        previous.and_then(|previous| reuse::reuse(previous, &assets, (origin, official)))
+    {
+        counts.reused += assets.len();
+        reuse::mark(&mut record.files, &assets);
+        return Ok(kept);
+    }
     let mut gathered: Vec<(Gathered, Vec<File>)> = Vec::new();
     for (n, asset) in assets.iter().enumerate() {
+        counts.downloaded += 1;
         let bytes = fetch.get(&asset.browser_download_url, MOST_FILE)?;
         let read = read_package(
             &asset.name,
@@ -215,6 +271,7 @@ fn one_repo(
     if gathered.is_empty() {
         return Err("no package file in the latest release".to_string());
     }
+    reuse::mark(&mut record.files, &assets);
     Ok(gathered
         .into_iter()
         .map(|(mut one, mut files)| {

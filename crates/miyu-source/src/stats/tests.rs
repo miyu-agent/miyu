@@ -128,12 +128,30 @@ fn downloads_add_up_every_release_and_every_target() {
         )
         .page("miyu-agent/miyu-draw", 1, &full)
         .page("miyu-agent/miyu-draw", 2, &[&[("draw-0.1.miyu", 7)]]);
-    let memes = downloads(&net, API, "github.com/miyu-agent/miyu-memes", "memes");
+    let memes = downloads(
+        &net,
+        API,
+        ("github.com/miyu-agent/miyu-memes", "memes"),
+        &Offsets::default(),
+    );
     assert_eq!(memes, Ok(35), "各版本、各系统加起来，别的文件不算");
-    let draw = downloads(&net, API, "github.com/miyu-agent/miyu-draw", "draw");
+    let draw = downloads(
+        &net,
+        API,
+        ("github.com/miyu-agent/miyu-draw", "draw"),
+        &Offsets::default(),
+    );
     assert_eq!(draw, Ok(7), "满一页的翻下一页（第一页都不是它的）");
-    assert!(downloads(&net, API, "gitlab.com/a/b", "memes").is_err());
-    assert!(downloads(&net, API, "github.com/miyu-agent/gone", "gone").is_err());
+    assert!(downloads(&net, API, ("gitlab.com/a/b", "memes"), &Offsets::default()).is_err());
+    assert!(
+        downloads(
+            &net,
+            API,
+            ("github.com/miyu-agent/gone", "gone"),
+            &Offsets::default()
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -202,7 +220,7 @@ fn counting_writes_both_fields_and_keeps_the_last_count_when_asking_fails() {
         Some(&previous),
         &mut stats,
         date("2026-11-02"),
-        (&net, API),
+        (&net, API, &Offsets::default()),
     );
     let counted: Vec<(&str, Option<u64>, Option<u64>)> = now
         .packages
@@ -242,7 +260,7 @@ fn counting_writes_both_fields_and_keeps_the_last_count_when_asking_fails() {
         None,
         &mut stats,
         date("2026-11-02"),
-        (&net, API),
+        (&net, API, &Offsets::default()),
     );
     assert_eq!(
         (alone.packages[0].downloads, notes.len()),
@@ -262,11 +280,112 @@ fn audit_download_counts_do_not_overflow() {
         &[&[("memes-1.0.miyu", big)], &[("memes-1.1.miyu", big)]],
     );
     let counted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        downloads(&net, API, "github.com/miyu-agent/miyu-memes", "memes")
+        downloads(
+            &net,
+            API,
+            ("github.com/miyu-agent/miyu-memes", "memes"),
+            &Offsets::default(),
+        )
     }));
     assert!(
         matches!(counted, Ok(Ok(u64::MAX) | Err(_))),
         "两个 2^63 的下载次数加起来溢出了：{:?}",
         counted.as_ref().map_err(|_| "panic")
     );
+}
+
+/// 扣减表（施工 DL-4）：有表的每个文件照减、减不成负数、表里没有的不减、同名几个发布里都有的先加再减；没有表的和原来一样。
+#[test]
+fn offsets_take_off_what_the_collector_downloaded() {
+    let net = Net::default().page(
+        "miyu-agent/miyu-memes",
+        1,
+        &[
+            &[("memes-1.1.miyu", 400), ("memes-1.1.miyu.json", 900)],
+            &[
+                ("memes-1.0-linux-x86_64.miyu", 30),
+                ("memes-1.0-macos-aarch64.miyu", 7),
+            ],
+            &[("memes-1.0-linux-x86_64.miyu", 5)],
+        ],
+    );
+    let origin = ("github.com/miyu-agent/miyu-memes", "memes");
+    let none = downloads(&net, API, origin, &Offsets::default());
+    assert_eq!(none, Ok(442), "没有表的照原来加");
+    let offsets = Offsets::parse(
+        "[\"GitHub.com/Miyu-Agent/miyu-memes\"]\n\"memes-1.1.miyu\" = 380\n\"memes-1.0-linux-x86_64.miyu\" = 50\n\"memes-1.1.miyu.json\" = 1\n\n[\"github.com/miyu-agent/other\"]\n\"memes-1.0-macos-aarch64.miyu\" = 7\n",
+    )
+    .expect("读得成");
+    assert_eq!(
+        offsets.of("github.com/Miyu-Agent/miyu-memes", "memes-1.1.miyu"),
+        380,
+        "仓库不分大小写"
+    );
+    // 1.1：400 - 380 = 20；linux：30 + 5 - 50 减到 0；macos：别的仓库的表不减，7。
+    assert_eq!(downloads(&net, API, origin, &offsets), Ok(27));
+    assert!(
+        Offsets::parse("[\"a/b\"]\n\"x.miyu\" = -1\n").is_err(),
+        "负数是写错了"
+    );
+    assert!(
+        Offsets::parse("\"x.miyu\" = 1\n").is_err(),
+        "要一个仓库一张表"
+    );
+    assert_eq!(Offsets::default().fingerprint(), None);
+    assert_ne!(offsets.fingerprint(), None);
+}
+
+/// 扣减表换了，`stats.json` 照旧表攒的天数清掉从头攒，近 7 天的不出一个大负跳；表没变、没有表的照旧攒。
+#[test]
+fn stats_start_over_when_the_offsets_change() {
+    let net = Net::default().page("miyu-agent/miyu-memes", 1, &[&[("memes-1.0.miyu", 400)]]);
+    let mut stats = Stats::default();
+    stats.record(
+        date("2026-12-08"),
+        BTreeMap::from([("memes".to_string(), 10)]),
+    );
+    let none = Offsets::default();
+    let mut now = index("2026-12-15T03:00:00Z", &[("memes", "1.0", None)]);
+    let notes = count(
+        &mut now,
+        None,
+        &mut stats,
+        date("2026-12-15"),
+        (&net, API, &none),
+    );
+    assert_eq!(notes, Vec::<String>::new());
+    assert_eq!(
+        now.packages[0].downloads_week,
+        Some(390),
+        "没有表的和原来一样"
+    );
+    assert_eq!(stats.offsets, None);
+    let offsets =
+        Offsets::parse("[\"github.com/miyu-agent/miyu-memes\"]\n\"memes-1.0.miyu\" = 380\n")
+            .expect("读得成");
+    let notes = count(
+        &mut now,
+        None,
+        &mut stats,
+        date("2026-12-15"),
+        (&net, API, &offsets),
+    );
+    assert_eq!(notes, ["download offsets changed, stats start over"]);
+    assert_eq!(now.packages[0].downloads, Some(20));
+    assert_eq!(
+        now.packages[0].downloads_week, None,
+        "旧天数清掉了，7 天以后才有"
+    );
+    assert_eq!(stats.days.len(), 1);
+    assert_eq!(stats.offsets, offsets.fingerprint());
+    let text = serde_json::to_vec(&stats).expect("写得成");
+    let again = Stats::parse(&text).expect("读得回去");
+    let notes = count(
+        &mut now,
+        None,
+        &mut again.clone(),
+        date("2026-12-16"),
+        (&net, API, &offsets),
+    );
+    assert_eq!(notes, Vec::<String>::new(), "表没变的照旧攒");
 }

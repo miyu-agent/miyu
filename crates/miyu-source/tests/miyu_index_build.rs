@@ -120,8 +120,11 @@ fn build_collects_an_official_release_into_an_index() {
 
     let routes: Routes = Arc::default();
     let (address, seen) = serve(Arc::clone(&routes));
+    // 资产带大小和 `digest`（施工 DL-4：第二趟照它认没变）。
     let release = format!(
-        "{{\"assets\": [{{\"name\": \"memes-1.0.miyu\", \"browser_download_url\": \"{address}/files/memes-1.0.miyu\"}}]}}"
+        "{{\"assets\": [{{\"name\": \"memes-1.0.miyu\", \"browser_download_url\": \"{address}/files/memes-1.0.miyu\", \"size\": {}, \"digest\": \"sha256:{}\"}}]}}",
+        bytes.len(),
+        packed.sha256
     );
     {
         let mut routes = routes.lock().expect("锁得上");
@@ -177,6 +180,7 @@ fn build_collects_an_official_release_into_an_index() {
             .last(),
         Some("memes = \"github.com/miyu-agent/miyu-memes\"")
     );
+    let log = Arc::clone(&seen);
     let seen = seen.lock().expect("锁得上").clone();
     assert!(
         seen.iter().any(
@@ -189,6 +193,24 @@ fn build_collects_an_official_release_into_an_index() {
             .any(|(path, auth)| path.starts_with("/files/") && auth.is_none()),
         "下包文件的不带令牌：{seen:?}"
     );
+    assert!(said.contains("downloaded 1 files, reused 0"), "{said}");
+    assert!(out.join("collect.json").is_file(), "旁路文件写了");
+    // 第二趟（施工 DL-4）：上一份在输出目录里，同一个程序，没变的包文件不再下，索引除了生成时刻一样。
+    let first = index;
+    let ran = run(&address, &["build", path(&rules), path(&out)]);
+    let said = String::from_utf8_lossy(&ran.stdout).into_owned();
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(said.contains("downloaded 0 files, reused 1"), "{said}");
+    let files = log
+        .lock()
+        .expect("锁得上")
+        .iter()
+        .filter(|(path, _)| path.starts_with("/files/"))
+        .count();
+    assert_eq!(files, 1, "只有第一趟下了一次");
+    let second =
+        Index::parse(&std::fs::read(out.join("index.json")).expect("写了")).expect("读得成");
+    assert_eq!(second.packages, first.packages);
     assert!(std::fs::remove_dir_all(&dir).is_ok());
 }
 

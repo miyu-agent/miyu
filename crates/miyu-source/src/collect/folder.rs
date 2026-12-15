@@ -99,6 +99,8 @@ pub fn from_folder(
         names: BTreeMap::new(),
         notes,
         logos,
+        record: super::Record::default(),
+        counts: super::Counts::default(),
     })
 }
 

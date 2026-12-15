@@ -7,6 +7,7 @@
 //! - [`Stats`]：软件源旁边的 `stats.json`，存最近 8 天每天的下载次数（照 UTC 的日期）；近 7 天的照那天的减 7 天前那一天的。
 //!   不签名：只用来算趋势，交给核心的是索引里的数。
 //! - [`count`]：带 `--github` 的那一步，把上面两样连起来写进索引。
+//! - [`Offsets`]：扣减表（施工 DL-4），数下载次数时减掉收录自己下载造成的；`stats.json` 记的也是减完的数。
 
 use std::collections::BTreeMap;
 
@@ -17,6 +18,9 @@ use serde::{Deserialize, Serialize};
 use crate::archive::EXTENSION;
 use crate::collect::Fetch;
 use crate::index::Index;
+pub use offsets::Offsets;
+
+mod offsets;
 
 /// `stats.json` 认得的版本。
 pub const VERSION: u32 = 1;
@@ -44,6 +48,9 @@ pub struct Stats {
     /// 照日期排，最多 8 天。
     #[serde(default)]
     pub days: Vec<Day>,
+    /// 这几天是照哪一张扣减表减的（施工 DL-4，[`Offsets::fingerprint`]）：没有表的没有。和这一趟的表不一样的从头攒。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offsets: Option<String>,
 }
 
 /// 一天的：日期（`2026-10-31`，UTC）、包编号到那天为止一共被下载了几次。
@@ -127,18 +134,24 @@ struct Asset {
     download_count: u64,
 }
 
-/// 来源仓库 `origin`（`github.com/<主>/<仓库>`）的全部发布里，包 `id` 的发布文件一共被下载了几次。`api` 是 GitHub API 的地址。
+/// 来源仓库 `origin`（`github.com/<主>/<仓库>`）的全部发布里，包 `id` 的发布文件一共被下载了几次，每个文件名照扣减表
+/// `offsets` 减掉收录自己的（施工 DL-4，减到 0 为止）。`api` 是 GitHub API 的地址。
 ///
 /// # Errors
 ///
 /// 来源不在 GitHub 上、拿不到、读不懂：英文一句。
-pub fn downloads(fetch: &dyn Fetch, api: &str, origin: &str, id: &str) -> Result<u64, String> {
+pub fn downloads(
+    fetch: &dyn Fetch,
+    api: &str,
+    (origin, id): (&str, &str),
+    offsets: &Offsets,
+) -> Result<u64, String> {
     let repo = origin
         .strip_prefix("github.com/")
         .filter(|repo| repo.split('/').count() == 2)
         .ok_or_else(|| format!("{origin} is not on GitHub"))?;
-    // 次数是对方回的数，饱和着加（审计 R3S-5）：溢出时调试版 panic、发布版绕回一个小数写进索引。
-    let mut total: u64 = 0;
+    // 次数是对方回的数，饱和着加（审计 R3S-5）：溢出时调试版 panic、发布版绕回一个小数写进索引。同名的文件先加起来再减。
+    let mut by_name: BTreeMap<String, u64> = BTreeMap::new();
     for page in 1..=MOST_PAGES {
         let url = format!(
             "{}/repos/{repo}/releases?per_page={PER_PAGE}&page={page}",
@@ -146,18 +159,21 @@ pub fn downloads(fetch: &dyn Fetch, api: &str, origin: &str, id: &str) -> Result
         );
         let releases: Vec<Release> = serde_json::from_slice(&fetch.get(&url, MOST_PAGE)?)
             .map_err(|error| format!("unreadable releases: {error}"))?;
-        total = releases
+        for asset in releases
             .iter()
             .flat_map(|release| &release.assets)
             .filter(|asset| file_of(&asset.name, id))
-            .fold(total, |total, asset| {
-                total.saturating_add(asset.download_count)
-            });
+        {
+            let count = by_name.entry(asset.name.clone()).or_default();
+            *count = count.saturating_add(asset.download_count);
+        }
         if releases.len() < PER_PAGE {
             break;
         }
     }
-    Ok(total)
+    Ok(by_name.iter().fold(0_u64, |total, (name, count)| {
+        total.saturating_add(count.saturating_sub(offsets.of(origin, name)))
+    }))
 }
 
 /// `name` 是不是包 `id` 的发布文件：`<编号>-<版本>[-<系统>].miyu`，版本照数字开头认（`memes-extra-1.0.miyu` 不算 `memes` 的）。
@@ -168,21 +184,32 @@ fn file_of(name: &str, id: &str) -> bool {
         .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
-/// 带 `--github` 的那一步：问 `index` 里每个包的下载次数，记进 `stats` 的 `date` 那天，写进每一条的 `downloads`、
-/// `downloads_week`。问不成的（限流、网络错、仓库没了）那个包照上一份索引 `previous` 里同编号的两格沿用、不记进 `stats`，上一份
-/// 也没有的不写；一个都问不成也不挡生成。交回一行一件事。
+/// 带 `--github` 的那一步：问 `index` 里每个包的下载次数（照扣减表 `offsets` 减过），记进 `stats` 的 `date` 那天，写进每一条的
+/// `downloads`、`downloads_week`。问不成的（限流、网络错、仓库没了）那个包照上一份索引 `previous` 里同编号的两格沿用、不记进
+/// `stats`，上一份也没有的不写；一个都问不成也不挡生成。`stats` 是照另一张扣减表减的，旧天数清掉从头攒（施工 DL-4）。交回一行
+/// 一件事。
 pub fn count(
     index: &mut Index,
     previous: Option<&Index>,
     stats: &mut Stats,
     date: Date,
-    (fetch, api): (&dyn Fetch, &str),
+    (fetch, api, offsets): (&dyn Fetch, &str, &Offsets),
 ) -> Vec<String> {
     let mut notes = Vec::new();
+    let fingerprint = offsets.fingerprint();
+    if stats.offsets != fingerprint {
+        if !stats.days.is_empty() {
+            notes.push("download offsets changed, stats start over".to_string());
+        }
+        *stats = Stats {
+            offsets: fingerprint,
+            ..Stats::default()
+        };
+    }
     let mut today = BTreeMap::new();
     let mut kept = Vec::new();
     for entry in &mut index.packages {
-        match downloads(fetch, api, &entry.origin, &entry.id) {
+        match downloads(fetch, api, (&entry.origin, &entry.id), offsets) {
             Ok(downloads) => {
                 today.insert(entry.id.clone(), downloads);
                 entry.downloads = Some(downloads);
