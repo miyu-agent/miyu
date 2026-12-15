@@ -1,6 +1,6 @@
 # 施工单 IR-3：系统包依赖解耦（阶段一/二，含 Homebrew `miyu-webui`）
 
-状态：待真机验证（Draft PR）
+状态：真机验证已补（2026-12-15，记录在 PR #104），待合并
 日期：2026-12-13
 设计：`internal/designs/74-组件独立发版.md`（第五节 5.1–5.5、IR3、IR5）
 
@@ -34,10 +34,10 @@
 
 ## 合并前真机验证清单（无特权容器 / VM / systemd-nspawn，严禁特权容器）
 
-Arch、Debian/Ubuntu、Fedora 各执行一遍，并将命令与完整输出贴入 PR 后方可解除 Draft：
-- [ ] 全新安装终端版（`miyu-agent`）；全新安装桌面版（`miyu-agent-desktop`）；两者并存
-- [ ] 从 2026.12.0 桌面一体包升级
-- [ ] 从 2026.12.0 分包（`miyu-core` + `miyu-tui` + `miyu-agent`）升级
-- [ ] 跳过中间版本直接升级
-- [ ] 执行 `miyu upgrade`，升级后验证 `miyu --version`、网页界面与托盘均能正常启动
-- [ ] 卸载后检查 `/usr/lib/miyu`、`/usr/share/miyu`、`/usr/bin/miyu*` 无残留无主文件
+Arch、Debian/Ubuntu、Fedora 各执行一遍，命令与输出贴在 PR #104（2026-12-15，试打包 run 49478625599 的产物）：
+- [x] 全新安装终端版（`miyu-agent`）；全新安装桌面版（`miyu-agent-desktop`）；两者并存
+- [x] 从 2026.12.0 桌面一体包升级
+- [x] 从 2026.12.0 分包（`miyu-core` + `miyu-tui` + `miyu-agent`）升级
+- [x] 跳过中间版本直接升级
+- [ ] 执行 `miyu upgrade`，升级后验证 `miyu --version`、网页界面与托盘均能正常启动（没有更新的已签名 Release，整条路没走；文件名解析已用真实 SHA256SUMS 核过）
+- [x] 卸载后检查 `/usr/lib/miyu`、`/usr/share/miyu`、`/usr/bin/miyu*` 无残留无主文件
