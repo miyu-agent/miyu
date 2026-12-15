@@ -45,17 +45,43 @@ impl Thread {
             return;
         };
         // 比对模板名，连发送时才填的头也照用户或档案的配置（PH-3）。
-        for name in ["Session-Id", "Thread-Id"] {
-            if !provider
+        let configured = |name: &str| {
+            provider
                 .headers
                 .keys()
                 .any(|key| key.eq_ignore_ascii_case(name))
-            {
+        };
+        for name in ["Session-Id", "Thread-Id"] {
+            if !configured(name) {
                 ready.endpoint.headers.push((name.to_string(), id.clone()));
             }
         }
+        if !configured("User-Agent") {
+            ready.endpoint.headers.push((
+                "User-Agent".to_string(),
+                default_user_agent().await.to_string(),
+            ));
+        }
         ready.call.prompt_cache_key = Some(id.clone());
     }
+}
+
+/// 照交互式 Codex CLI 0.177.4 的格式。核心可能没有终端，也不探测 Codex 的安装或配置。
+async fn default_user_agent() -> &'static str {
+    static UA: OnceLock<String> = OnceLock::new();
+    if let Some(ua) = UA.get() {
+        return ua;
+    }
+    blocking(|| {
+        UA.get_or_init(|| {
+            let version = include_str!("../../../../resources/models/codex-cli-version.txt").trim();
+            let os = miyu_store::env::os_name().replace(|c: char| !matches!(c, ' '..='~'), "_");
+            let arch = std::env::consts::ARCH;
+            format!("codex-tui/{version} ({os}; {arch}) unknown (codex-tui; {version})")
+        })
+        .as_str()
+    })
+    .await
 }
 
 /// 只在没有文件时建，不覆盖已有编号。只接受本功能写出的标准 UUIDv7 文本。

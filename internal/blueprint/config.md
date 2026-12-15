@@ -1312,7 +1312,7 @@ default = "full"
 # 取值：0 到 1000 之间的数。只能在系统配置中设置。下一轮生效。
 # price_multiplier =
 
-# 会话亲和性：为同一会话的请求发送固定的线程编号，方便中转服务选择同一上游。仅用于 OpenAI Responses。自定义同名请求头优先。
+# 会话亲和性：为同一会话的请求发送固定的线程编号，方便中转服务选择同一上游。仅用于 OpenAI Responses。默认使用 Codex CLI 格式的 User-Agent。自定义同名请求头优先。
 # 取值：true 或 false。只能在系统配置中设置。下一轮生效。
 session_affinity = false
 

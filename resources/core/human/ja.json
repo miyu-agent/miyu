@@ -251,7 +251,7 @@
       },
       "providers.<id>.session_affinity": {
         "name": "セッションアフィニティ",
-        "description": "同じセッションのリクエストを同じ接続先に振り分けられるよう、固定のスレッド ID を送信します。OpenAI Responses 専用です。同名のヘッダーを設定した場合はその値を優先します。"
+        "description": "同じセッションのリクエストを同じ接続先に振り分けられるよう、固定のスレッド ID を送信します。OpenAI Responses 専用です。既定では Codex CLI 形式の User-Agent を使います。同名のヘッダーを設定した場合はその値を優先します。"
       },
       "providers.<id>.headers": {
         "name": "リクエストヘッダー",

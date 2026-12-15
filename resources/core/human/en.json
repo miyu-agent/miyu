@@ -251,7 +251,7 @@
       },
       "providers.<id>.session_affinity": {
         "name": "Session affinity",
-        "description": "Send a stable thread ID so a gateway can route requests in the same session to the same upstream. OpenAI Responses only. Explicit headers take precedence."
+        "description": "Send a stable thread ID so a gateway can route requests in the same session to the same upstream. OpenAI Responses only. Uses a Codex CLI-style User-Agent by default. Explicit headers take precedence."
       },
       "providers.<id>.headers": {
         "name": "Request headers",

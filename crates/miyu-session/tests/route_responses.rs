@@ -123,6 +123,8 @@ async fn a_thinking_model_asks_for_the_encrypted_thinking_without_an_effort() {
     assert!(sent.get("reasoning").is_none(), "{sent}");
 }
 
+const MIYU_UA: &str = concat!("miyu/", env!("CARGO_PKG_VERSION"));
+
 /// 同一个会话的主请求和起标题的请求使用独立于本机会话编号的同一个 UUIDv7，不把手写的头复制进请求体。
 #[tokio::test]
 async fn responses_affinity_follows_the_session_and_respects_explicit_headers() {
@@ -130,13 +132,20 @@ async fn responses_affinity_follows_the_session_and_respects_explicit_headers() 
     use crate::support::routing::{configs, turn};
 
     let routes = routes(json!({}), Duration::from_secs(60));
-    for (settings, enabled, custom) in [
-        ("", false, false),
-        ("session_affinity = true", true, false),
+    let version = include_str!("../../../resources/models/codex-cli-version.txt").trim();
+    let os = miyu_store::env::os_name().replace(|c: char| !matches!(c, ' '..='~'), "_");
+    let ua = format!(
+        "codex-tui/{version} ({os}; {}) unknown (codex-tui; {version})",
+        std::env::consts::ARCH
+    );
+    for (settings, enabled, custom, expected_ua) in [
+        ("", false, false, MIYU_UA),
+        ("session_affinity = true", true, false, &ua),
         (
-            "session_affinity = true\nheaders = [\"sEssion-Id: mine\"]",
+            "session_affinity = true\nheaders = [\"sEssion-Id: mine\", \"uSer-AGent: explicit/{model}\"]",
             true,
             true,
+            "explicit/m",
         ),
     ] {
         let server = Server::start(hellos(4)).await;
@@ -164,6 +173,16 @@ async fn responses_affinity_follows_the_session_and_respects_explicit_headers() 
             assert!(!file.exists());
         }
         for request in &received {
+            assert_eq!(request.header("user-agent"), Some(expected_ua));
+            assert_eq!(request.header("originator"), None);
+            assert_eq!(
+                request
+                    .headers
+                    .iter()
+                    .filter(|(name, _)| name.eq_ignore_ascii_case("user-agent"))
+                    .count(),
+                1
+            );
             let sent: serde_json::Value = serde_json::from_slice(&request.body).expect("JSON");
             assert_eq!(
                 sent.get("prompt_cache_key"),
@@ -200,6 +219,7 @@ async fn responses_affinity_skips_one_shot_calls() {
     assert!(body(&server, 0).get("prompt_cache_key").is_none());
     assert_eq!(server.received()[0].header("session-id"), None);
     assert_eq!(server.received()[0].header("thread-id"), None);
+    assert_eq!(server.received()[0].header("user-agent"), Some(MIYU_UA));
 }
 
 /// 同一家供应商切到其他协议时，不自动发送 Responses 的字段。
@@ -220,6 +240,7 @@ async fn responses_affinity_does_not_affect_chat_completions() {
     assert!(body(&server, 0).get("prompt_cache_key").is_none());
     assert_eq!(server.received()[0].header("session-id"), None);
     assert_eq!(server.received()[0].header("thread-id"), None);
+    assert_eq!(server.received()[0].header("user-agent"), Some(MIYU_UA));
 }
 
 /// 载入时读回原来的线程，持久分叉是独立的线程，不借用父会话的编号。
@@ -293,4 +314,5 @@ async fn responses_affinity_ignores_an_invalid_file() {
     assert!(body(&server, 0).get("prompt_cache_key").is_none());
     assert_eq!(server.received()[0].header("session-id"), None);
     assert_eq!(server.received()[0].header("thread-id"), None);
+    assert_eq!(server.received()[0].header("user-agent"), Some(MIYU_UA));
 }
