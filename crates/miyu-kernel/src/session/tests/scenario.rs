@@ -69,6 +69,7 @@ mod unattended;
 mod undo_jobs;
 mod undo_point;
 mod upward;
+mod upward_commands;
 mod upward_load;
 mod vision;
 mod watch;
