@@ -2561,3 +2561,5 @@ miyu_tui::jobs::name::is_job_id
 <miyu_tui::app::seen::Seen>::agents_top
 miyu_tui::ui::agents::lines::{closure#1}
 miyu_tui::ui::agents::indent
+core::slice::sort::shared::smallsort::insertion_sort_shift_left::<(i64, usize, &miyu_tui::commands::Spec), <[(i64, usize, &miyu_tui::commands::Spec)]>::sort_by<miyu_tui::fuzzy::rank<&miyu_tui::commands::Spec, <miyu_tui::commands::Commands>::filter::{closure#1}>::{closure#1}>::{closure#0}>
+core::slice::sort::shared::pivot::median3_rec::<usize, <[usize]>::sort_by<miyu_tui::settings::pages::store::sort::shown::{closure#1}>::{closure#0}>
