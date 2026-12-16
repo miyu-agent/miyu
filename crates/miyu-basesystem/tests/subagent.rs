@@ -183,7 +183,10 @@ async fn it_hands_the_task_to_the_port_and_reports_the_job() {
         )
         .await;
     assert!(!done.error);
-    assert_eq!(text(&done), "Started subagent j1: \"查导出\".\n");
+    assert_eq!(
+        text(&done),
+        "Started subagent j1: \"查导出\". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.\n"
+    );
     assert_eq!(
         port.asked(),
         [("查导出".to_string(), prompt.to_string())],

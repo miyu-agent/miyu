@@ -245,7 +245,10 @@ async fn a_fork_goes_on_from_the_step_that_made_it_with_the_parents_snapshot() {
         .await;
     let log = turn(&home, &parent, 1).await;
     let call = subagent_call(&log);
-    assert_eq!(text(results(&log)[0]), "Started subagent j1: \"查导出\".\n");
+    assert_eq!(
+        text(results(&log)[0]),
+        "Started subagent j1: \"查导出\". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.\n"
+    );
     let forked = forks.forked();
     let (asked, child) = forked.first().expect("要会话表 fork 了一个");
     assert_eq!(asked.call, call, "从派它的那次调用分叉");

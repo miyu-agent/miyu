@@ -1687,12 +1687,12 @@ The sandbox blocks WMI. Commands that need it work outside the sandbox.
 #### `software/basesystem/shell/started.txt`
 
 - 什么时候加进来：放到后台了，调用当场返回
-- token：TX-1 后 20（o200k 数，改前 23）；原来 22（`{job}` 按 `j1` 算）
-- 为什么加：她要知道编号、不用等也不用去查（结束了回报自己来，`agents.md` 第三条），和看输出的路；标题是她自己写的，不重复（施工 7-3，照 Claude Code 后台命令的回执）。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法
-- 指纹：`f80db4e9`
+- token：BG-1 后 43（`{job}` 按 `j1` 算，2026-12-17 照 o200k 数，改前同一个数法 19）；TX-1 后 20（o200k 数，改前 23）；原来 22
+- 为什么加：她要知道编号、不用等也不用去查（结束了回报自己来，`agents.md` 第三条）；标题是她自己写的，不重复（施工 7-3，照 Claude Code 后台命令的回执）。施工 TX-1（2026-10-30）：照 J13 改：去掉命令口吻和重复，改成事实写法。施工 BG-1（2026-12-17 项目主人定，照 LiteMiyu）：写明结果怎么到、这一轮结束了会另开一轮、在那以前答的话后面还跟着那一轮，看输出的路去掉；LiteMiyu 用 deepseek flash 实测，只改这一句、不加教法，后台构建那道题的 sleep 轮询各 20 次 106 步降到 49 步，Miyu 上没有重测
+- 指纹：`b5f1fbc6`
 
 ```text
-Started {job} in the background. Its end is reported automatically. jobs output shows its output.
+Started {job} in the background. When it ends, its exit code and output arrive as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.
 ```
 
 #### `software/basesystem/shell/started-watch.txt`
@@ -1874,12 +1874,12 @@ This session cannot read other sessions.
 #### `software/basesystem/agent/started.txt`
 
 - 什么时候加进来：派出去了
-- token：10（字段按 `j1`、`查导出` 算，2026-09-30 量）
-- 为什么加：每次调用都要有结果：编号和标题（`agents.md` 第一条第 3 条）。编号以后 `jobs`、留言用，回报的标签里也是它；标题让她认得出是哪一个（施工 7-5）
-- 指纹：`9427c97b`
+- token：BG-1 后 44（字段按 `j1`、`查导出` 算，2026-12-17 照 o200k 数，改前同一个数法 11）；原来 10（2026-09-30 量）
+- 为什么加：每次调用都要有结果：编号和标题（`agents.md` 第一条第 3 条）。编号以后 `jobs`、留言用，回报的标签里也是它；标题让她认得出是哪一个（施工 7-5）。施工 BG-1（2026-12-17 项目主人定，照 LiteMiyu）：写明报告怎么到、这一轮结束了会另开一轮、在那以前答的话后面还跟着那一轮；LiteMiyu 用 deepseek flash 实测，只改这一句、不加教法，派子代理那道题上一级白等各 8 次 95 步降到 42 步，Miyu 上没有重测。子会话自己的后台命令没结束先不交报告（`agents.md` 第二条第 2 条），这句在子代理里才属实
+- 指纹：`788bfc03`
 
 ```text
-Started subagent {job}: "{title}".
+Started subagent {job}: "{title}". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.
 ```
 
 #### `software/basesystem/agent/not-started.txt`

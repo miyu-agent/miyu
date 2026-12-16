@@ -223,7 +223,7 @@ Exit code 2
 | chromium 在沙盒里起不来（施工 SB-1、修二） | `chromium-sandbox.txt` | `Chromium can't start its own sandbox, profile or crash reporter inside this sandbox, which already contains it. It runs as XDG_CONFIG_HOME=$(mktemp -d) chromium --no-sandbox --user-data-dir=$(mktemp -d) <your other arguments>.` |
 | firefox 截图写了相对路径（施工 SB-1 修） | `firefox-screenshot.txt` | `Firefox switches to / before it writes --screenshot, so a relative path is dropped without an error. An absolute path such as "$PWD/shot.png" works.` |
 | 到时了 | `timed-out.txt` | `Stopped at the {timeout} ms timeout. timeout can go up to {max}.` |
-| 放到后台了 | `started.txt` | `Started {job} in the background. Its end is reported automatically. jobs output shows its output.` |
+| 放到后台了（施工 BG-1 改） | `started.txt` | `Started {job} in the background. When it ends, its exit code and output arrive as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.` |
 | 监视的放到后台了（施工 MN-1 上） | `started-watch.txt`，字段 `job`、`minutes` | `Watching {job} in the background. Each stdout line reaches you right away, so print only lines you must act on. stderr goes only to the output file. It stops after {minutes} minutes; start it again to keep watching.` |
 | 截在中间 | `omitted.txt` | `[... {count} characters omitted ...]` |
 | 输出是二进制（施工 SH-4） | `binary.txt`，字段 `bytes` | `Binary output, {bytes} bytes, not shown.` |

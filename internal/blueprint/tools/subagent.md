@@ -81,14 +81,14 @@
 ### 样子
 
 ```text
-Started subagent j1: "查导出".
+Started subagent j1: "查导出". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.
 ```
 
 给她的字都在 `resources/software/basesystem/` 下，每一份以一个换行结尾，登记在 `26-提示词.md` 第十节：
 
 | 什么时候 | 文件 | 原文 |
 |---|---|---|
-| 派出去了 | `agent/started.txt` | `Started subagent {job}: "{title}".` |
+| 派出去了（施工 BG-1 改） | `agent/started.txt` | `Started subagent {job}: "{title}". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.` |
 | 派不了 | `agent/not-started.txt` | `The subagent could not be started.` |
 
 - 换进句子的字段照模板的规矩转义（`tools/read.md` 第 8 条）：标题里的引号、换行写不进这一行。

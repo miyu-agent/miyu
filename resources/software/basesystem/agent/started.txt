@@ -1,1 +1,1 @@
-Started subagent {job}: "{title}".
+Started subagent {job}: "{title}". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.

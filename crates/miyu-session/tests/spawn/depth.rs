@@ -124,7 +124,10 @@ async fn a_child_numbers_its_jobs_under_its_own() {
     let log = one_turn(&home, &handle, 1).await;
     let id = handle.id().clone();
     let [result] = results(&log).try_into().expect("一次调用");
-    assert_eq!(text(result), "Started subagent j2.1: \"甲\".\n");
+    assert_eq!(
+        text(result),
+        "Started subagent j2.1: \"甲\". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.\n"
+    );
     assert_eq!(
         result.effects,
         [Effect::JobStarted(JobStarted {
@@ -146,7 +149,7 @@ async fn a_child_numbers_its_jobs_under_its_own() {
     let log = one_turn(&home, &loaded, 2).await;
     assert_eq!(
         text(results(&log)[1]),
-        "Started subagent j2.2: \"乙\".\n",
+        "Started subagent j2.2: \"乙\". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.\n",
         "载入以后照造它的命令读回前缀，接着往下数"
     );
     let commands: Vec<String> = table

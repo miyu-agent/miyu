@@ -82,7 +82,7 @@ async fn a_background_command_returns_at_once_and_keeps_running() {
     assert!(!done.error, "{}", text(&done));
     assert_eq!(
         text(&done),
-        "Started j7 in the background. Its end is reported automatically. jobs output shows its output.\n"
+        "Started j7 in the background. When it ends, its exit code and output arrive as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.\n"
     );
     assert_eq!(done.human, Some(said("shell/background").with("job", "j7")));
     assert_eq!(

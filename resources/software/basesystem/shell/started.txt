@@ -1,1 +1,1 @@
-Started {job} in the background. Its end is reported automatically. jobs output shows its output.
+Started {job} in the background. When it ends, its exit code and output arrive as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.

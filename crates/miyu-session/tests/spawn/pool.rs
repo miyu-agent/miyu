@@ -243,7 +243,10 @@ async fn the_face_is_built_when_the_session_starts_and_kept() {
     let log = one_turn(&home, &loaded, 3).await;
     let mut done = results(&log);
     done.sort_by_key(|result| (result.call_id.message().get(), result.call_id.index()));
-    assert_eq!(text(done[2]), "Started subagent j1: \"丙\".\n");
+    assert_eq!(
+        text(done[2]),
+        "Started subagent j1: \"丙\". When it finishes, its report arrives as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.\n"
+    );
     assert_eq!(
         text(done[3]),
         "Bad arguments: unknown variant `slow`, expected `fast`.\n",
