@@ -4,10 +4,13 @@
 //! 能截在行尾就截在行尾。照 UTF-8 解，解不开的字节换成 U+FFFD；PowerShell 出错写的 CLIXML 换回纯文本（施工 SW-4，
 //! [`super::clixml`]）；`\r\n` 换成 `\n`。
 //!
+//! 留下的头尾判定为二进制的（施工 SH-4，[`binary`]），不解成字，只交一共多少字节，给她的是一句话。
+//!
 //! 脚本工具的输出另去掉进度行（施工 X-45）：一整行以 [`PROGRESS`] 开头的只推给头，不进结果，行数、字数、截长都照去掉以后的算。
 
 use std::collections::VecDeque;
 
+mod binary;
 #[cfg(test)]
 mod tests;
 
@@ -96,6 +99,11 @@ pub(super) enum Shown {
         /// 一共多少个字。
         total: u64,
     },
+    /// 留下的是二进制（施工 SH-4，[`binary`]）：不给字，只说一共多少字节。
+    Binary {
+        /// 一共多少字节，内存里丢掉的中间那一段也数在里面。
+        bytes: u64,
+    },
 }
 
 impl Capture {
@@ -151,11 +159,14 @@ impl Capture {
         self.breaks + u64::from(self.last.is_some_and(|byte| byte != b'\n'))
     }
 
-    /// 截成给她看的。中间丢过的，头尾接起来一定超过上限（两边各 [`KEEP`] 字节，比 [`LIMIT`] 个字多），接缝落在
+    /// 截成给她看的；留下的是二进制的不截，交 [`Shown::Binary`]。中间丢过的，头尾接起来一定超过上限（两边各 [`KEEP`] 字节，比 [`LIMIT`] 个字多），接缝落在
     /// 截掉的那一段里。
     pub(super) fn shown(&self) -> Shown {
         let mut kept = self.head.clone();
         kept.extend(self.tail.iter());
+        if binary::binary(&kept) {
+            return Shown::Binary { bytes: self.bytes };
+        }
         let text = lossy(kept);
         // PowerShell 出错写的 CLIXML 换回纯文本（施工 SW-4）。
         let text = super::clixml::plain(&text).into_owned();

@@ -1731,6 +1731,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sPKH1"><span class="n">PK-H1</span>软件包的工具在时间线上有给人看的字<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSF1"><span class="n">SF-1</span>核心的事实出 system<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSF2"><span class="n">SF-2</span>新会话的 system 只留人格<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sSH4"><span class="n">SH-4</span>命令输出是二进制时只给一句话<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69491,6 +69492,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/SF-2-system只留人格.md</code>；蓝图 <code>kernel/request.md</code>、<code>policy.md</code>、<code>presets.md</code>、<code>protocol.md</code>；设计 <code>26-提示词.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sSH4" aria-labelledby="h-sSH4">
+  <div class="sheet-head"><h2 id="h-sSH4"><span class="no">SH-4</span>命令输出是二进制时只给一句话</h2><span class="pill review">待验收</span></div>
+  <p class="purpose"><code>cat x.png</code> 这类命令不再把三万个乱码字带进上下文：留下的头尾判定为二进制的，只交一句 <code>Binary output, {bytes} bytes, not shown.</code>，退出码照旧。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-basesystem · shell/output/binary.rs · output.rs · results.rs</span><span class="dir-note">SH-4</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>留下的头尾数坏字节：NUL、解不开的、少见的控制字符</li>
+              <li>不少于 32 个、占十分之一以上的交 <code>Shown::Binary</code></li>
+              <li><code>binary.txt</code> 代替输出（11 token），<code>shell</code>、脚本、人跑的一起</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">坏字节的认法和门槛</span><span class="rl">主会话 2026-12-17 定</span></div>
+          <div class="tile new"><span class="nm">UTF-16 照旧解</span><span class="rl">BOM，或 NUL 几乎都在同一边；比例是技术细节</span></div>
+          <div class="tile"><span class="nm"><code>jobs</code> 读后台输出不动</span><span class="rl">不是同一份代码</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">SH-4</dd></div>
+        <div><dt>名称</dt><dd>命令输出是二进制时只给一句话</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">SH-4</dd></div>
+        <div><dt>验收</dt><dd>门禁、三平台 CI</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>output/binary/tests.rs</code>：PNG、gzip、ELF 样的算二进制；<code>find -print0</code>、颜色、进度条、latin-1、空的、UTF-16 照旧</span></li>
+        <li><span class="ok">✓</span><span><code>tests/shell_binary.rs</code>：真跑的命令和脚本交那一句、退出码照旧；改前红</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/SH-4-命令输出里的二进制.md</code>；蓝图 <code>tools/shell.md</code>「怎么走」第 7、9 条；设计 26 登记簿。</li>
       </ul>
     </div>
   </div>

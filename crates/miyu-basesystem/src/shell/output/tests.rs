@@ -266,3 +266,18 @@ fn powershell_clixml_comes_back_as_plain_text() {
         Shown::Whole("ok\nGet-CimInstance : Access denied.\n".into())
     );
 }
+
+#[test]
+fn binary_output_says_only_its_size_even_when_cut() {
+    // 1 MiB 的字节，内存里只留头尾，判的是留下的，说的是一共的（施工 SH-4）。
+    let bytes: Vec<u8> = (0..=255u8).cycle().take(1 << 20).collect();
+    assert_eq!(
+        captured(&[&bytes]).shown(),
+        Shown::Binary { bytes: 1 << 20 }
+    );
+    assert_eq!(
+        captured(&[b"a\0b\n"]).shown(),
+        Shown::Whole("a\0b\n".into()),
+        "零星几个怪字节照旧给字"
+    );
+}

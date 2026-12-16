@@ -132,6 +132,7 @@ The `shell` tool behaves as follows:
 - Running in the background: when the preset has `Background` on, the AI can put a command in the background from the start and immediately gets a job id (for example `j1`), and the result is reported automatically when the command finishes. A background command has no time limit by default; if `jobs.max_running` is set (from `1m` to `168h`), it is stopped when that time is up. The AI can also have each line of a background command's output passed to it right away, to keep an eye on a log.
 - Idle waiting: a command that starts with a `sleep` (on Windows `Start-Sleep`) of two seconds or more is not run, for example `sleep 10` or `sleep 5; curl …`, and the tool answers `starting with a sleep isn't allowed`: a background task reports by itself when it is done, so there is no need to wait idly. A `sleep` later in the command, for example `postfix start; sleep 2; postfix status`, or inside a loop that waits for a service to come up, runs as usual.
 - Output that is too long: at most 30000 characters of output are shown to the AI; beyond that, half is kept from the start and half from the end, with a note in the middle saying how much was left out. If you need to see all of it, have the AI write the output to a file and then read the file.
+- Binary output: when a command outputs binary content such as an image, an archive or a program file, the AI doesn't see that content, only a one-line note saying how many bytes were output. Text encoded as UTF-16 is shown as usual.
 
 ## trash
 

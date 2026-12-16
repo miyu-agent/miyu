@@ -19,6 +19,7 @@
 | `crates/miyu-call/src/lib.rs`、`serve.rs`、`kin.rs`、`unix.rs`、`windows.rs`、`reply.rs`、`section.rs`、`other.rs`、`leftovers.rs` | 通道本身（施工 M-3 起在基础系统，XG-1 下挪成共用的一层，扩展声明了 `runs_commands` 的工具也用，`providers.md`「会跑命令的」）：两边共用的一问一答、令牌、环境变量、交给扩展的那一格（`serve.rs`），认人两种（`kin.rs`：这条命令的进程组、作业对象；扩展进程的子孙），Unix 的套接字，Windows 的命名管道（施工 M-3 下），结局写成退出码和字，说明末尾那一段；别的系统开不成 |
 | `crates/miyu-basesystem/src/shell/touched.rs` | 前台命令改了她看过的文件：起来之前记修改时刻和大小，跑完变了的重读，交 `file.read`（施工 E-D 补） |
 | `crates/miyu-basesystem/src/shell/output.rs` | 输出：边读边解成字、内存里只留头尾、截成头尾两段；后台的边读边换行尾（`Crlf`） |
+| `crates/miyu-basesystem/src/shell/output/binary.rs` | 留下的头尾是不是二进制（施工 SH-4）：数坏字节，认 UTF-16 |
 | `crates/miyu-basesystem/src/load.rs` | 说明是一段模板，核心起来时换进 shell 的名字 |
 | `resources/software/basesystem/tools/shell.json` | 说明和参数格式 |
 | `resources/software/basesystem/shell/*.txt`、`common/bad-args.txt` | 输出里给她看的几句 |
@@ -70,11 +71,12 @@
 6. 读输出：另一个线程一次读 8192 字节，读到的一段照 UTF-8 解，一个字切在两段中间的留到下一段再解，解不开的字节换成 `�`，推给头（瞬时的 `tool.progress`，不落盘）；读完了剩下没配齐的也换成 `�` 推出去。内存里只留最前 64 KiB 和最后 64 KiB，另外数一共多少字节、多少个字、多少个换行，输出再多内存也不涨。读的线程带着派活时的 span（施工 4-9 再补四上）。
 7. 等它结束，最多等超时那么久：
    - 自己结束了：记下退出码（Unix 上被信号杀掉的，记下信号）。
-   - 到时了、这次调用有任务端口（后台运行开着的会话里）、命令开头不是 `sleep`（照 Claude Code）的：不杀，挪到后台（施工 7-12）。读的线程把之后解好的一段段改送进一根通道；到这一刻读到的照给她看的截法（太长的头尾两段、中间说省了多少，不写末尾那一句）先交，接着交通道里的，`\r\n` 换成 `\n`，和一开始就放到后台的同一种输出；进程连同在等它的线程交给任务端口，照「后台」第 3、4 条交回编号、记 `job.started`，给她的字照放到后台的那一句（`started.txt`），说法 `shell/moved`（字段 `job`）。挪过去的结束了照后台命令报（`job.reported`），组里剩下的照样杀掉；人、她照样停得掉。一个字正好切在挪过去那一刻两边的，那个字可能成 `�`。
+   - 到时了、这次调用有任务端口（后台运行开着的会话里）、命令开头不是 `sleep`（照 Claude Code）的：不杀，挪到后台（施工 7-12）。读的线程把之后解好的一段段改送进一根通道；到这一刻读到的照给她看的截法（太长的头尾两段、中间说省了多少，不写末尾那一句；二进制的照第 9 条换成那一句，施工 SH-4）先交，接着交通道里的，`\r\n` 换成 `\n`，和一开始就放到后台的同一种输出；进程连同在等它的线程交给任务端口，照「后台」第 3、4 条交回编号、记 `job.started`，给她的字照放到后台的那一句（`started.txt`），说法 `shell/moved`（字段 `job`）。挪过去的结束了照后台命令报（`job.reported`），组里剩下的照样杀掉；人、她照样停得掉。一个字正好切在挪过去那一刻两边的，那个字可能成 `�`。
    - 到时了，挪不了的（没有任务端口、开头是 `sleep`）：整组杀掉，再等它最多 5 秒，算超时。5 秒还不结束的（Windows 上 `taskkill` 没杀掉之类）也算超时，记一行 `WARN` `command still running after kill`，不再等它（施工 4-9 再补二）。
    - 等不了（系统报错）：执行不了。
 8. 结束以后：Unix 上把组里还在跑的（`&` 放到后台的）也杀掉；Windows 上不杀，退出以后按编号杀可能杀错。再等读输出的线程最多 0.5 秒：还有东西拿着管道的（Windows 上它放出去的孙进程，Unix 上 `setsid` 出了组的），不等它，读到多少算多少，记一行 `DEBUG` `command output still open after the command ended`。这几行运行日志的来源是 `shell`，带会话编号（`log.md` 第 8 条；施工 4-9 再补四上：原来来源写 `basesystem`，也没有会话编号）。
 9. 截给她看的（最多 30000 个字）：
+   - 二进制的不解（施工 SH-4，2026-12-17 主会话定，`shell/output/binary.rs`）：只看内存里留的头尾，数「坏字节」：NUL、照 UTF-8 解不开的字节、除 `\t \n \r \x08 \x0c \x1b` 以外的 C0 控制字符、`\x7f`。坏字节不少于 32 个、并且坏字节数乘 10 不小于留下的字节数的，算二进制：输出换成一句 `binary.txt`（`Binary output, {bytes} bytes, not shown.`，`bytes` 是一共多少字节，内存里丢掉的中间那一段也数在里面），不截、不说省了多少；后面接的退出码、信号、到时那几句照旧，说法也照旧（`shell/done` 的 `count` 照旧是换行的个数）。UTF-16 的不算，照下面解：开头是 BOM（`FF FE`、`FE FF`）的；前 4096 个字节里 NUL 至少四分之三落在同一边（奇数位或者偶数位）、那一边至少四分之一是 NUL 的（Windows 上 `wsl -l` 这类，两个比例是施工时定的技术细节）。`find -print0` 那种每几十个字节一个 NUL 的、带颜色的、带 `\r` 和退格的进度条、夹着零星几个 latin-1 字节的文本、空的，都照下面解。原来照 UTF-8 有损解，`cat x.png` 这类最多三万个乱码字进上下文，之后每个请求都要重读。
    1. 内存里留的头尾接起来照 UTF-8 解（解不开的换成 `�`）。不多过 30000 个字的，整段给。
    2. 多过的，留开头 15000 个字、结尾 15000 个字：开头那一段的最后一个换行落在它后一半里的，截在这个换行后面；结尾那一段的开头已经在行首的（前一个字是换行），照原样；不然第一个换行落在它前一半里的，从这个换行后面起（施工 4-9 再补二）。一半按字节算。
    3. `\r\n` 换成 `\n`，单独的 `\r` 不动。
@@ -224,6 +226,7 @@ Exit code 2
 | 放到后台了 | `started.txt` | `Started {job} in the background. Its end is reported automatically. jobs output shows its output.` |
 | 监视的放到后台了（施工 MN-1 上） | `started-watch.txt`，字段 `job`、`minutes` | `Watching {job} in the background. Each stdout line reaches you right away, so print only lines you must act on. stderr goes only to the output file. It stops after {minutes} minutes; start it again to keep watching.` |
 | 截在中间 | `omitted.txt` | `[... {count} characters omitted ...]` |
+| 输出是二进制（施工 SH-4） | `binary.txt`，字段 `bytes` | `Binary output, {bytes} bytes, not shown.` |
 | 截了，末尾 | `truncated.txt` | `(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)` |
 | 执行不了 | `failed.txt` | `Could not run {shell}: {error}.` |
 | 要放到后台，没有任务端口 | `no-background.txt` | `Running in the background is not available here. Foreground runs can take a larger timeout.` |
@@ -291,7 +294,8 @@ Exit code 2
 | `crates/miyu-basesystem/tests/shell_seen.rs`（施工 E-D 补） | 她看过、命令改了的带 `file.read`（改后的哈希），没动的、没看过的不带；只动了修改时刻、内容没变的不带；命令起来之前外面就改过、命令没碰的不带（照旧要重读） |
 | `crates/miyu-basesystem/tests/shell.rs` | 说明里写的是这台机器的 shell、换过字段、不报路径；在工作目录里跑；标准错误合进来、照先后；退出码；没有输出；超时整组杀、说法的秒数；核心的变量照传、像密钥的和 `MIYU_*` 不给、`PAGER` 是 `cat`（4-8 补：测试进程里不许 `set_var`，带着探针重新拉起测试程序自己，`support::in_child`）；中文照原样；太长截成头尾、一共多少个字，尾巴从行首起的不多丢一行；参数不对、要放后台的不跑、没写 `description` 参数不对；工作目录不在、`~` 开头的照家目录接；输出边跑边推、最后半个字换成 `�`；Unix：放到后台的在命令退出以后停了、叫停时整组停了、被信号杀掉；照命令里的词 `pkill -f` 杀不到自己所在的 shell、命令看不到 `MIYU_COMMAND`（施工 4-8 再补） |
 | `crates/miyu-basesystem/src/shell/tests.rs` | 超时的上下限；秒数怎么写；参数格式里写的上限、默认值和代码一样；每一段以换行结尾 |
-| `crates/miyu-basesystem/src/shell/output/tests.rs` | 数行、数字；`\r\n`；内存只留头尾；截在行尾；中间丢过的照样数；一整行很长的照字数截；正好 30000 个字的整段给；切开的字等配齐；离截处太远的换行不用 |
+| `crates/miyu-basesystem/src/shell/output/tests.rs` | 数行、数字；`\r\n`；内存只留头尾；截在行尾；中间丢过的照样数；一整行很长的照字数截；正好 30000 个字的整段给；切开的字等配齐；离截处太远的换行不用；1 MiB 的二进制只说一共的字节数（施工 SH-4） |
+| `crates/miyu-basesystem/src/shell/output/binary/tests.rs`、`tests/shell_binary.rs`（施工 SH-4） | 像 PNG、gzip 的高位字节，像 ELF 的大片 NUL，全是 NUL 的，NUL 只在一边却很稀的算二进制；不到 32 个坏字节的、`find -print0`、带颜色的、进度条、夹着 latin-1 的、空的、UTF-16（带不带 BOM、后面跟着乱码的）照旧解。真跑：`head -c 2000 /dev/zero; exit 3` 交 `Binary output, 2000 bytes, not shown.` 接 `Exit code 3`（Unix），脚本写 2048 个字节交同一句（三个平台） |
 | `crates/miyu-basesystem/src/shell/program/tests.rs` | 各系统用哪个 shell、找不到时用什么、`PATH` 里的相对路径不看（施工 R3-1 补）；名字带版本；不读启动文件、只带给的变量；zsh 带 `+o nomatch`、没匹配到的通配符原样传下去（macOS）；PowerShell 的编码和前面那一句；带了沙盒的四种 shell 都经助手起、参数照先后、工作目录和环境变量照旧，规格写不成 JSON 的起不来（施工 5-1） |
 | `crates/miyu-basesystem/tests/shell_sandbox.rs` | 带了沙盒的真跑一次（Unix）：假助手 `/bin/echo` 收到的是 `run --spec <规格> -- <shell> <参数…>`；规格写不成 JSON 的说起不来，命令没跑（施工 5-1）；`a_sandboxed_command_gets_no_desktop`（4-8 补）：假助手 `/bin/sh` 读工作目录里的 `run`，沙盒里拿不到 `DISPLAY` |
 | `crates/miyu-basesystem/src/shell/process/tests.rs` | 杀不掉的命令，最多再等那么久就交回超时 |

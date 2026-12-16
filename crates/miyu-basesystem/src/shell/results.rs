@@ -1,5 +1,5 @@
 //! 跑完了交回的几句（施工 X-12 上从 `shell.rs` 分出来的那一套，施工 SB-1 挪进自己的文件）：没有输出、退出码、信号、省了多少、
-//! 截了，chromium 在沙盒里起不来时多接的一句。`shell` 和脚本共用。
+//! 截了，二进制的那一句（施工 SH-4），chromium 在沙盒里起不来时多接的一句。`shell` 和脚本共用。
 
 use std::path::Path;
 
@@ -21,6 +21,8 @@ pub(super) struct Results {
     pub(super) signal: Template,
     pub(super) omitted: Template,
     pub(super) truncated: Template,
+    /// 输出是二进制时代替输出的一句（施工 SH-4）。
+    pub(super) binary: Template,
     /// chromium 自己那层沙盒、资料目录起不来时接的一句（施工 SB-1）。
     pub(super) chromium: Template,
     /// firefox 截图写了相对路径时接的一句（施工 SB-1 修）。
@@ -39,6 +41,7 @@ impl Results {
             signal: text("signal", &["signal"])?,
             omitted: text("omitted", &["count"])?,
             truncated: text("truncated", &["total"])?,
+            binary: text("binary", &["bytes"])?,
             chromium: text("chromium-sandbox", &[])?,
             screenshot: text("firefox-screenshot", &[])?,
             wmi: text("no-wmi", &[])?,
@@ -129,10 +132,11 @@ impl Results {
                 omitted,
                 ..
             } => line(head) + &say(&self.omitted, &[("count", &omitted.to_string())]) + &tail,
+            Shown::Binary { bytes } => self.binary(bytes),
         }
     }
 
-    /// 给她看的输出：太长的截成头尾两段，中间说省了多少，末尾说一共多少、怎么看全。每一段都以换行结尾。
+    /// 给她看的输出：太长的截成头尾两段，中间说省了多少，末尾说一共多少、怎么看全；二进制的换成一句话。每一段都以换行结尾。
     pub(super) fn body(&self, output: &Capture) -> String {
         match output.shown() {
             Shown::Whole(text) => line(text),
@@ -146,7 +150,13 @@ impl Results {
                 let truncated = say(&self.truncated, &[("total", &total.to_string())]);
                 line(head) + &omitted + &line(tail) + &truncated
             }
+            Shown::Binary { bytes } => self.binary(bytes),
         }
+    }
+
+    /// 二进制的输出代替成的一句（施工 SH-4）：一共多少字节。
+    fn binary(&self, bytes: u64) -> String {
+        say(&self.binary, &[("bytes", &bytes.to_string())])
     }
 }
 
@@ -216,6 +226,7 @@ fn chromium(output: &Capture) -> bool {
     match output.shown() {
         Shown::Whole(text) => says(&text),
         Shown::Cut { head, tail, .. } => says(&head) || says(&tail),
+        Shown::Binary { .. } => false,
     }
 }
 

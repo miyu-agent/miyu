@@ -63,7 +63,7 @@ impl Shell {
     fn ran(&self, finished: Finished, took: Duration) -> PersonRun {
         let Finished { ending, output } = finished;
         let omitted = match output.shown() {
-            Shown::Whole(_) => 0,
+            Shown::Whole(_) | Shown::Binary { .. } => 0,
             Shown::Cut { omitted, .. } => omitted,
         };
         let text = match output.is_empty() {
