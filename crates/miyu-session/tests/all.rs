@@ -109,6 +109,7 @@ mod nested_asking;
 mod nested_calls;
 mod old_layout;
 mod once;
+mod once_effort;
 mod once_pools;
 mod once_probe;
 mod once_shared;

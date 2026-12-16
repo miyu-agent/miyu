@@ -5,7 +5,7 @@
 //! 1. 先等目录读完。写了引用的照这一刻不算项目配置的最终值认（`record`，解析不出是 `unknown_model`），再解析；没写的照
 //!    `models.chat`（没配、解析不出是 `no_model`）。
 //! 2. 照底子挑一个候选：key 照用途钉，没有换过去的 key、没有说到一半断了的；钉住的池第一次照指针取成员，这一次里出错
-//!    从刚才那个往下绕。
+//!    从刚才那个往下绕。另定了思考强度的（`Ask::effort`，施工 MC-2）每挑一个照它判一次，和会话记的那一档同一个规矩。
 //! 3. 交进去的图，挑中的模型不收图的：不发，交 `model_failed`（`other`），不记冷却、不换。
 //! 4. 发：没有人叫停，增量拼成正文（`once/reply.rs`），不往外推；要边收边看的（[`OneShot::call_watching`]，施工 R-21：整理
 //!    给头实时画）正文的每一段另交给调的一方，换了端点重来的先说一声。成了交回正文、真发给的供应商和模型、用量。
@@ -88,6 +88,10 @@ pub struct Ask {
     pub messages: Vec<Message>,
     /// 最多输出多少 token；没有的照供应商的默认。
     pub max_tokens: Option<u32>,
+    /// 这一次另定的思考强度（施工 MC-2，`models.md`「怎么走」第十一条第 3 条），规整过的名字：每挑一个候选照
+    /// `miyu_models::effort::held` 判，那个模型这时有这一档的照它，没有的照它配置的最终值，不算错。没有的只照配置，请求
+    /// 一个字节不变。
+    pub effort: Option<String>,
     /// 记账时挂哪个场所（施工 UC-2）：`model.call` 带了会话的是那个会话的场所；没有的不挂。
     pub venue: Option<String>,
 }
@@ -316,8 +320,13 @@ impl OneShot {
             };
             let (picked, _) = routes.pick(config, &values, &resolved, &seat)?;
             held.clone_from(&picked.choice.member);
-            let ready =
-                routes.ready(config, &picked.choice, texts.clone(), ask.max_tokens, None)?;
+            let ready = routes.ready(
+                config,
+                &picked.choice,
+                texts.clone(),
+                ask.max_tokens,
+                ask.effort.as_deref(),
+            )?;
             if images && !ready.call.inputs.images {
                 return Err(Unanswered::Failed(no_images(&picked.choice)));
             }

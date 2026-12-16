@@ -110,6 +110,7 @@ impl Tagging {
                 blocks: vec![Block::Text(Text::new(redact(&text, &secrets, shapes)))],
             }],
             max_tokens: None,
+            effort: None,
             venue: None,
         };
         let answered = self

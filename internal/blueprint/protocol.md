@@ -1148,6 +1148,7 @@
 | `purpose` | 字符串，必写 | 用途：1 到 32 个字符，只有小写字母、数字、`-` |
 | `messages` | 数组，必写 | `{"role": "system" 或 "user" 或 "assistant", "text": <字>, "images": [<blob 的哈希>, …]}` |
 | `max_tokens` | 正整数，可以不写 | 最多输出多少 token |
+| `effort` | 字符串，可以不写 | 这一次的思考强度（施工 MC-2）：真发出去的模型有这一档的照它，没有的照配置 |
 
 回应 `{"text": <正文>, "provider": <供应商编号>, "model": <模型名>, "usage": <四项> 或 null}`。消息的样子、出错、用量的形状都在 `models.md`「协议」`model.call`，这一页只列进方法表、出错表（照 `mermaid.render` 的先例）。
 

@@ -1732,6 +1732,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sSF1"><span class="n">SF-1</span>核心的事实出 system<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSF2"><span class="n">SF-2</span>新会话的 system 只留人格<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSH4"><span class="n">SH-4</span>命令输出是二进制时只给一句话<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sMC2"><span class="n">MC-2</span>旁路请求定思考强度<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69542,6 +69543,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/SH-4-命令输出里的二进制.md</code>；蓝图 <code>tools/shell.md</code>「怎么走」第 7、9 条；设计 26 登记簿。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sMC2" aria-labelledby="h-sMC2">
+  <div class="sheet-head"><h2 id="h-sMC2"><span class="no">MC-2</span>旁路请求定思考强度</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">判官这类只要一个简短判断的旁路请求，<code>model.call</code> 写 <code>"effort": "off"</code> 就关掉思考：一次从 11 秒左右降到 2 秒左右。模型没有这一档的照配置，不报错。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · models/call.rs → miyu-session · route/once.rs → route/base.rs</span><span class="dir-note">MC-2</span></div>
+            <ol class="pipe" aria-label="effort 怎么走">
+              <li><code>model.call</code> 的 <code>effort</code>：1 到 32 个字符，照 <code>normalize</code> 规整</li>
+              <li><code>Ask.effort</code>：池、旁路请求的后备都带着同一个</li>
+              <li>每挑一个候选 <code>Routes::ready</code> 照 <code>effort::held</code> 判：有这一档照它，没有照配置</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">没有这一档照配置、不报错</span><span class="rl">主会话 2026-12-17 定</span></div>
+          <div class="tile new"><span class="nm">和 <code>side</code>、<code>session</code> 同写，成员各判各的</span><span class="rl">主会话 2026-12-17 定</span></div>
+          <div class="tile"><span class="nm">回应、<code>[[side]]</code>、运行日志不变</span><span class="rl">不写的请求一个字节不变</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">MC-2</dd></div>
+        <div><dt>名称</dt><dd>旁路请求定思考强度</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">MC-2</dd></div>
+        <div><dt>验收</dt><dd>门禁、三平台 CI</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>miyu-session/tests/once_effort.rs</code>：有这一档照它、没有照配置；池的成员、换过去的、旁路请求的后备各判各的；不写的请求体逐字节钉住；改前红</span></li>
+        <li><span class="ok">✓</span><span><code>miyu-endpoint/tests/model_call_effort.rs</code>、<code>model_call_side.rs</code>：写法不对的 <code>bad_params</code>、<code>none</code> 读成 <code>off</code>、和 <code>side</code>、<code>session</code> 同写照收；改前红</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/MC-2-旁路请求定思考强度.md</code>；蓝图 <code>models.md</code>「协议」<code>model.call</code>、「怎么走」第十一条第 3 条、第十二条第 4 条，<code>protocol.md</code>。</li>
       </ul>
     </div>
   </div>

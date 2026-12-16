@@ -49,6 +49,7 @@ pub(super) fn spawn(
         system: request.system,
         messages: request.messages,
         max_tokens: None,
+        effort: None,
         venue: None,
     };
     let config = TurnConfig::clone(config);

@@ -270,3 +270,56 @@ async fn an_explicitly_empty_fixed_pool_counts_as_no_model_written() {
         "空的固定池都照 models.chat，有成员的池照旧"
     );
 }
+
+/// 另定的思考强度（施工 MC-2）和 `side`、`session` 同写照样收：池里的成员、退到的会话的模型各自照它判，没有这一档的照配置。
+#[tokio::test]
+async fn an_effort_rides_along_with_side_and_session() {
+    let server = Server::start(vec![said("one"), said("two")]).await;
+    let home = Home::new();
+    let levels = "reasoning = [\"off\", \"high\"]\neffort = \"high\"\n";
+    home.write(
+        "etc/config.toml",
+        &config(
+            &server,
+            &format!(
+                "[providers.a.models.lite-m]\n{levels}\n[providers.a.models.sess-m]\nreasoning = [\"high\"]\neffort = \"high\"\n\n[pools.lite]\nmodels = [\"a/lite-m\"]\n"
+            ),
+        ),
+    );
+    let program = Program::new();
+    let (path, step) = record(&home, "bot");
+    let script = steps(&[
+        &step,
+        "hello",
+        r#"ask:session.create:{"model":"a/sess-m"}"#,
+        &asked(&json!({"side": "judge", "session": "{session}", "effort": "off"})),
+        &asked(&json!({"side": "deep", "session": "{session}", "effort": "off"})),
+        "wait",
+    ]);
+    install_bot(&home, &program.name(), &script);
+    let _core = routed_serving(&home, data(profiles(json!({}))));
+    let read = replies(&path, 4).await;
+    assert!(read[1]["result"]["session"].is_string(), "{:?}", read[1]);
+    assert_eq!(read[2]["result"]["text"], "one", "{:?}", read[2]);
+    assert_eq!(read[3]["result"]["text"], "two", "{:?}", read[3]);
+    let sent: Vec<(String, Value)> = server
+        .received()
+        .iter()
+        .map(|request| {
+            let body: Value = serde_json::from_slice(&request.body).expect("JSON");
+            let effort = body.get("reasoning_effort").cloned().unwrap_or(Value::Null);
+            (
+                body["model"].as_str().unwrap_or_default().to_string(),
+                effort,
+            )
+        })
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            ("lite-m".to_string(), json!("none")),
+            ("sess-m".to_string(), json!("high")),
+        ],
+        "lite 池的成员有 off；flagship 池是空的，退到会话的模型，它没有 off，照配置"
+    );
+}

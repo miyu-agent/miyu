@@ -172,6 +172,7 @@ impl MergeJob {
                 blocks: vec![Block::Text(Text::new(text))],
             }],
             max_tokens: None,
+            effort: None,
             venue: None,
         };
         let mut tell = self.watcher(asked);

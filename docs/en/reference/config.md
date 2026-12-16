@@ -234,6 +234,7 @@ Calls a model once and returns the whole answer and the usage. The call is not p
 | `side` | string | An extension's side request: an id registered in your own package's `[[side]]` (without the package name). A model is taken from the pool named after its tier (`lite`, `normal`, `flagship`); when that pool is empty, or every member is cooling down or has failed, the session's model is used; when the session's model is itself an empty fixed pool, `models.chat` is used. It can't be combined with `model` or `use`; from a person's connection, or with an id that isn't registered, it gets `bad_params` |
 | `session` | session id | Only together with `side`: when the tier's pool can't be used, this session's current model is used; without it, `models.chat` is used. Someone else's session gets `session_not_found` |
 | `max_tokens` | positive integer | The maximum number of output tokens |
+| `effort` | string | The thinking effort for this request, 1 to 32 characters long, for example `off`, `low` or `high`; `none` and `disabled` mean the same as `off`. If the model the request is actually sent to has this level, the request uses it; if it doesn't, the request uses the effort configured for that model, and no error is returned. So you don't need to know in advance which levels a model has. It can be combined with `model`, `use`, `side` and `session`: when a tier's pool is used, each model in the pool, and the session's model or `models.chat` that the request falls back to, is checked by the same rule. When it is omitted, the configured effort is used. For a request that only needs a short judgment, write `off` to turn thinking off, and the answer comes back much faster |
 
 **Response**: `{"text", "provider", "model", "usage"}`. `usage` has `uncached`, `cache_read`, `cache_write` and `output`, plus `reasoning` when the provider reports it. Fields that aren't reported are `null`. The call is answered in the background, so other requests on the connection aren't blocked.
 
@@ -245,7 +246,7 @@ Calls a model once and returns the whole answer and the usage. The call is not p
 
 | `data.reason` | When |
 |---|---|
-| `bad_params` (`-32602`) | The params are malformed; an image blob isn't an image; or `side` isn't one this extension registered |
+| `bad_params` (`-32602`) | The params are malformed (for example, `effort` is empty or longer than 32 characters); an image blob isn't an image; or `side` isn't one this extension registered |
 | `unknown_attachment` | There is no such image blob |
 | `unknown_model` | `model` can't be resolved: it is malformed, the provider doesn't exist, the pool doesn't exist, or a pool you created yourself is empty |
 | `no_model` | No model can be used (none is configured, or its key can't be obtained); see `data.message` |
