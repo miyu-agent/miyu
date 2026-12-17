@@ -316,7 +316,7 @@
 | `crates/miyu-assemble/src/jobs/tests.rs`、`tests/probe.rs` | 回报的写法和样本一字不差、排在哪；有回报的会话的请求形状（施工 7-2）；子代理这张脸的请求形状，和主会话只差场所说明（施工 7-5） |
 | `crates/miyu-basesystem/tests/subagent.rs` | `subagent` 的参数、交给端口、结果和效果、派不了，两个名字的显示名（施工 7-5，`tools/subagent.md`） |
 | `crates/miyu-session/tests/spawn.rs`、`spawn_log.rs`，`src/job_ids.rs` | 子会话抄对了父会话的每一样、交代记成父会话发的、一步里派几个；编号接着日志往下数、不回收；只有本机、没到深度上限的会话有 `subagent`，子会话的 system 接上场所说明；运行日志（施工 7-5）；子会话派的带上它在父会话里的编号，载入以后照 `cause` 读回（`a_child_numbers_its_jobs_under_its_own`，施工 7-1 补） |
-| `crates/miyu-session/tests/spawn/venue.rs`（施工 VL-4） | 造的时候关掉了沙盒的群：工具面有 `subagent`、`send_message`，没有 `todowrite`、`session_usage`、`sessions`、`ask_user`；群友叫的一轮派得出去，子会话照父会话的场所、关着、关掉沙盒、第 1 层；子会话再派是第 2 层，到了上限的只剩 `send_message`；开着沙盒造的两件都没有；开关开回来、载入以后工具面照旧，群友叫的一轮派子代理、给 `j1` 留言都拒、什么都没交出去，主人叫的一轮照派、子会话开着沙盒 |
+| `crates/miyu-session/tests/spawn/venue.rs`（施工 VL-4） | 造的时候关掉了沙盒的群：工具面有 `subagent`、`send_message`，没有 `session_usage`、`sessions`、`ask_user`；群友叫的一轮派得出去，子会话照父会话的场所、关着、关掉沙盒、第 1 层；子会话再派是第 2 层，到了上限的只剩 `send_message`；开着沙盒造的两件都没有；开关开回来、载入以后工具面照旧，群友叫的一轮派子代理、给 `j1` 留言都拒、什么都没交出去，主人叫的一轮照派、子会话开着沙盒 |
 | `crates/miyu-endpoint/tests/spawn.rs` | 真核心走一遍：替身模型在子会话里答话，子会话的日志、快照、请求，`session.list` 的 `parent`（施工 7-5） |
 | `crates/miyu-kernel/src/ledger/tests/jobs/numbers.rs` | 用过的最大任务编号：撤掉的、不认识的种类也算（施工 7-5）；照最后一段数，带前缀的和不带的混在一起也不重（施工 7-1 补） |
 | `crates/miyu-basesystem/tests/background.rs`、`shell_sandbox.rs` | `shell` 的后台命令：真的进程、三个平台（施工 7-3，`tools/shell.md`「守着它的」） |

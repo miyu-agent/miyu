@@ -28,13 +28,12 @@ The core registers the following commands:
 | `/stop` | | | Interrupts the current turn, keeps queued messages without sending them, and also stops this session's background commands, subagents and loop | [Sessions](sessions.md) |
 | `/workspace` | | `<path>` | Changes this session's working directory. Without a path, it shows the current working directory. Only you can use it | [Sessions](sessions.md) |
 | `/context` | | `[<value> \| unset]` | With a value, sets this session's context limit, for example `128k` or `1m`; `unset` or `off` removes the limit; without arguments, it shows the current limit and the compaction line | [Sessions](sessions.md) |
-| `/todo` | | `[clear]` | Lists the todos; with `clear`, empties them | [Sessions](sessions.md) |
 | `/remember` | | `<text>` | Records a memory | [Memory](memory.md) |
 | `/dream` | | `[stop]` | Organizes memory right away; with `stop`, stops the organizing | [Memory](memory.md) |
 | `/clear-memory` | `/reset-memory` | | Clears the memories recorded in this session | [Memory](memory.md) |
 | `/loop` | | `[[<interval>] <text> \| off]` | Says the text once every interval, written like `5m` or `2h`; without an interval, the AI decides when the next time is; with nothing at all, the AI decides on its own what to do and when; `off` stops this session's loop. If you give an interval but no text, it replies with the command's usage | [Letting the AI keep working on its own](automation.md) |
 
-`/todo`, `/remember`, `/dream`, `/clear-memory` and `/loop` belong to their own packages: if the package is not installed, or the session's preset does not turn on that feature, the command list does not show the command.
+`/remember`, `/dream`, `/clear-memory` and `/loop` belong to their own packages: if the package is not installed, or the session's preset does not turn on that feature, the command list does not show the command.
 
 In the web UI, if a new session has not started yet, typing a core command does not start the session; instead it replies with a hint on the spot. `/loop <text>` is the exception: like a first message, it starts the session first. Typing just `/loop` does not start a session and shows the hint `Type what to say on each loop`; to start an autonomous loop, you need to send a first message to start the session, and then type the command.
 

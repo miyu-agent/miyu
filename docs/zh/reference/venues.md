@@ -23,7 +23,7 @@
 - 读取类的方法：`subscribe`、`unsubscribe`（`events`、`view` 流，用 `after` 补发也正常可用）、`view.page`、`view.detail`、`session.prompts`、`session.tools`、`session.context`、`session.usage_parts`、`session.quota`、`job.output`、`shell.output`、带 `session` 的 `blob.get`、`session.shown`。
 - 其他带 `session` 的方法一律返回 `session_not_found`：说话、`command.run`、重做、撤回、打断、压缩、清空、更换配置、`set_*`、分叉、修改标题、删除等等。
 - 扩展和平台桥不受这一条影响：桥仍然只能接触到它接入的平台的场所会话，读取也是一样。
-- 例外：如果接入这个平台的软件包在清单里同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，并且这个会话的沙盒开关此刻是关着的（`sandbox` 为 `false`），人的头可以像主人本人的会话一样操作它，读取和写入都可以使用（见下一段）。桥把沙盒开关重新打开以后，又回到只读。
+- 例外：如果接入这个平台的软件包在清单里同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，并且这个会话的沙盒开关此刻是关着的（`sandbox` 为 `false`），人的头可以像主人本人的会话一样操作它，读取和写入都可以使用（见下一段）。桥把沙盒开关重新打开以后，又回到只读：说话、输入命令、删除这些写入类的方法重新返回 `session_not_found`。
 
 场所会话默认不在本机的会话列表里。如果接入这个平台的软件包在清单里声明了 `[connection] sessions`，它的场所会话也会列进会话列表（`session.list`、`sessions` 流），并且带 `listed_by`；还没有任何对话的场所会话不列出，有了第一句话以后才列出。如果清单同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，其中没有关进沙盒的那个会话（主人本人的会话），和关进沙盒但是沙盒开关此刻关着的会话，带 `operable: true`，人的头可以像本机会话一样往里面说话、输入命令；其他列出来的场所会话按照上面的规则只读（见 [会话](sessions.md#sessionlist)）。桥更换沙盒开关时，核心会推送一条 `sessions.changed`，`operable` 跟着变化。
 
@@ -84,7 +84,7 @@
 
 ## `session.send` 的 `as`、`venue`
 
-场所会话只接受带 `as` 的消息（没有带 `as` 时返回 `venue_session`），本机的会话填写了 `as` 时返回 `bad_params`。例外是带 `operable` 的场所会话：人的头不带 `as` 发送时，当作清单 `[connection] owner` 声明的主人身份说的话；没有关进沙盒的会话里记成主人本人，关进沙盒的会话里记成带 `owner` 的外部身份，和桥带 `as` 报出这个主人相同（见 [会话](sessions.md#sessionlist)）。
+场所会话只接受带 `as` 的消息（没有带 `as` 时返回 `venue_session`），本机的会话填写了 `as` 时返回 `bad_params`。例外是带 `operable` 的场所会话：人的头不带 `as` 发送时，当作清单 `[connection] owner` 声明的主人身份说的话；没有关进沙盒的会话里记成主人本人，关进沙盒的会话里记成带 `owner` 的外部身份，和桥带 `as` 报出这个主人相同（见 [会话](sessions.md#sessionlist)）。这样的一句没有对应的平台消息，在群会话里，AI 看到的是一行不带消息编号的群聊记录，例如 `[15:00] live:owner (owner): 大家好`，从而能分清这是主人说的。
 
 **`as`**：`{"external": <平台身份>, "role": "manager" | "member", "trusted": true | false}`。`role` 默认是 `member`，斜杠命令根据它判断谁能使用；主人不靠 `role` 识别，而是按照对应表识别。`trusted` 默认是 `false`：桥担保这个人可信时填写 `true`，例如桥自己的白名单成员。它只决定关在沙盒里的会话中这一轮是否按照会话的权限级别运行（见上面），不会让这个人得到主人才有的权限；群主、群管理员这类平台上的身份不算可信，不要填写。只有接入这个平台的桥能往关在沙盒里的会话里说话，所以其他连接无法冒充；不是布尔值时返回 `bad_params`。
 

@@ -190,7 +190,7 @@
 | `file.changed` | `path`；可以带上 `before`、`after`（内容哈希 `sha256:…`）、`before_text`、`after_text` | `path` 必须是 `checked` 里判定为写入的路径。修改前的内容是核心在发送 `tool.call` 之前读取的，修改后的内容是回应到达时核心当场读取的；前后相同的、带上的哈希或原文对不上的、超过 20 MiB 的效果不接受 |
 | `file.read` | `path`；`lines`：`[从, 到]`，从 1 开始计数，「从」不大于「到」（写错时整条丢掉） | `path` 必须在 `checked` 里（读取、写入都可以）；哈希由核心按照文件现在的全部内容计算 |
 | `file.trashed` | `path`、`trash`（在回收站里的位置，只给人看，最多 4096 个字符） | `path` 必须是 `checked` 里判定为写入的路径，并且现在已经不存在 |
-| `todo.written` | `todos: [{"content", "status"}]`、`done`?（和内置的 `todowrite` 相同；写 `null` 和不写相同） | 只检查写法；`error` 是真时不接受 |
+| `todo.written` | `todos: [{"content", "status"}]`、`done`?（`status` 是 `pending`、`in_progress`、`completed` 之一；`done` 是因为全部做完而清空时清空前的那一份，写法和 `todos` 相同；写 `null` 和不写相同） | 只检查写法；`error` 是真时不接受 |
 
 - 相对的 `path` 按照这次调用的 `cwd` 计算，以 `~` 开头的按照家目录计算。你只需要报告「是哪个文件」：内容由核心自己读取，所以你报告的内容骗不了查看差异的人。
 - 如果一条效果是其他种类、写法不对、路径没有经过判定，或者同一种效果对同一个文件报告了第二遍，就只丢掉这一条，其余的结果照常处理，不算出错；运行日志会记录一行 `tool effect dropped`（`why` 是 `not_checked`、`unchanged`、`mismatch`、`too_big`、`kind`、`shape` 之一）。

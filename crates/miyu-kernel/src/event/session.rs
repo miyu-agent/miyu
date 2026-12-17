@@ -300,7 +300,8 @@ pub struct CommandRan {
     pub command: String,
 }
 
-/// `todos.cleared`：人清掉了待办（施工 D-3 再补，`/todo clear`，`internal/blueprint/kernel/events-bodies.md`）。谁发的写在 `by`，
+/// `todos.cleared`：人清掉了待办（施工 D-3 再补，`internal/blueprint/kernel/events-bodies.md`）。写它的 `/todo clear` 2026-12-09
+/// 撤掉了，留着只为旧日志照读。谁发的写在 `by`，
 /// `cause` 是那个命令；回合进行中的带上这个回合。有效历史从这一条起当前的清单是空的（`history/todos.rs`），不进她的上下文。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TodosCleared {}

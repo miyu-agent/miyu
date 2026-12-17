@@ -249,7 +249,7 @@ AI 调用你的工具时，核心会发送 `tool.call`：
    - `file.changed {"path"}`：文件被修改或新建了。修改前的内容是核心在发送 `tool.call` 之前读取的那份，修改后的内容是你回答以后核心重新读取的；前后相同的不接收。如果想多一层保险，可以带上 `before`、`after`（以 `sha256:` 开头的哈希）或者 `before_text`、`after_text`，对不上的不接收。
    - `file.read {"path", "lines"?}`：读取了文件（`lines` 是 `[从, 到]`，从 1 开始数，从不大于到）。AI 修改文件之前会根据它核对有没有读过这个文件。
    - `file.trashed {"path", "trash"}`：文件移进了回收站，`trash` 是它在回收站里的位置，只给人看。
-   - `todo.written {"todos", "done"?}`：换上一整份待办，写法和内置的 `todowrite` 相同（供替换它的工具使用）。
+   - `todo.written {"todos", "done"?}`：换上一整份待办。`todos` 的每一项是 `{"content", "status"}`，`status` 是 `pending`、`in_progress`、`completed` 之一；`done` 是因为全部做完而清空时清空前的那一份，写法和 `todos` 相同。
    - 路径要是 `checked` 里的：修改、删除的路径要是按写入判定过的。其他种类的效果、没有判定过的路径、写法不对的那一条会被丢掉，结果仍然正常处理；运行日志会记录一行 `tool effect dropped`，排查时看其中的 `why`。
    - 如果改到一半出了错，仍然要返回 `error: true`，并报告已经修改的文件：因为已经改了的部分是真实发生的。
 4. 撤回不会把文件改回去（内置的工具也不会），只会退回 AI 看过的内容：撤回一轮以后，如果 AI 要再改那个文件，就要先重新读取。

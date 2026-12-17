@@ -309,7 +309,7 @@ fn files_and_retrieve(notes: &Notes, listed: &[String], upto: Seq) -> String {
     text
 }
 
-/// 待办那一段：头一行，下面一项一行 `- [<状态>] <内容>`，状态照 `todowrite` 参数里的写法。清单是空的什么都不写。
+/// 待办那一段：头一行，下面一项一行 `- [<状态>] <内容>`，状态照 `todo.written` 里的写法（原来写它的 `todowrite` 2026-12-09 撤掉了，旧日志、扩展报的照写）。清单是空的什么都不写。
 fn todo_list(head: &Template, todos: &[crate::event::Todo]) -> String {
     if todos.is_empty() {
         return String::new();

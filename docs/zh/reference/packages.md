@@ -366,7 +366,6 @@
 | `/stop` | 删除这个会话的循环，打断这一轮，停掉这个会话派出去的后台命令和子代理，以及正在运行的整理 |
 | `/workspace <路径>` | 更换工作目录；不带路径时告诉你现在在哪里 |
 | `/context <数值>`、`/context unset`（`off` 也行）、`/context` | 设置这个会话的上下文上限（`128000`、`128k`、`1m` 都可以），和 `session.configure` 的 `context` 相同；去掉上限；告诉你此刻的上限和压缩线 |
-| `/todo`、`/todo clear` | 查看待办；清空待办 |
 | `/remember <话>` | 记下一条记忆 |
 | `/dream`、`/dream stop` | 立即整理记忆（在后台回应）；停下正在运行的整理，已经合并的部分保留 |
 | `/clear-memory`（`/reset-memory`） | 清除这个会话记下的记忆 |
@@ -395,7 +394,7 @@
 
 ## `command.catalog`
 
-**参数**：`session`（可以不写）：写了时只列出这个连接在这个会话里输入后不会被拒绝的命令（人的头写了只读的场所会话时返回 `venue_session`，带 `operable` 的场所会话照常列出）；不写时列出全部，随软件包来的命令（`/loop`、`/todo`）按你的默认预设筛选，默认预设没有开启那个软件包时不列出。
+**参数**：`session`（可以不写）：写了时只列出这个连接在这个会话里输入后不会被拒绝的命令（人的头写了只读的场所会话时返回 `venue_session`，带 `operable` 的场所会话照常列出）；不写时列出全部，随软件包来的命令（`/loop`）按你的默认预设筛选，默认预设没有开启那个软件包时不列出。
 
 **回应**：`{"commands": [{"name", "aliases", "summary", "argument"?, "usage"?, "opens"?}…], "skills": [{"name", "summary"}…]}`，按名字排列。技能另外列在 `skills` 里：在输入框里用 `$技能名` 点名，发送 `session.send` 时写进 `skills`（见 [会话](sessions.md)），一句话里可以点名几个技能；`user-invocable: false` 的技能不列出，写了会话时只列出预设开启着的技能。正在运行的 MCP 服务的提示词也在里面：名字是 `<服务名>:<提示词名>`，`summary` 是服务写的 `title`（没有时使用 `description`，不区分语言），`argument` 按声明的参数拼成（必填的写成 `<名字>`，可选的写成 `[名字]`）。`argument` 是名字后面跟什么的提示，`usage` 是有几种写法的命令，一行一种（`{"form", "summary"}`），`opens` 表示打开整页的命令。`summary`、`argument` 使用连接的语言。
 

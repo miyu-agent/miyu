@@ -42,6 +42,7 @@ fn listed(n: u8, persona: &str, busy: bool) -> Listed {
         operable: false,
         confined: false,
         unsandboxed: false,
+        sealed: false,
         dream_result: None,
     }
 }

@@ -4,7 +4,8 @@
 //! 本机的。
 //!
 //! 声明它的包同时声明了这个平台上的主人（`[connection] owner`，VL-1 补）的，人的头能在没关起来的那几个会话里当那个主人说话、
-//! 说命令（`venues.rs` 的 `as_owner`），列表那一项另写 `operable: true`；关着的、沙盒开关这一刻关着的也一样（施工 VL-4）。
+//! 说命令（`venues.rs` 的 `as_owner`），列表那一项另写 `operable: true`；关着的、沙盒开关这一刻关着的也一样（施工 VL-4）；封存了的
+//! 不写（施工 VL-5）。
 //!
 //! 场所会话没有过对话的不列（施工 VL-3，[`Shown::heard`]）。
 
@@ -93,10 +94,12 @@ impl Shown {
         )
     }
 
-    /// 列表那一项写不写 `operable`：有 [`Shown::operator`]，会话又没关起来，或者关着但沙盒开关这一刻关着（施工 VL-4）。两样都照
-    /// 索引那一行补到日志末尾的算，不另读日志。
+    /// 列表那一项写不写 `operable`：有 [`Shown::operator`]，会话又没关起来，或者关着但沙盒开关这一刻关着（施工 VL-4）；封存了的
+    /// 不写，什么都发不进（施工 VL-5）。都照索引那一行补到日志末尾的算，不另读日志。
     pub(crate) fn operable(&self, listed: &super::Listed) -> bool {
-        self.operator(&listed.venue).is_some() && opened(listed.confined, listed.unsandboxed)
+        !listed.sealed
+            && self.operator(&listed.venue).is_some()
+            && opened(listed.confined, listed.unsandboxed)
     }
 }
 

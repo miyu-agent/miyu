@@ -280,10 +280,6 @@ miyu ask --file screenshot.png --file log.txt "Does this error match the screens
 
 Files inside the data root cannot be used as attachments.
 
-## Todos
-
-When the AI does a multi-step job, it makes a todo list. You can see it in the right column of the web interface; `/todo` lists the current todos and the state of each one (pending, in progress, completed), and `/todo clear` empties the list.
-
 ## Deleting a session
 
 You can delete sessions in the terminal interface and in the web interface:

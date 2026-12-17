@@ -20,7 +20,7 @@
 | `crates/miyu-assemble/src/jobs.rs` | 两种回报渲染成带标签的事实（施工 7-2）；子代理发来的留言包一层标签（施工 7-7） |
 | `crates/miyu-assemble/src/harness.rs` | 别的 harness 发来的话包一层带名字的标签（施工 7-10） |
 | `crates/miyu-assemble/src/peers.rs` | 别的会话发来的话包一层带短编号的标签（施工 C-2）；空了的通知那一块（施工 C-6）；人这边的一条照谁发的包哪种外壳在 `render.rs` 的 `said`；群会话里群里的人说的先走 `group.rs`（`spoken`，主请求和回顾的请求共用） |
-| `crates/miyu-assemble/src/group.rs` | 群会话里群里的人说的一条渲染成一行（施工 O-13 中，下面「群里的一行」）；`group/head.rs` 一行的行首，拼的和认的共用（施工 FT-1）；`group/recent.rs` 开一轮的那条前面的群聊近况（施工 O-13 下，下面「群聊近况」）；`group/forward.rs` 合并转发那几行（施工 O-34，下面「合并转发」） |
+| `crates/miyu-assemble/src/group.rs` | 群会话里群里的人说的一条渲染成一行（施工 O-13 中，下面「群里的一行」）；`group/owner.rs` 群会话里没有平台消息的主人那一句写成没有编号的一行（施工 VL-5）；`group/head.rs` 一行的行首，拼的和认的共用（施工 FT-1）；`group/recent.rs` 开一轮的那条前面的群聊近况（施工 O-13 下，下面「群聊近况」）；`group/forward.rs` 合并转发那几行（施工 O-34，下面「合并转发」） |
 | `crates/miyu-assemble/src/private.rs`（施工 O-35） | O-35 起造的会话，私聊里带了东西的那条，正文后面单独一块的 `[msg=…]` 和记号（下面「群里的一行」私聊那一条）；私聊最后的引用、转发那几块（`tail`，施工 QT-2） |
 | `crates/miyu-assemble/src/poke.rs`（施工 VP-1） | 戳一戳那一句：群里一行的内容、私聊那一块共用（下面「群里的一行」） |
 | `crates/miyu-assemble/src/recap.rs` | 回顾的请求：取最近几轮的对话正文、截到上限、接在回顾的指令后面（施工 3-8 四补，下面「回顾的请求」） |
@@ -633,6 +633,7 @@ Carry on from where the summary leaves off, without redoing work it records as d
 - 缩进的两行可选：引用了的写 `reply-to`；`@mentions` 是 `@all`（@ 了全体成员）、`[you]`（@ 了她），`show_ids` 是真的再列 @ 了的人的平台身份，都没有的不写。
 - 名字、字、编号、带的东西的名字、身份照模板的规矩转义（`template::escape`）：多行的字成了一行，伪造不出另一条记录。钟点、`owner`、`manager`、`@all`、`[you]` 原样。
 - 回顾、起标题的请求读人这边的话也走这一步（`spoken`）。
+- 群会话里没有平台消息的主人那一句（施工 VL-5，2026-12-17 主会话定，`group/owner.rs`）：人的头在能当主人操作的场所会话里不带 `as` 说的话（`venues.md`「主人的头在场所会话里」）记成外部身份带 `owner`、没有 `venue`，以前落到原样的正文，夹在一行行群里的话中间分不出是谁说的。照一行写，没有编号那一段：`[15:00] live:owner (owner): 大家好`。发的人照没有名字、看不到身份的写（转义过的平台身份加 ` (owner)`），钟点、内容（去空白、截到 4096 字节、转义、空的写 `no_text`）、图片和文件块接在后面都同一般的一行；没有 `venue` 就没有带的东西的记号、引用、@ 那两行。只认 `by` 是带 `owner` 的外部身份、`command` 是空的、不是 `!` 命令的：命令模板、MCP 提示词、点名技能展开成的（带 `command`）以前就照原样写，旧日志里有，照旧；定时、别的 harness、别的会话、子代理、不是主人的外部身份、本人，没有 `venue` 的照旧走原来那条路。桥写 `as` 不写 `venue` 的主人那一句也成了这一行：协议一直允许，接入QQ、直播间、语音助手三个桥发话一律带 `venue`，主会话同一天定接受这一处旧日志可能变（施工单「风险」）。认行首的 `starts` 不认它（没有 ` [msg=`）；判官看的记录、群聊近况只收带 `venue` 的，不进。主请求、回顾、估大小都经 `spoken`，同一个写法。
 - 不在群里的场所消息（私聊）：正文的块照原样（不转义、不截）。带了东西的（`venue.media` 不空），O-35 起造的会话（快照里有 `core.private_media`，施工 O-35，2026-10-11 核心审过形状）在正文的块后面单独一个文本块写 `[msg=编号]`、空一格接记号（`private.rs`）：
 
   ```text
@@ -743,6 +744,7 @@ Carry on from where the summary leaves off, without redoing work it records as d
 | `crates/miyu-assemble/tests/probe_title.rs`（施工 3-8 五补） | 起标题这张脸：真内核照剧本跑，起标题的请求（`titles/`）和主请求一样和存档（`internal/designs/samples/probe/title/`）逐字节比；它是单独的一次，一条 user，指令接第一轮的话和回答，工具的输出、中间一步说的不在里面；只起一次；主请求照查五条性质，第二轮接着第一轮往后长 |
 | `crates/miyu-assemble/src/group/tests.rs`（施工 O-13 中） | 群里的一行：钟点照会话的时区、名字、`id=` 跟着这一条的 `show_ids`、只写 `owner` 和 `manager`、没名字的写身份；带的东西、图片块接在后面、空的写那一句；引用和 @ 两行（`@all`、`[you]`、看得到身份的列身份）；转义成一行；4096 字节截在字的边界；旁听的不进、私聊的照原样；回顾里也是这一行。施工 O-33：带大小、不止一样的标 `#n`、只有一样的不标、语音接那一句；以前造的快照（没有 `voice`）同一条一字不差；私聊只多大小 |
 | `crates/miyu-assemble/src/poke/tests.rs`、`crates/miyu-endpoint/tests/venue_poke.rs`、`miyu-kernel` `session::tests::venue::a_poke_without_blocks_is_kept`（施工 VP-1） | 戳一戳：群里一行、判官看的那一行、私聊那一块照冻下的那一句写，名字、后缀转义，平台名照平台身份，没名字的写平台身份；以前造的会话写 `[poke]`；`poke` 只收 `true`、`poke_text` 只跟着它来、超长和控制字符拒；没有内容块的戳一戳照收、开得了一轮 |
+| `crates/miyu-assemble/src/group/owner/tests.rs`（施工 VL-5） | 群会话里没有平台消息的主人那一句：没有编号的一行，钟点照会话的时区；图片接在后面、只有图的写那一句；字照一般一行转义、4096 字节截在字的边界；夹在一般的群里一行中间，那几行一字不差；带 `command` 的主人那一句、不是主人的外部身份、本人、定时、别的 harness、别的会话没有 `venue` 的，和不在群里渲染的一字不差 |
 | `crates/miyu-assemble/src/group/head/tests.rs`、`tests/forged.rs`（施工 FT-1） | 行首：拼出来的每一种（写没写平台身份、主人、管理的人、没名字的、`[you]`、名字里带 `[msg=` 的）都认得，线上模型编的那一行认得，冒号后面空着的认得；没有编号、没有冒号、钟点不是两位、不在行首、换了行、全角方括号、私聊的记号行、带撤回记号的不认。真内核、真组装器照线上的样子跑的在 `kernel/session.md`「守着它的」 |
 | `crates/miyu-assemble/src/group/forward/tests.rs`（施工 O-34） | 合并转发：一个的接在那一行、引用和 @ 两行下面；几个的标 `#n`、套的再缩进一层、`more` 写一行、转发里带的东西不标第几个、语音不接那一句；名字、正文里的换行、伪造的记录行、`forward:` 字样转义成一行、每一行都缩进；O-34 以前造的会话（快照没有 `forward`）群里、私聊里带转发和不带的一字不差、只看得到占位，新会话里没有转发的和以前一字不差；私聊接在正文后面、不缩进，没有字只带了东西的接在记号后面；判官看的记录、回顾也是这几行；`more` 写 0 的不写那一行 |
 | `crates/miyu-assemble/src/private/tests.rs`（施工 O-35） | 私聊的记号那一块：正文后面单独一块写 `[msg=…]`、大小，不止一样的标 `#n`、语音接那一句，只有东西的这一块在最前；交了原图的不写、编号连着数，全交了原图的整块不写，记号在图片块前面；合并转发接在记号后面；没带东西的（带转发、有引用来的图片块）和以前造的一字不差、`show_ids` 不管 `[msg=…]`；名字转义成一行，回顾的记录也是这一块；以前造的会话照原样、只有东西的照 O-13 补写记号 |

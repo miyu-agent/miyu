@@ -63,7 +63,7 @@ This page explains how to use Miyu as the AI assistant of an editor such as Zed.
 | Interrupt | Click the editor's stop button to interrupt the turn; if your message is still queued, it is withdrawn. |
 | Switch permission | The editor's mode selector has `Full access` and `Read-only`, Miyu's two permission levels; new sessions start with full access. See [Permissions and sandbox](permissions.md). |
 | Change the model or thinking effort | The editor's option selector lists the models you can use and the model pools (providers that need a key must have one set up first). Models from a newly installed package appear by themselves once Miyu has fetched their model list. When the current model has thinking levels, you can switch the thinking effort too. |
-| Slash commands | Typing `/` lists Miyu's slash commands, such as `/clear` and `/todo`, plus `/compact` to compact the context by hand. See [Slash commands](commands.md). |
+| Slash commands | Typing `/` lists Miyu's slash commands, such as `/clear` and `/stop`, plus `/compact` to compact the context by hand. See [Slash commands](commands.md). |
 | The AI going on by itself | When a background job reports back and wakes the AI, the editor first shows a line such as `Background job "run tests" finished`, then the AI's reply. |
 | To-dos and usage | The AI's to-do list appears as the editor's plan; how much of the context is used and how much has been spent are shown too (the amount is left out when it cannot be computed exactly). |
 | Open an earlier session | Pick a session in the editor's thread history and Miyu shows its earlier conversation again, so you can go on. The list shows the Miyu sessions whose working directory is the current project. |

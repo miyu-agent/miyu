@@ -4,7 +4,8 @@
 //! 认识的六种读成对应的类型；不认识的（第三方的工具报来的）整块原样留着，内核不解读。`job.started` 是派出去一个
 //! 任务的记录（施工 7-1，`agents.md`）：派它的那次调用本身就在历史里，不另记事件。`job.messaged` 是给子代理留了言的
 //! 记录（施工 7-7）：它欠一份回报。`peer.watch` 是订了「空了告诉我」的记录（施工 C-1，`cross-session.md`）：账本照它算在
-//! 等哪几个会话。`todo.written` 是 `todowrite` 换上的整份待办（施工 D-3）：有效历史照它算当前的清单。`package.state` 是
+//! 等哪几个会话。`todo.written` 是换上的整份待办（施工 D-3）：有效历史照它算当前的清单；原来写它的 `todowrite` 2026-12-09
+//! 撤掉了，现在只有旧日志里的和扩展的工具结果报的。`package.state` 是
 //! 工具结果带上的包的会话状态（施工 TW-1）：有效历史照每个包最近一份算。
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -179,7 +180,8 @@ pub struct PeerWatch {
     pub session: SessionId,
 }
 
-/// `todo.written`：`todowrite` 换上的整份待办（施工 D-3，`internal/blueprint/tools/todowrite.md`）。全部做完的清空，是空列表。
+/// `todo.written`：换上的整份待办（施工 D-3，`internal/blueprint/kernel/events-bodies.md`）。原来写它的 `todowrite` 2026-12-09
+/// 撤掉了，留着给旧日志照读、给扩展的工具结果报。全部做完的清空，是空列表。
 /// 有效历史照最近一份没撤掉的算当前的清单（`history/todos.rs`），交给头、压缩时写进检查点。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TodoWritten {

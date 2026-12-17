@@ -324,7 +324,7 @@ fn one(
     }
 }
 
-/// `todo.written`：只查写法（同内置的 `todowrite`）。`done` 写 `null` 的当没写（施工 XG-1 补：同 `effects`、`state` 的
+/// `todo.written`：只查写法（同内核的 [`TodoWritten`]；原来内置的 `todowrite` 也报它，2026-12-09 撤掉了）。`done` 写 `null` 的当没写（施工 XG-1 补：同 `effects`、`state` 的
 /// `null`），写成别的样子的整条丢。
 fn todos(mut item: Value) -> Result<Effect, Why> {
     if item["done"].is_null()

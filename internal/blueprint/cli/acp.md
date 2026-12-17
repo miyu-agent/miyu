@@ -125,7 +125,7 @@ Miyu 当 ACP（Agent Client Protocol，规范 <https://agentclientprotocol.com>�
 
 - `toolCallId` 是条目编号（还在写参数时就有）；`name` 是工具名。
 - `title`：工具卡片的那一句：`title.name`，有 `via` 的接 ` (<via>)`，有 `object` 的空一格接上，有 `said` 的接 ` · <said>`。
-- `kind`：`read` → `read`；`edit`、`write` → `edit`；`trash` → `delete`；`glob`、`grep`、`web_search` 和供应商侧的 `search_web`、`WebSearch` → `search`；`shell` → `execute`；`web_fetch` 和供应商侧的 `read_url_content`、`WebFetch` → `fetch`；`todowrite` → `think`；别的 `other`。
+- `kind`：`read` → `read`；`edit`、`write` → `edit`；`trash` → `delete`；`glob`、`grep`、`web_search` 和供应商侧的 `search_web`、`WebSearch` → `search`；`shell` → `execute`；`web_fetch` 和供应商侧的 `read_url_content`、`WebFetch` → `fetch`；别的 `other`。
 - `status`：`preparing` → `pending`；`running` 有确认没定的 → `pending`，别的 → `in_progress`；`ok` → `completed`；`error`、`denied`、`cancelled`、`skipped` → `failed`。
 - `rawInput`：参数写完了的（不是 `preparing`）照参数原文解开。
 - `locations`：结果里改了的文件（`files`，真实位置的绝对路径）；还没结果的，`read`、`edit`、`write` 照参数的 `file_path`（先规整成标准写法，`path`、`filePath` 也认，施工 ED-3），相对的照编辑器给的目录补全。

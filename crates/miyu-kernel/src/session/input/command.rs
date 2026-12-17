@@ -209,7 +209,8 @@ pub enum Command {
     /// `session.clear`：清空上下文，空闲时才收，单开一轮压成一个空的检查点，不请求模型（`compaction.md` 第十四条，
     /// 施工 6-8 补）。
     Clear,
-    /// `/todo clear`：清掉待办（施工 D-3 再补，`internal/blueprint/kernel/session.md`「待办」）。回合进行中照收；没有待办的拒绝，
+    /// 清掉待办（施工 D-3 再补，`internal/blueprint/kernel/session.md`「待办」）。原来是 `/todo clear` 发的，2026-12-09 撤掉了，
+    /// 留着只为和旧日志里的 `todos.cleared` 对得上。回合进行中照收；没有待办的拒绝，
     /// `nothing_to_clear`。收下的记一条 `todos.cleared`，落了盘回应。
     ClearTodos,
     /// `session.set_state`：包的程序直接换上它在这个会话里的一份状态（施工 TW-1，设计 46）。回合进行中、空闲时都收，不开回合；

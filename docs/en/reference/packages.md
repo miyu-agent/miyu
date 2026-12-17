@@ -366,7 +366,6 @@ This method runs a slash command: the head passes along exactly what the person 
 | `/stop` | Removes this session's loop, interrupts this turn, and stops the background commands and subagents this session spawned, and the organizing in progress |
 | `/workspace <path>` | Changes the working directory; without a path, tells you where it is now |
 | `/context <tokens>`, `/context unset` (or `off`), `/context` | Sets this session's context limit (`128000`, `128k` and `1m` all work), like `context` in `session.configure`; removes the limit; tells you the limit and the compaction line right now |
-| `/todo`, `/todo clear` | Shows the to-do list; clears it |
 | `/remember <words>` | Records a memory |
 | `/dream`, `/dream stop` | Organizes memory right now (answered in the background); stops the organizing in progress, keeping what has already been merged |
 | `/clear-memory` (`/reset-memory`) | Clears the memories this session recorded |
@@ -395,7 +394,7 @@ The same `id` sent again counts only once: with the same parameters you get the 
 
 ## `command.catalog`
 
-**Params**: `session` (optional): when it is given, only the commands this connection can type in this session without being refused are listed (a person's head that gives a read-only venue session gets `venue_session`, and a venue session with `operable` is listed as usual); without it, everything is listed, except that commands that come with a package (`/loop`, `/todo`) are filtered by your default preset and left out when the default preset doesn't turn that package on.
+**Params**: `session` (optional): when it is given, only the commands this connection can type in this session without being refused are listed (a person's head that gives a read-only venue session gets `venue_session`, and a venue session with `operable` is listed as usual); without it, everything is listed, except that commands that come with a package (`/loop`) are filtered by your default preset and left out when the default preset doesn't turn that package on.
 
 **Response**: `{"commands": [{"name", "aliases", "summary", "argument"?, "usage"?, "opens"?}…], "skills": [{"name", "summary"}…]}`, sorted by name. Skills are listed separately in `skills`: name them with `$skill-name` in the input box, and put them in `skills` when sending `session.send` (see [Sessions](sessions.md)); one message can name several skills. Skills with `user-invocable: false` are left out, and when a session is given, only the skills its preset turns on are listed. The prompts of running MCP servers are listed too: they are named `<server>:<prompt>`, `summary` is the `title` the server gives (or its `description` when there is none; not per language), and `argument` is built from the declared arguments (`<name>` for required ones, `[name]` for optional ones). `argument` hints at what follows the name, `usage` lists the forms of a command that has several, one per line (`{"form", "summary"}`), and `opens` marks commands that open a full page. `summary` and `argument` are in the connection's language.
 

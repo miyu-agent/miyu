@@ -17,7 +17,6 @@
 | `crates/miyu-tool/src/usage.rs` | 查用量的端口 `UsagePort`、上下文 `ContextUse`、用量和金额 `Spent`，那件工具的名字 `SESSION_USAGE`（施工 8-15） |
 | `crates/miyu-tool/src/questions.rs` | 提问的端口 `QuestionPort`、等回答的 `Answering`，那件工具的名字 `ASK_USER`（施工 D-2） |
 | `crates/miyu-tool/src/nested.rs` | 脚本调工具的端口 `NestedPort`、等它了结的 `Calling`、结局 `Nested`（`Settled`、`Refused`）（施工 M-2，设计 `39-脚本调工具.md`） |
-| `crates/miyu-tool/src/todos.rs` | 待办那件工具的名字 `TODOWRITE`（施工 D-3）：执行器照它定工具面；工具不用端口，只报效果 `todo.written` |
 | `crates/miyu-tool/src/person.rs` | 给人跑一条（施工 SH-1 上，设计 57）：人打的命令 `PersonCommand`、跑完的样子 `PersonRun`、怎么结束的 `PersonEnd`、等它的 `PersonRunning`、叫停的口子 `Halt` |
 | `crates/miyu-tool/src/catalog.rs` | 工具目录，登记时查的几条 |
 | `crates/miyu-tool/src/jobs.rs` | 任务端口 `JobPort`、交出去的后台命令 `Background`、它的进程 `Process`、怎么结束的 `Exit`（施工 7-3）；列出来的 `Listed`、读到的 `Output`、读不了停不了的 `JobError`（施工 7-4） |

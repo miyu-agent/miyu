@@ -144,6 +144,8 @@ pub(crate) struct Listed {
     pub(crate) confined: bool,
     /// 沙盒开关这一刻关着（施工 VL-4）：索引那一行补到日志末尾的。
     pub(crate) unsandboxed: bool,
+    /// 封存了（施工 VL-5）：索引那一行补到日志末尾的。
+    pub(crate) sealed: bool,
 }
 
 impl Listed {
@@ -181,6 +183,7 @@ impl Listed {
             operable: false,
             confined: row.confined,
             unsandboxed: row.unsandboxed,
+            sealed: row.sealed,
         }
     }
 

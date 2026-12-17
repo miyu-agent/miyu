@@ -25,7 +25,7 @@ impl Session {
             .unwrap_or_default()
     }
 
-    /// 人清掉待办（施工 D-3 再补，`/todo clear`）：当前没有的拒绝，`nothing_to_clear`；有的记一条 `todos.cleared`（回合进行中的
+    /// 人清掉待办（施工 D-3 再补；原来是 `/todo clear` 叫的，2026-12-09 撤掉了，现在核心不再发这条命令）：当前没有的拒绝，`nothing_to_clear`；有的记一条 `todos.cleared`（回合进行中的
     /// 带上这个回合），落了盘回应、推一份空的。
     pub(super) fn clear_todos(&mut self, id: CommandId, by: By, at: Timestamp) -> Vec<Action> {
         if self.todos().is_empty() {

@@ -16,7 +16,7 @@ The tools the AI can use come from the following places:
 Which tools a session has is decided by the session's preset (see [Personas and presets](personas-presets.md)). On top of that, a few more filters apply:
 
 - The three memory tools exist only in sessions that have memory turned on; the knowledge base's search, read, edit and delete tools exist only when at least one knowledge base can be found, while `kb_save` is always there so that you can create the first knowledge base.
-- `subagent` is only given to sessions on this machine, and subagents dispatched by a subagent no longer have it; `ask_user` is only given to main sessions on this machine with someone watching; `sessions` is only given to main sessions on this machine; `send_message`, `todowrite` and `session_usage` are only given to sessions on this machine.
+- `subagent` and `send_message` are only given to sessions on this machine and to platform sessions whose sandbox was turned off when they were created, and subagents dispatched by a subagent no longer have `subagent`; `ask_user` is only given to main sessions on this machine with someone watching; `sessions` is only given to main sessions on this machine; `session_usage` is only given to sessions on this machine.
 - Sessions on chat platforms have further limits, see [Connecting chat platforms](heads/im.md).
 
 To see which tools this session has right now, you can use:
@@ -63,12 +63,6 @@ In the tables below, the `In read-only` column says what the tool does after you
 |---|---|---|---|---|---|
 | `ask_user` | `Ask` | It asks you one or more questions with options and waits for your answer. | It works as usual. | `base-ask-user` | See the details below. |
 | `show` | `Show` | It shows you a file directly, such as an image, video, audio, web page, PDF or code. | It works as usual. | `base-show` | The AI does not get the file's content; it only knows that the file was shown to you. There is no size limit. |
-
-### To-dos
-
-| Tool | Shown as | What it does | In read-only | Shipped package | Limits |
-|---|---|---|---|---|---|
-| `todowrite` | `Todos` | It keeps this session's to-do list, which you can see too. The whole list is replaced each time. | It works as usual. | `base-todowrite` | |
 
 ### Schedules
 

@@ -116,6 +116,12 @@ pub(crate) fn reply(
 
 /// 发的人：名字（没有的写平台身份），后面括号里是 `id=`（这一条 `show_ids`、又有名字的才写）和身份（`owner`、`manager`）。
 fn sender(by: &By, venue: &VenueMessage) -> String {
+    named(by, venue.name.as_deref(), venue.show_ids)
+}
+
+/// [`sender`] 的写法：`name` 是这一条报的名字（没有的写平台身份），`show_ids` 是这一条看不看得到身份。没有平台消息的主人
+/// 那一行（`owner.rs`）照没有名字、看不到身份的写。
+fn named(by: &By, name: Option<&str>, show_ids: bool) -> String {
     let (id, role) = match by {
         By::External(external) => {
             let role = match (external.owner, external.role) {
@@ -129,26 +135,36 @@ fn sender(by: &By, venue: &VenueMessage) -> String {
         By::Person(person) => (person.via.as_ref(), Some("owner")),
         _ => (None, None),
     };
-    let name = venue
-        .name
-        .as_deref()
-        .or(id.map(ExternalId::as_str))
-        .unwrap_or_default();
+    let shown = name.or(id.map(ExternalId::as_str)).unwrap_or_default();
     let mut notes = Vec::new();
-    if let (true, Some(_), Some(id)) = (venue.show_ids, &venue.name, id) {
+    if let (true, Some(_), Some(id)) = (show_ids, name, id) {
         notes.push(format!("id={}", escape(id.as_str())));
     }
     notes.extend(role.map(str::to_string));
     if notes.is_empty() {
-        escape(name)
+        escape(shown)
     } else {
-        format!("{} ({})", escape(name), notes.join(", "))
+        format!("{} ({})", escape(shown), notes.join(", "))
     }
 }
 
 /// 内容：戳一戳那一句（施工 VP-1，`poke.rs`），正文去掉前后空白、截到 [`TEXT_LIMIT`] 字节，带的东西空一格接在后面
 /// （[`markers`]）；都没有的写 `no_text`。`by` 是发的人。
 fn content(by: &By, venue: &VenueMessage, words: &[Block], texts: &GroupChat) -> String {
+    let mut parts: Vec<String> = crate::poke::said(by, venue, texts.poke.as_ref())
+        .into_iter()
+        .collect();
+    parts.extend(text_of(words));
+    parts.extend(markers(&venue.media, texts.voice.as_deref()));
+    if parts.is_empty() {
+        texts.no_text.clone()
+    } else {
+        parts.join(" ")
+    }
+}
+
+/// 正文：`words` 里的文本块用换行接起来，去掉前后空白、截到 [`TEXT_LIMIT`] 字节、转义；空的没有。
+fn text_of(words: &[Block]) -> Option<String> {
     let joined = words
         .iter()
         .filter_map(|block| match block {
@@ -157,19 +173,8 @@ fn content(by: &By, venue: &VenueMessage, words: &[Block], texts: &GroupChat) ->
         })
         .collect::<Vec<_>>()
         .join("\n");
-    let mut parts: Vec<String> = crate::poke::said(by, venue, texts.poke.as_ref())
-        .into_iter()
-        .collect();
     let text = cut(joined.trim(), TEXT_LIMIT);
-    if !text.is_empty() {
-        parts.push(escape(text));
-    }
-    parts.extend(markers(&venue.media, texts.voice.as_deref()));
-    if parts.is_empty() {
-        texts.no_text.clone()
-    } else {
-        parts.join(" ")
-    }
+    (!text.is_empty()).then(|| escape(text))
 }
 
 /// 一条带的东西的记号，照先后。`voice` 是语音那一句：有它的（O-33 起造的群会话）不止一样的标第几个、语音接这一句；
@@ -280,11 +285,13 @@ fn you_said(delivered: &VenueDelivered, texts: &GroupChat) -> String {
 
 mod forward;
 mod head;
+mod owner;
 mod recent;
 mod records;
 
 pub(crate) use forward::block as forwarded;
 pub(crate) use head::starts as starts_record;
+pub(crate) use owner::{line as owner_line, speaks as owner_speaks};
 
 pub(crate) use recent::{overheard, recent};
 pub use records::{

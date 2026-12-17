@@ -1738,6 +1738,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sBL1"><span class="n">BL-1</span>历史里的附件数据没了，会话照样能用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPC5"><span class="n">PC-5</span>软件包配置项选思考强度<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSH5"><span class="n">SH-5</span>后台命令的输出是二进制时也只给一句话<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sVL5"><span class="n">VL-5</span>场所会话里主人的话和封存的支线<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69866,6 +69867,63 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/SH-5-后台命令输出里的二进制.md</code>；蓝图 <code>tools/jobs.md</code>「怎么走」第 3 条、<code>session/tools.md</code>「后台命令」、<code>agents.md</code> 第八条、<code>tools/shell.md</code>；设计 26 登记簿。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sVL5" aria-labelledby="h-sVL5">
+  <div class="sheet-head"><h2 id="h-sVL5"><span class="no">VL-5</span>场所会话里主人的话和封存的支线</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">VL-4 实际用起来以后补的几处：主人从终端、网页往群会话里说的话，她看到的是一行写明主人说的群聊记录；封存了的支线不再标能操作；还说 <code>/todo</code>、<code>todowrite</code> 在的文档改成如实。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-assemble · render.rs spoken → group/owner.rs · group/head.rs unnumbered</span><span class="dir-note">VL-5</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>群会话里没有 <code>venue</code>、带 <code>owner</code> 的外部身份、不带 <code>command</code> 的一句，写成 <code>[15:00] live:owner (owner): 大家好</code></li>
+              <li>别的没有 <code>venue</code> 的话、模板展开的主人那一句照旧，一个字节不变</li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-store · index/row.rs sealed → miyu-endpoint · list/shown.rs operable</span><span class="dir-note">VL-5</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>索引一行多 <code>sealed</code>，版本 21</li>
+              <li>封存了的不写 <code>operable</code>；封存和 <code>turn.ended</code> 同一批，跟着那一次推送</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">主人那一句没有编号的一行</span><span class="rl">internal/blueprint/kernel/request.md「群里的一行」</span></div>
+          <div class="tile new"><span class="nm">封存了的不写 operable</span><span class="rl">internal/blueprint/venues.md「主人的头在场所会话里」第 4 条</span></div>
+          <div class="tile"><span class="nm">开关开回来回 session_not_found</span><span class="rl">同上第 5 条，venue_session 只在那一刻的空当里</span></div>
+          <div class="tile"><span class="nm">/todo 早已撤掉</span><span class="rl">internal/blueprint/protocol.md「command.run」第 14 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">VL-5</dd></div>
+        <div><dt>名称</dt><dd>场所会话里主人的话和封存的支线</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">VL-5</dd></div>
+        <div><dt>验收</dt><dd>头说的那一句进请求是主人的一行；封存的支线不标能操作</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>group/owner/tests.rs</code>、<code>index/tests/sealed.rs</code>、<code>tests/venue_operable.rs</code>：改后绿，各退一处源码再红</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/VL-5-场所会话里主人的话和封存的支线.md</code>；蓝图 <code>venues.md</code>、<code>kernel/request.md</code>、<code>protocol.md</code>、<code>store/index.md</code>，<code>/todo</code>、<code>todowrite</code> 的几页。</li>
       </ul>
     </div>
   </div>

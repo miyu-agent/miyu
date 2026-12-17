@@ -123,6 +123,12 @@ async fn the_head_operates_a_confined_venue_while_its_sandbox_is_off() {
             && !external.trusted),
         "{by:?}"
     );
+    // 下一次请求里是群里的一行，写明是主人说的、没有平台编号（施工 VL-5）。
+    let request = format!("{:?}", script.requests()[0].1.messages);
+    assert!(
+        request.contains(r#"text: "["#) && request.contains("] live:owner (owner): 在吗\""),
+        "{request}"
+    );
     let listed = client.call("l1", "session.list", json!({})).await;
     let mine = item(&listed, &session).unwrap_or_else(|| panic!("列进来：{listed}"));
     assert_eq!(mine["operable"], true, "{mine}");
@@ -242,4 +248,69 @@ async fn without_a_declared_owner_the_head_still_only_reads() {
         let reply = client.call(id, method, params).await;
         assert_eq!(reason(&reply), Some("session_not_found"), "{id}：{reply}");
     }
+}
+
+/// 封存了的支线（施工 VL-5）：桥照 `seal_after: 1` 分出来的支线跑完一轮就封存，列表那一项不再写 `operable`，封存时推一条；
+/// 没封存的父会话照旧写。
+#[tokio::test]
+async fn a_sealed_fork_is_not_operable() {
+    let home = Home::new();
+    let program = Program::new();
+    let (path, step) = record(&home, "live");
+    let steps = steps(&[
+        &step,
+        "hello",
+        r#"ask:venue.session:{"venue":"live:room1","kind":"group","sandbox":false}"#,
+        r#"ask:session.fork:{"session":"{session}","seal_after":1}"#,
+        "serve",
+    ]);
+    bridge_on(
+        &home,
+        ("live", &program),
+        "live",
+        Some("live:owner"),
+        &steps,
+    );
+    let script = Script::new([Play::Says("在。"), Play::Says("在。")]);
+    let core = served_core(&home, &script);
+    let got = replies(&path, 3).await;
+    let session = got[1]["result"]["session"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{got:?}"))
+        .to_string();
+    let fork = got[2]["result"]["session"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{got:?}"))
+        .to_string();
+
+    let mut watcher = Client::connect(core.clone());
+    watcher.hello().await;
+    watcher
+        .call("w1", "subscribe", json!({"stream": "sessions"}))
+        .await;
+    let mut client = Client::connect(core);
+    client.hello().await;
+    let said = client.say("s1", &session, "在吗").await;
+    assert!(said.get("error").is_none(), "{said}");
+    home.until_turns(&session, 1).await;
+
+    // 支线说一句、跑完一轮就封存：推一条不写 `operable` 的，之后什么都发不进。
+    let said = client.say("s2", &fork, "在吗").await;
+    assert!(said.get("error").is_none(), "{said}");
+    pushed(&mut watcher, &fork, false).await;
+    assert!(
+        home.log(&fork)
+            .iter()
+            .any(|event| matches!(event.body, Body::SessionSealed(_))),
+        "封存了"
+    );
+    let refused = client.say("t1", &fork, "还在吗").await;
+    assert_eq!(reason(&refused), Some("session_sealed"), "{refused}");
+
+    let listed = client.call("l1", "session.list", json!({})).await;
+    let parent = item(&listed, &session).unwrap_or_else(|| panic!("列进来：{listed}"));
+    assert_eq!(parent["operable"], true, "{parent}");
+    let sealed = item(&listed, &fork).unwrap_or_else(|| panic!("支线列进来：{listed}"));
+    assert_eq!(sealed["parent"], session.as_str(), "{sealed}");
+    assert!(sealed.get("operable").is_none(), "{sealed}");
 }

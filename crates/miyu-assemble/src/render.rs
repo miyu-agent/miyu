@@ -175,7 +175,7 @@ pub(crate) fn render_in(history: &History, ordered: &[&Event], texts: &Texts) ->
 
 /// 人这边的一条消息 `event`（内容 `message`，块是 `blocks`）渲染成的块（主请求和回顾的请求共用）：群会话里群里的人说的
 /// 是一行一条（施工 O-13 中，`group.rs`），私聊的场所消息正文后面接记号那一行（施工 O-35，`private.rs`）、合并转发那几行
-/// （施工 O-34），别的照谁发的（[`said`]）。
+/// （施工 O-34），群会话里没有平台消息的主人那一句是没有编号的一行（施工 VL-5，`group/owner.rs`），别的照谁发的（[`said`]）。
 pub(crate) fn spoken(
     history: &History,
     event: &Event,
@@ -208,6 +208,10 @@ pub(crate) fn spoken(
             }
             out.extend(private::tail(venue, forward));
             out
+        }
+        // 群里没有平台消息的主人那一句（施工 VL-5，`group/owner.rs`）：没有编号的一行；带斜杠命令的、别人的照旧。
+        (None, Some(chat)) if group::owner_speaks(&event.by, message) => {
+            group::owner_line(event, blocks, chat)
         }
         _ => said(history, event, blocks, texts),
     }

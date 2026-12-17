@@ -17,6 +17,12 @@ pub(super) fn head(clock: &str, sender: &str, msg: &str, mark: &str) -> String {
     format!("[{clock}] {sender}{MSG_OPEN}{msg}{MSG_CLOSE}{mark}{SAYS} ")
 }
 
+/// 没有平台编号的行首（施工 VL-5，`owner.rs`）：`[时:分] 发的人: `，人的头在场所会话里替主人说的那一句没有平台上的消息。
+/// [`starts`] 不认它（施工单「不做什么」）。
+pub(super) fn unnumbered(clock: &str, sender: &str) -> String {
+    format!("[{clock}] {sender}{SAYS} ")
+}
+
 /// `text` 的头一行是不是照 [`head`] 写的：`[两位:两位] ` 开头，后面有 ` [msg=`，编号收住以后紧跟冒号。发的人写没写平台
 /// 身份（`(id=…)`，跟着那一条的 `show_ids`）都认；带撤回记号的不认：编下一轮的不会编一条撤回了的。
 pub(crate) fn starts(text: &str) -> bool {
