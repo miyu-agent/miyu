@@ -60,6 +60,7 @@ mod shelve;
 mod shorten;
 mod sight;
 mod spans;
+mod standing;
 mod states;
 mod status;
 mod step;
@@ -93,6 +94,7 @@ pub use policy::{
     Titles,
 };
 pub use report::Upward;
+pub use standing::STANDING_MOST;
 pub use trust::Trust;
 pub use watch::{CHATTY, LINE_CHARS};
 

@@ -119,6 +119,7 @@ impl FactTemplates {
             after: false,
             kind: kind("env"),
             text: template.render(&fields).expect("造的时候试换过，字段都有"),
+            keep: false,
         }
     }
 }

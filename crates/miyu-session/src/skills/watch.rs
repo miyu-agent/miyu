@@ -100,6 +100,7 @@ pub(crate) fn tail(
             text,
             refs: vec![now],
             after: false,
+            keep: false,
         },
     }))
 }

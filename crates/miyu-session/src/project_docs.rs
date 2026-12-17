@@ -164,6 +164,7 @@ pub(crate) fn tail(
             text,
             refs: vec![digest, root],
             after: false,
+            keep: false,
         },
     })
 }

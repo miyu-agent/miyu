@@ -68,7 +68,7 @@ impl Session {
     }
 
     /// 要请求了：这一轮里切过级别的，放宽的这时生效，环境、权限、会话编号查一遍，和有效历史里最近
-    /// 一块不一样的记成事实（`08-上下文投影.md` C10）；权限变了、她看到过上一块的，用切换那一份写（施工 2-7 补）。
+    /// 一块不一样的记成事实（`08-上下文投影.md` C10），再补检查点后面没有的常驻事实（施工 KF-1）；权限变了、她看到过上一块的，用切换那一份写（施工 2-7 补）。
     /// 来回切了一圈的，比出来一样，不注入。
     /// 工作目录写这一轮的：派工具带的是它。
     pub(super) fn refresh_facts(&mut self, at: Timestamp) -> Vec<Event> {
@@ -97,10 +97,13 @@ impl Session {
             &self.permission,
             (&self.id, self.identity()),
         );
-        facts
+        let mut events: Vec<Event> = facts
             .into_iter()
             .map(|fact| self.record(at, By::Kernel, cause.clone(), Body::ContextInjected(fact)))
-            .collect()
+            .collect();
+        // 常驻的事实接在边界事实后面（施工 KF-1）：压完检查点后面没有的这时补上。
+        events.extend(self.restand(at, cause));
+        events
     }
 
     /// 回合中途自动压缩以后，照这一轮真正的触发来源补「对话场合」（施工 SF-1 补）：手动压缩不补，权限刷新不走这里。

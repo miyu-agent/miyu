@@ -366,6 +366,7 @@ fn render(texts: &RecallTexts, picked: &[&Hit]) -> Option<Injection> {
             text: format!("{open}\n{}\n{close}\n", rows.join("\n")),
             refs,
             after: false,
+            keep: false,
         },
     })
 }

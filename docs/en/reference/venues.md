@@ -118,17 +118,28 @@ Venue sessions only accept messages with `as` (a message without it gets `venue_
 
 This method starts a turn from messages recorded while listening (when it has been decided that the AI should answer in a group); without `to`, it starts a turn from a few facts (for example, a timed look at a private chat).
 
-**Params**: `session`; `to`: optional, the numbers of those `message.user` events, at most 64; `facts`: optional, a few facts `[{"kind", "text"}]` (`text` at most 4 KiB), placed before the trigger. At least one of `to` and `facts` must be non-empty. Without `to`, the facts are recorded first and the last one starts the turn; an extension calling it this way needs `act_for_external`. `tail`: optional, one piece of text (at most 2 KiB; an empty one counts as not given). Every model request of the turn this opens gets it at the very end (after the newest message or tool result); it doesn't go into the history, the view, exports or compaction, and the next turn doesn't have it. It is meant for a fixed hint that every turn should carry. `direct`: optional, defaults to `false`; set it to `true` when the bridge vouches that every message in `to` spoke to the AI directly (for example, a trusted person mentioned the AI or started with its name, and the bridge answers without asking the judge). Don't set it for messages the judge decided to answer or that a timed look picked up. In a confined session, a turn (or, when joining a running turn, these messages) runs at the session's permission level only when everyone in `to` is trusted and `direct` is set.
+**Params**: `session`; `to`: optional, the numbers of those `message.user` events, at most 64; `facts`: optional, a few facts `[{"kind", "text", "keep"?}]` (`text` at most 4 KiB), placed before the trigger; `keep` means the same as in [`session.note`](#sessionnote). At least one of `to` and `facts` must be non-empty. Without `to`, the facts are recorded first and the last one starts the turn; an extension calling it this way needs `act_for_external`. `tail`: optional, one piece of text (at most 2 KiB; an empty one counts as not given). Every model request of the turn this opens gets it at the very end (after the newest message or tool result); it doesn't go into the history, the view, exports or compaction, and the next turn doesn't have it. It is meant for a fixed hint that every turn should carry. `direct`: optional, defaults to `false`; set it to `true` when the bridge vouches that every message in `to` spoke to the AI directly (for example, a trusted person mentioned the AI or started with its name, and the bridge answers without asking the judge). Don't set it for messages the judge decided to answer or that a timed look picked up. In a confined session, a turn (or, when joining a running turn, these messages) runs at the session's permission level only when everyone in `to` is trusted and `direct` is set.
 
 **Response**: `{"events": [...]}`. If a turn is running, these messages join it and the AI hears them at the next step; a `tail` given here replaces that turn's, and leaving it out keeps the one the turn has.
 
-**Errors**: `not_ambient` (`to` has messages that weren't recorded while listening; the error has `data.messages`); `already_answered` (already used as a trigger; the error has `data.messages`); `bad_params` (for a `tail` that isn't a string or is over 2 KiB, `data.field` is `tail`; also for a `direct` that isn't a boolean).
+**Errors**: `not_ambient` (`to` has messages that weren't recorded while listening; the error has `data.messages`); `already_answered` (already used as a trigger; the error has `data.messages`); `bad_params` (for a `tail` that isn't a string or is over 2 KiB, `data.field` is `tail`; also for a `direct` that isn't a boolean, and for a `keep` that isn't a boolean or would take the session past 16 standing kinds, by the same rules as `session.note`).
 
 ## `session.note`
 
 This method records a few facts without starting a turn, interrupting, or setting the AI going when it is idle (for example, when the AI's message couldn't be delivered and it should know at the next step).
 
-**Params**: `session`; `facts`: 1 to 16 blocks `{"kind", "text"}`. **Response**: `{"events": [...]}`. During a turn, the facts belong to that turn and the AI sees them at the next request; when it is idle, the AI sees them at the start of the next turn.
+**Params**: `session`; `facts`: 1 to 16 blocks `{"kind", "text", "keep"?}`. **Response**: `{"events": [...]}`. During a turn, the facts belong to that turn and the AI sees them at the next request; when it is idle, the AI sees them at the start of the next turn.
+
+**Standing facts**: `keep` is optional and defaults to `false`. A block with `true` stays in effect: after a compaction or after the context is cleared, the core puts it into the context again as it was, after facts such as the environment and the permission level. The rules are:
+
+- The same package and the same `kind` make one kind, and the latest block of that kind decides. To change the text, record another block of the same `kind` with `keep`; to withdraw it, record another block of the same `kind` without `keep`.
+- After a compaction, the core doesn't add it again when the part that was kept already has that kind, so a request carries one block of each kind. When a turn is compacted automatically, the very next request after the compaction carries it; after a clear or a manual compaction, the start of the next turn carries it.
+- The block put in again is an ordinary `context.injected` event, recorded as your package and with `keep`, and subscribers receive it as usual.
+- Undoing the turn that recorded it undoes it too; a session forked from this one carries it as well.
+- A session has at most 16 standing kinds. A call that would go past that gets `bad_params` for the whole batch (`data.field` is `keep`, `data.index` is the position of the block that goes over, counting from 0), and nothing is recorded. Every compaction and every clear sends these facts again, so keep them short.
+- The event carries `keep` only when it is `true`.
+
+**Errors**: `bad_params` (`facts` is empty or has more than 16 blocks, a `kind` is malformed, a `text` is over 4 KiB, `keep` isn't a boolean, or the session would have more than 16 standing kinds).
 
 ## `venue.records`
 

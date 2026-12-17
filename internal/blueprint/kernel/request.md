@@ -29,6 +29,7 @@
 | `crates/miyu-kernel/src/session/sight.rs` | 什么时候转述、这个会话转述过哪些图、把转述放进请求（施工 8-17，`kernel/session.md`「替它看图」） |
 | `crates/miyu-assemble/src/tag.rs` | 一块带标签的事实：开头、原话、收尾，字以外的块接在后面（子代理的留言、别的 harness、别的会话发来的话共用，施工 7-10 从 `jobs.rs` 拿出来） |
 | `crates/miyu-kernel/src/facts.rs` | 五份事实模板、会话的环境、一个边界上该注入哪几块（权限比级别、切了用哪份模板） |
+| `crates/miyu-kernel/src/session/standing.rs` | 常驻的事实（施工 KF-1）：一个边界上要补哪几块、记成谁；记的时候数到第 17 种就拒（「事实」第 8 条） |
 | `crates/miyu-kernel/src/session/turn.rs`、`permission.rs`、`retry.rs`、`tools.rs`、`call.rs` | 什么时候注入事实、什么时候组装、算第一处不同、记进 `model.called` |
 | `crates/miyu-kernel/src/template.rs` | 模板的写法、换字段、转义 |
 | `crates/miyu-kernel/src/accumulate.rs` | 增量、累积器 |
@@ -293,7 +294,7 @@
 
    `reminder` 是角色扮演提示（`08-上下文投影.md` C3、`26-提示词.md` J10）：有效历史里没有内核记的这一类，注入；有的，数它后面的 `turn.started`（这一轮的算在内），到 3 注入，所以是第 1、4、7……轮。压缩替掉的、撤掉的不在有效历史里，下一轮重来；模块注入的同类块不算。它不比原文，排在同一批的环境、权限、编号后面（`FactTemplates::reminder`）。
 
-2. **该不该注入**：`host`、`env`、`permission_rule`、`permission`、`session` 各和有效历史里同一个 `by`、同一个 `kind` 的最近一块比。`host`、`env`、`permission_rule`、`session` 比原文，逐字节相同就不注入（`changed`）；`permission` 比级别（下面）。边界上的先后是 `venue`、`profile`、`host`、几段说明、`env`、`permission_rule`、`permission`、`session`、`model`（`FactTemplates::boundary`），回合开始接着是 `channel`、`reminder`、`preset`。
+2. **该不该注入**：`host`、`env`、`permission_rule`、`permission`、`session` 各和有效历史里同一个 `by`、同一个 `kind` 的最近一块比。`host`、`env`、`permission_rule`、`session` 比原文，逐字节相同就不注入（`changed`）；`permission` 比级别（下面）。边界上的先后是 `venue`、`profile`、`host`、几段说明、`env`、`permission_rule`、`permission`、`session`、`model`（`FactTemplates::boundary`），接着是要补的常驻事实（第 8 条，施工 KF-1），回合开始再接 `channel`、`reminder`、`preset`。
    - `host`、`permission_rule`（施工 SF-1，`facts/host.rs`）是核心原来拼在 system 里的几行：原文造快照时算好、照开关取舍（`policy.md` 的 `with_core_lines`），一个会话里只在换快照时变。只认内核记的：人的正文、模块注入的同名类别里写了一样的字，也压不住它。以前造的快照（`layout` 是 0）没有这两块。
    - `venue`、`profile`（施工 SF-2，`facts/host.rs` 的 `Statics::lead`）是原来紧跟人设拼在 system 里的场所说明、「关于你」，照几段说明的规矩比，只是没有关闭那一句：预设关了的不注入、以前说过的留在历史里，再开时最近一块就是它、不重发。子代理的场所说明因此排在它收到的任务前面，群会话的排在第一轮开头，压缩、清空、撤掉带着它的那一轮以后重带。`layout` 0、1 的快照没有这两块（拼在 system 里）。
    - 几段说明（施工 SF-1 第二步，`facts/host.rs` 的 `Note`）：脚本调工具、show、供应商侧工具、技能目录、知识库目录，`layout` 2 起还有 MCP 服务的说明（`mcp`，施工 SF-2：几个服务一块，内核只认类别比；一段都没有了说 `off/mcp.txt`）。比原文：最近一块就是这一份（或者包了外壳的这一份）的不注入；有上一块、内容变了的，技能目录包一层 `<skills-changed>`，别的照原文；这时关了（快照里没有了）、最近一块不是关闭那一句的，注入关闭那一句（`core/facts/off/`，技能是外壳里的 `skills/none.txt`）；压缩、清空以后从来没有过的不说关闭，有的照原文重带。
@@ -330,6 +331,12 @@
    - `id`：这个会话自己的编号（`SessionId`，UUIDv7 的写法），子会话写它自己的，不是父会话的。
    - 字段都照模板的规矩转义（下面）。模板文件行尾的换行也算，所以每块以换行结尾。
 7. **造的时候就查**：`FactTemplates::new` 读五份模板，拿全部字段（值是空的）试换一次：`env` 给 `time`、`timezone`、`cwd`，`permission` 给 `level`，`session` 给 `id`（没有这份的不试），`permission_changed` 给 `level`、`previous`（没有这份的不试，施工 2-7 补），`reply_cut` 什么都不给。写法坏了、要了没给的字段，当场报错。模板可以只用其中几个字段。
+8. **常驻的事实**（施工 KF-1，`session/standing.rs`、`history/kept.rs`）：扩展经 `session.note`、`session.respond` 交的事实可以带 `keep`（`venues.md`「记几块事实」），压缩、清空以后照边界事实的规矩再注入一次。
+   - 哪几块常驻：一种是同一个 `by`、同一个 `kind`，和第 2 条比边界事实一样；有效历史（撤掉的不算，压缩换掉的照算，`kernel/history.md`「常驻的事实」）里这一种最近一块带 `keep` 的常驻，原文是那一块的；最近一块不带的不常驻，这就是撤回。一个会话最多 16 种（`kernel/session.md`「记几块事实」）。
+   - 什么时候补：和边界事实同一处，查事实（第 4 条那几个边界，回合中途压完也是，`compaction.md` 第三条第 11 条）、回合开始（第 3 条）。检查点后面没有同一种的一块的才补，尾巴里还在的不补：请求里一种只有一块。手动压缩单开的那一轮不查（同边界事实），下一轮开头补；清空以后下一轮开头补。
+   - 排在哪：紧跟在这个边界上内核注入的边界事实（到 `model` 为止）后面，几块照它们重复的那一块的序号排；回合开始的 `channel`、`reminder`、`preset`，回合中途压完补的 `channel` 排在它们后面。
+   - 补成什么：`kind`、`text`、`refs`、`after` 照重复的那一块，带 `keep`，`by` 是那一块的 `by`、不是内核，`cause` 是这一轮的。组装照 `by` 排位置（内核的 `reminder` 排在触发后面），内核比自己的边界事实只认 `by` 是内核的：记成原来的 `by`，渲染出来和原来那一块一字不差，也盖不掉内核自己的同名类别。带 `keep` 是因为这一种最近一块不带 `keep` 就是撤回。
+   - 没用过 `keep` 的会话一块都不补，请求、日志一个字节不变。每压缩、清空一次，常驻的几块再发一次：一块最多 4 KiB，桥实际用的是一两句。
 
 **模板**
 
@@ -725,6 +732,7 @@ Carry on from where the summary leaves off, without redoing work it records as d
 |---|---|
 | `crates/miyu-assemble/src/shell/tests.rs`（施工 SH-1 上） | 人跑的命令和输出在那句话的位置拼成一块、排在开轮的事实后面；异常结束写原因、信号写信号；提前写出的收尾中和、命令行的引号和换行照原样；没有 `shell.ran` 的照 `aborted`；以前的快照照原样放那一行；出厂的写法和样本一字不差 |
 | `crates/miyu-kernel/src/request/tests.rs` | 同样的请求字节、哈希一样；参数格式一个字节不改；消息以角色开头；第一处不同的四种情形 |
+| `crates/miyu-kernel/src/session/tests/scenario/kept.rs`、`kept_more.rs`（施工 KF-1） | 常驻的事实：回合中途自动压缩以后紧接着那一次请求就有、排在边界事实后面；尾巴里还在的不补；连压两次各一块；改了原文、撤回；清空、手动压缩以后的下一轮补，手动压缩那一轮不补；撤掉记它的那一轮没了；载入、分叉以后一样；第 17 种整批拒；没用过 `keep` 的日志一字不差 |
 | `crates/miyu-kernel/tests/request_sample.rs` | 样本 `second-step.json` 就是规范的字节；哈希是它的 SHA-256 |
 | `crates/miyu-assemble/src/tests.rs` | 工具面照名字排；示范对话在前、算进 `stable`；接着写的记号什么时候真、什么时候假 |
 | `crates/miyu-assemble/src/render/tests.rs` | 每种事件渲染成什么；回合开始的事实和触发放到回合开始的地方；等重试时切了级别，事实排在触发后面；早到的触发；重启以后接着干；检查点在最前、摘要不转义；回合没走完的五句；没有触发的那一轮出错、打断、崩了、重启都不出那一句（施工 6-8）；清空的检查点不出字，压缩过再清空的摘要也跟着没了（`render/tests/clear.rs`，施工 6-8 补）；不认识的块和不进上下文的种类（`command.ran` 也在里面，施工 O-6）；供应商侧工具照原来的位置留在 assistant 里（`hosted_tools_stay_in_place`，施工 HT-2） |

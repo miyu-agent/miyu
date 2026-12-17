@@ -39,6 +39,7 @@ pub(super) fn injection(module: &str, text: &str) -> Injection {
             after: false,
             kind: FactKind::parse(module).unwrap(),
             text: text.to_string(),
+            keep: false,
         },
     }
 }

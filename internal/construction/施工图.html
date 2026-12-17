@@ -1739,6 +1739,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sPC5"><span class="n">PC-5</span>软件包配置项选思考强度<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSH5"><span class="n">SH-5</span>后台命令的输出是二进制时也只给一句话<span class="st">…</span></a></li>
         <li><a class="step review" href="#sVL5"><span class="n">VL-5</span>场所会话里主人的话和封存的支线<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sKF1"><span class="n">KF-1</span>压缩、清空以后还在的事实<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69924,6 +69925,64 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/VL-5-场所会话里主人的话和封存的支线.md</code>；蓝图 <code>venues.md</code>、<code>kernel/request.md</code>、<code>protocol.md</code>、<code>store/index.md</code>，<code>/todo</code>、<code>todowrite</code> 的几页。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sKF1" aria-labelledby="h-sKF1">
+  <div class="sheet-head"><h2 id="h-sKF1"><span class="no">KF-1</span>压缩、清空以后还在的事实</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">桥给会话记的一直要守的话标上 <code>keep</code>，压缩、清空以后内核自己再注入一次，压完紧接着的那一次请求就有、请求里一种只有一块；桥不用再订阅 <code>context.compacted</code> 自己补记。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-kernel · history/kept.rs → session/standing.rs restand · permission.rs refresh_facts · turn.rs open_turn_on</span><span class="dir-note">KF-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>有效历史另记一张表：每一种（<code>by</code> 加 <code>kind</code>）最近一块没撤掉的带 <code>keep</code> 就常驻</li>
+              <li>查事实、开回合时，检查点后面没有这一种的补一块，记成原来的包，排在边界事实后面</li>
+              <li>记的时候数到第 17 种整批拒，<code>TooManyStanding</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · responding.rs keep → refusal/standing.rs</span><span class="dir-note">KF-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>session.note</code>、<code>session.respond</code> 的每块事实收 <code>keep</code>，不是布尔的 <code>bad_params</code></li>
+              <li>第 17 种回 <code>bad_params</code>，<code>data.field</code> 是 <code>keep</code>、带 <code>data.index</code></li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">常驻的事实</span><span class="rl">internal/blueprint/kernel/request.md「事实」第 8 条</span></div>
+          <div class="tile new"><span class="nm">context.injected 的 keep</span><span class="rl">internal/blueprint/kernel/events-bodies.md</span></div>
+          <div class="tile new"><span class="nm">最多 16 种</span><span class="rl">internal/blueprint/kernel/session.md「记几块事实」第 2 条</span></div>
+          <div class="tile"><span class="nm">手动压缩那一轮不补</span><span class="rl">internal/blueprint/compaction.md 第七条第 6 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">KF-1</dd></div>
+        <div><dt>名称</dt><dd>压缩、清空以后还在的事实</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">KF-1</dd></div>
+        <div><dt>验收</dt><dd>压完紧接着那一次请求就有，尾巴里还在的不补，清空以后下一轮有</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>scenario/kept.rs</code>、<code>kept_more.rs</code>、<code>history/tests/kept.rs</code>、端点 <code>tests/note.rs</code>：改前红、改后绿</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/KF-1-压缩清空以后还在的事实.md</code>；蓝图 <code>venues.md</code>、<code>compaction.md</code>、<code>kernel/request.md</code>、<code>kernel/session.md</code>、<code>kernel/history.md</code>、<code>kernel/events-bodies.md</code>、<code>protocol.md</code>。</li>
       </ul>
     </div>
   </div>

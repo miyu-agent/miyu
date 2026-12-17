@@ -88,6 +88,7 @@ pub(super) fn some_injections(rng: &mut Rng) -> Vec<Injection> {
                 after: false,
                 kind: FactKind::parse("memory").unwrap(),
                 text: format!("<memory n=\"{k}\"/>"),
+                keep: false,
             },
         })
         .collect()

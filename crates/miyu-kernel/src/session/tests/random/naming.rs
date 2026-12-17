@@ -127,6 +127,7 @@ pub(super) fn some_note(seed: u64, next_id: &mut u64) -> Input {
         text: "<upload-failed/>\n".to_string(),
         refs: Vec::new(),
         after: false,
+        keep: false,
     };
     let facts = match rng.below(3) {
         0 => vec![fact()],

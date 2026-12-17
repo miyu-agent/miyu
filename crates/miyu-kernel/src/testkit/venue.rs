@@ -64,6 +64,11 @@ impl Stage {
             .unwrap_or_else(|| panic!("桥记的那一条没记下"))
     }
 
+    /// `by` 记几块事实（`session.note`，施工 KF-1：带 `keep` 的常驻），不开回合。
+    pub fn note_as(&mut self, by: By, facts: Vec<ContextInjected>) -> CommandId {
+        self.command_as(by, Command::Note { facts })
+    }
+
     /// 照记下的 `to` 开一轮（正在跑的并进去），带接在每次请求最末尾的 `tail`。
     pub fn respond(&mut self, to: &[Seq], tail: Option<&str>) -> CommandId {
         self.command(Command::Respond {

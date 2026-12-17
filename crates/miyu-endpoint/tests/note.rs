@@ -116,3 +116,63 @@ async fn bad_notes_record_nothing() {
     let reply = client.call("m1", "session.note", most).await;
     assert_eq!(seqs(&reply).len(), 16, "十六块收：{reply}");
 }
+
+/// 常驻的事实（施工 KF-1）：`keep` 收、记下的那一条只在真时带这一格；不是布尔的拒；第 17 种整批拒，`data.field` 是 `keep`、
+/// `data.index` 是第几块，什么都不记。
+#[tokio::test]
+async fn keep_is_taken_written_only_when_true_and_capped_at_sixteen_kinds() {
+    let home = Home::new();
+    let mut client = Client::connect(home.core(&Script::new([Play::Says("好。")])));
+    client.hello().await;
+    let session = client.create("c1", "~").await;
+    let facts = json!([
+        {"kind": "spoken", "text": "<spoken/>\n", "keep": true},
+        {"kind": "failed", "text": "x", "keep": false},
+        {"kind": "other", "text": "y"},
+    ]);
+    let reply = client
+        .call(
+            "k1",
+            "session.note",
+            json!({"session": session, "facts": facts}),
+        )
+        .await;
+    let noted = seqs(&reply);
+    assert_eq!(noted.len(), 3, "{reply}");
+    let log = home.log(&session);
+    let written: Vec<String> = noted
+        .iter()
+        .map(|seq| serde_json::to_string(&event(&log, *seq).body).unwrap())
+        .collect();
+    assert!(written[0].contains(r#""keep":true"#), "{}", written[0]);
+    assert!(
+        !written[1].contains("keep") && !written[2].contains("keep"),
+        "{written:?}"
+    );
+    let before = home.log(&session).len();
+    let bad = json!({"session": session, "facts": [{"kind": "a", "text": "x", "keep": "yes"}]});
+    let reply = client.call("k2", "session.note", bad).await;
+    assert_eq!(reason(&reply), Some("bad_params"), "{reply}");
+    let fifteen: Vec<Value> = (0..15)
+        .map(|n| json!({"kind": format!("k{n}"), "text": "x", "keep": true}))
+        .collect();
+    let reply = client
+        .call(
+            "k3",
+            "session.note",
+            json!({"session": session, "facts": fifteen}),
+        )
+        .await;
+    assert_eq!(seqs(&reply).len(), 15, "加上 spoken 正好 16 种：{reply}");
+    let after = home.log(&session).len();
+    assert_eq!(after, before + 15);
+    let more = json!({"session": session, "facts": [
+        {"kind": "spoken", "text": "<spoken again/>\n", "keep": true},
+        {"kind": "k99", "text": "x", "keep": true},
+    ]});
+    let reply = client.call("k4", "session.note", more).await;
+    assert_eq!(reason(&reply), Some("bad_params"), "{reply}");
+    assert_eq!(reply["error"]["data"]["field"], "keep", "{reply}");
+    assert_eq!(reply["error"]["data"]["index"], 1, "{reply}");
+    assert_eq!(home.log(&session).len(), after, "整批不记");
+}

@@ -47,7 +47,7 @@
 | `crates/miyu-endpoint/tests/venue_judge.rs` | `venue.records` 的写法、写错的、没有的会话（施工 O-24） |
 | `crates/miyu-endpoint/src/responding.rs` | `session.respond`：参数怎么查，交给内核的 `Respond`（施工 O-14 上）；`session.note`：交给内核的 `Note`，事实的查法两边共用（施工 O-14 补） |
 | `crates/miyu-endpoint/tests/respond.rs` | 照旁听的几条开一轮、`triggers` 排好去重、事实接在后面；写错的什么都不记；`not_ambient`、`already_answered` 带上是哪几条；同一个编号再发只算一次（施工 O-14 上） |
-| `crates/miyu-endpoint/tests/note.rs` | 空闲时记下、不带回合编号、不开回合，下一轮的请求里排在触发前面；正在跑一轮时带回合编号；空的、太多的、写错的什么都不记；同一个编号再发只算一次（施工 O-14 补） |
+| `crates/miyu-endpoint/tests/note.rs` | 空闲时记下、不带回合编号、不开回合，下一轮的请求里排在触发前面；正在跑一轮时带回合编号；空的、太多的、写错的什么都不记；同一个编号再发只算一次（施工 O-14 补）；`keep` 收、事件只在真时带这一格、不是布尔的拒、第 17 种整批拒带 `field` 和 `index`（施工 KF-1） |
 | `crates/miyu-endpoint/tests/venue_records.rs` | `venue` 原样记下、旁听的不开回合、写错的什么都不记；`events.append` 收的三类、回应带序号、不带回合编号，拒的几种；扩展只能写自己的包那一段（`bridge_venues.rs`）（施工 O-13 上）；带的东西的 `size` 原样记，负的、小数、字、多写 `duration` 的拒（施工 O-33） |
 | `crates/miyu-endpoint/tests/venue_forward_index.rs`（施工 O-61） | 转发里带的东西的 `index` 原样记、没写的不写；写在 `venue.media` 里的、0、负数、不是整数的 `bad_params`，什么都不记 |
 | `crates/miyu-endpoint/tests/venue_quoted.rs`（施工 QT-1） | `venue.quoted` 原样记下；没写 `reply_to`、套 9 层、名字空白、缺 `text`、空的转发列表、写了 `shown`、多写格的 `bad_params`、什么都不记；条数和字节数没有另外的上限（施工 O-34 补），以下几种消息核心都会收下：加上被引用的这一条共 101 条、被引用的这一条里面套 200 条、正文 21000 字节、合起来超过 40 KiB、套 8 层 |
@@ -181,7 +181,7 @@
 
 **照记下的几条开一轮**（施工 O-14 上，接入QQ 仓库的 chat.md 第七条第 3 条第 1 项，形状 2026-10-09 和通讯平台的会话对过）：`session.respond {session, to, facts, tail?, direct?}`，回应 `{"events": [...]}`（`turn.started` 和事实的序号，同 `session.send`）。
 
-1. `to`：序号的列表，最多 64 条，核心照序号排好、去重；`facts`：可以不写，每块 `{kind, text}`，`kind` 照事实类别的写法，`text` 最多 4 KiB，原样记成 `context.injected`，排在触发前面。写错的 `bad_params`，什么都不记。
+1. `to`：序号的列表，最多 64 条，核心照序号排好、去重；`facts`：可以不写，每块 `{kind, text, keep?}`，`kind` 照事实类别的写法，`text` 最多 4 KiB，原样记成 `context.injected`，排在触发前面；`keep` 可以不写，是真的这一块常驻（施工 KF-1，下面「记几块事实」第 4 条），不是布尔的 `bad_params`。写错的 `bad_params`，什么都不记。
    `to` 可以不写或是空的（施工 O-64，通讯平台到点看一眼私聊要的：私聊里没有旁听记下、没回的消息，`session.send` 又得假扮人说话），这时 `facts` 至少一块，两样都空的 `bad_params`。闲着的先记下事实（不带回合编号），由最后一块开一轮，同后台命令的回报开的回合：`turn.started` 的 `trigger` 是它、没有 `triggers`，渲染在内核的事实后面，群会话里也不带近况；正在跑一轮的照第 3 条并进去，`turn.joined` 的 `triggers` 是空的。私聊、群、本机的会话都收；扩展这样调要 `act_for_external`，同 `session.note`（施工 R3S-3，2026-11-02 项目主人定）。
 2. 记成谁同下面的 `events.append`。同一个命令编号再发只算一次，回应和头一次一样。
 3. 正在跑一轮的并进这一轮（施工 O-14 下）：事实和一条 `turn.joined {triggers}`（带回合编号）当场记下，下一步就听到，这一轮没再请求就结束的接着开一轮，打断时不退回、不接着开。`to` 里有不是这个会话里旁听的 `message.user` 的 `not_ambient`，有已经当过触发的 `already_answered`，`data.messages` 是不合的那几条。
@@ -193,6 +193,12 @@
 1. `facts` 1 到 16 块，写法同上面的 `facts`，原样记成 `context.injected`。写错的 `bad_params`，什么都不记。记成谁同下面的 `events.append`；同一个命令编号再发只算一次。哪个会话都收。
 2. 不开回合、不打断、不叫醒。正在跑一轮的带这一轮的回合编号，下一次请求就看到，撤销这一轮跟着撤；这一轮没再请求就结束的，下一轮开头看到。空闲的不带回合编号，下一轮开头看到，排在那一轮的触发前面。
 3. 不并进 `events.append`：那条路记的一律不带回合编号，在一轮里来的退信该跟着这一轮。
+4. **常驻的事实**（施工 KF-1，2026-12-17 主会话定：语音、直播、通讯平台的桥给会话记一直要守的话，例如回答会被念出来、这是一场直播）：一块写了 `keep: true`，压缩、`/clear` 以后内核照它自己的环境、权限那几块事实再注入一次，桥不用订阅 `context.compacted` 自己补记。
+   - 记下的 `context.injected` 多一格 `keep: true`；没写、写假的不带这一格，和以前一字不差（`kernel/events-bodies.md`）。
+   - 同一个包、同一个 `kind` 算一种，最近一块定：带 `keep` 的常驻、原文照最近那一块（改原文就再记一块）；同一种再记一块不带 `keep` 的就撤回，压缩、清空以后不再补。
+   - 压缩以后检查点后面没有这一种的才补一块，尾巴里还在的不补，请求里一种只有一块；回合中途自动压缩以后紧接着那一次请求就有，清空、手动压缩以后下一轮开头有（`kernel/request.md`「事实」第 8 条）。补的那一块记成原来的包、带 `keep`，订阅的照常收到一条 `context.injected`，不另推别的。
+   - 一个会话最多 16 种常驻的：会多出第 17 种的整批 `bad_params`，`data.field` 是 `keep`、`data.index` 是那一块是第几块（从 0 数），什么都不记。原文的长短照上面的 4 KiB。每压缩、清空一次，常驻的几块再发一次，算进上下文。
+   - 撤掉记它的那一轮，它跟着撤；分叉出来的会话照分叉点以前的接着常驻。`session.respond` 的 `facts` 照同一套。
 
 **桥记的事件**（施工 O-13 上，接入QQ 仓库的 chat.md 第七条第 3 条第 2 项）：`events.append {session, kind, body}`，回应 `{"seq": n}`。记成不带回合编号的事件，任何时候都收，不开回合、不打断；会话的历史收成了槽时，这一条不放回历史，也不推迟收起（施工 LW-36，`kernel/session.md`「闲下来收成槽」第 5 条）；记成谁：核心拉起的扩展是那个包（模块），本机的头是主人。
 

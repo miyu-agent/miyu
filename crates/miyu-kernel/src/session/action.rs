@@ -345,6 +345,12 @@ pub enum Reason {
     /// 同一个命令编号换了参数再来（施工 YC-7，`recent.rs`）：不交回上一次的结果，什么都不记。核心重启以后从日志认回来的
     /// 编号不比参数，照旧照上一次回应。
     IdReused,
+    /// 记几块事实（施工 KF-1，`standing.rs`）：照先后记下去会多出第 17 种常驻的事实。`index` 是那一块是第几块（从 0 数）；
+    /// 原因码就是 `bad_params`：协议那一头说成参数不对，另带 `data.field`、`data.index`（`miyu-endpoint` 的 `refusal/standing.rs`）。
+    TooManyStanding {
+        /// 第几块，从 0 数。
+        index: usize,
+    },
 }
 
 impl Reason {
@@ -382,6 +388,7 @@ impl Reason {
             Reason::AlreadyHeard => "already_heard",
             Reason::ShellNotAllowed => "shell_not_allowed",
             Reason::IdReused => "id_reused",
+            Reason::TooManyStanding { .. } => "bad_params",
         }
     }
 }

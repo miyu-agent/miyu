@@ -47,6 +47,7 @@ impl FactTemplates {
             text: template
                 .render(&fields(named(preset), named(previous)))
                 .expect("造的时候试换过全部字段"),
+            keep: false,
         })
     }
 }

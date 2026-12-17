@@ -11,7 +11,8 @@ use crate::origin::By;
 use crate::time::Timestamp;
 
 impl Session {
-    /// 把 `facts` 原样记成 `by` 注入的事实。一块都没有的拒，`empty_message`。
+    /// 把 `facts` 原样记成 `by` 注入的事实。一块都没有的拒，`empty_message`；会多出第 17 种常驻事实的整批拒（施工 KF-1，
+    /// `standing.rs`）。
     pub(super) fn note(
         &mut self,
         id: CommandId,
@@ -21,6 +22,9 @@ impl Session {
     ) -> Vec<Action> {
         if facts.is_empty() {
             return vec![rejected(id, Reason::EmptyMessage)];
+        }
+        if let Some(index) = self.overstanding(&by, &facts) {
+            return vec![rejected(id, Reason::TooManyStanding { index })];
         }
         let events: Vec<_> = facts
             .into_iter()

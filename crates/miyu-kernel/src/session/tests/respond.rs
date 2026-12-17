@@ -56,6 +56,7 @@ fn respond(n: u64, to: &[u64]) -> Input {
                 text: "<reply-to who=\"小林\"/>\n".to_string(),
                 refs: Vec::new(),
                 after: false,
+                keep: false,
             }],
             tail: None,
             direct: false,

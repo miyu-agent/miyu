@@ -82,6 +82,7 @@ fn render(template: &miyu_kernel::template::Template, card: &PersonCard) -> Inje
             text: format!("{}\n", said.trim_end()),
             refs: vec![card.who.clone()],
             after: false,
+            keep: false,
         },
     }
 }

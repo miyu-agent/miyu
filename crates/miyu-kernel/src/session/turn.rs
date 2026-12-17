@@ -250,23 +250,33 @@ impl Session {
         self.effective = self.permission.clone();
         // 记在一边的回报这一轮就听到了（施工 7-2）：不再由它们另开一轮。
         self.deferred.clear();
-        let mut facts = self.policy.facts.boundary(
+        let boundary = self.policy.facts.boundary(
             &self.history,
             at,
             &self.environment,
             &self.permission,
             (&self.id, self.identity()),
         );
+        let mut events = vec![started];
+        for fact in boundary {
+            events.push(self.record(at, By::Kernel, cause.clone(), Body::ContextInjected(fact)));
+        }
+        // 常驻的事实紧跟在边界事实后面（施工 KF-1）：清空、手动压缩以后在这里回来。
+        events.extend(self.restand(at, cause.clone()));
         // 这一轮的话从哪来（施工 VN-1）：照开这一轮的那句话的 `by`，换了地方才说。
         let asked = self.turn.as_ref().and_then(|turn| turn.asked.as_ref());
-        facts.extend(self.policy.facts.channel(&self.history, asked));
+        let mut facts: Vec<_> = self
+            .policy
+            .facts
+            .channel(&self.history, asked)
+            .into_iter()
+            .collect();
         facts.extend(self.policy.facts.reminder(&self.history));
         // 换了预设、还没告诉她的，这一轮告诉一次（施工 DM-8）。
         if let (Some(previous), Some(preset)) = (self.reference.announce(), self.reference.preset())
         {
             facts.extend(self.policy.facts.preset_changed(preset, previous));
         }
-        let mut events = vec![started];
         for fact in facts {
             events.push(self.record(at, By::Kernel, cause.clone(), Body::ContextInjected(fact)));
         }

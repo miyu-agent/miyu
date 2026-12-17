@@ -396,6 +396,14 @@ Widgets hold text only: Markdown, HTML and color codes aren't recognized. Full-p
 
 **Reading content other packages bring for you**: when another package writes `[content.<your id>] dir = "…"` in its manifest, it brings you a folder. Call `content.list {}` to see which packages brought something, and `content.read {"package", "path", "offset"?}` to read in chunks; after installs, removals and upgrades the core sends `content.changed`.
 
+**Keeping a standing instruction in a session** (`act_for_external`): when a bridge such as a voice or live-streaming one needs the AI to remember something for the whole session (for example, that its replies are read aloud), call `session.note` and write `"keep": true` in that block:
+
+```json
+{"session": "<session id>", "facts": [{"kind": "spoken", "text": "<spoken>Your replies are read aloud.</spoken>\n", "keep": true}]}
+```
+
+After a compaction or after the context is cleared, the core puts that block into the context again as it was, so you no longer need to subscribe to `context.compacted` and record it again yourself (doing so arrived one step late for the first request after a compaction, and could leave the same sentence in the context twice). To change the text, record another block of the same `kind` with `keep`; to withdraw it, record another block of the same `kind` without `keep`. A session has at most 16 such kinds, and going past that returns `bad_params`. Every compaction and every clear sends them again, so keep them short. See the [protocol reference](../reference/venues.md#sessionnote) for the details.
+
 **Recording your own events in a session**: call `events.append {"session", "kind": "ext.<your prefix>.<name>", "body"}`. It doesn't start a turn and isn't shown to the model; UIs see it, and so do you when you read the log later. The prefix is `prefix` in your manifest, or your package id when that isn't written.
 
 **Sending people notifications** (`notify`): to alert people when something happens (for example, the model provider's quota is used up), first write the sentence into `said` of the files `human/en.json`, `human/zh.json` and so on in your package folder; for example `human/en.json` holds `{"said": {"quota": "{provider} is out of quota"}}` and `human/zh.json` holds `{"said": {"quota": "{provider} 的额度用完了"}}`. It is written the same way as `human` in a tool result (see "Being called: `tool.call`" above), and the English file must have the sentence. Then call `notice.post`:

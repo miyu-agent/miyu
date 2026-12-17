@@ -286,6 +286,7 @@ fn render(texts: &RecallTexts, entries: &[&Entry], offset: UtcOffset) -> Option<
             text: format!("{open}\n{}\n{close}\n", lines.join("\n")),
             refs,
             after: false,
+            keep: false,
         },
     })
 }

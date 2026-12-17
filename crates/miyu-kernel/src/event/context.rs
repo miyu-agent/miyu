@@ -25,6 +25,11 @@ pub struct ContextInjected {
     /// 假的不写这一格，字节和以前一样。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub after: bool,
+    /// 常驻（施工 KF-1，`internal/blueprint/kernel/request.md`「事实」第 8 条）：扩展经 `session.note`、`session.respond` 交的
+    /// 写真，同一个 `by`、同一个类别最近一块带它的，压缩、清空以后内核照原样再注入一次（补的那一块也写真）。不进请求；
+    /// 假的不写这一格，以前的日志里没有，读进来写出去一字不差。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep: bool,
 }
 
 /// `context.compacted`：压缩的检查点。三种压缩方式都写这一种（`09-压缩.md` 第三节）。

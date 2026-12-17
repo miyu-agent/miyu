@@ -17,6 +17,7 @@ use crate::event::{Body, Event, Span};
 use crate::id::{ContentHash, JobId, Seq, SessionId};
 
 mod jobs;
+mod kept;
 mod mark;
 mod point;
 mod shelf;
@@ -26,6 +27,7 @@ mod todos;
 mod undo;
 
 pub use jobs::Dispatched;
+pub use kept::Standing;
 pub use point::Point;
 pub use shelf::Missing;
 pub use states::touches as touches_states;
@@ -56,6 +58,8 @@ pub struct History {
     todos: todos::Todos,
     /// 包写过的状态（施工 TW-1，`history/states.rs`）：压缩不丢，撤销、恢复跟着标。
     states: states::States,
+    /// 常驻的事实（施工 KF-1，`history/kept.rs`）：压缩不丢，撤销、恢复跟着标。
+    kept: kept::Kept,
     /// 不再回传的思考（施工 AN-1，`history/thinking.rs`）：压缩、撤销都不动。
     thinking: thinking::Dropped,
     /// 这个会话自己的编号（施工 O-13 下）：内核造会话、载入、撤销后重建时设上，组装器照它认出别的线替她发进群里的话。
@@ -147,6 +151,7 @@ impl History {
         self.jobs.note(event);
         self.todos.note(event);
         self.states.note(event);
+        self.kept.note(event);
         self.thinking.note(event);
     }
 
@@ -170,6 +175,12 @@ impl History {
         self.states.current()
     }
 
+    /// 常驻的事实（施工 KF-1）：每一种（同一个 `by`、同一个类别）最近一块没撤掉的带 `keep` 的，照它的序号排；压缩换掉了
+    /// 那一条也在。
+    pub fn standing(&self) -> Vec<Standing> {
+        self.kept.standing()
+    }
+
     /// 最近一次写是因为全部做完而清空的：做完的那一份（施工 D-3 补）。别的是空的。
     pub fn todos_finished(&self) -> &[crate::event::Todo] {
         self.todos.finished()
@@ -181,6 +192,7 @@ impl History {
         self.jobs = before.jobs.clone();
         self.todos = before.todos.clone();
         self.states = before.states.clone();
+        self.kept = before.kept.clone();
         self.thinking = before.thinking.clone();
     }
 
@@ -216,6 +228,7 @@ impl History {
             jobs: self.jobs.clone(),
             todos: self.todos.clone(),
             states: self.states.clone(),
+            kept: self.kept.clone(),
             thinking: self.thinking.clone(),
             own: self.own.clone(),
             forked_from: self.forked_from.clone(),
@@ -240,6 +253,7 @@ impl History {
             jobs: self.jobs.clone(),
             todos: self.todos.clone(),
             states: self.states.clone(),
+            kept: self.kept.clone(),
             thinking: self.thinking.clone(),
             own: self.own.clone(),
             forked_from: self.forked_from.clone(),

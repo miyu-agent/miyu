@@ -55,6 +55,7 @@ impl FactTemplates {
             text: template
                 .render(&fields(identity))
                 .expect("造的时候试换过，字段都有"),
+            keep: false,
         })
     }
 }

@@ -398,6 +398,14 @@ def on_tool_after(params):
 
 **往会话里记录自己的事件**：调用 `events.append {"session", "kind": "ext.<你的前缀>.<名字>", "body"}`。这不会开启回合，也不给模型看，界面和你以后读日志时能看到。前缀是清单里的 `prefix`，没有写时是包的编号。
 
+**给会话记一直要守的话**（`act_for_external`）：语音、直播这类桥要让 AI 在整个会话里都记得某件事（例如回答会被念出来），就调用 `session.note`，在那一块里写 `"keep": true`：
+
+```json
+{"session": "<会话编号>", "facts": [{"kind": "spoken", "text": "<spoken>Your replies are read aloud.</spoken>\n", "keep": true}]}
+```
+
+压缩、清空上下文以后，核心会把这一块原样再放进上下文，你不需要再订阅 `context.compacted` 自己补记（以前补记的做法会在压缩后的第一次请求里晚一步，还可能让同一句出现两次）。要改内容，就用同一个 `kind` 再记一块带 `keep` 的；要撤回，就用同一个 `kind` 再记一块不带 `keep` 的。一个会话最多 16 种，超过时返回 `bad_params`。每压缩、清空一次都会再发送一次，所以要写得短。详细的见 [协议参考](../reference/venues.md#sessionnote)。
+
 **给人发通知**（`notify`）：如果想在某件事发生时提醒人（例如模型供应商的额度用完了），先把这句话写进包文件夹里 `human/en.json`、`human/zh.json` 这些文件的 `said`，例如 `human/zh.json` 写 `{"said": {"quota": "{provider} 的额度用完了"}}`、`human/en.json` 写 `{"said": {"quota": "{provider} is out of quota"}}`。写法和工具结果里的 `human` 相同（见上面「被调：`tool.call`」一节），英文那一份必须有这一句。然后调用 `notice.post`：
 
 ```json

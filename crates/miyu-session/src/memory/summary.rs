@@ -162,6 +162,7 @@ impl Keeper {
                 text,
                 refs,
                 after: false,
+                keep: false,
             },
         })
     }

@@ -19,6 +19,7 @@ fn glance(n: u64, facts: &[&str]) -> Input {
                     text: text.to_string(),
                     refs: Vec::new(),
                     after: false,
+                    keep: false,
                 })
                 .collect(),
             tail: None,

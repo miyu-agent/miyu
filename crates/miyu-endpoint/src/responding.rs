@@ -11,6 +11,9 @@
 //!
 //! `session.note {session, facts}`（施工 O-14 补，`internal/blueprint/venues.md`「记几块事实」）：只记事实、不开回合，回应同上。
 //! `facts` 1 到 16 块，写法同上。正在跑一轮的带这一轮的回合编号，空闲的下一轮开头看到。
+//!
+//! 两个方法的 `facts` 每块可以带 `keep`（施工 KF-1，`internal/blueprint/venues.md`「记几块事实」第 4 条）：常驻，压缩、清空以后
+//! 内核再注入一次。会多出第 17 种常驻事实的，内核拒，这里回 `bad_params`，`data.field` 是 `keep`、`data.index` 是第几块。
 
 use std::sync::Arc;
 
@@ -68,6 +71,9 @@ pub(crate) struct NoteParams {
 struct FactParams {
     kind: String,
     text: String,
+    /// 常驻（施工 KF-1）：压缩、清空以后内核再注入一次。不写的是假，不是布尔的 `bad_params`。
+    #[serde(default)]
+    keep: bool,
 }
 
 /// `session.respond`：见模块的说明。
@@ -133,6 +139,7 @@ fn facts(facts: Vec<FactParams>) -> Result<Vec<ContextInjected>, Refusal> {
                 text: fact.text,
                 refs: Vec::new(),
                 after: false,
+                keep: fact.keep,
             })
         })
         .collect()

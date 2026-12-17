@@ -16,6 +16,7 @@ fn note(n: u64) -> Input {
                 text: "<upload-failed/>\n".to_string(),
                 refs: Vec::new(),
                 after: false,
+                keep: false,
             }],
         },
     })

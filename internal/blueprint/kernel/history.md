@@ -28,6 +28,7 @@
 | `crates/miyu-kernel/src/history/mark.rs` | 另记的几张表（派出去过的任务、待办、包的状态）里一项被几次撤销盖着（施工 UN-2） |
 | `crates/miyu-kernel/src/event/turn.rs` 的 `Span` | 一次撤销、恢复管到的范围：读撤销的各处照 `covers` 认哪些事件跟着撤（施工 UN-2） |
 | `crates/miyu-kernel/src/history/thinking.rs` | 不再回传的思考（施工 AN-1）：每一家驱动记到第几条为止，组装照它去掉思考的私有数据 |
+| `crates/miyu-kernel/src/history/kept.rs` | 常驻的事实（施工 KF-1）：每一种（`by` 加 `kind`）最近一块没撤掉的带不带 `keep`，压缩不丢、撤销恢复跟着标 |
 | `crates/miyu-kernel/src/history/jobs.rs` | 派出去过的任务：标题、种类、派它的那一轮撤掉了没有（施工 7-2）；在哪几轮里派的（施工 7-8） |
 | `crates/miyu-kernel/src/session/jobs.rs` 的 `stop_undone` | 撤销时停哪几个（施工 7-8）：撤掉的那几轮里派的、还在跑的 |
 | `crates/miyu-kernel/src/session/revert.rs` | 撤销、恢复两个命令，撤掉压缩时读回日志的来回，取回重读的原文 |
@@ -77,7 +78,8 @@
 | `is_peer(会话)` | 那个会话发来的是不是别的会话的话：它不是父会话，也不是派的子代理（施工 C-2，上面「父会话」） |
 | `owned_by(会话)`、`own()` | 这是哪个会话的有效历史（施工 O-13 下）：内核造会话、载入、撤销后重建时设上，截出来的那一份照带；测试里自己拼的、`history` 读的没有。组装照它认出别的线替她发进群里的话（`kernel/request.md`「群聊近况」） |
 | `note(event)` | 只记派出去的任务，不留这一条：载入时重建的那一段以前的事件照它过（施工 7-2） |
-| `jobs_from(before)` | 派出去过的任务照 `before` 那一份的：撤掉压缩时换了一份有效历史（施工 7-2） |
+| `jobs_from(before)` | 派出去过的任务照 `before` 那一份的：撤掉压缩时换了一份有效历史（施工 7-2）；待办、包的状态、不再回传的思考、常驻的事实一样 |
+| `standing()` | 常驻的事实（施工 KF-1，下面「常驻的事实」）：每一种一块，照它的序号排，交回序号、`by` 和那一块 |
 | `whole()` | 一份留着一切的：压缩替代掉的不丢，`context.compacted` 自己也照先后留在 `events()` 里，没有检查点；撤销、恢复、撤回照同一套规矩算，撤掉的回合里的压缩跟着拿走。`history` 照它算哪些还算数（施工 6-4，`tools/history.md`）；从日志的一段重建也从它起（施工 6-9） |
 | `settle()` | 落到检查点上（下面「落到检查点上」），交回检查点换了没有。留着一切的那一份调过它，就成了平时那一份（施工 6-9） |
 
@@ -223,6 +225,12 @@
 2. `turn.reverted`：在撤的那几轮里派的，标成撤掉了；`turn.unreverted`：在恢复的那几轮里派的，去掉这个标。撤销恢复不了了也照样标着。只撤一截的照那一截认（施工 UN-2）；一项记被几次撤销盖着、不记撤没撤（`history/mark.rs`）：先撤一截、再撤整轮，恢复整轮时那一截里派的照旧撤着。待办、包的状态两张表同样。
 3. 压缩、落到检查点上不动它；`until`、`after` 截出来的那一份带着它。一个任务一项，随任务数长。
 4. 载入时重建的那一段以前的事件照 `note` 过一遍，表才是全的；撤掉压缩时换的那一份照原来的（`jobs_from`），读回的那一段再收一遍，结果一样。
+
+**常驻的事实**（施工 KF-1，`history/kept.rs`，`kernel/request.md`「事实」第 8 条）：带 `keep` 的 `context.injected` 压缩、清空以后内核要再注入一次，可压缩会换掉那一条，所以另记一张表：
+
+1. 一种是同一个 `by`、同一个 `kind`（和内核比自己的边界事实一样）。带 `keep` 的记下这一块；不带的，这一种记过才记下（是撤回），没记过的不记：表只随带 `keep` 的块数长。
+2. 常驻的是每一种最近一块没撤掉的带 `keep` 的那几块；最近一块不带的，这一种不常驻。照它们的序号排。
+3. 撤销、恢复只改撤掉了没有（`history/mark.rs`，同待办）；压缩、清空、落到检查点上不动它；`until`、`after`、撤掉压缩换的那一份（`jobs_from`）带着它；载入、分叉照 `note` 过一遍底子，所以重启、分叉以后照样。
 
 **不再回传的思考**（施工 AN-1，`history/thinking.rs`，`kernel/session.md`「思考被拒，去掉重发」）：供应商拒过发回去的思考，以后这个会话再也不发那些，前缀才和重发的那一次一样。
 
@@ -391,6 +399,7 @@
 | `crates/miyu-kernel/src/session/tests/random/watch/undo.rs`、`watch/redo.rs`、`watch/reading.rs`、`watch/effects.rs`、`random/undoing.rs`（施工 6-9；重做施工 4-7 再补；施工 U-1 拿掉了改回文件那两份） | 随机输入里撤销、恢复、重做照规矩接受或拒绝，读回日志时来的命令一律 `restoring`，工具报的效果照样记（不占随机数）；不写回合编号的撤销、重做撤到最近一句，看守照整份日志另写一份找法（`watch/undo.rs` 的 `point_of`）对 `from`、`messages`，要走到撤到最近一句、它先读回、一起带上的几句、重做撤到最近一句（施工 UN-2）；重做重发的正好是撤掉的人的话、由最后一句开一轮；撤销、恢复、压缩随机交错：撤掉压缩的先读回、恢复不读、换回来的检查点取回原文；请求照撤销、恢复以后的历史；过时的、对不上的读回不理 |
 | `crates/miyu-kernel/src/session/tests/random/watch/jobs.rs`（施工 7-1） | 执行器替身在工具结果里派任务，后台命令和子代理轮着来，编号接着用过的最大的往下数，每隔两个接在前缀 `j9` 后面（带前缀的和不带的混在一份日志里，施工 7-1 补）：随机的撤销、恢复、压缩、崩了载入里账本照收（载入时整份日志再过一遍）。两种回报施工 7-2 接上（`watch/reports.rs`，`kernel/session.md`「守着它的」） |
 | `crates/miyu-kernel/src/facts/tests.rs`、`crates/miyu-kernel/tests/sample_facts.rs` | 事实照有效历史比：压缩、撤销以后重新注入 |
+| `crates/miyu-kernel/src/history/tests/kept.rs`（施工 KF-1） | 常驻的事实：最近一块定、改了原文换成新的、不带 `keep` 撤回、两个 `by` 同一个类别名各算各的；压缩以后还在；撤掉记它的那一轮没了、恢复回来；没用过 `keep` 的不记 |
 
 ### 出处
 

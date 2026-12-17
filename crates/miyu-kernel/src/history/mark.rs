@@ -39,6 +39,11 @@ impl Mark {
         self.undos > 0
     }
 
+    /// 记下它的那一条的序号（施工 KF-1：常驻的事实照它排）。
+    pub(super) fn seq(&self) -> Seq {
+        self.seq
+    }
+
     /// 在这次撤销管到的范围里。
     pub(super) fn within(&self, span: Span<'_>) -> bool {
         span.covers(self.turn, self.seq)

@@ -26,6 +26,10 @@ impl Session {
         (mut to, direct): (Vec<Seq>, bool),
         (facts, tail): (Vec<ContextInjected>, Option<String>),
     ) -> Vec<Action> {
+        // 会多出第 17 种常驻事实的整批拒，什么都不记（施工 KF-1，`standing.rs`）。
+        if let Some(index) = self.overstanding(&by, &facts) {
+            return vec![rejected(id, Reason::TooManyStanding { index })];
+        }
         to.sort_unstable();
         to.dedup();
         let Some(&trigger) = to.last() else {

@@ -65,6 +65,7 @@ fn fact(kind: &str, text: &str) -> ContextInjected {
         after: false,
         kind: FactKind::parse(kind).unwrap(),
         text: text.to_string(),
+        keep: false,
     }
 }
 

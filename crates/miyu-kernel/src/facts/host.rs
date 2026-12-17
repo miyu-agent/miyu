@@ -145,12 +145,14 @@ impl FactTemplates {
     }
 }
 
-fn fact(kind: crate::id::FactKind, text: String) -> ContextInjected {
+/// 内核注入的一块：类别、原文，别的格都是空的。
+pub(super) fn fact(kind: crate::id::FactKind, text: String) -> ContextInjected {
     ContextInjected {
         refs: Vec::new(),
         after: false,
         kind,
         text,
+        keep: false,
     }
 }
 

@@ -68,6 +68,7 @@ fn heard(s: &mut Stage, msg: &str, words: &str) {
         text,
         refs: Vec::new(),
         after: false,
+        keep: false,
     };
     s.respond_with(
         &[seq],

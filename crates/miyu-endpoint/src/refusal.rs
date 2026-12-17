@@ -18,6 +18,7 @@ mod reused;
 mod schedule;
 mod shell;
 mod shown;
+mod standing;
 mod unread;
 mod widgets;
 
@@ -420,8 +421,11 @@ impl Refusal {
         self
     }
 
-    /// 内核拒了这个命令。
+    /// 内核拒了这个命令。常驻的事实多了一种（施工 KF-1）说成参数不对，见 `refusal/standing.rs`。
     pub(crate) fn kernel(reason: Reason) -> Refusal {
+        if let Reason::TooManyStanding { index } = reason {
+            return Refusal::too_many_standing(index);
+        }
         Refusal {
             code: REFUSED,
             reason: reason.code(),

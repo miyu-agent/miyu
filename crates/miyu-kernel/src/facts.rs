@@ -221,12 +221,7 @@ impl FactTemplates {
                 _ => {}
             }
         }
-        Some(ContextInjected {
-            refs: Vec::new(),
-            after: false,
-            kind,
-            text: text.clone(),
-        })
+        Some(host::fact(kind, text.clone()))
     }
 
     /// 回复被出错打断的那一块：跟在半截回复后面（施工 3-5 下）。
@@ -235,15 +230,12 @@ impl FactTemplates {
     ///
     /// 实际不会 panic：造的时候已经试换过；`reply_cut` 这个类别名也合写法。
     pub fn reply_cut(&self) -> ContextInjected {
-        ContextInjected {
-            refs: Vec::new(),
-            after: false,
-            kind: kind("reply_cut"),
-            text: self
-                .reply_cut
+        host::fact(
+            kind("reply_cut"),
+            self.reply_cut
                 .render(&BTreeMap::new())
                 .expect("造的时候试换过，没有字段"),
-        }
+        )
     }
 
     /// 回复写到了输出上限、调用没派的那一块（施工 3-10）：跟在记成被打断的回复后面。以前造的快照没有这份模板，没有这一块。
@@ -253,14 +245,12 @@ impl FactTemplates {
     /// 实际不会 panic：造的时候已经试换过；`output_limit` 这个类别名也合写法。
     pub fn output_limit(&self) -> Option<ContextInjected> {
         let template = self.output_limit.as_ref()?;
-        Some(ContextInjected {
-            refs: Vec::new(),
-            after: false,
-            kind: kind("output_limit"),
-            text: template
+        Some(host::fact(
+            kind("output_limit"),
+            template
                 .render(&BTreeMap::new())
                 .expect("造的时候试换过，没有字段"),
-        })
+        ))
     }
 
     /// 会话编号那一块：这个会话自己的编号，子会话写它自己的（施工 1-13 再补）。以前造的快照没有这份模板，没有这一块。
@@ -270,14 +260,12 @@ impl FactTemplates {
     /// 实际不会 panic：造的时候已经拿全部字段试换过；`session` 这个类别名也合写法。
     pub fn session(&self, id: &SessionId) -> Option<ContextInjected> {
         let template = self.session.as_ref()?;
-        Some(ContextInjected {
-            refs: Vec::new(),
-            after: false,
-            kind: kind("session"),
-            text: template
+        Some(host::fact(
+            kind("session"),
+            template
                 .render(&session_fields(id.as_str()))
                 .expect("造的时候试换过，字段都有"),
-        })
+        ))
     }
 
     /// 权限那一块：实际生效的那一级。
@@ -286,12 +274,10 @@ impl FactTemplates {
     ///
     /// 实际不会 panic：`permission` 这个类别名合写法。
     pub fn permission(&self, permission: &Permission) -> ContextInjected {
-        ContextInjected {
-            refs: Vec::new(),
-            after: false,
-            kind: kind("permission"),
-            text: self.permission_text(effective_level(permission)),
-        }
+        host::fact(
+            kind("permission"),
+            self.permission_text(effective_level(permission)),
+        )
     }
 
     /// 切了级别以后的权限那一块：实际生效的那一级，和她在上一块里看到的那一级 `previous`（写法照 [`effective_level`]，
@@ -306,12 +292,10 @@ impl FactTemplates {
         previous: &str,
     ) -> Option<ContextInjected> {
         let template = self.permission_changed.as_ref()?;
-        Some(ContextInjected {
-            refs: Vec::new(),
-            after: false,
-            kind: kind("permission"),
-            text: changed_text(template, effective_level(permission), previous),
-        })
+        Some(host::fact(
+            kind("permission"),
+            changed_text(template, effective_level(permission), previous),
+        ))
     }
 
     /// 权限那一块该不该注入、写成什么（施工 2-7 补，`kernel/request.md`「事实」第 2 条）。和有效历史里内核记的最近一块

@@ -83,6 +83,7 @@ impl FactTemplates {
             after: false,
             kind: kind(CHANNEL),
             text: text.to_string(),
+            keep: false,
         };
         unseen(history, &By::Kernel, &fact).then_some(fact)
     }

@@ -20,6 +20,8 @@ mod forged;
 mod harness;
 mod host_facts;
 mod isolate;
+mod kept;
+mod kept_more;
 mod kickoff;
 mod manual;
 mod messages;

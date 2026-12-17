@@ -71,6 +71,7 @@ fn injection(inject: Inject) -> Option<Injection> {
             text: inject.text,
             refs: Vec::new(),
             after: true,
+            keep: false,
         },
     })
 }
