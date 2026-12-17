@@ -61,13 +61,26 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
         exported: String::new(),
     };
     let done = tokio::task::spawn_blocking(move || {
-        bundle::import(
+        let done = bundle::import(
             &bundle,
             &root.sessions_dir(),
             &Blobs::new(root.blobs()),
             &marker,
         )
-        .map_err(refused_import)
+        .map_err(refused_import)?;
+        // 导回的新会话若在回收处有同编号旧条目，顺手清掉，避免两处并存导致再次删除冲突。
+        for session in &done.added {
+            match trash::remove(&root, session) {
+                Ok(true) => {
+                    tracing::debug!(target: TARGET, session = session.as_str(), "removed stale trash entry on import");
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    tracing::warn!(target: TARGET, session = session.as_str(), error = %error, "stale trash entry not removed on import");
+                }
+            }
+        }
+        Ok::<_, Refusal>(done)
     })
     .await
     .map_err(|_| Refusal::INTERNAL)??;
@@ -163,3 +176,4 @@ pub(crate) fn refused(core: &Core, method: &str, params: Option<&Value>) -> Opti
 
 #[cfg(test)]
 mod tests;
+use miyu_store::trash;

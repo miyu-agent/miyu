@@ -44,12 +44,35 @@ pub fn discard(root: &DataRoot, session: &SessionId, at: Timestamp) -> io::Resul
     stamp.write_all(format!("{at}\n").as_bytes())?;
     sync_all(&stamp, &stamped)?;
     drop(stamp);
-    create_dir(&trash)?;
-    fs::rename(&from, trash.join(session.as_str()))?;
+    let moved = create_dir(&trash).and_then(|()| fs::rename(&from, trash.join(session.as_str())));
+    if let Err(error) = moved {
+        let _ = fs::remove_file(&stamped);
+        let _ = sync_dir(&from);
+        return Err(error);
+    }
     if let Some(sessions) = from.parent() {
         sync_dir(sessions)?;
     }
     sync_dir(&trash)
+}
+
+/// 如果回收处里存在会话 `session` 的同编号条目，将它连目录整个删掉（如重新导入同编号会话时）。
+/// 存在并删掉了交回 `true`，本来就不在的交回 `false`。
+///
+/// # Errors
+///
+/// 删不掉或同步不了回收处目录。
+pub fn remove(root: &DataRoot, session: &SessionId) -> io::Result<bool> {
+    let trash = root.trashed_sessions();
+    let dir = trash.join(session.as_str());
+    match fs::remove_dir_all(&dir) {
+        Ok(()) => {
+            sync_dir(&trash)?;
+            Ok(true)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 /// 清了一次回收处。

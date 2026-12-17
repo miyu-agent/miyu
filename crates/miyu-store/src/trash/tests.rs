@@ -141,3 +141,34 @@ fn nothing_to_purge_without_a_trash() {
     let purged = purge(&root, at(0), WEEK).unwrap();
     assert_eq!((purged.removed, purged.failed.len()), (0, 0));
 }
+
+#[test]
+fn a_failed_discard_cleans_up_deleted_at() {
+    let scratch = Scratch::new();
+    let root = root_in(&scratch);
+    let id = session(1);
+    let from = made(&root, &id);
+    let existing = trashed(&root, &id, "2026-09-29T12:00:00.000Z\n");
+    fs::write(existing.join("keep.txt"), b"old").unwrap();
+
+    let err = discard(&root, &id, at(0)).unwrap_err();
+    assert!(
+        !from.join(DELETED_AT).exists(),
+        "改名失败 ({err}) 后不应留下 deleted_at"
+    );
+    assert!(from.exists(), "原会话目录应保留");
+    assert!(existing.join("keep.txt").exists(), "原有回收处条目不应被破坏");
+}
+
+#[test]
+fn remove_deletes_existing_trash_entry_and_ignores_missing() {
+    let scratch = Scratch::new();
+    let root = root_in(&scratch);
+    let id = session(1);
+    assert!(!remove(&root, &id).unwrap(), "不存在时返回 false");
+    let dir = trashed(&root, &id, "2026-09-29T12:00:00.000Z\n");
+    assert!(dir.exists());
+    assert!(remove(&root, &id).unwrap(), "存在并删除时返回 true");
+    assert!(!dir.exists());
+    assert!(!remove(&root, &id).unwrap(), "再删返回 false");
+}
