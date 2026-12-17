@@ -257,7 +257,7 @@ impl Sessions {
             dream: None,
             origin: None,
             voice_max_ms: None,
-            unsandboxed: false,
+            unsandboxed: child.unsandboxed,
         })
         .await
         .map_err(|error| error.to_string())?;

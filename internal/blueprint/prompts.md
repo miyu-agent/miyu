@@ -1057,6 +1057,17 @@ This tool works only in group or private chats on messaging platforms.
 Commands can't run in this chat yet.
 ```
 
+#### `core/permissions/no-subagents.txt`
+
+- 什么时候加进来：权限策略拒绝：造的时候关掉了沙盒的场所会话，开关开回来以后不可信的那一轮派子代理、给自己派的子代理留言（施工 VL-4）
+- token：14（o200k 数，2026-12-17，接在 `hi` 和一个换行后面量，带行尾换行）
+- 为什么加：告诉她这一轮派不了、也留不了言，别再试。原有的几句都不合：`no-commands.txt` 说的是命令，`send_message/not-here.txt` 说的是别的会话；不写这一句，被拒的调用只剩一行没有原因的拒绝，她会换个说法再派。只在出错时出现，不常驻；同 `no-commands.txt` 不进策略快照
+- 指纹：`ba668746`
+
+```text
+Subagents can't be started or messaged in this chat right now.
+```
+
 #### `core/guard/blocked.txt`
 
 - 什么时候加进来：扩展的守卫拒绝了这次调用（施工 HK-1，设计 65 第三节第 4 条「拒绝的理由」）：字段 `package`（包编号）、`reason`（守卫写的理由截到 300 个字，或者下面几句核心自己的），照模板转义成一行
@@ -5374,16 +5385,16 @@ Start a subagent in a new session to do one task and wait for it. Its report arr
 
 #### `software/basesystem/tools/send_message.json`
 
-- 什么时候加进来：会话的工具面里有 `send_message`：本机的会话，到了深度上限的也有（每次请求都带）
+- 什么时候加进来：会话的工具面里有 `send_message`：本机的会话，到了深度上限的也有；造的时候关掉了沙盒的场所会话也有（施工 VL-4）（每次请求都带）
 - token：TX-1 后 155（o200k 数，改前 203）；原来 165 → 204 → 241（施工 C-5 是 165；施工 C-6，2026-10-01 主会话照开发端点、`deepseek-v4.1-flash` 量，十二件一起时的边际份量，多 39。整个 tools 数组 2108 → 2147，多 39；施工 C-9 加 `attachments`，2026-10-15 主会话照同一个模型量，只带这一件时 446 → 483，多 37）
-- 为什么加：`send_message` 的说明和参数（施工 C-5，从 `message_agent` 改名）：说明第一句多了「or to another of your sessions by its id」，第二、三句一字不改（原来施工 7-7 的三句：发给自己派的子代理或者父、对方下一步看到闲着就开一轮、只发对方现在就得知道的）。参数 `to` 多认会话编号。文件从 `message_agent.json` 挪来，这次改名、改说明第一句、`to` 一起改，只冷一次缓存。施工 C-6 加 `notify_when_idle`（「空了告诉我」，`cross-session.md` 第六条，照 Claude Code 的 `SendMessage`，项目主人定）：一句，订那个会话下次空下来时的一条通知；`message` 的说明多半句「可以不写」，必填的只剩 `to`。说明本身一字没动：「只能订别的会话」写进被拒的那一句（调用之后才用得上）。施工 C-9 加 `attachments`（设计 29 第五节，2026-10-15 项目主人定 agent 之间的话能带附件）：一句，带的文件路径、最多几个；说明一字不改，读不成、太大的写进被拒的那一句。施工 TX-1（2026-10-30）：照 J13、W2 改：去掉引导句，名字和类型说清的参数不写说明。施工 XG-2 上加 `"scope"`（工具职能，`64-工具职能.md`；不发给模型，token 不变）
-- 指纹：`674f9acb`
+- 为什么加：`send_message` 的说明和参数（施工 C-5，从 `message_agent` 改名）：说明第一句多了「or to another of your sessions by its id」，第二、三句一字不改（原来施工 7-7 的三句：发给自己派的子代理或者父、对方下一步看到闲着就开一轮、只发对方现在就得知道的）。参数 `to` 多认会话编号。文件从 `message_agent.json` 挪来，这次改名、改说明第一句、`to` 一起改，只冷一次缓存。施工 C-6 加 `notify_when_idle`（「空了告诉我」，`cross-session.md` 第六条，照 Claude Code 的 `SendMessage`，项目主人定）：一句，订那个会话下次空下来时的一条通知；`message` 的说明多半句「可以不写」，必填的只剩 `to`。说明本身一字没动：「只能订别的会话」写进被拒的那一句（调用之后才用得上）。施工 C-9 加 `attachments`（设计 29 第五节，2026-10-15 项目主人定 agent 之间的话能带附件）：一句，带的文件路径、最多几个；说明一字不改，读不成、太大的写进被拒的那一句。施工 TX-1（2026-10-30）：照 J13、W2 改：去掉引导句，名字和类型说清的参数不写说明。施工 XG-2 上加 `"scope"`（工具职能，`64-工具职能.md`；不发给模型，token 不变）。施工 VL-4 把 `"scope"` 从 `local` 改成 `tree`（造的时候关掉了沙盒的场所会话也给，不发给模型，token 不变）
+- 指纹：`0857d5fc`
 
 ```json
 {
   "description": "Send a message to a subagent you started, to your parent with `to: parent`, or to another of your sessions by its id. The other side reads it at its next step, or starts a new turn with it if idle.",
   "parameters": {"type":"object","properties":{"to":{"type":"string","description":"A subagent's job id like j1, parent, or a session id."},"message":{"type":"string","description":"Can be left out with notify_when_idle."},"attachments":{"type":"array","items":{"type":"string"},"description":"File paths, at most 8."},"notify_when_idle":{"type":"boolean","description":"Get one notice when that session next goes idle."}},"required":["to"]},
-  "scope": "local"
+  "scope": "tree"
 }
 ```
 

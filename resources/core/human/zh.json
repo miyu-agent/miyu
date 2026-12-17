@@ -455,6 +455,7 @@
     "permissions/not-in-venue": "只能在群聊或私聊里使用",
     "permissions/outside-workspace": "工作区外，未执行",
     "permissions/no-commands": "这里不能执行命令",
+    "permissions/no-subagents": "这里暂时不能派子代理",
     "guard/denied": "已被 {package} 阻止",
     "guard/denied-with-reason": "已被 {package} 阻止：{reason}",
     "guard/timed-out": "{package} 未及时响应，已阻止本次工具调用",

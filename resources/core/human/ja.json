@@ -455,6 +455,7 @@
     "permissions/not-in-venue": "グループやプライベートチャットでのみ使えます",
     "permissions/outside-workspace": "ワークスペースの外のため実行しません",
     "permissions/no-commands": "ここではコマンドを実行できません",
+    "permissions/no-subagents": "ここでは今サブエージェントを使えません",
     "guard/denied": "{package} がブロックしました",
     "guard/denied-with-reason": "{package} がブロックしました: {reason}",
     "guard/timed-out": "{package} が時間内に応答しなかったためブロックしました",

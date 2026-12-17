@@ -172,7 +172,9 @@ pub(super) async fn send(
         (true, Some(_)) => return Err(Refusal::BAD_PARAMS),
         (false, _) if shell_sent => return Err(Refusal::SHELL_NOT_ALLOWED),
         // 人的头在声明了主人的平台上的场所会话里，当那个主人说（施工 VL-1 补）；别的照旧只读。
-        (false, None) if caller.package.is_none() => by = venues::as_owner(core, &found.handle)?,
+        (false, None) if caller.package.is_none() => {
+            by = venues::as_owner(core, &found.handle).await?;
+        }
         (false, None) => return Err(Refusal::VENUE_SESSION),
         (false, Some(speaking)) => {
             by = venues::speaker(core, &found.handle, speaking)?;

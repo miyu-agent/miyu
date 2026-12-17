@@ -33,7 +33,7 @@ When the AI sends out a subagent, it can choose these options:
 
 A subagent uses the same working directory, the same preset and the same permission level as the session that sent it; if the sending session is read-only, the subagent is read-only too.
 
-A subagent can send out subagents of its own, down to at most 5 levels below the main session. Only sessions on this machine can send out subagents; sessions on chat platforms do not have this tool.
+A subagent can send out subagents of its own, down to at most 5 levels below the main session. Sessions on this machine can send out subagents; sessions on chat platforms usually do not have this tool, except a session whose sandbox the connecting bridge turned off when it created the session (see `sandbox` in [Venues](../reference/venues.md#venuesession)). Subagents sent out from such a session are in the same venue and confined in the same way. If the bridge later turns the sandbox back on, a turn started by other people in the group can no longer send out subagents or message them; only a turn in which the owner, or someone the bridge vouches for, speaks to the AI directly still can.
 
 ### Checking on it while it runs
 

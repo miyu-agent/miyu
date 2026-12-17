@@ -425,6 +425,7 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
         seen: Some(edition.clone()),
         venue: venue.clone(),
         lineage: lineage.clone(),
+        unsandboxed,
         knowledge: shelves,
         skills: watch,
         images,

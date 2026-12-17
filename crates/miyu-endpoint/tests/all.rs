@@ -383,6 +383,7 @@ mod venue_forward_index;
 mod venue_forwards;
 mod venue_judge;
 mod venue_my_name;
+mod venue_operable;
 mod venue_place;
 mod venue_plugins;
 mod venue_poke;

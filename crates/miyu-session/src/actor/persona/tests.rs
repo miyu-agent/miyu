@@ -82,6 +82,7 @@ fn setup_with(
         prefix: std::sync::Arc::default(),
         venue: VenueId::parse("local").expect("场所合写法"),
         lineage: None,
+        unsandboxed: false,
         knowledge: None,
         skills: None,
         images: true,

@@ -4,14 +4,12 @@
 //! 本机的。
 //!
 //! 声明它的包同时声明了这个平台上的主人（`[connection] owner`，VL-1 补）的，人的头能在没关起来的那几个会话里当那个主人说话、
-//! 说命令（`venues.rs` 的 `as_owner`），列表那一项另写 `operable: true`。
+//! 说命令（`venues.rs` 的 `as_owner`），列表那一项另写 `operable: true`；关着的、沙盒开关这一刻关着的也一样（施工 VL-4）。
 //!
 //! 场所会话没有过对话的不列（施工 VL-3，[`Shown::heard`]）。
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
-use miyu_kernel::event::Body;
 use miyu_kernel::id::ExternalId;
 use miyu_store::index::Row;
 
@@ -95,14 +93,17 @@ impl Shown {
         )
     }
 
-    /// 列表那一项写不写 `operable`：有 [`Shown::operator`]，会话目录 `dir` 的日志第一条又没关起来（关着的人的头只读得到）。
-    /// 只给有主人的平台读一次第一条，别的不碰磁盘。
-    pub(crate) fn operable(&self, venue: &str, dir: &Path) -> bool {
-        self.operator(venue).is_some()
-            && miyu_store::log::first_event(dir).is_ok_and(
-                |event| matches!(&event.body, Body::SessionCreated(created) if !created.confined),
-            )
+    /// 列表那一项写不写 `operable`：有 [`Shown::operator`]，会话又没关起来，或者关着但沙盒开关这一刻关着（施工 VL-4）。两样都照
+    /// 索引那一行补到日志末尾的算，不另读日志。
+    pub(crate) fn operable(&self, listed: &super::Listed) -> bool {
+        self.operator(&listed.venue).is_some() && opened(listed.confined, listed.unsandboxed)
     }
+}
+
+/// 人的头碰得到、能当主人操作的会话（施工 VL-4）：没关起来的，或者关着但沙盒开关这一刻关着。平台有没有声明主人调的一方
+/// 另看（[`Shown::operator`]）。
+pub(crate) fn opened(confined: bool, unsandboxed: bool) -> bool {
+    !confined || unsandboxed
 }
 
 /// [`Shown::heard`] 的判法：本机的，或者人说过话、有第一句话、调过模型的。

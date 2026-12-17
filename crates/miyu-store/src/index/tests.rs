@@ -477,6 +477,8 @@ mod dream;
 mod forked;
 /// 截过的第一句话加省略号（施工 PV-5）。
 mod preview;
+/// 关没关着、沙盒开关（施工 VL-4）。
+mod sandbox;
 /// 只读一截、只读认父子的两格（施工 YC-13）。
 mod slices;
 /// 人最后一次发话（施工 SX-1）。

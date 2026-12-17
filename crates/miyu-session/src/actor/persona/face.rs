@@ -25,6 +25,7 @@ pub(super) fn offered(
         Site {
             venue: &refresh.venue,
             group: old.group.is_some(),
+            unsandboxed: refresh.unsandboxed,
         },
         refresh.lineage.as_ref(),
         &Offers::of(values, persona_choices(&refresh.personas)).overriding(

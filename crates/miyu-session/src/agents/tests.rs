@@ -52,6 +52,7 @@ fn names(venue: &str, group: bool) -> Vec<String> {
         Site {
             venue: &venue,
             group,
+            unsandboxed: false,
         },
         None,
         &Offers::of(&Values::default(), Vec::new()),
@@ -168,6 +169,7 @@ fn scripted_face(catalog: &Catalog, preset: Option<&str>) -> Vec<miyu_policy::To
         Site {
             venue: &venue,
             group: false,
+            unsandboxed: false,
         },
         None,
         &Offers::of(&Values::default(), Vec::new()),

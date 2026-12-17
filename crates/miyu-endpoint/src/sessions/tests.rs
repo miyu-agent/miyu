@@ -51,6 +51,7 @@ async fn a_child_is_not_created_for_a_parent_gone_from_the_table() {
         preset: None,
         images: true,
         confined: false,
+        unsandboxed: false,
     };
     let refused = core.sessions.spawn(&core, child).await;
     assert_eq!(refused, Err("the parent session is gone".to_string()));

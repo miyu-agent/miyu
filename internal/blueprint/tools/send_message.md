@@ -42,7 +42,7 @@
 {
   "description": "Send a message to a subagent you started, to your parent with `to: parent`, or to another of your sessions by its id. The other side reads it at its next step, or starts a new turn with it if idle.",
   "parameters": {"type":"object","properties":{"to":{"type":"string","description":"A subagent's job id like j1, parent, or a session id."},"message":{"type":"string","description":"Can be left out with notify_when_idle."},"attachments":{"type":"array","items":{"type":"string"},"description":"File paths, at most 8."},"notify_when_idle":{"type":"boolean","description":"Get one notice when that session next goes idle."}},"required":["to"]},
-  "scope": "local"
+  "scope": "tree"
 }
 ```
 
@@ -59,7 +59,7 @@
 
 - 别的参数不认，也不报错。`null` 当没写。
 - 报的路径只有附件（施工 C-9）：每一个照读文件报（`write` 是否、`itself` 是否），执行前的链照读的规矩查，照读判：哪儿都放行，数据根里的施工 RO-2 起也放行（`session/guard.md`）。没带附件的一条都不报，照旧放行。
-- 本机（场所 `local`）的会话工具面里都有它，到了深度上限、没有 `subagent` 的子会话也有；场所会话（群）里没有：它派不了子代理，也没有父，也不能发给别的会话，给了只会被拒（`agents.md` 第一条第 6 条，`session/tools.md`「工具面」）。
+- 本机（场所 `local`）的会话工具面里都有它，到了深度上限、没有 `subagent` 的子会话也有；造的时候关掉了沙盒的场所会话和它的子会话也有（范围 `tree`，施工 VL-4）：只能发给自己派的子代理、父会话，没有列会话的端口，发给别的会话照 `not-here` 拒；关着的会话里不可信的那一轮给子代理留言由权限策略拒（`session/guard.md` 第四条末）。别的场所会话（群）里没有：它派不了子代理，也没有父，也不能发给别的会话，给了只会被拒（`agents.md` 第一条第 6 条，`session/tools.md`「工具面」）。
 
 ### 怎么走
 

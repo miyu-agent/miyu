@@ -91,7 +91,7 @@ fn the_built_in_tools_declare_what_used_to_be_special_cased_by_name() {
         miyu_tool::load::spec(&resources, package, name, Access::Read).expect("读得进")
     };
     for (package, name, scope) in [
-        ("basesystem", "send_message", Scope::Local),
+        ("basesystem", "send_message", Scope::Tree),
         ("basesystem", "session_usage", Scope::Local),
         ("basesystem", "sessions", Scope::LocalMain),
         ("basesystem", "ask_user", Scope::LocalMainAttended),

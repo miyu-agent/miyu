@@ -17,21 +17,30 @@ use crate::attached::{blocks, kept_for};
 use crate::job_ids::JobIds;
 use crate::spawn::{Advice, Child, ForkChild, Lineage};
 
-/// 子会话继承父会话的模型和思考强度要的（施工 8-8、SM-2）：父会话这时生效的引用和思考强度。
+/// 子会话继承父会话的模型和思考强度要的（施工 8-8、SM-2）：父会话这时生效的引用和思考强度；派出去那一刻沙盒开关关没关（施工
+/// VL-4）。
 #[derive(Debug)]
 pub(crate) struct Inherit {
     /// 父会话这时生效的引用：模型或 `@池`；没有的是空的（子会话照它那时的 `models.chat`）。
     pub(crate) reference: Option<String>,
     /// 父会话记的思考强度（施工 SM-1、SM-2）：没有使用模型池时子会话继承它。
     pub(crate) effort: Option<String>,
+    /// 父会话的沙盒开关这一刻关着（施工 VL-4，内核的 `Session::sandboxed`）：子会话照它记进自己的 `session.created`，之后父会话
+    /// 再换开关不追溯（同分叉照分叉点那一刻的）。本机的会话没有开关，是 `false`。
+    pub(crate) unsandboxed: bool,
 }
 
 impl Inherit {
-    /// 照会话请求模型的端口 `model`（它这时生效的引用）和会话记的思考强度 `effort` 抄一份。
-    pub(crate) fn of(model: &dyn crate::port::ModelPort, effort: Option<&str>) -> Inherit {
+    /// 照会话请求模型的端口 `model`（它这时生效的引用）、会话记的思考强度 `effort`、沙盒开关这一刻关没关 `unsandboxed` 抄一份。
+    pub(crate) fn of(
+        model: &dyn crate::port::ModelPort,
+        effort: Option<&str>,
+        unsandboxed: bool,
+    ) -> Inherit {
         Inherit {
             reference: model.reference(),
             effort: effort.map(str::to_string),
+            unsandboxed,
         }
     }
 
@@ -123,6 +132,7 @@ impl AgentPort for Spawner {
                 preset: agents.preset.clone(),
                 images: agents.images,
                 confined: agents.confined,
+                unsandboxed: self.inherit.unsandboxed,
             };
             // 带的附件接在交代后面（施工 C-9）：先存好，存不下的不造子会话。
             let blocks = blocks(&self.blobs, &prompt, attached).await.map_err(|error| {

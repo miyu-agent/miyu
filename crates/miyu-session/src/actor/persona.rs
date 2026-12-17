@@ -54,6 +54,8 @@ pub(crate) struct Refresh {
     pub(crate) seen: Option<Edition>,
     pub(crate) venue: VenueId,
     pub(crate) lineage: Option<Lineage>,
+    /// 造的时候关掉了沙盒（施工 VL-4，`session.created` 的 `sandbox`）：重新筛工具面时 `subagent`、`send_message` 照它给。
+    pub(crate) unsandboxed: bool,
     /// 这个会话的知识库（施工 K-1 下）：回合开始照它判查不查得到。没交的当查不到。
     pub(crate) knowledge: Option<Arc<Shelves>>,
     /// 回合开始再找一遍技能（施工 X-11 下，`crate::skills::Watch`）：没交装了的软件包的（测试里造的）不找。

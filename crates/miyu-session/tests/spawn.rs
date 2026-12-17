@@ -44,6 +44,10 @@ mod read_only;
 #[path = "spawn/effort.rs"]
 mod effort;
 
+/// 造的时候关掉了沙盒的场所会话派子代理（施工 VL-4）。
+#[path = "spawn/venue.rs"]
+mod venue;
+
 /// 场所说明的原文。
 const VENUE: &str = include_str!("../../../resources/core/jobs/subagent-venue.txt");
 /// 核心的几行（施工 2-7 补）：施工 SF-1 起是两块事实，交回 `host`（本机是什么系统、跑的是哪一版，一句一行）和
@@ -328,6 +332,7 @@ async fn the_child_copies_the_parent_and_gets_the_task_from_it() {
             preset: Some("dev".to_string()),
             images: true,
             confined: false,
+            unsandboxed: false,
         }
     );
     // 交代原样、作为父会话发来的话送进子会话，开它的第一轮。
@@ -436,12 +441,15 @@ async fn numbers_go_on_after_a_failure_and_a_reload() {
     );
 }
 
-/// 关在沙盒里的会话（群、陌生人的私聊）派的子会话照旧关着（施工 SU-4 中）。
+/// 关在沙盒里的会话（群、陌生人的私聊）派的子会话照旧关着（施工 SU-4 中）：施工 VL-4 起只有造的时候关掉了沙盒的场所会话
+/// 派得了。
 #[tokio::test]
 async fn a_confined_session_s_child_is_confined_too() {
     let table = Arc::new(Table::default());
     let lines = Lines {
+        venue: VenueId::parse("qq:group:1").unwrap(),
         confined: true,
+        unsandboxed: true,
         ..Lines::default()
     };
     let (_, results) = first_request(lines, &table).await;

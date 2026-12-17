@@ -32,11 +32,18 @@ pub(crate) async fn placed(core: &Core, id: &SessionId) -> Option<(VenueId, bool
 /// 有这个会话 `id` 时，`caller` 碰不碰得到它（施工 Y-2 上的第 4 道，`connection/checks.rs`；施工 AS-3 抽出来，`schedule.add`
 /// 的 `target.session` 也照它判）：本机的会话给主人这边的连接，平台桥碰不到；场所会话只给接这个平台的桥，主人本人的私聊
 /// （没关起来的）另外主人这边的连接也碰得到。读不到场所的不在这里拒，照调的一方原来的说法答。
+///
+/// 人的头另外碰得到关着、沙盒开关这一刻关着、平台声明了主人的场所会话（施工 VL-4，[`crate::venues::operator`]）：和主人本人的
+/// 私聊一样，读写都放行。扩展照旧（[`reaches`] 不变）。
 pub(crate) async fn reachable(core: &Core, caller: &Caller, id: &SessionId) -> bool {
     let Some((venue, confined)) = placed(core, id).await else {
         return true;
     };
     reaches(core, caller.package.as_deref(), venue.as_str(), confined)
+        || (caller.package.is_none()
+            && crate::venues::operator(core, id, venue.as_str(), confined)
+                .await
+                .is_some())
 }
 
 /// 包 `package` 的连接（人的头没有包）碰不碰得到场所是 `venue`、关没关着是 `confined` 的会话：规矩同 [`reachable`]。发

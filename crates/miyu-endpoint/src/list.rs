@@ -66,7 +66,7 @@ pub(crate) async fn list(
             one.waiting = waiting.contains(&one.id);
             one.viewed = viewed.contains(&one.id);
             one.listed_by = shown.by(&one.venue).map(str::to_string);
-            one.operable = shown.operable(&one.venue, &root.session_dir(&one.id));
+            one.operable = shown.operable(one);
         }
         Ok::<_, std::io::Error>(listed)
     })
@@ -140,6 +140,10 @@ pub(crate) struct Listed {
     pub(crate) listed_by: Option<String>,
     /// 人的头能在这个场所会话里当清单声明的主人说话、说命令（施工 VL-1 补，[`shown`]）：列的时候填。
     pub(crate) operable: bool,
+    /// 关起来的会话（施工 VL-4）：索引那一行的。
+    pub(crate) confined: bool,
+    /// 沙盒开关这一刻关着（施工 VL-4）：索引那一行补到日志末尾的。
+    pub(crate) unsandboxed: bool,
 }
 
 impl Listed {
@@ -175,6 +179,8 @@ impl Listed {
             forked: row.forked,
             listed_by: None,
             operable: false,
+            confined: row.confined,
+            unsandboxed: row.unsandboxed,
         }
     }
 

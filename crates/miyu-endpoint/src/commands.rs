@@ -175,7 +175,7 @@ fn fresh<'a>(
         let session = SessionId::parse(&params.session).map_err(|_| Refusal::BAD_PARAMS)?;
         let found = core.sessions.get(core, &session).await?;
         let handle = found.handle.clone();
-        let by = speaker(core, &handle, &params)?;
+        let by = speaker(core, &handle, &params).await?;
         if let Err(refused) = allowed(core, slash.as_ref(), &handle, &by) {
             if access(core, slash.name(), None) == Access::Off {
                 return Err(turned_off(core, peer, slash.name()).await);
@@ -210,11 +210,11 @@ fn fresh<'a>(
 
 /// 说命令的是谁：本机的会话是主人（不收 `as`），在种类是 `head` 的头上说的（施工 VN-1）；场所会话照 `as` 认出平台上的人，人的头
 /// 不带 `as` 的照清单声明的主人认（施工 VL-1 补，[`venues::as_owner`]），别的不带 `as` 的 `venue_session`。
-fn speaker(core: &Core, handle: &Handle, params: &RunParams) -> Result<By, Refusal> {
+async fn speaker(core: &Core, handle: &Handle, params: &RunParams) -> Result<By, Refusal> {
     match (handle.venue().as_str() == LOCAL, params.as_external.clone()) {
         (true, None) => Ok(crate::sessions::person_on(params.head.clone())),
         (true, Some(_)) => Err(Refusal::BAD_PARAMS),
-        (false, None) if params.person => venues::as_owner(core, handle),
+        (false, None) if params.person => venues::as_owner(core, handle).await,
         (false, None) => Err(Refusal::VENUE_SESSION),
         (false, Some(speaking)) => venues::speaker(core, handle, speaking),
     }

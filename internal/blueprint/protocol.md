@@ -343,7 +343,7 @@
 {"busy":true,"cwd":"~/src/miyu","last_active":"2026-10-01T06:03:12.345Z","oneshot":false,"parent":null,"session":"0192f3a0-2222-7abc-8def-5566778899aa","title":"修 CI"}
 ```
 
-1. 列本机会话；通讯平台的场所会话只列软件包在清单里声明了 `[connection] sessions` 的平台上的，那一项多 `listed_by: "<包编号>"`，本机的不写（施工 O-3 起不列，VL-1 起列声明了的，`venues.md`「会话列表里的场所会话」）；人的头能当清单声明的主人操作的再多 `operable: true`（VL-1 补，`venues.md`「主人的头在场所会话里」），只读的不写；没有过对话的场所会话不列（施工 VL-3，`venues.md`「会话列表里的场所会话」第 5 条）。从新到旧：照编号倒着排，编号照造的先后。子会话也列，和主会话排在一起。删了的（挪进了回收处）不列。
+1. 列本机会话；通讯平台的场所会话只列软件包在清单里声明了 `[connection] sessions` 的平台上的，那一项多 `listed_by: "<包编号>"`，本机的不写（施工 O-3 起不列，VL-1 起列声明了的，`venues.md`「会话列表里的场所会话」）；人的头能当清单声明的主人操作的再多 `operable: true`（VL-1 补，`venues.md`「主人的头在场所会话里」：没关起来的，和关着但沙盒开关这一刻关着的，施工 VL-4），只读的不写；没有过对话的场所会话不列（施工 VL-3，`venues.md`「会话列表里的场所会话」第 5 条）。从新到旧：照编号倒着排，编号照造的先后。子会话也列，和主会话排在一起。删了的（挪进了回收处）不列。
 2. 读每个会话日志的第一条，只读不写。跳过：目录名不合会话编号写法的、没有日志的（第一行还没写完的也算没有）、第一条读不出来的（记一条运行日志）、第一条不是 `session.created` 的。
 3. 列进去的，再只读地把整份日志读一遍（`store.md` 第 7 条），`session.meta_changed` 一条条盖上去：写了 `title` 的换成它（空的是去掉），写了 `pinned` 的换成它；撤掉的回合里改的也算，改名不是对话的一部分。后面读不下去的（日志坏了）：记一条运行日志，照坏的那一段以前的算（一段查过了才交出来，只有一段的就当没有），照样列。
    - 第 2 到 4 条照日志算的，读会话列表的索引（施工 3-8 七补，`store/index.md`「怎么走」第 3 条）：索引里有这一行、照到的就是日志现在的末尾的，直接用，不读第一条、不整份读；日志比它长的只读多出来的那一截；没有这一行、对不上的（日志比记的短了、段对不上），这一个会话照上面整份读，读完写进索引。结果和整份读的一字不差。
@@ -1450,11 +1450,11 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 
 1. `subscribe` 的 `sessions`：回应 `{"sessions": […]}`，每一项和 `session.list` 的一样（`busy`、`cwd`、`last_active`、`named`、`oneshot`、`parent`、`pinned`、`session`、`title`，有的才写照那边），从新到旧，全部：一次性的、子会话都在。一个连接至多一个；再订阅换一个新的（交回一份新的列表，旧的停掉）。`unsubscribe` 停掉它，没订阅过的也回 `{}`。
 2. 之后推 `sessions.changed`：`{"session": <编号>, "entry": <一项>}`，头照编号整项替换；删掉的是 `{"session": <编号>, "removed": true}`。
-3. 什么时候推：造了会话（主会话、子会话、一次性的）；改名、置顶（人改的、内核起的标题都算）；一轮开始（`busy`、`cwd`、`last_active` 跟着变）；一轮结束、会话空下来（`busy` 去掉，`last_active` 跟着变）；人发了话（`last_spoken` 跟着变，施工 SX-1：开一轮的那一句和 `turn.started` 同一批，回合中途插的一句只有它）；删了。`last_active` 只在这几个时刻跟着走，不是每条事件都推。「未读」由头自己拿 `last_active` 和自己看过的比。
+3. 什么时候推：造了会话（主会话、子会话、一次性的）；改名、置顶（人改的、内核起的标题都算）；一轮开始（`busy`、`cwd`、`last_active` 跟着变）；一轮结束、会话空下来（`busy` 去掉，`last_active` 跟着变）；人发了话（`last_spoken` 跟着变，施工 SX-1：开一轮的那一句和 `turn.started` 同一批，回合中途插的一句只有它）；桥换了沙盒开关（`operable` 跟着变，施工 VL-4）；删了。`last_active` 只在这几个时刻跟着走，不是每条事件都推。「未读」由头自己拿 `last_active` 和自己看过的比。
 4. 先后：一项一项照核心里一个排队的任务算，一个接一个；订阅的回应里的列表也由它算。所以回应里的列表包含回应之前的每一次变化，之后推的每一条都比它新，旧的一项盖不住新的。推送和别的命令（例如 `session.create`）的回应之间不保证先后：推的是整项，晚到的照样对。
 5. 读得太慢、掉了队：推 `resync`（`{"stream": "sessions"}`），这个订阅停了，头重新订阅。
 6. 场所会话只推软件包声明了的平台上的，挑法和 `session.list` 第 1 条同一份（施工 VL-1，`list/shown.rs`）；别的不进这个流（`18-通讯平台.md` 第十一节）。推给订阅着的全部连接。
-7. 怎么知道变了（`session/actor.md`「推送和订阅」第 7 条）：会话每送完一批，照这一批推过的事件（`session.created`、`session.meta_changed`、`turn.started`、`turn.ended`、人说的 `message.user`）和忙不忙变没变，经会话表的端口报一声「这个会话的那一项变了」（`SessionPort::listing`）；端点照会话列表的索引只算这一个会话的一项（和 `session.list` 同一个函数）。造会话、删会话由会话表自己报。不靠订阅每个会话的事件流：订阅着就算有头在看着它（`subscribe` 第 8 条）。
+7. 怎么知道变了（`session/actor.md`「推送和订阅」第 7 条）：会话每送完一批，照这一批推过的事件（`session.created`、`session.meta_changed`、`turn.started`、`turn.ended`、换人格、预设、沙盒开关的 `session.policy_changed`、人说的 `message.user`）和忙不忙变没变，经会话表的端口报一声「这个会话的那一项变了」（`SessionPort::listing`）；端点照会话列表的索引只算这一个会话的一项（和 `session.list` 同一个函数）。造会话、删会话由会话表自己报。不靠订阅每个会话的事件流：订阅着就算有头在看着它（`subscribe` 第 8 条）。
 
 **软件包列表的推送**（施工 F-8 三补，0.0.1 差距清单「别的头装卸软件包时推」，主会话定的形状：照会话列表、扩展的状态的推送）
 
@@ -1531,7 +1531,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 1. 凭据决定的闸（施工 W-8、Y-1 上）：一次性码连上的只能设密码（`setup_first`）。
 2. 本机才能用的（施工 Y-1 下）：远程连上的当场拒。
 3. 扩展照它声明的能力挡（施工 X-30，`extensions.md`「谁能调」）。
-4. **关着的场所会话只给桥**（施工 Y-2 上，SU-4 中改）：参数里写了 `session` 的，那个会话关在沙盒里（群、陌生人的私聊）、这个连接又不是接这个平台的桥的，一律 `session_not_found`，参数都不看（看不到的不露，不回「没有权限」）；没写、写法不对、没有这个会话的照方法自己的说法。参数里别处写着会话的照同一套判（`sessions::reachable`）：`schedule.add` 的 `target.session` 碰不到的回 `bad_params`、`data.problem` 是 `session`，和没有这个会话一个说法（施工 AS-3）。人的头（没有包的连接）对它们只读（施工 VW-1；2026-10-23 项目主人定场所会话只读、不从头上交互，2026-11-12 定「查看会话只看不发」）：只读的方法放行，表在 `sessions/peek.rs` 的 `READS`，默认拒——`subscribe`、`unsubscribe`、`view.page`、`view.detail`、`session.prompts`、`session.tools`、`session.context`、`session.usage_parts`、`job.output`、`shell.output`（施工 BG-1），再加不走这一道的 `blob.get`、`session.shown`；表外的（发话、重做、换配置、`set_*`、打断、撤销、压缩、删这些）照旧 `session_not_found`。三处共用一个判法（`sessions::peeks`），`sessions::reaches`（`schedule.add` 的 `target.session`、HK-2 挑 `tool.after` 收件人）不变。平台桥、扩展照旧。主人本人的私聊不关（`venues.md`「不在本机的头上」）。`blob.get` 不走这一道，它照会话找 blob 另有规矩、拒的一律 `unknown_blob`；`session.shown` 同样不走（施工 SW-1），拒的一律 `unknown_shown`。
+4. **关着的场所会话只给桥**（施工 Y-2 上，SU-4 中改）：参数里写了 `session` 的，那个会话关在沙盒里（群、陌生人的私聊）、这个连接又不是接这个平台的桥的，一律 `session_not_found`，参数都不看（看不到的不露，不回「没有权限」）；没写、写法不对、没有这个会话的照方法自己的说法。参数里别处写着会话的照同一套判（`sessions::reachable`）：`schedule.add` 的 `target.session` 碰不到的回 `bad_params`、`data.problem` 是 `session`，和没有这个会话一个说法（施工 AS-3）。人的头（没有包的连接）对它们只读（施工 VW-1；2026-10-23 项目主人定场所会话只读、不从头上交互，2026-11-12 定「查看会话只看不发」）：只读的方法放行，表在 `sessions/peek.rs` 的 `READS`，默认拒——`subscribe`、`unsubscribe`、`view.page`、`view.detail`、`session.prompts`、`session.tools`、`session.context`、`session.usage_parts`、`job.output`、`shell.output`（施工 BG-1），再加不走这一道的 `blob.get`、`session.shown`；表外的（发话、重做、换配置、`set_*`、打断、撤销、压缩、删这些）照旧 `session_not_found`。三处共用一个判法（`sessions::peeks`），`sessions::reaches`（HK-2 挑 `tool.after` 收件人）不变。平台桥、扩展照旧。主人本人的私聊不关（`venues.md`「不在本机的头上」）。平台声明了主人、沙盒开关这一刻关着的那几个，人的头读写都碰得到（施工 VL-4，`sessions::reachable` 照 `venues::operator` 判，`schedule.add` 的 `target.session` 跟着），开关开回来照旧只读（`venues.md`「主人的头在场所会话里」）。`blob.get` 不走这一道，它照会话找 blob 另有规矩、拒的一律 `unknown_blob`；`session.shown` 同样不走（施工 SW-1），拒的一律 `unknown_shown`。
 5. **只读存档**（施工 SE-1 补，`import::refused`）：已握手的连接调改会话的方法（`session.import` 第 3 条所列），不论顺序还是后台分派，统一在入口拒 `archived`；回复照订阅转发保持先后，没握手（`hello_first`）和不可见会话（`session_not_found`）的优先级不变。
 6. 连接从接上起就算连着，握没握手都算，断开才不算；没握手的最多连 10 秒（握手第 7 条）。
 

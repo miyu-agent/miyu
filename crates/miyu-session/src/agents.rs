@@ -43,15 +43,18 @@ mod spawner;
 pub(crate) use spawner::Inherit;
 use spawner::Spawner;
 
-/// 本机这个场所（`protocol.md` 的 `session.create` 第 2 条）：只有它的会话能派子代理；回合索引也只收它的（施工 R-2 再补，
-/// `memory.rs`）。
+/// 本机这个场所（`protocol.md` 的 `session.create` 第 2 条）：它的会话能派子代理（场所会话另要造的时候关掉了沙盒，施工 VL-4）；
+/// 回合索引也只收它的（施工 R-2 再补，`memory.rs`）。
 pub(crate) const LOCAL: &str = "local";
 
-/// 会话在哪：场所，和是不是群会话（施工 O-2 上：提供者的工具照它挑给私聊还是给群）。
+/// 会话在哪：场所，和是不是群会话（施工 O-2 上：提供者的工具照它挑给私聊还是给群），造的时候关没关掉沙盒（施工 VL-4：
+/// 派子代理照它）。
 #[derive(Clone, Copy)]
 pub(crate) struct Site<'a> {
     pub(crate) venue: &'a VenueId,
     pub(crate) group: bool,
+    /// `session.created` 的 `sandbox` 写了 `false`：只有关起来的场所会话写得了。后来换开关不影响它。
+    pub(crate) unsandboxed: bool,
 }
 
 /// 会话有什么（施工 K-1 下从 `memory` 一格扩出来）：记忆的范围，知识库给到哪一步。工具面照它给记忆的三件、知识库的五件。
@@ -176,10 +179,11 @@ pub(crate) fn persona_choice(id: String, file: &PersonaFile) -> Choice {
 }
 
 impl Agents {
-    /// 会话能不能派子代理（`agents.md` 第一条第 5、6 条）：在本机，还没到深度上限（[`JOB_DEPTH`]）。场所会话（群）里不能
-    /// 派，外部身份只从场所会话进来，也就派不了；到了上限的，子会话再往下就超了。造会话时照它定工具面里有没有 `subagent`。
-    pub(crate) fn allowed(venue: &VenueId, lineage: Option<&Lineage>) -> bool {
-        venue.as_str() == LOCAL && Agents::depth_of(lineage) < JOB_DEPTH
+    /// 会话能不能派子代理（`agents.md` 第一条第 5、6 条）：在本机，或者是造的时候关掉了沙盒的场所会话（`unsandboxed`，施工
+    /// VL-4），还没到深度上限（[`JOB_DEPTH`]）。别的场所会话（群）里不能派；到了上限的，子会话再往下就超了。造会话时照它定
+    /// 工具面里有没有 `subagent`：开关后来才关掉的不补，后来开回来的照留，不可信的那一轮派的时候由权限策略挡（`guard.rs`）。
+    pub(crate) fn allowed(venue: &VenueId, unsandboxed: bool, lineage: Option<&Lineage>) -> bool {
+        (venue.as_str() == LOCAL || unsandboxed) && Agents::depth_of(lineage) < JOB_DEPTH
     }
 
     /// 会话能不能列别的会话（施工 C-3，`cross-session.md` 第九条）：本机的主会话才能。子会话的事经它的父会话，群里的人不可信，
@@ -196,7 +200,8 @@ impl Agents {
 
     /// 造会话时定的工具面（施工 7-5、7-7、C-3、C-5）：目录里每件工具的规格换成快照里的写法。给哪种会话照工具自己声明的范围
     /// （施工 XG-2 上，`miyu_tool::Scope`，原来照下面这几件的名字特判，现在写在它们的说明文件里）：不能派子代理的会话不给
-    /// `subagent`；场所会话（群）不给 `send_message`：它没有父，也派不了子代理，给了只会被 `not-here.txt` 拒。到了
+    /// `subagent`；场所会话（群）不给 `send_message`：它没有父，也派不了子代理，给了只会被 `not-here.txt` 拒；造的时候关掉了沙盒的
+    /// 场所会话给（范围 `tree`，施工 VL-4）：接着给自己派的子代理留言、子代理给父会话留言要它，别的会话照旧发不了。到了
     /// 深度上限的子会话照样有 `send_message`，能发给父、能发给别的会话，只是不能派子代理。只有本机的主会话有 `sessions`
     /// （[`Agents::lists_sessions`]）。`session_usage` 只给本机的会话（施工 8-15）：群里的人不可信，花了多少钱是主人的事。
     /// 工具面造会话时定，一个会话里不变，给了只会被拒的不给（`agents.md` 第一条第 6 条）。
@@ -217,7 +222,7 @@ impl Agents {
         preset: Option<(&PresetFile, Option<&Features>)>,
     ) -> Vec<ToolEntry> {
         let venue = site.venue;
-        let spawns = Agents::allowed(venue, lineage);
+        let spawns = Agents::allowed(venue, site.unsandboxed, lineage);
         let local = venue.as_str() == LOCAL;
         let asks = Agents::asks(venue, lineage.map(|lineage| &lineage.parent), attended);
         let lists = Agents::lists_sessions(venue, lineage.map(|lineage| &lineage.parent));
@@ -241,6 +246,7 @@ impl Agents {
             Scope::LocalMain => lists,
             Scope::LocalMainAttended => asks,
             Scope::Spawn => spawns,
+            Scope::Tree => local || site.unsandboxed,
         };
         let mut face = tools
             .specs()

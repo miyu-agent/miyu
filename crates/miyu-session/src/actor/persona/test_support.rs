@@ -113,6 +113,7 @@ pub(super) fn setup_in(name: &str, text: &str, tools: Catalog) -> (Scratch, Data
         crate::agents::Site {
             venue: &venue,
             group: false,
+            unsandboxed: false,
         },
         None,
         &Offers::of(&Values::default(), Vec::new()),
@@ -168,6 +169,7 @@ pub(super) fn setup_in(name: &str, text: &str, tools: Catalog) -> (Scratch, Data
         prefix: std::sync::Arc::default(),
         venue,
         lineage: None,
+        unsandboxed: false,
         knowledge: None,
         skills: None,
         images: true,

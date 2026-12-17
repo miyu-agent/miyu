@@ -20,12 +20,14 @@ use crate::sessions::Opening;
 
 mod bridge;
 mod message;
+mod operable;
 mod owners;
 mod plugins;
 mod records;
 pub(crate) mod sandbox;
 mod sessions;
 pub(crate) use bridge::{bridge, bridge_of};
+pub(crate) use operable::operator;
 pub(crate) use sessions::{platform_of, platforms_of_package};
 
 pub(crate) use message::{VenueMessageParams, platform_id};
@@ -361,19 +363,22 @@ async fn mains(
     }
 }
 
-/// 人的头在场所会话 `handle` 里不带 `as` 说话、说命令（施工 VL-1 补，`venues.md`「主人的头在场所会话里」）：清单既声明了
-/// `[connection] sessions` 又声明了这个平台上的 `owner` 的，没关起来的会话里当成那个主人说的，照 [`speaker`] 对主人那条路记
-/// （本人，带 `via`）。
+/// 人的头在场所会话 `handle` 里不带 `as` 说话、说命令（施工 VL-1 补、VL-4，`venues.md`「主人的头在场所会话里」）：清单既声明了
+/// `[connection] sessions` 又声明了这个平台上的 `owner` 的，没关起来的会话、关着但沙盒开关这一刻关着的会话里，当成那个主人说的
+/// （[`operator`]），照 [`speaker`] 对那个主人那条路记：没关起来的是本人（带 `via`），关着的是外部身份带 `owner`，同桥报他。
 ///
 /// # Errors
 ///
-/// 平台没这样声明的、会话关着的回 `venue_session`：照旧只读。
-pub(crate) fn as_owner(core: &Core, handle: &miyu_session::Handle) -> Result<By, Refusal> {
-    let shown = crate::list::shown::Shown::of(core);
-    let owner = shown
-        .operator(handle.venue().as_str())
-        .filter(|_| !handle.confined())
-        .ok_or(Refusal::VENUE_SESSION)?;
+/// 平台没这样声明的、会话关着而沙盒开关开着的回 `venue_session`：照旧只读。
+pub(crate) async fn as_owner(core: &Core, handle: &miyu_session::Handle) -> Result<By, Refusal> {
+    let owner = operator(
+        core,
+        handle.id(),
+        handle.venue().as_str(),
+        handle.confined(),
+    )
+    .await
+    .ok_or(Refusal::VENUE_SESSION)?;
     let speaking = AsParams {
         external: owner.as_str().to_string(),
         role: None,

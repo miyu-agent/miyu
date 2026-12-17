@@ -43,6 +43,7 @@ pub(crate) use levels::{Effective, effective};
 use levels::{Mark, mark};
 
 pub(crate) use confined::Confined;
+use confined::steers_subagents;
 use untargeted::{described, in_venue, untargeted};
 
 /// 权限策略：一个会话一份。
@@ -224,6 +225,12 @@ impl Guard {
             && !(self.sandboxed && miyu_sandbox::confines_others())
         {
             return deny(confined.no_commands());
+        }
+        // 碰子代理的（施工 VL-4）：关着的会话里不可信的这一轮不派、不留言，工具面上有它们是因为造的时候关掉了沙盒。
+        if let Some(confined) = confined
+            && steers_subagents(name, &args)
+        {
+            return deny(confined.no_subagents());
         }
         // 报要碰的路径、要不要在沙盒外跑都只看参数，用不着她看过的。
         let call = Call {

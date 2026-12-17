@@ -21,14 +21,15 @@ pub(super) fn place(
     if !confined {
         return Ok((place, None));
     }
-    let (outside, no_commands) = resources.confined_texts()?;
-    let confined = Confined::new(&outside, no_commands).map_err(|error| SourceError::Read {
-        path: resources
-            .path()
-            .join("core")
-            .join("permissions")
-            .join("outside-workspace.txt"),
-        error: std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string()),
-    })?;
+    let (outside, no_commands, no_subagents) = resources.confined_texts()?;
+    let confined =
+        Confined::new(&outside, no_commands, no_subagents).map_err(|error| SourceError::Read {
+            path: resources
+                .path()
+                .join("core")
+                .join("permissions")
+                .join("outside-workspace.txt"),
+            error: std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string()),
+        })?;
     Ok((place, Some(confined)))
 }

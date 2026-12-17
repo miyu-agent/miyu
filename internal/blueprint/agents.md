@@ -144,12 +144,13 @@
    - 有没有人能确认照父会话的：`miyu ask` 派出去的没人能确认，要确认的照样拒绝、说几步没做（`22-命令行.md` O3）。
    - 人格照她挑的，没挑的无人格（施工 P-4 上，原来是软件工程师），预设照父会话的；不召回也不记下记忆（`16-人格与预设.md`、`17-记忆.md`）。模型（施工 8-8，`models.md`「怎么走」第三条第 4 条）：她写了 `pool` 的（只能是这个会话列着的，施工 8-8 补；8-8 是挡位 `tier`），子会话记 `@<池>`；没写的，照父会话这时生效的引用（模型或 `@池`）。记进子会话 `session.created` 的 `model`。
    - `depth` 是父会话的加一。
+   - 关不关照父会话的；沙盒开关照派出去那一刻父会话的（施工 VL-4，`Child::unsandboxed`，执行器照内核的 `Session::sandboxed`），关着的记进子会话 `session.created` 的 `sandbox: false`。子会话一直照它跑，父会话之后换开关不追溯（同分叉照分叉点那一刻的）。本机派的没有开关。
    - `session.created` 由父会话造（`by` 是它），`cause` 是 `<父会话>/<编号>`，写 `parent`、`depth`，不写 `oneshot`；system 在人设后面接上子会话的场所说明（第九条第 3 条）。子会话进了会话表，和头造的一样照编号找得到。
 2. 子会话造好、落了盘，`prompt` 作为父会话发来的 `message.user`（`by` 是父会话，命令编号 `<父会话>/<编号>/prompt`）送进去，开它的第一轮。原样送，不加包装：子会话的场所说明（第九条）已经告诉它交代来自父会话。
 3. 调用返回：派出去了、编号、标题，和报告怎么到：它做完了报告作为一条消息送来，这一轮结束了就另开一轮，在那以前答的话后面还跟着那一轮（施工 BG-1，输出的写法见 `tools/subagent.md`），效果 `job.started`。不等它。
 4. 同一步里调几次就派几个，并行跑：`subagent` 的访问类别是读，连着的一起派，各领各的编号。
-5. 只有本机（场所 `local`）的会话能派：场所会话里没有 `subagent`（第一版群里不能派，`18-通讯平台.md`）；外部身份只从场所会话进来，也就派不了（`11-权限与沙盒.md`）。
-6. 到了深度上限的会话，工具面里没有 `subagent`：工具面是造会话时定的，一个会话里不变（`08-上下文投影.md` C4），调了也只会被拒，不如不给。`send_message` 留着，它只能发给父。主会话没有父，`to` 写 `parent` 的照不认识的编号拒。
+5. 本机（场所 `local`）的会话，和造的时候关掉了沙盒的场所会话（`session.created` 写了 `sandbox: false`，施工 VL-4，2026-12-17 项目主人定：直播间这类关掉沙盒以后照主人自己的会话用）能派（`Agents::allowed`）；别的场所会话里没有 `subagent`（第一版群里不能派，`18-通讯平台.md`），外部身份也就派不了（`11-权限与沙盒.md`）。工具面造会话时定：开关后来才关掉的不补，后来开回来的照留；开回来以后不可信的那一轮（「这一轮谁叫的」）派子代理、给自己派的子代理留言，权限策略拒（`session/guard.md` 第四条末，`core/permissions/no-subagents.txt`），可信的照派。造会话、`session.tools` 预览、载入后重筛工具面都照 `session.created` 的这一格（`Site::unsandboxed`、`Refresh::unsandboxed`）。
+6. 到了深度上限的会话，工具面里没有 `subagent`：工具面是造会话时定的，一个会话里不变（`08-上下文投影.md` C4），调了也只会被拒，不如不给。`send_message` 留着，它只能发给父。主会话没有父，`to` 写 `parent` 的照不认识的编号拒。`send_message` 的范围是 `tree`（施工 VL-4，`tools/interface.md`）：本机的会话和造的时候关掉了沙盒的场所会话都有，父会话接着给子代理留言、子代理给父会话留言要它；场所会话没有列会话的端口，发给别的会话照旧 `not-here`。
 7. 造不成、交代送不进去、核心正在停：这一次调用交回派不了，原因记进运行日志（`session/actor.md`「运行日志」），别的会话照常。领了的编号不回收；子会话造好了、交代没送进去的，留着一个空的子会话。
 8. 派到一半的空子会话（施工 7-8）：交代没送进去的（第 7 条），和父会话没来得及记下 `job.started` 就崩了的，父会话都认不得它。父会话载入以后在后台收掉（施工 V-2 三补：原来挡在载入的路上）：会话表里 `session.created` 的 `parent` 是它、它的日志里又没有这个子会话的 `job.started` 的，连同它们派的，在跑的停下，目录挪进回收处，最深的在前（照删会话，第七条第 5 条），一个记一行 `INFO orphan subagent removed`。只在父会话的日志里有没派成的 `subagent` 调用（以前造的会话里叫 `agent`，也算；结果里没有 `job.started`，或者还没有结果）时才去认：认要把会话表里每个会话的第一条都读一遍，平常的载入不为它慢下来（`protocol.md`「会话表」第 8 条）。有没有没派成的调用、哪些子会话记下了 `job.started`，是载入读日志时一条条记下、和把手一起交回的（施工 V-37 上，`Placed::recorded`），收的时候不再另把父会话的整份日志读一遍；照的是载入读完日志的那一刻，比原来后台读完的那一刻早，不晚。
 9. 派到一半被打断的（施工 7-5 补，2026-10-11）：派子代理那次调用被掐掉（打断、来了一句话、收紧成只读），子会话已经造好、交代还没送进去、调用还没交回的，执行器停掉它（`Unclaimed` 守着，丢掉时停，交回了解除）；派完了、结果送回来时调用已经被掐掉的（内核不要这个结果，`job.started` 没记下），照结果里的 `job.started` 停掉它（`tools/back.rs`）。停的命令编号是 `<父会话>/<任务编号>/stop`，`by` 是父会话，记一行 `INFO unclaimed subagent stopped`。子会话留在会话表里，父会话下次载入时照第 8 条收掉。
@@ -315,6 +316,7 @@
 | `crates/miyu-assemble/src/jobs/tests.rs`、`tests/probe.rs` | 回报的写法和样本一字不差、排在哪；有回报的会话的请求形状（施工 7-2）；子代理这张脸的请求形状，和主会话只差场所说明（施工 7-5） |
 | `crates/miyu-basesystem/tests/subagent.rs` | `subagent` 的参数、交给端口、结果和效果、派不了，两个名字的显示名（施工 7-5，`tools/subagent.md`） |
 | `crates/miyu-session/tests/spawn.rs`、`spawn_log.rs`，`src/job_ids.rs` | 子会话抄对了父会话的每一样、交代记成父会话发的、一步里派几个；编号接着日志往下数、不回收；只有本机、没到深度上限的会话有 `subagent`，子会话的 system 接上场所说明；运行日志（施工 7-5）；子会话派的带上它在父会话里的编号，载入以后照 `cause` 读回（`a_child_numbers_its_jobs_under_its_own`，施工 7-1 补） |
+| `crates/miyu-session/tests/spawn/venue.rs`（施工 VL-4） | 造的时候关掉了沙盒的群：工具面有 `subagent`、`send_message`，没有 `todowrite`、`session_usage`、`sessions`、`ask_user`；群友叫的一轮派得出去，子会话照父会话的场所、关着、关掉沙盒、第 1 层；子会话再派是第 2 层，到了上限的只剩 `send_message`；开着沙盒造的两件都没有；开关开回来、载入以后工具面照旧，群友叫的一轮派子代理、给 `j1` 留言都拒、什么都没交出去，主人叫的一轮照派、子会话开着沙盒 |
 | `crates/miyu-endpoint/tests/spawn.rs` | 真核心走一遍：替身模型在子会话里答话，子会话的日志、快照、请求，`session.list` 的 `parent`（施工 7-5） |
 | `crates/miyu-kernel/src/ledger/tests/jobs/numbers.rs` | 用过的最大任务编号：撤掉的、不认识的种类也算（施工 7-5）；照最后一段数，带前缀的和不带的混在一起也不重（施工 7-1 补） |
 | `crates/miyu-basesystem/tests/background.rs`、`shell_sandbox.rs` | `shell` 的后台命令：真的进程、三个平台（施工 7-3，`tools/shell.md`「守着它的」） |

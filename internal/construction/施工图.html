@@ -1641,6 +1641,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sCR1"><span class="n">CR-1</span>回合开始对盘<span class="st">…</span></a></li>
         <li><a class="step review" href="#sQK1"><span class="n">QK-1</span>额度只查官方地址<span class="st">…</span></a></li>
         <li><a class="step review" href="#sVL1"><span class="n">VL-1</span>场所会话进列表、扩展通知<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sVL4"><span class="n">VL-4</span>关掉沙盒的场所会话照本人的用<span class="st">…</span></a></li>
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body><!-- 本地外壳：这一行和最后一行只给直接打开用，发布到网上时去掉 -->
         <li><a class="step review" href="#sMO1"><span class="n">MO-1</span>macOS 排函数：页探针进仓库<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMO2"><span class="n">MO-2</span>macOS 排函数：量尺带探针录清单<span class="st">…</span></a></li>
@@ -64698,6 +64699,65 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/VL-1-场所会话进列表和扩展通知.md</code>；蓝图 <code>venues.md</code>、<code>packages.md</code>、<code>extensions.md</code>、<code>protocol.md</code>、<code>schedules.md</code>；设计 18 Q16、20 第九节。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sVL4" aria-labelledby="h-sVL4">
+  <div class="sheet-head"><h2 id="h-sVL4"><span class="no">VL-4</span>关掉沙盒的场所会话照主人自己的会话用</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">直播间这类关起来的场所会话，桥把沙盒开关关掉以后，主人在终端、网页上能像在自己的会话里一样说话、用命令、换配置、删；造的时候就关掉了沙盒的，她还能派子代理。核心照清单声明的主人和沙盒开关判，不认识哪个包。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-store/src/index.rs、index/row.rs　crates/miyu-endpoint/src/venues/operable.rs、sessions/confined.rs、list/shown.rs</span><span class="dir-note">VL-4</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>索引一行多 <code>confined</code>、<code>unsandboxed</code>（开关这一刻关没关），版本 20</li>
+              <li>人的头碰得到关着、开关关着、平台声明了主人的场所会话，说话、命令照桥报主人的样子记</li>
+              <li>列表的 <code>operable</code> 跟着开关，桥换开关推一条 <code>sessions.changed</code></li>
+            </ol>
+          </div>
+          <div class="dir">
+            <div class="dir-label"><span class="path">crates/miyu-session/src/agents.rs、agents/spawner.rs、guard.rs、guard/confined.rs　crates/miyu-kernel/src/tool.rs</span><span class="dir-note">VL-4</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>造的时候关掉沙盒的场所会话工具面有 <code>subagent</code>，<code>send_message</code> 的范围改成新的 <code>tree</code></li>
+              <li>不可信的那一轮派子代理、给子代理留言由权限策略拒，新的一句 <code>no-subagents.txt</code></li>
+              <li>子会话照父会话的场所、关着，沙盒开关照派出去那一刻的</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">主人的头在场所会话里</span><span class="rl">internal/blueprint/venues.md「主人的头在场所会话里」</span></div>
+          <div class="tile new"><span class="nm">谁能派子代理</span><span class="rl">internal/blueprint/agents.md 第一条第 5、6 条</span></div>
+          <div class="tile new"><span class="nm">范围 tree</span><span class="rl">internal/blueprint/tools/interface.md「scope」</span></div>
+          <div class="tile"><span class="nm">这一轮谁叫的</span><span class="rl">internal/blueprint/kernel/session.md「这一轮谁叫的」第 7 条</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">VL-4</dd></div>
+        <div><dt>名称</dt><dd>关掉沙盒的场所会话照本人的用</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">VL-4</dd></div>
+        <div><dt>验收</dt><dd>开关关着头能操作、开回来只读；造时关掉沙盒的能派子代理，不可信的一轮派不了</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>新测试改后绿，各退一处源码再红</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/VL-4-场所会话照本人的用.md</code>；蓝图 <code>venues.md</code>、<code>agents.md</code>、<code>kernel/session.md</code>、<code>protocol.md</code>、<code>session/tools.md</code>、<code>session/guard.md</code>、<code>tools/interface.md</code>、<code>store/index.md</code>；设计 26 第十节、64 第五节。</li>
       </ul>
     </div>
   </div>

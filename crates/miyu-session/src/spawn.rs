@@ -172,6 +172,9 @@ pub struct Child {
     pub images: bool,
     /// 关起来的会话（施工 SU-4 中）：父会话的，场所会话派的子代理也关着。
     pub confined: bool,
+    /// 关掉沙盒（施工 VL-4）：父会话派它那一刻的沙盒开关关着，记进子会话 `session.created` 的 `sandbox`，子会话一直照自己的级别跑，
+    /// 父会话之后再换开关不追溯。本机派的是 `false`。
+    pub unsandboxed: bool,
 }
 
 /// 造一个 fork 子代理要的（施工 A-F 中）：场所、权限、快照、模型、人格都照父会话落了盘的日志，只交这几样。

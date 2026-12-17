@@ -92,6 +92,12 @@ pub struct Row {
     /// 通讯平台上的人说的都算；定时、循环、回报叫醒、续跑、子代理回报开的那一轮不算。一次都没有的是空的。头照它
     /// 排会话列表。
     pub last_spoken: Option<Timestamp>,
+    /// 关起来的会话（施工 VL-4）：`session.created` 的 `confined`。会话列表照它和 [`Row::unsandboxed`] 写 `operable`，不另读日志的
+    /// 第一条。
+    pub confined: bool,
+    /// 沙盒开关这一刻关着（施工 VL-4，`venues.md`「主人的头在场所会话里」）：`session.created` 的 `sandbox` 写了 `false`，被后来带
+    /// `sandbox` 的 `session.policy_changed` 盖掉，同内核的 `Reference`（撤掉的回合里的也算）。没写过的是 `false`（开着）。
+    pub unsandboxed: bool,
 }
 
 /// `preview` 最多几个字（按 Unicode 的字数），截过的连末尾的「…」在内（施工 PV-5）。
@@ -139,13 +145,15 @@ impl Row {
                 .is_some_and(|forked| forked.within.is_some()),
             dream_result: None,
             last_spoken: None,
+            confined: created.confined,
+            unsandboxed: !created.sandbox,
         })
     }
 
     /// 照先后看一条（`protocol.md` 的 `session.list` 第 3、4 条）：它的时刻是最近一次动静；带 `cwd` 的盖上工作目录；
     /// `session.meta_changed` 写了 `title` 的换成它（空的是去掉），`by` 是人、又不是去掉的算人起的；写了 `pinned` 的换成它；写了 `project` 的换成它（空的是移出来，施工 H-2）。
     /// 撤掉的回合里改的也算：改名不是对话的一部分。`policy.changed` 写了 `persona`、`preset` 的换成它（中途换人格、预设，施工
-    /// P-13；空的人格是无人格）：人换了就算，不等下一个回合真换上。人说的 `message.user` 记成人最后一次发话（施工 SX-1）。
+    /// P-13；空的人格是无人格）：人换了就算，不等下一个回合真换上；写了 `sandbox` 的换沙盒开关（施工 VL-4）。人说的 `message.user` 记成人最后一次发话（施工 SX-1）。
     pub fn see(&mut self, event: &Event) {
         // 脚本里调的工具（施工 M-1）不算动静：不是人和她的对话，后台任务的会在回合外落盘，会把终端会话的闲置往后推。
         if !matches!(event.body, Body::ToolNested(_)) {
@@ -189,6 +197,10 @@ impl Row {
             }
             if let Some(preset) = &changed.preset {
                 self.preset = Some(preset.clone());
+            }
+            // 沙盒开关（施工 VL-4）：来回都能换，后来的盖前面的。
+            if let Some(on) = changed.sandbox {
+                self.unsandboxed = !on;
             }
         }
         if let Body::MetaChanged(changed) = &event.body {
@@ -252,11 +264,13 @@ impl Row {
                 .map(|text| serde_json::from_str(&text).map_err(|_| bad("dream_result")))
                 .transpose()?,
             last_spoken: row.get::<_, Option<i64>>(24)?.map(millis).transpose()?,
+            confined: row.get(25)?,
+            unsandboxed: row.get(26)?,
         })
     }
 
     /// 写进表里的几格，先后照 [`super::COLUMNS`]。数字超过 SQLite 的整数（`i64`）的报错：一段不会有那么长。
-    pub(super) fn to_sql(&self) -> Result<[rusqlite::types::Value; 25], IndexError> {
+    pub(super) fn to_sql(&self) -> Result<[rusqlite::types::Value; 27], IndexError> {
         use rusqlite::types::Value;
         let number = |n: u64| {
             i64::try_from(n)
@@ -302,6 +316,8 @@ impl Row {
             },
             self.last_spoken
                 .map_or(Value::Null, |at| Value::Integer(at.unix_millis())),
+            Value::Integer(i64::from(self.confined)),
+            Value::Integer(i64::from(self.unsandboxed)),
         ])
     }
 }

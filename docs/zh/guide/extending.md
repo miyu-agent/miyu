@@ -175,7 +175,7 @@ else:
 | `Timeout` | 最多运行几秒，必须是正整数，默认是 `60`。到时间以后，整组进程都会被杀掉。 |
 | `Clicall` | 写 `yes`（或 `true`）时，AI 在命令里写脚本，也可以用 `miyu call` 调用这个脚本，结果交给那段命令，不进入对话。不写时是 `no`。只读取、只查询的脚本适合写上；会修改东西、发送东西、花钱的脚本不要写。 |
 | `Venues` | 给哪几种会话使用：从 `local`（本机的终端界面、网页界面）、`private`（通讯平台上的私聊）、`group`（群）里选几个，用逗号隔开，例如 `Venues: local, private`。不写时给所有会话使用。 |
-| `Scope` | 在 `Venues` 的范围内再收窄：`any`（默认）、`local`（本机的会话）、`local_main`（本机的主会话，不给子代理）、`local_main_attended`（本机的主会话，而且有人在看着）、`spawn`（本机的会话，并且子代理的层数没有到上限）。 |
+| `Scope` | 在 `Venues` 的范围内再收窄：`any`（默认）、`local`（本机的会话）、`local_main`（本机的主会话，不给子代理）、`local_main_attended`（本机的主会话，而且有人在看着）、`spawn`（本机的会话和创建时关掉沙盒的场所会话，并且子代理的层数没有到上限）、`tree`（本机的会话和创建时关掉沙盒的场所会话，也就是能派出子代理、能作为子代理的那几种会话）。 |
 | `Role` | 只能写 `read_file`，表示这件工具是用来读取文本文件的。 |
 
 如果没写 `Description`，或者 `Parameters`、`Timeout`、`Clicall`、`Venues`、`Scope`、`Role` 的值写错了，整个脚本都不会被收录。`Role`、`Scope` 的键名写成 `role`、`Scpoe` 这种差一个字的写法，也算写错。其他键 Miyu 能识别，但不会使用。

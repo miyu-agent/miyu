@@ -135,7 +135,7 @@ struct ToolParams {
     /// 文件（`read_file`）；别的写法 `bad_tool`，`problem` 是 `role`。不写的没有。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     role: Option<Value>,
-    /// 范围（施工 XG-2 下，设计 64 第五节）：`any`、`local`、`local_main`、`local_main_attended`、`spawn`；只能收窄，`venues` 照旧
+    /// 范围（施工 XG-2 下，设计 64 第五节）：`any`、`local`、`local_main`、`local_main_attended`、`spawn`、`tree`（施工 VL-4）；只能收窄，`venues` 照旧
     /// 管。别的写法 `bad_tool`，`problem` 是 `scope`。不写的是 `any`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     scope: Option<Value>,

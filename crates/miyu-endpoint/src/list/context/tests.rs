@@ -35,6 +35,8 @@ fn listed(context: Option<u64>, model: Option<&str>) -> Listed {
         archived: false,
         listed_by: None,
         operable: false,
+        confined: false,
+        unsandboxed: false,
         dream_result: None,
     }
 }

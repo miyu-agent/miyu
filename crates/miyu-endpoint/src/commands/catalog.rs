@@ -78,7 +78,7 @@ pub(crate) async fn catalog(
             // 场所会话只读：人的头能当清单声明的主人操作的照那个主人列（施工 VL-1 补），别的 `venue_session`。
             let by = match (handle.venue().as_str() == LOCAL, person) {
                 (true, _) => crate::sessions::person(),
-                (false, true) => crate::venues::as_owner(core, handle)?,
+                (false, true) => crate::venues::as_owner(core, handle).await?,
                 (false, false) => return Err(Refusal::VENUE_SESSION),
             };
             let listed = all

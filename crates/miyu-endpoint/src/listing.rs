@@ -180,7 +180,7 @@ async fn entry(core: &Core, session: &SessionId) -> Option<Value> {
             shown.lists(&listed.venue) && crate::list::shown::Shown::heard_listed(listed)
         })?;
         listed.listed_by = shown.by(&listed.venue).map(str::to_string);
-        listed.operable = shown.operable(&listed.venue, &root.session_dir(&session));
+        listed.operable = shown.operable(&listed);
         crate::list::kin(std::slice::from_mut(&mut listed), &index, &root);
         crate::list::context::fill(std::slice::from_mut(&mut listed), &window);
         listed.waiting = waiting;

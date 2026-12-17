@@ -109,7 +109,7 @@ impl fmt::Display for ScriptProblem {
             ),
             ScriptProblem::BadScope(text) => write!(
                 f,
-                "Scope {text:?} is not understood: write the key as Scope and the value as one of any, local, local_main, local_main_attended, spawn"
+                "Scope {text:?} is not understood: write the key as Scope and the value as one of any, local, local_main, local_main_attended, spawn, tree"
             ),
         }
     }

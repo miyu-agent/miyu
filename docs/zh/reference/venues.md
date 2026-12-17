@@ -23,8 +23,9 @@
 - 读取类的方法：`subscribe`、`unsubscribe`（`events`、`view` 流，用 `after` 补发也正常可用）、`view.page`、`view.detail`、`session.prompts`、`session.tools`、`session.context`、`session.usage_parts`、`session.quota`、`job.output`、`shell.output`、带 `session` 的 `blob.get`、`session.shown`。
 - 其他带 `session` 的方法一律返回 `session_not_found`：说话、`command.run`、重做、撤回、打断、压缩、清空、更换配置、`set_*`、分叉、修改标题、删除等等。
 - 扩展和平台桥不受这一条影响：桥仍然只能接触到它接入的平台的场所会话，读取也是一样。
+- 例外：如果接入这个平台的软件包在清单里同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，并且这个会话的沙盒开关此刻是关着的（`sandbox` 为 `false`），人的头可以像主人本人的会话一样操作它，读取和写入都可以使用（见下一段）。桥把沙盒开关重新打开以后，又回到只读。
 
-场所会话默认不在本机的会话列表里。如果接入这个平台的软件包在清单里声明了 `[connection] sessions`，它的场所会话也会列进会话列表（`session.list`、`sessions` 流），并且带 `listed_by`；还没有任何对话的场所会话不列出，有了第一句话以后才列出。如果清单同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，其中没有关进沙盒的那个会话（主人本人的会话）带 `operable: true`，人的头可以像本机会话一样往里面说话、输入命令；其他列出来的场所会话按照上面的规则只读（见 [会话](sessions.md#sessionlist)）。
+场所会话默认不在本机的会话列表里。如果接入这个平台的软件包在清单里声明了 `[connection] sessions`，它的场所会话也会列进会话列表（`session.list`、`sessions` 流），并且带 `listed_by`；还没有任何对话的场所会话不列出，有了第一句话以后才列出。如果清单同时声明了 `[connection] sessions` 和这个平台上的 `[connection] owner`，其中没有关进沙盒的那个会话（主人本人的会话），和关进沙盒但是沙盒开关此刻关着的会话，带 `operable: true`，人的头可以像本机会话一样往里面说话、输入命令；其他列出来的场所会话按照上面的规则只读（见 [会话](sessions.md#sessionlist)）。桥更换沙盒开关时，核心会推送一条 `sessions.changed`，`operable` 跟着变化。
 
 **场所编号**：桥自己定的短名字（1 到 128 字节，不含控制字符），例如 `qq:private:10001`、`qq:group:123456`。核心不解读场所编号，只识别第一个 `:` 前面的平台前缀。
 
@@ -53,7 +54,7 @@
 | `profile` | 布尔 | 创建会话时是否带上主人写的「关于你」：只有主人自己的私聊才填写 `true` |
 | `images` | 布尔，默认 `true` | 这个场所能不能显示图片 |
 | `voice_max_ms` | 正整数 | 这个平台上一段语音最长多少毫秒：只有语音有上限的平台才填写。这个值记进 `session.created`，这个会话的工具调用都会带上它（扩展的 `tool.call` 的 `voice_max_ms`），`say` 合成的语音超过这个长度时返回出错，让 AI 重新说。找回已有的会话时也会查看这个值：和记下的不一样时，另记一条 `session.policy_changed`（`voice_max_ms`），之后的调用带上新的值；不填写时沿用记下的值。填写 `0` 时返回 `bad_params`（`data.field` 是 `voice_max_ms`） |
-| `sandbox` | 布尔 | 这个会话的沙盒开关：`false` 表示关掉沙盒，这个会话里的每一轮不管是谁、怎么触发的（群友、判官、到时间查看一下、定时任务都算），都按照会话的权限级别运行；`true` 表示开着，按照触发这一轮的人判断。创建会话时不填写表示开着，填写 `false` 时记进 `session.created`（`"sandbox": false`）。找回已有的会话时也会查看这个值：和记下的不一样时，另记一条 `session.policy_changed`（`sandbox`，`by` 是这个桥），已经交出去检查的调用不受影响，从下一次调用开始按照新的值；不填写时沿用记下的值。只有关在沙盒里的会话（群、陌生人的私聊）看这一项，主人本人的私聊本来就按照权限级别运行，填写了也不理会。只有接入这个平台的桥能填写，其他连接填写时返回 `needs_approval`；不是布尔值时返回 `bad_params` |
+| `sandbox` | 布尔 | 这个会话的沙盒开关：`false` 表示关掉沙盒，这个会话里的每一轮不管是谁、怎么触发的（群友、判官、到时间查看一下、定时任务都算），都按照会话的权限级别运行；`true` 表示开着，按照触发这一轮的人判断。创建会话时不填写表示开着，填写 `false` 时记进 `session.created`（`"sandbox": false`）。找回已有的会话时也会查看这个值：和记下的不一样时，另记一条 `session.policy_changed`（`sandbox`，`by` 是这个桥），已经交出去检查的调用不受影响，从下一次调用开始按照新的值；不填写时沿用记下的值。只有关在沙盒里的会话（群、陌生人的私聊）看这一项，主人本人的私聊本来就按照权限级别运行，填写了也不理会。只有接入这个平台的桥能填写，其他连接填写时返回 `needs_approval`；不是布尔值时返回 `bad_params`。创建时就填写了 `false` 的会话，AI 可以派出子代理（见 [自动化](../guide/automation.md)）；子代理和这个会话在同一个场所、同样关在沙盒里，沙盒开关按照派出那一刻的值记下，之后这个会话再更换开关不影响已经派出的子代理。沙盒开关重新打开以后，不是由主人或者桥担保可信的人直接触发的那一轮不能派出子代理，也不能给子代理发消息 |
 | `titles` | 布尔，默认 `true` | 这个会话是否自动起标题：为 `false` 时从此不再自动起标题，人仍然可以手动修改标题。找回已有的会话时不查看这一项 |
 | `cwd` | 字符串 | 创建会话时的工作目录；不填写时使用这个会话的默认工作区 |
 | `recent` | 整数，1 到 1000 | 只用于群：开始一轮时最多带几条群聊近况（从最新的往前数），字节预算仍然作为上限，两者取较少的；不填写时只按照字节预算。创建会话时就固定下来 |
@@ -83,7 +84,7 @@
 
 ## `session.send` 的 `as`、`venue`
 
-场所会话只接受带 `as` 的消息（没有带 `as` 时返回 `venue_session`），本机的会话填写了 `as` 时返回 `bad_params`。例外是带 `operable` 的场所会话：人的头不带 `as` 发送时，当作清单 `[connection] owner` 声明的主人身份说的话（见 [会话](sessions.md#sessionlist)）。
+场所会话只接受带 `as` 的消息（没有带 `as` 时返回 `venue_session`），本机的会话填写了 `as` 时返回 `bad_params`。例外是带 `operable` 的场所会话：人的头不带 `as` 发送时，当作清单 `[connection] owner` 声明的主人身份说的话；没有关进沙盒的会话里记成主人本人，关进沙盒的会话里记成带 `owner` 的外部身份，和桥带 `as` 报出这个主人相同（见 [会话](sessions.md#sessionlist)）。
 
 **`as`**：`{"external": <平台身份>, "role": "manager" | "member", "trusted": true | false}`。`role` 默认是 `member`，斜杠命令根据它判断谁能使用；主人不靠 `role` 识别，而是按照对应表识别。`trusted` 默认是 `false`：桥担保这个人可信时填写 `true`，例如桥自己的白名单成员。它只决定关在沙盒里的会话中这一轮是否按照会话的权限级别运行（见上面），不会让这个人得到主人才有的权限；群主、群管理员这类平台上的身份不算可信，不要填写。只有接入这个平台的桥能往关在沙盒里的会话里说话，所以其他连接无法冒充；不是布尔值时返回 `bad_params`。
 

@@ -1,6 +1,6 @@
 //! 工具范围只能收窄的复核（施工 XG-2，`internal/designs/64-工具职能.md` 第五节、第十节第 2 条；测试会话 e0 的对抗式复核）：
-//! 五种范围各一件，加一件声明 `any` 但只给本机的，挨个放进五种会话（本机有人看着、本机没人看着、第一层子会话、到了层数上限的
-//! 子会话、群），工具面照会话的种类收窄：声明的范围放不进会话本来不给的地方，`any` 也照旧受 `venues` 管。
+//! 六种范围各一件，加一件声明 `any` 但只给本机的，挨个放进六种会话（本机有人看着、本机没人看着、第一层子会话、到了层数上限的
+//! 子会话、群、造的时候关掉了沙盒的群），工具面照会话的种类收窄：声明的范围放不进会话本来不给的地方，`any` 也照旧受 `venues` 管。
 
 use miyu_kernel::id::{SessionId, VenueId};
 use miyu_kernel::tool::Access;
@@ -30,7 +30,7 @@ fn face(home: &Home, handle: &Handle) -> Vec<String> {
         .collect()
 }
 
-/// 五种范围各一件、一件声明 `any` 但只给本机的。
+/// 六种范围各一件、一件声明 `any` 但只给本机的。
 fn tools() -> Catalog {
     let tools: Vec<std::sync::Arc<dyn miyu_tool::Tool>> = vec![
         Fake::scoped("s_any", Access::Write, Scope::Any, Act::Echo),
@@ -43,6 +43,7 @@ fn tools() -> Catalog {
             Act::Echo,
         ),
         Fake::scoped("s_spawn", Access::Write, Scope::Spawn, Act::Echo),
+        Fake::scoped("s_tree", Access::Write, Scope::Tree, Act::Echo),
         Fake::in_venues(
             "home_any",
             Access::Write,
@@ -81,15 +82,24 @@ async fn a_declared_scope_never_opens_a_kind_of_session_that_is_closed() {
         group: true,
         ..Lines::default()
     };
+    // 造的时候关掉了沙盒的群（施工 VL-4）：派得了子代理、有父子留言，本机才有的照旧没有。
+    let unsandboxed = Lines {
+        venue: VenueId::parse("qq:group:2").expect("场所合写法"),
+        group: true,
+        confined: true,
+        unsandboxed: true,
+        ..Lines::default()
+    };
     let all = [
         "s_any",
         "s_local",
         "s_main",
         "s_attended",
         "s_spawn",
+        "s_tree",
         "home_any",
     ];
-    let cases: [(&str, Opening, Lines, &[&str]); 5] = [
+    let cases: [(&str, Opening, Lines, &[&str]); 6] = [
         (
             "本机有人看着的主会话",
             Opening::default(),
@@ -100,21 +110,29 @@ async fn a_declared_scope_never_opens_a_kind_of_session_that_is_closed() {
             "本机没人看着的主会话",
             unattended,
             Lines::default(),
-            &["s_any", "s_local", "s_main", "s_spawn", "home_any"],
+            &[
+                "s_any", "s_local", "s_main", "s_spawn", "s_tree", "home_any",
+            ],
         ),
         (
             "第一层子会话",
             Opening::default(),
             child(1),
-            &["s_any", "s_local", "s_spawn", "home_any"],
+            &["s_any", "s_local", "s_spawn", "s_tree", "home_any"],
         ),
         (
             "到了层数上限的子会话",
             Opening::default(),
             child(JOB_DEPTH),
-            &["s_any", "s_local", "home_any"],
+            &["s_any", "s_local", "s_tree", "home_any"],
         ),
         ("群", Opening::default(), group, &["s_any"]),
+        (
+            "造的时候关掉了沙盒的群",
+            Opening::default(),
+            unsandboxed,
+            &["s_any", "s_spawn", "s_tree"],
+        ),
     ];
     for (kind, opening, lines, wanted) in cases {
         let handle = home

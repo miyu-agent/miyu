@@ -230,6 +230,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         .filter(|_| crate::memory::subagent(&created));
     // 换预设时重新筛工具面要的（施工 P-2 下）：场所、父会话和第几层，照 `session.created`。
     let refresh_venue = created.venue.clone();
+    let refresh_unsandboxed = !created.sandbox;
     let refresh_lineage = tasked.clone().map(|parent| Lineage {
         parent,
         depth: created.depth.unwrap_or(1),
@@ -451,6 +452,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         seen: None,
         venue: refresh_venue,
         lineage: refresh_lineage,
+        unsandboxed: refresh_unsandboxed,
         knowledge: shelves,
         skills: watch,
         images,
