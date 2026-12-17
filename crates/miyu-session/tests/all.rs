@@ -43,6 +43,7 @@ mod http;
 mod http_scaled;
 mod http_thinking;
 mod jobs;
+mod jobs_binary;
 mod jobs_moved;
 mod jobs_stop;
 mod jobs_watch;

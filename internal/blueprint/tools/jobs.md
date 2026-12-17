@@ -9,7 +9,8 @@
 | 代码 | 管什么 |
 |---|---|
 | `crates/miyu-basesystem/src/jobs.rs` | 参数、三个动作的结果那几句 |
-| `crates/miyu-basesystem/src/jobs/page.rs` | 读输出的一页：照 `read` 分页，一页最多 30000 个字 |
+| `crates/miyu-basesystem/src/jobs/page.rs` | 读输出的一页：照 `read` 分页，一页最多 30000 个字；后台命令的一页里二进制的那几截换成一句（施工 SH-5） |
+| `crates/miyu-tool/src/binary.rs` | 什么算二进制的命令输出（施工 SH-4 定，SH-5 挪来）：照解好的字判的那一份，`jobs output`、回报的最后一段用 |
 | `crates/miyu-tool/src/jobs.rs` | 任务端口 `JobPort` 的 `list`、`output`、`stop`，`Listed`、`Output`、`JobError`（`tools/interface.md`） |
 | `crates/miyu-session/src/jobs/roster.rs`、`query.rs`、`stop.rs`、`peek.rs` | 执行器这一头：派出去的任务照日志记着，读、停（`session/tools.md` 第 6 条）；读后台命令的输出，协议的 `job.output` 和这件工具共用 `query.rs` 的同一份（施工 7-4 补） |
 | `resources/software/basesystem/tools/jobs.json` | 说明和参数格式 |
@@ -48,6 +49,7 @@
    2. 后面还有的，接 `more.txt`（这一页是第几到第几行、一共几行、往下从哪接）。一共的行数边读边数，不把整份读进内存。
    3. 一行都没有的（没存下来、空的、子代理还没说过话）：`empty.txt`。`offset` 过了结尾：`past-end.txt`。
    4. 还在跑的，末尾再接一句：后台命令、子代理这一步没在跑工具的 `running.txt`；子代理这一步在跑工具的 `using.txt`，工具名照先后用 `, ` 接起来。
+   5. 后台命令的一页里一截是二进制的，换成 `shell` 的 `binary.txt`（`Binary output, {bytes} bytes, not shown.`，施工 SH-5，`page.rs` 的 `hide`）：挨着的、带坏字的行接成一截，夹在里面的空行也算进去；一截照 SH-4 的规矩判（`miyu-tool` 的 `binary.rs`：坏字是 U+FFFD、NUL、除 `\t \n \r \x08 \x0c \x1b` 以外的 C0、`\x7f`，不少于 32 个、并且坏字数乘 10 不小于原来大约多少字节；NUL 隔一个字节一个的是 UTF-16 读成了字节，不算），是二进制的整截换成那一句，`bytes` 是这一截原来大约多少字节（U+FFFD 记一个，别的字照 UTF-8 的长度；末尾的换行不数，最后一行没有换行的分页时补了一个），不是的原样留着。不带坏字的行一个字节不动。分页照换以前的字算：第几到第几行、一共几行、`more.txt` 的 `next` 都照旧，她照 `offset` 往下读；同一页读几次都一样。子代理的回答不看。输出写盘前已经照 UTF-8 有损解成了字（`tools/shell.md`「后台」），所以照字判、不照字节判。原来一页最多三万个乱码字照原样给。
    - 后台命令读什么：结束了、输出存成了 blob 的读 blob；别的照会话目录下的 `jobs/<编号>.out` 和末尾的段拼（跑着的读到这时的，载入时补 `aborted` 的读到崩的那一刻；输出过了开头那一段、中间丢了的，中间是一行 `[... {count} characters omitted ...]`，施工 AUD-8，`session/tools.md`「后台命令」第 1 条）。头经协议读的（`job.output`，施工 7-4 补，`protocol.md`）是同一份：执行器同一个函数交出字来，工具照这里分页，协议只取最后几行，行照同一种数法数。子代理读什么：执行器经会话表照它的日志看：最近的回答是最后一条回复里的字，这一轮完没完，这一步在跑的是最后那条回复里调了、还没有结果的工具（`session/tools.md` 第 6 条）。
 4. `stop`：没写 `id`、没有这个任务同上。交给端口停：
    - 停了：`Stopped {job}.`（`stopped.txt`）。回报由执行器记下，带 `by_model`：后台命令 `job.reported`（`stopped`，`by` 是这次调用，`cause` 是这一轮的），子代理 `child.reported`（`stopped`）；都只记下、不叫醒她（`agents.md` 第三条第 3 条），下一次请求里照回报的写法渲染出来。
@@ -96,6 +98,7 @@ Reading the tests first.
 | 读输出，一行都没有 | `empty.txt` | `No output.` |
 | 读输出，还在跑 | `running.txt` | `({job} is still running.)` |
 | 读输出，子代理这一步在跑工具 | `using.txt` | `({job} is still running, using {tools}.)` |
+| 读输出，后台命令的一截是二进制（施工 SH-5） | `shell` 的 `binary.txt`，字段 `bytes` | `Binary output, {bytes} bytes, not shown.` |
 
 - 换进句子的字段照模板的规矩转义（`tools/read.md` 第 8 条）：标题、她给的编号里的引号、换行写不进这一行。输出本身不转义。
 - `more.txt` 和 `read/more.txt` 一字不差，各登记各的：两件工具各管各的字。
@@ -128,7 +131,9 @@ Reading the tests first.
 | 测试 | 守哪几条 |
 |---|---|
 | `crates/miyu-basesystem/tests/jobs.rs` | 声明三个动作、访问类别是读、「做完会自己报」那一句在；`list` 一个一行、标题里的引号转义、一个都没有和没有端口的一样；`output` 分页、从 `offset` 读起、上限停在整行上、`offset` 过了结尾、没存下来和空的一样、还在跑的、子代理在跑的工具；`stop` 照编号交给端口，停了、已经结束了、没有，几段的编号照样交（施工 7-1 补）；不合写法的编号照没有、没有端口的照没有、没写 `id` 参数不对、不认识的动作；六种说法两种语言都换得出字 |
-| `crates/miyu-basesystem/src/jobs/page/tests.rs` | 最后一段没有换行也算一行、空行照算；停在整行上、停了照样数到结尾、多一个字就停在前一行；一行就超过的截断补 `…`、正好到上限的一整行照给；`offset` 过了结尾 |
+| `crates/miyu-basesystem/src/jobs/page/tests.rs` | 最后一段没有换行也算一行、空行照算；停在整行上、停了照样数到结尾、多一个字就停在前一行；一行就超过的截断补 `…`、正好到上限的一整行照给；`offset` 过了结尾；换二进制的：文本一个字节不动、全是 NUL 的和随便的字节换成一句、前后的文本留着、夹着的空行算进那一截、零星几个 U+FFFD 和 UTF-16 照旧（施工 SH-5） |
+| `crates/miyu-tool/src/binary/tests.rs`（施工 SH-5） | 有损解以后的 PNG、随便的字节、像 ELF 的、全是 NUL 的、NUL 只在一边却很稀的算二进制；31 个坏字不算、32 个算；颜色、进度条、中文、emoji、`find -print0`、夹着 latin-1 的、空的、UTF-16 读成字节的不算；大约多少字节 U+FFFD 记一个 |
+| `crates/miyu-basesystem/tests/jobs_binary.rs`（施工 SH-5） | 二进制的一页是一句、读两次一样；文本的一页逐字节不变；文本、六万个字节的二进制、文本，照 `Next: offset=` 一页页读下去，开头、结尾的文本都在，没有 U+FFFD |
 | `crates/miyu-session/tests/jobs_stop.rs`、`jobs_stop/agents.rs` | 会话里真的 `jobs`：读到这时的输出、停掉（`by` 是那次调用、`cause` 是那一轮的、`by_model`、不叫醒她）、列出来是停掉的；子代理最近的回答和在跑的工具、停掉它（经会话表停、回报记成它交来的、`by_model`、不叫醒） |
 | `crates/miyu-basesystem/tests/budget.rs` | 工具面的预算 |
 | `xtask/src/ledger.rs` | 这些字的指纹和登记簿对得上 |

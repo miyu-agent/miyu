@@ -113,9 +113,10 @@ impl Output {
         }
     }
 
-    /// 接成整份、挪成 blob，交回它的哈希、有多少个字（Unicode 字符）、最后一段（施工 7-13，[`TAIL`]）。接不成、挪不进的
-    /// 记一行，三样都没有：回报里不写输出，她也就不会去读一份不在的（盘上那一份留着，读的照盘上拼）。存过的照存好的那一份
-    /// 交（停掉它的、等它结束的两头都会来要）。碰磁盘，在阻塞线程里调。
+    /// 接成整份、挪成 blob，交回它的哈希、有多少个字（Unicode 字符）、最后一段（施工 7-13，[`TAIL`]）。最后一段是二进制的
+    /// （施工 SH-5，[`miyu_tool::binary::text`]）不带：回报照「有多少字、用 `jobs output` 读」那一句说，读的那一页里二进制的
+    /// 换成一句话，乱码字不进回报。接不成、挪不进的记一行，三样都没有：回报里不写输出，她也就不会去读一份不在的（盘上那一份
+    /// 留着，读的照盘上拼）。存过的照存好的那一份交（停掉它的、等它结束的两头都会来要）。碰磁盘，在阻塞线程里调。
     pub(super) fn stored(&self, blobs: &Blobs, cut: &Reports) -> Stored {
         let mut state = self.lock();
         if let Some((stored, _)) = &state.stored {
@@ -140,7 +141,9 @@ impl Output {
         match adopted {
             Ok(hash) => {
                 let stored = Stored {
-                    tail: (chars > 0).then(|| tail_of(end.make_contiguous(), TAIL)),
+                    tail: (chars > 0)
+                        .then(|| tail_of(end.make_contiguous(), TAIL))
+                        .filter(|tail| !miyu_tool::binary::text(tail)),
                     chars: Some(chars),
                     output: Some(hash.clone()),
                 };

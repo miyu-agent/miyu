@@ -19,6 +19,7 @@ mod grep_bounds;
 mod human;
 mod human_history;
 mod jobs;
+mod jobs_binary;
 mod package;
 mod packages;
 mod person;

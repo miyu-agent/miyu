@@ -486,5 +486,6 @@ async fn a_chatty_watch_is_stopped_as_too_chatty() {
     assert_eq!(held.killed(), 1);
 }
 
+mod binary;
 mod capped;
 mod early;

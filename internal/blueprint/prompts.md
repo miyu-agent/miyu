@@ -1635,7 +1635,7 @@ Firefox switches to / before it writes --screenshot, so a relative path is dropp
 
 #### `software/basesystem/shell/binary.txt`
 
-- 什么时候加进来：`shell`、脚本的输出内存里留下的头尾判定为二进制（坏字节不少于 32 个、占十分之一以上，UTF-16 的不算；`shell/output/binary.rs`，施工 SH-4），代替整段输出，后面照旧接退出码那几句
+- 什么时候加进来：`shell`、脚本的输出内存里留下的头尾判定为二进制（坏字节不少于 32 个、占十分之一以上，UTF-16 的不算；`shell/output/binary.rs`，施工 SH-4），代替整段输出，后面照旧接退出码那几句；后台命令 `jobs output` 的一页里照解好的字判为二进制的一截也换成这一句（规则相同，`miyu-tool` 的 `binary.rs`、`jobs/page.rs`，施工 SH-5）
 - token：11（2026-12-17 照 tiktoken `o200k_base` 数，`bytes` 按 `2000` 填，带行尾换行；按 `1048576` 填 12）
 - 为什么加：原来照 UTF-8 有损解，`head` 二进制文件、`cat x.png` 这类最多三万个乱码字进上下文，之后每个请求都要重读。照 J13 只写事实：是二进制、多大、没给，不写该怎么办
 - 指纹：`9710609a`

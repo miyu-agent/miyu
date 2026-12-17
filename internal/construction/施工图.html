@@ -1737,6 +1737,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sAN1"><span class="n">AN-1</span>发回去的思考被拒以后去掉它们重发一次<span class="st">…</span></a></li>
         <li><a class="step review" href="#sBL1"><span class="n">BL-1</span>历史里的附件数据没了，会话照样能用<span class="st">…</span></a></li>
         <li><a class="step review" href="#sPC5"><span class="n">PC-5</span>软件包配置项选思考强度<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sSH5"><span class="n">SH-5</span>后台命令的输出是二进制时也只给一句话<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69815,6 +69816,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/PC-5-软件包配置项选思考强度.md</code>；蓝图 <code>packages.md</code>「配置项」「出错」，<code>config.md</code>「类型」「协议」，<code>models.md</code>「协议」<code>model.call</code>；设计 53 第四节。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sSH5" aria-labelledby="h-sSH5">
+  <div class="sheet-head"><h2 id="h-sSH5"><span class="no">SH-5</span>后台命令的输出是二进制时也只给一句话</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">后台的 <code>cat x.png</code>、到时挪到后台的命令，乱码字不再经 <code>jobs output</code> 和回报进上下文：一页里二进制的那一截换成 <code>Binary output, {bytes} bytes, not shown.</code>，回报里最后一段是二进制的不带。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-tool · binary.rs → miyu-basesystem · jobs/page.rs · miyu-session · jobs/output.rs</span><span class="dir-note">SH-5</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>SH-4 的数和判法挪进 <code>miyu_tool::binary</code>，多一个照解好的字判的</li>
+              <li><code>jobs output</code>：挨着的坏行接成一截，二进制的换成那一句，分页照旧</li>
+              <li>回报：最后一段是二进制的不带，照「有多少字、用 <code>jobs output</code> 读」说</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">回报不带二进制的最后一段</span><span class="rl">主会话 2026-12-17 定，不改事件格式</span></div>
+          <div class="tile new"><span class="nm">照解好的字判、按截换</span><span class="rl">U+FFFD 记一个字节；技术细节</span></div>
+          <div class="tile"><span class="nm">监视的行不动</span><span class="rl">另一路，不读输出文件</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">SH-5</dd></div>
+        <div><dt>名称</dt><dd>后台命令的输出是二进制时也只给一句话</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">SH-5</dd></div>
+        <div><dt>验收</dt><dd>门禁、三平台 CI</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>binary/tests.rs</code>、<code>page/tests.rs</code>：有损解以后的 PNG、ELF、NUL 算二进制；颜色、进度条、中文、emoji、UTF-16 照旧，文本一个字节不动</span></li>
+        <li><span class="ok">✓</span><span><code>tests/jobs_binary.rs</code>（两个 crate）：二进制的页是一句、读两次一样、夹在日志中间的前后读得到；回报不带最后一段、请求里没有乱码；挪到后台的两种；改前红</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/SH-5-后台命令输出里的二进制.md</code>；蓝图 <code>tools/jobs.md</code>「怎么走」第 3 条、<code>session/tools.md</code>「后台命令」、<code>agents.md</code> 第八条、<code>tools/shell.md</code>；设计 26 登记簿。</li>
       </ul>
     </div>
   </div>

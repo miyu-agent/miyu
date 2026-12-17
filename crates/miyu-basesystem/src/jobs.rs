@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use miyu_kernel::event::JobKind;
 use miyu_kernel::id::JobId;
 use miyu_kernel::template::Template;
 use miyu_kernel::tool::Access;
@@ -42,6 +43,8 @@ struct Texts {
     empty: Template,
     running: Template,
     using: Template,
+    /// 后台命令的一截输出是二进制时代替它的一句：`shell` 的 `binary.txt`（施工 SH-5，和前台同一句）。
+    binary: Template,
 }
 
 /// 她给的参数。别的参数不认，也不报错。
@@ -82,6 +85,7 @@ impl Jobs {
                 empty: text("empty", &[])?,
                 running: text("running", &["job"])?,
                 using: text("using", &["job", "tools"])?,
+                binary: load::text(resources, "shell", "binary", &["bytes"])?,
             },
         })
     }
@@ -171,13 +175,14 @@ impl Texts {
         Done::error(say(&self.unknown, &[("id", id)])).said(said("jobs/unknown").with("id", id))
     }
 
-    /// 读到的输出，从第 `offset` 行起分一页；还在跑的末尾说一句，子代理这一步在跑什么也说。
+    /// 读到的输出，从第 `offset` 行起分一页；后台命令的一页里二进制的那几截换成一句（施工 SH-5，[`page::hide`]），分页照旧；
+    /// 还在跑的末尾说一句，子代理这一步在跑什么也说。
     async fn output(&self, call: Call, job: JobId, output: Output, offset: Option<u64>) -> Done {
         let Output {
+            what,
             text,
             running,
             doing,
-            ..
         } = output;
         let offset = offset.filter(|offset| *offset > 0).unwrap_or(1);
         let page = match text {
@@ -193,7 +198,12 @@ impl Texts {
                 say(&self.past_end, &[("total", &total), ("offset", &offset)])
             }
             Some((from, to)) => {
-                let mut shown = page.text;
+                let mut shown = match what {
+                    JobKind::Command => page::hide(&page.text, |bytes| {
+                        say(&self.binary, &[("bytes", &bytes.to_string())])
+                    }),
+                    _ => page.text,
+                };
                 if to < page.total {
                     let [from, to, total, next] =
                         [from, to, page.total, to + 1].map(|n| n.to_string());

@@ -15,9 +15,9 @@ use miyu_tool::{Asking, Background, Done, JobError, JobPort, Listed, Output};
 use crate::support::{Site, check, human, readable, said, tool};
 
 /// 假的任务端口：列出来的照给的；`j1` 是后台命令、`j2` 是子代理，输出照给的；停 `j1` 停得了，`j2` 已经结束了，别的没有。
-struct Port {
+pub(crate) struct Port {
     listed: Vec<Listed>,
-    command: Option<String>,
+    pub(crate) command: Option<String>,
     running: bool,
     reply: Option<String>,
     doing: Vec<String>,
@@ -25,7 +25,7 @@ struct Port {
 }
 
 impl Port {
-    fn new() -> Port {
+    pub(crate) fn new() -> Port {
         Port {
             listed: Vec::new(),
             command: None,
@@ -95,7 +95,7 @@ impl JobPort for Port {
 }
 
 /// 交回的那一段字。
-fn text(done: &Done) -> &str {
+pub(crate) fn text(done: &Done) -> &str {
     match done.blocks.as_slice() {
         [Block::Text(Text { text, .. })] => text,
         other => panic!("只有一段字：{other:?}"),
@@ -103,7 +103,7 @@ fn text(done: &Done) -> &str {
 }
 
 /// 照 `port` 调一次 `jobs`。
-async fn jobs(port: Option<Port>, args: serde_json::Value) -> Done {
+pub(crate) async fn jobs(port: Option<Port>, args: serde_json::Value) -> Done {
     let port = port.map(|port| Arc::new(port) as Arc<dyn JobPort>);
     Site::new().done_jobs("jobs", args, port, None).await
 }
