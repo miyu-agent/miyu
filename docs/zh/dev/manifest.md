@@ -143,13 +143,14 @@ place = "status"
 
 | 格 | 说明 |
 |---|---|
-| `type` | 必须写，可以是：`bool`、`int`（`min`、`max`）、`number`（小数，`min`、`max` 必须写）、`option`（`choices`，至少两个）、`text`（`max`，默认 200 个字符；`lines`）、`name`、`model`（选择模型：`<供应商>/<模型>` 或模型池 `@<池>`）、`persona`（选择人格，写人格的编号）、`knowledge`（选择知识库，写知识库的编号）、`preset`（选择预设，写预设的编号）、`url`、`secret`（只能写成 `{ secret = … }` 这种引用）、`list`（`element` 是元素的类型，`record` 表示每一项是一组字段，见下面）。 |
+| `type` | 必须写，可以是：`bool`、`int`（`min`、`max`）、`number`（小数，`min`、`max` 必须写）、`option`（`choices`，至少两个）、`text`（`max`，默认 200 个字符；`lines`）、`name`、`model`（选择模型：`<供应商>/<模型>` 或模型池 `@<池>`）、`persona`（选择人格，写人格的编号）、`knowledge`（选择知识库，写知识库的编号）、`preset`（选择预设，写预设的编号）、`effort`（选择思考强度，要写 `model`，见下面的「选思考强度」）、`url`、`secret`（只能写成 `{ secret = … }` 这种引用）、`list`（`element` 是元素的类型，`record` 表示每一项是一组字段，见下面）。 |
 | `choices` | `option` 的几个选项：可以是文字的数组（`["auto", "opaque"]`），也可以是表的数组，每张表必须写 `value`，`name`、`description` 可以不写，写法和配置项的 `name`、`description` 相同（设置页用 `name` 画下拉菜单，`description` 用暗色写在下面）。两种写法不能混用；存进配置的是 `value`。 |
 | `choices_from` | 只有 `text` 才能写（不能是带 `lines` 的那种，也不能是列表的元素或一组字段里的字段）：写你的程序登记的一个方法的名字，设置页会向这个方法要选项，画成下拉菜单，见下面的「选项由你的程序给」。 |
 | `lines` | 在 `text` 上写 `lines = true`，显示成多行的输入框（用于提示词模板这类内容）；不写 `max` 时最多 2000 个字符。 |
 | `min`、`max` | `int` 的取值范围，不写时是整数的全部范围；`number` 必须写，并且只接受整数（例如 `0` 到 `2`），更细的精度用 `step` 控制。 |
 | `step` | `int`、`number` 每一格的步长（设置页使用）：是正数，`int` 的步长是整数。 |
 | `slider` | 在 `int`、`number` 上写 `slider = true`，显示成滑块，此时要写 `min`、`max`；不写 `step` 时，`int` 的步长是 1，`number` 的步长是范围的百分之一；`number` 的两头相同时要写 `step`。 |
+| `model` | 只有 `effort` 才写，必须写：它跟着的那个选模型的项，见下面的「选思考强度」。 |
 | `default` | 默认值，要符合这一项的类型；`secret` 不能写默认值。 |
 | `layers` | 只能写 `system`（系统配置），不写时也是它。 |
 | `fields`、`title` | 只有 `element = "record"` 的列表才有这两格：`fields` 下面每个字段写一张表 `[settings.<名字>.fields.<字段>]`，写法和一项配置相同（可以用 `type`、`default`、`name`、`description`、`hidden`，也可以用 `number` 类型、带 `name` 和 `description` 的 `choices`、`lines`、`step`、`slider`），但是不写 `layers`、`applies`，也不能再是 `list`；字段名不能叫 `fields`，没有 `default` 的字段每一项都要填写。`title` 指定用哪个 `text`、`name` 或 `option` 字段作为每一项的标题。整个列表不能写默认值，最多 100 项。 |
@@ -225,6 +226,28 @@ choices_from = "devices.list"
 ```
 
 `value` 必须写，是存进配置的文字；`name` 是给人看的名字，不写时显示 `value`；`description` 可以不写，会用暗色写在下面。名字和说明由你自己按照人使用的语言挑好再返回。如果调用失败（程序没有连接、没有登记这个方法、超时）或者返回的列表是空的，设置页会退回成文字输入框，让人手动填写；如果存着的值不在你返回的列表里（例如设备被拔掉了），仍然会显示出来。核心不会用你的列表检查值：这一项仍然是普通的 `text`，交给你的也是原样的文字，用不了的值由你自己处理。
+
+### 选思考强度
+
+如果你的程序要用人选的模型发请求，可以在选模型的那一项旁边再给一项 `effort`，让人选这个模型用哪一档思考强度。`model` 写你自己清单里那个 `model` 类型的项的名字（组里的项写 `<组>.<名字>`），不写前缀：
+
+```toml
+[settings.judge]
+name = { zh = "判断", en = "Judge" }
+
+[settings.judge.model]
+type = "model"
+name = { zh = "判断用的模型", en = "Judge model" }
+
+[settings.judge.effort]
+type = "effort"
+model = "judge.model"
+name = { zh = "思考强度", en = "Thinking effort" }
+```
+
+设置页根据人在 `judge.model` 里选的模型，从模型目录里读出这个模型有哪几档，画成下拉菜单；人换了模型，档位跟着换。存进配置、交给你的是一档的名字（例如 `"high"`、`"off"`），由 1 到 32 个字符组成；没有设置时没有这个值，意思是按照模型自己的设置。这个值是用来在调用 `model.call` 时原样填进 `effort` 的：模型没有这一档时，核心会按照人配置的思考强度发送，不会报错（见 [写扩展](extensions.md) 里的「调用一次模型」）。核心不会按照模型的档位检查这个值，因为人以后还可能换模型。
+
+`model` 没有写，或者指向的不是你自己清单里的一个 `model` 类型的项（不存在、是它自己、是列表、是一组字段里的字段）时，包无法安装（`bad_effort_model`）。`effort` 不能当列表的元素，也不能当一组字段里的字段；`default` 可以写，要是 1 到 32 个字符的文字。
 
 ### 引用依赖包的设置
 

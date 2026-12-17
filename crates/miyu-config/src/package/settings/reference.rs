@@ -13,7 +13,7 @@ use super::super::{Code, Dependency, Manifest, Problem};
 use super::{Setting, SettingKind, setting_name};
 
 /// `type` 能写的词，同一项的 `type`。
-const TYPES: [&str; 13] = [
+const TYPES: [&str; 14] = [
     "bool",
     "int",
     "number",
@@ -24,6 +24,7 @@ const TYPES: [&str; 13] = [
     "persona",
     "knowledge",
     "preset",
+    "effort",
     "url",
     "secret",
     "list",
@@ -130,6 +131,7 @@ fn word(kind: &SettingKind) -> &'static str {
         SettingKind::Persona => "persona",
         SettingKind::Knowledge => "knowledge",
         SettingKind::Preset => "preset",
+        SettingKind::Effort { .. } => "effort",
         SettingKind::Url => "url",
         SettingKind::Secret => "secret",
         SettingKind::List(_) | SettingKind::Record { .. } => "list",

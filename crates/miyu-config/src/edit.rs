@@ -110,6 +110,7 @@ pub fn input(kind: Kind, text: &str) -> Option<Value> {
         | Kind::Persona
         | Kind::Knowledge
         | Kind::Preset
+        | Kind::Effort { .. }
         | Kind::Reference
         | Kind::Model
         | Kind::ModelOr(_)
@@ -140,6 +141,7 @@ pub fn from_json(kind: Kind, value: &serde_json::Value) -> Option<Value> {
             | Kind::Persona
             | Kind::Knowledge
             | Kind::Preset
+            | Kind::Effort { .. }
             | Kind::Reference
             | Kind::Model
             | Kind::ModelOr(_)

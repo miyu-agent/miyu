@@ -6,8 +6,9 @@
 //!    能写；`max_tokens` 是 1 到 4294967295；`model` 不是空字；`model`、`use` 至多写一个。不对的 `bad_params`。
 //!    `use` 是 `chat`、`vision`（施工 X-23）：照这一刻的配置用 `models.chat`、`models.vision`，扩展说不出具体的模型时用；
 //!    `models.vision` 没配的 `no_model`（`no vision model configured: set models.vision`，同替看图那一句）。
-//!    `effort`（施工 MC-2）是 1 到 32 个字符，照 `miyu_models::effort::normalize` 规整好交给一次性入口；真发的模型没有
-//!    这一档的照配置，不算错（模型有哪几档扩展事先不知道）。和别的几格都能同写。
+//!    `effort`（施工 MC-2）是 1 到 32 个字符、没有控制字符（`miyu_config::effort_written`，施工 PC-5 起和包的 `effort`
+//!    配置项共用），照 `miyu_models::effort::normalize` 规整好交给一次性入口；真发的模型没有这一档的照配置，
+//!    不算错（模型有哪几档扩展事先不知道）。和别的几格都能同写。
 //! 2. 图照 blob 认（`attach.rs` 的 `images`）：没有的 `unknown_attachment`，不是图的 `bad_params`。一条消息里先字
 //!    后图。
 //! 3. 照核心这一刻的配置（不算项目配置的最终值）冻结一份，交给一次性入口（`Models::one_shot()`；照剧本回的端口没有，答
@@ -109,7 +110,7 @@ pub(crate) async fn call(
         || params
             .effort
             .as_deref()
-            .is_some_and(|level| !effort_ok(level))
+            .is_some_and(|level| !miyu_config::effort_written(level))
     {
         return Err(Refusal::BAD_PARAMS);
     }
@@ -209,14 +210,6 @@ pub(crate) async fn call(
 fn purpose_ok(purpose: &str) -> bool {
     miyu_config::package::purpose_written(purpose)
 }
-
-/// 另定的思考强度合不合写法：1 到 32 个字符。档位名照目录原样、不限字符，认不认识交给路由照模型判。
-fn effort_ok(level: &str) -> bool {
-    (1..=EFFORT_CHARS).contains(&level.chars().count())
-}
-
-/// 另定的思考强度最多几个字符（施工 MC-2）。
-const EFFORT_CHARS: usize = 32;
 
 /// 查消息的样子（见模块的说明），交回 system（没有的是空的）和后面几条。
 fn shape(said: Vec<Said>) -> Result<(String, Vec<Line>), Refusal> {

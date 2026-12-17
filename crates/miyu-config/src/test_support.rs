@@ -151,6 +151,7 @@ pub(crate) fn words(items: &[Item]) -> Fake {
         ("config/expected/persona", "人格的编号"),
         ("config/expected/knowledge", "知识库的编号"),
         ("config/expected/preset", "预设的编号"),
+        ("config/expected/effort", "1 到 32 个字符的思考强度"),
         ("config/unknown-persona", "{key} 写的人格 {name} 现在没有"),
         (
             "config/unknown-knowledge",

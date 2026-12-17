@@ -151,6 +151,7 @@ fn kind_problems(item: &Item) -> Vec<String> {
         | Kind::Persona
         | Kind::Knowledge
         | Kind::Preset
+        | Kind::Effort { .. }
         | Kind::Reference
         | Kind::Model
         | Kind::List(_) => Vec::new(),

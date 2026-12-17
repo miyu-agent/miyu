@@ -119,6 +119,12 @@ pub enum SettingKind {
     Knowledge,
     /// 预设的编号（施工 PC-3 补）。
     Preset,
+    /// 思考强度（施工 PC-5），进配置清单是 [`Kind::Effort`]：`model` 是它跟着的这个包自己的一项 `type = "model"`，写法同
+    /// `shown_when` 的键（`settings/effort.rs` 查）。
+    Effort {
+        /// 跟着的那一项在清单里的名字（组里的是 `<组>.<名字>`）。
+        model: String,
+    },
     /// 网址。
     Url,
     /// 密钥的引用：没有默认值。
@@ -157,9 +163,10 @@ impl SettingKind {
             SettingKind::Preset => Kind::Preset,
             SettingKind::Url => Kind::Url,
             SettingKind::Secret => Kind::Secret,
-            SettingKind::Option(_) | SettingKind::List(_) | SettingKind::Record { .. } => {
-                return None;
-            }
+            SettingKind::Option(_)
+            | SettingKind::List(_)
+            | SettingKind::Record { .. }
+            | SettingKind::Effort { .. } => return None,
         })
     }
 
@@ -220,6 +227,7 @@ pub(super) fn read(reader: &Reader<'_>, node: &Node) -> Result<Declared, Problem
         }
     }
     section::check(reader, table, &declared.sections, &declared.settings)?;
+    effort::check(reader, table, &declared.settings)?;
     reference::check(&declared.refs)?;
     Ok(declared)
 }
@@ -375,10 +383,15 @@ fn kind(
                 ),
             )
         };
-        let name = element.as_str().ok_or_else(bad)?;
+        // 思考强度不当列表的元素（施工 PC-5）：跟着的模型只有一个。
+        let name = element
+            .as_str()
+            .filter(|name| *name != "effort")
+            .ok_or_else(bad)?;
         let (inner, extra) = scalar(reader, at, fields, node, name)?.ok_or_else(bad)?;
         (SettingKind::List(Box::new(inner)), extra, true)
     } else {
+        effort::not_a_field(reader, at, item, field)?;
         let scalar = match item.as_str() {
             Some("list") => None,
             Some(name) => scalar(reader, at, fields, node, name)?,
@@ -390,7 +403,7 @@ fn kind(
                 Code::BadType,
                 &format!("{at}.type"),
                 format!(
-                    "{at}.type must be bool, int, number, option, text, name, model, persona, knowledge, url, secret or list"
+                    "{at}.type must be bool, int, number, option, text, name, model, persona, knowledge, preset, effort, url, secret or list"
                 ),
             )
         })?;
@@ -442,6 +455,10 @@ fn fits(kind: &SettingKind, value: &toml_edit::Value) -> Option<Value> {
             .as_str()
             .filter(|text| choices.iter().any(|choice| choice.value == *text))
             .map(|text| Value::Text(text.to_string().into())),
+        SettingKind::Effort { .. } => value
+            .as_str()
+            .filter(|text| crate::effort_written(text))
+            .map(|text| Value::Text(text.to_string().into())),
         SettingKind::List(element) => value
             .as_array()?
             .iter()
@@ -464,6 +481,7 @@ fn setting_name(name: &str) -> bool {
 }
 
 mod build;
+mod effort;
 mod reference;
 mod scope;
 mod section;

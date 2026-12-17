@@ -153,6 +153,12 @@ fn shape(kind: Kind) -> Map<String, Json> {
             property.insert("minLength".to_string(), json!(1));
             property.insert("maxLength".to_string(), json!(max));
         }
+        // 一档思考强度（施工 PC-5）：照 `effort_written` 的长度；控制字符 Schema 不查，读进来照 `Kind::check` 报。
+        Kind::Effort { .. } => {
+            property.insert("type".to_string(), json!("string"));
+            property.insert("minLength".to_string(), json!(1));
+            property.insert("maxLength".to_string(), json!(crate::EFFORT_MOST));
+        }
         Kind::Duration { .. } => {
             // 范围要算，Schema 只查写法（施工 8-7）。
             property.insert("type".to_string(), json!("string"));

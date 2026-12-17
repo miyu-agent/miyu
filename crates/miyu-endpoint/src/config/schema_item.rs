@@ -66,6 +66,10 @@ pub(super) fn schema_item(
         Kind::Text { max } | Kind::Lines { max } | Kind::English { max } => {
             map.insert("max".to_string(), json!(max));
         }
+        // 思考强度跟着哪一项（施工 PC-5）：那一项的完整键，同它自己的 `key`；档位头照 `model.list` 现读，这里不带。
+        Kind::Effort { model } => {
+            map.insert("model".to_string(), json!(model));
+        }
         Kind::List(inner) => {
             map.insert("element".to_string(), json!(inner.as_str()));
             // 一组字段（施工 PC-2）：当标题的字段、每个字段一张（格同普通项），字照这一项的字里那个字段的。

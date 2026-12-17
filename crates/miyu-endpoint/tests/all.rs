@@ -207,6 +207,7 @@ mod package_choose;
 mod package_depends;
 mod package_depends_floor;
 mod package_distro;
+mod package_effort;
 mod package_enabled;
 mod package_feeds;
 mod package_group_manage;

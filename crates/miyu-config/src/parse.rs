@@ -391,6 +391,7 @@ pub fn read(kind: Kind, value: &TomlValue) -> Option<Value> {
             | Kind::Persona
             | Kind::Knowledge
             | Kind::Preset
+            | Kind::Effort { .. }
             | Kind::Reference
             | Kind::Model
             | Kind::ModelOr(_)

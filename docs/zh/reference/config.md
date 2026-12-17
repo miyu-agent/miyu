@@ -38,7 +38,7 @@
 
 | 名字 | 说明 |
 |---|---|
-| `key`、`type` | 键和类型。类型有 `bool`、`option`、`int`、`float`、`text`、`duration`、`path`、`url`、`name`、`reference`、`model`、`model_or`、`english`、`secret`、`list`、`table`；软件包的配置项还有 `persona`、`knowledge`、`preset`（分别用来选人格、选知识库、选预设；选模型的项是 `reference`）。键里由人起名字的那一段写成占位符 `<id>`、`<model>`、`<external>`、`<name>`，例如 `providers.<id>.base_url` |
+| `key`、`type` | 键和类型。类型有 `bool`、`option`、`int`、`float`、`text`、`duration`、`path`、`url`、`name`、`reference`、`model`、`model_or`、`english`、`secret`、`list`、`table`；软件包的配置项还有 `persona`、`knowledge`、`preset`（分别用来选人格、选知识库、选预设；选模型的项是 `reference`）和 `effort`（选思考强度，见下面的 `model`）。键里由人起名字的那一段写成占位符 `<id>`、`<model>`、`<external>`、`<name>`，例如 `providers.<id>.base_url` |
 | `options` | 选项：每个选项有 `value` 和给人看的 `name`；写了说明的选项带 `description`（用暗色显示在下面）；带 `notice` 的选项被选中时会弹出这一句提示，提示只有一个确认按钮，选项仍然会保存；核心能检查出来的情况下，选项带 `note`（用暗色显示在名字后面）、`available: false`（表示不能使用，显示成灰色） |
 | `min`、`max`、`max_chars`、`element` | 取值范围、长度、列表元素的类型（`record` 表示每一项是一组字段） |
 | `title`、`fields` | 元素是 `record` 时：`title` 是拿来当每一项标题的字段（没有时显示成「第几项」）；`fields` 里每个字段一项，格式和这张表相同（`key` 是字段名） |
@@ -54,6 +54,7 @@
 | `package` | 软件包的配置项：属于哪个软件包 |
 | `section` | 软件包分了组的配置项：它在这个包的哪一节（值是组名，见下面 `groups` 里的 `sections`）；不在组里的配置项不写这一格 |
 | `choices_from` | 软件包的文字项，选项由软件包在运行时提供：`{"package", "method"}` 指明是哪个包的哪个方法；清单没有写的项不带这一格，详细的见下面 |
+| `model` | 类型是 `effort` 的项才有：它跟着的那个选模型的项的完整键，和那一项自己的 `key` 相同。头在同一份回应里找到那一项现在的值，再从 `model.list` 里那个模型的 `facts.reasoning` 读出它有哪几档，画成下拉框；那一项改了，档位跟着换。值是 1 到 32 个字符的文字，不填写时按照模型自己的设置。核心不按档位检查值 |
 | `declared_by` | 软件包引用依赖包的设置时多出的那一行才有：值是声明这一项的软件包，详细的见下面 |
 
 每一组包含 `id`、`name`（使用连接的语言）、`name_en`（英文的名字，只有连接的语言不是英文时才有）、`page`。如果软件包把配置项分了组（清单里写了 `[settings.<组>.<名字>]`），这个包的那一组多一格 `sections`：每一节是一个 `{"id", "name", "shown_when"?}`，按清单里写的先后排列。`name` 使用连接的语言；清单没有写名字时，`name` 是组名。`shown_when` 是 `{"key": "<完整的键>", "is": ["<值>", …]}`：只有那一项现在的值是 `is` 里的某一个时，才显示这一节，`is` 总是列表；没有 `shown_when` 的节总是显示。那一项可以是选项，也可以是带 `choices_from` 的文字项（`is` 里的值不一定在它的选项里），两种情况都只比较值。不显示的节只是不显示，节里的项仍然能写、能读，也照常检查。没有分组的软件包没有 `sections`。
@@ -234,7 +235,7 @@
 | `side` | 字符串 | 扩展的旁路请求：填写自己软件包的清单里 `[[side]]` 登记的编号（不带包名）。核心按登记的档位从同名的池（`lite`、`normal`、`flagship`）里取模型；池是空的、池里的模型全都在冷却或者都出错了时，使用会话的模型；会话的模型也是一个空的固定池时，使用 `models.chat`。不能和 `model`、`use` 同时填写；人的连接填写这一项，或者填写的编号没有登记过，返回 `bad_params` |
 | `session` | 会话编号 | 只和 `side` 一起使用：用不上档位池时，使用这个会话这一刻的模型；不填写时使用 `models.chat`。填写的不是自己的会话时返回 `session_not_found` |
 | `max_tokens` | 正整数 | 最多输出多少 token |
-| `effort` | 字符串 | 这一次请求的思考强度，由 1 到 32 个字符组成，例如 `off`、`low`、`high`；`none`、`disabled` 和 `off` 相同。如果真正发出请求的模型有这一档，就按这一档发送；如果没有，就按照这个模型配置的思考强度发送，不会报错。所以你不需要事先知道模型有哪几档。可以和 `model`、`use`、`side`、`session` 一起填写：使用档位池时，池里的每个模型、退回使用的会话模型或者 `models.chat` 分别按照这条规则判断。不填写时按照配置发送。只需要一个简短判断的请求，可以填写 `off` 关掉思考，回答会快很多 |
+| `effort` | 字符串 | 这一次请求的思考强度，由 1 到 32 个字符组成，不能有控制字符，例如 `off`、`low`、`high`；`none`、`disabled` 和 `off` 相同。如果真正发出请求的模型有这一档，就按这一档发送；如果没有，就按照这个模型配置的思考强度发送，不会报错。所以你不需要事先知道模型有哪几档。可以和 `model`、`use`、`side`、`session` 一起填写：使用档位池时，池里的每个模型、退回使用的会话模型或者 `models.chat` 分别按照这条规则判断。不填写时按照配置发送。只需要一个简短判断的请求，可以填写 `off` 关掉思考，回答会快很多 |
 
 **回应**：`{"text", "provider", "model", "usage"}`。`usage` 包含 `uncached`、`cache_read`、`cache_write`、`output`，供应商报告了思考用量时多一格 `reasoning`。供应商没有报告的项是 `null`。这个方法在后台回答，不会挡住这个连接上的其他请求。
 
@@ -246,7 +247,7 @@
 
 | `data.reason` | 什么时候 |
 |---|---|
-| `bad_params`（`-32602`） | 参数的写法不对（例如 `effort` 是空的，或者超过 32 个字符）；图片的 blob 不是图片；`side` 不是这个扩展登记过的编号 |
+| `bad_params`（`-32602`） | 参数的写法不对（例如 `effort` 是空的、超过 32 个字符，或者有控制字符）；图片的 blob 不是图片；`side` 不是这个扩展登记过的编号 |
 | `unknown_attachment` | 不存在这个图片的 blob |
 | `unknown_model` | 无法解析 `model`：写法不对、没有这家供应商、没有这个池，或者自己建的池是空的 |
 | `no_model` | 没有能使用的模型（没有配置，或者取不到密钥），说明在 `data.message` 里 |

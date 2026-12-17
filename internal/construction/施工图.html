@@ -1736,6 +1736,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sMC2"><span class="n">MC-2</span>旁路请求定思考强度<span class="st">…</span></a></li>
         <li><a class="step review" href="#sAN1"><span class="n">AN-1</span>发回去的思考被拒以后去掉它们重发一次<span class="st">…</span></a></li>
         <li><a class="step review" href="#sBL1"><span class="n">BL-1</span>历史里的附件数据没了，会话照样能用<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sPC5"><span class="n">PC-5</span>软件包配置项选思考强度<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69763,6 +69764,57 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/BL-1-历史里的附件数据没了.md</code>；蓝图 <code>session/actor.md</code>「8. 经路由请求」第 8 款，<code>http.md</code>、<code>store.md</code>、<code>drivers/openai-chat.md</code> 第 9 条、<code>models.md</code>、<code>policy.md</code>；设计 05 第七节、26 登记簿。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sPC5" aria-labelledby="h-sPC5">
+  <div class="sheet-head"><h2 id="h-sPC5"><span class="no">PC-5</span>软件包配置项选思考强度</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">包能在选模型的那一项旁边声明 <code>type = "effort"</code>、<code>model = "judge.model"</code>：<code>config.schema</code> 带指的那一项的完整键，头照 <code>model.list</code> 里那个模型的档位画下拉，模型换了档位跟着换。核心只查写法，不照档位查。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-config · package/settings/types.rs → settings/effort.rs → settings/build.rs → item/kind.rs → miyu-endpoint · config/schema_item.rs</span><span class="dir-note">PC-5</span></div>
+            <ol class="pipe" aria-label="effort 怎么走">
+              <li>清单 <code>type = "effort"</code>、<code>model</code>：读完全部的项再查指的是这个包自己的 <code>model</code> 项，指错 <code>bad_effort_model</code></li>
+              <li>拼成 <code>Kind::Effort { model }</code>：键接上前缀写全</li>
+              <li>值：<code>effort_written</code>（1 到 32 个字符、没有控制字符），<code>model.call</code> 共用</li>
+              <li><code>config.schema</code>：<code>"type": "effort"</code>、<code>"model": "&lt;完整键&gt;"</code></li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">跟着同一个包的 <code>model</code> 项，档位由头现读</span><span class="rl">主会话 2026-12-17 定</span></div>
+          <div class="tile new"><span class="nm">不照档位查值，没设是照模型自己的</span><span class="rl">主会话 2026-12-17 定</span></div>
+          <div class="tile"><span class="nm">不当列表的元素、字段；不是模型引用</span><span class="rl">改名、<code>dangling</code> 不碰</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">PC-5</dd></div>
+        <div><dt>名称</dt><dd>软件包配置项选思考强度</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">PC-5</dd></div>
+        <div><dt>验收</dt><dd>门禁、三平台 CI</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>miyu-config</code> 的 <code>settings/tests/effort.rs</code>、<code>item/kind/effort_tests.rs</code>：读对、拼成的类型和键，每一种指错、元素、字段、多写的格各报对代码；值的写法、Schema、说法</span></li>
+        <li><span class="ok">✓</span><span><code>miyu-endpoint/tests/package_effort.rs</code>：<code>config.schema</code> 那一项整个钉住；值照写的存、读回、交给包，写法不对的拒，<code>unset</code> 删掉；<code>model_call_effort.rs</code> 带控制字符的 <code>bad_params</code>；改前红</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/PC-5-软件包配置项选思考强度.md</code>；蓝图 <code>packages.md</code>「配置项」「出错」，<code>config.md</code>「类型」「协议」，<code>models.md</code>「协议」<code>model.call</code>；设计 53 第四节。</li>
       </ul>
     </div>
   </div>

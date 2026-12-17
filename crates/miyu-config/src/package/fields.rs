@@ -64,6 +64,9 @@ pub(super) const SETTING_OPTION: &[&str] = &["choices"];
 /// `type = "text"` 多的几格。
 pub(super) const SETTING_TEXT: &[&str] = &["max", "lines", "choices_from"];
 
+/// `type = "effort"` 多的一格（施工 PC-5）：跟着哪一项。
+pub(super) const SETTING_EFFORT: &[&str] = &["model"];
+
 /// `type = "list"` 多的几格。
 pub(super) const SETTING_LIST: &[&str] = &["element"];
 
@@ -215,6 +218,7 @@ pub(super) const TABLES: [Table; 31] = [
             SETTING_NUMBER,
             SETTING_OPTION,
             SETTING_TEXT,
+            SETTING_EFFORT,
             SETTING_LIST,
             SETTING_RECORD,
             SETTING_GROUP,

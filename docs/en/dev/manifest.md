@@ -143,13 +143,14 @@ Each setting is one table, and its key is `<prefix>.<name>` (see `prefix` above;
 
 | Field | Notes |
 |---|---|
-| `type` | Required. It can be `bool`, `int` (`min`, `max`), `number` (a decimal; `min` and `max` are required), `option` (`choices`, at least two), `text` (`max`, default 200 characters; `lines`), `name`, `model` (picks a model: `<provider>/<model>` or a pool `@<pool>`), `persona` (picks a persona by its id), `knowledge` (picks a knowledge base by its id), `preset` (picks a preset by its id), `url`, `secret` (only as a `{ secret = … }` reference), or `list` (`element` is the element type; `record` makes each entry a set of fields, see below). |
+| `type` | Required. It can be `bool`, `int` (`min`, `max`), `number` (a decimal; `min` and `max` are required), `option` (`choices`, at least two), `text` (`max`, default 200 characters; `lines`), `name`, `model` (picks a model: `<provider>/<model>` or a pool `@<pool>`), `persona` (picks a persona by its id), `knowledge` (picks a knowledge base by its id), `preset` (picks a preset by its id), `effort` (picks a thinking effort; requires `model`, see "Picking a thinking effort" below), `url`, `secret` (only as a `{ secret = … }` reference), or `list` (`element` is the element type; `record` makes each entry a set of fields, see below). |
 | `choices` | The options of an `option`: either an array of texts (`["auto", "opaque"]`) or an array of tables, where each table requires `value` and may have `name` and `description`, written like the setting's own `name` and `description` (the settings screen shows `name` in the dropdown and `description` dimmed below it). The two forms can't be mixed; the config stores `value`. |
 | `choices_from` | Allowed only on a `text` (not one with `lines`, and not a list element or a field of a record): the name of a method your program registers. The settings screen asks that method for the choices and draws them as a dropdown; see "Choices from your program" below. |
 | `lines` | `lines = true` on a `text` shows a box with several lines (for prompt templates and the like); without `max`, it holds at most 2000 characters. |
 | `min`, `max` | The range of an `int`; when left out, it is the whole integer range. They are required for a `number` and accept integers only (such as `0` to `2`); use `step` for finer values. |
 | `step` | The size of one step for an `int` or `number` (used by the settings screen). It is a positive number, and a whole number for an `int`. |
 | `slider` | `slider = true` on an `int` or `number` draws a slider, which needs `min` and `max`. Without `step`, an `int` moves by 1 and a `number` moves by a hundredth of its range; a `number` slider whose `min` equals its `max` needs a `step`. |
+| `model` | Only on an `effort`, and required there: the model setting it follows, see "Picking a thinking effort" below. |
 | `default` | The default value, which must match the setting's type; a `secret` can't have one. |
 | `layers` | Only `system` (the system config) can be written, and it is also the default. |
 | `fields`, `title` | Only for a list with `element = "record"`. Under `fields`, each field is one table, `[settings.<name>.fields.<field>]`, written like a setting (`type`, `default`, `name`, `description` and `hidden`, plus the `number` type, `choices` with `name` and `description`, `lines`, `step` and `slider`), but without `layers` or `applies`, and it can't be a `list` itself; a field can't be called `fields`, and a field without `default` must be filled in for every entry. `title` names the `text`, `name` or `option` field used as each entry's title. The whole list can't have a default and holds at most 100 entries. |
@@ -225,6 +226,28 @@ When the settings screen shows this setting, it calls your method without parame
 ```
 
 `value` is required and is the text stored in the config; `name` is the name shown to people, and `value` is shown when it is left out; `description` is optional and is drawn dimmed below. Pick the language of the names and descriptions yourself before returning them. If the call fails (your program isn't connected, the method isn't registered, or it times out) or the returned list is empty, the settings screen falls back to a text box that people fill in by hand; a stored value that isn't in your list (for example because the device was unplugged) is still shown. The core never checks values against your list: the setting is still a plain `text`, you receive the text as written, and you handle values that no longer work yourself.
+
+### Picking a thinking effort
+
+If your program sends requests with a model that people pick, you can add an `effort` setting next to the model setting, so people also pick which thinking effort that model uses. `model` names a `model` setting of your own manifest (a setting in a group is written `<group>.<name>`), without the prefix:
+
+```toml
+[settings.judge]
+name = { zh = "判断", en = "Judge" }
+
+[settings.judge.model]
+type = "model"
+name = { zh = "判断用的模型", en = "Judge model" }
+
+[settings.judge.effort]
+type = "effort"
+model = "judge.model"
+name = { zh = "思考强度", en = "Thinking effort" }
+```
+
+The settings screen reads the levels of the model people chose in `judge.model` from the model catalog and draws them as a dropdown; when people change the model, the levels change with it. What is stored in the config and handed to you is the name of a level (such as `"high"` or `"off"`), 1 to 32 characters long; when it isn't set, there is no value, which means the model's own setting is used. The value is meant to be passed as `effort` to `model.call` exactly as it is: if the model doesn't have that level, the core sends the request with the effort the person configured, and no error is returned (see "Calling a model once" in [Writing an extension](extensions.md)). The core doesn't check the value against the model's levels, because people may change the model later.
+
+If `model` is missing, or doesn't name a `model` setting of your own manifest (it doesn't exist, it is the setting itself, a list, or a field of a record), the package can't be installed (`bad_effort_model`). An `effort` can't be a list element or a field of a record; it can have a `default`, which must be a text of 1 to 32 characters.
 
 ### Referring to a setting of a dependency
 

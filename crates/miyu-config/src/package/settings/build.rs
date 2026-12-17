@@ -9,15 +9,18 @@ pub fn items(package: &str, prefix: &str, settings: &[Setting]) -> Vec<Item> {
     let group: &'static str = leak(package);
     settings
         .iter()
-        .map(|setting| item(group, &format!("{prefix}.{}", setting.name), setting))
+        .map(|setting| {
+            let key = format!("{prefix}.{}", setting.name);
+            item((group, prefix), &key, setting)
+        })
         .collect()
 }
 
-/// 一项（或者一组字段里的一个字段，键是字段名，施工 PC-2）拼成配置清单的项，挂在包 `group` 那一组。
-fn item(group: &'static str, key: &str, setting: &Setting) -> Item {
+/// 一项（或者一组字段里的一个字段，键是字段名，施工 PC-2）拼成配置清单的项，挂在包 `group` 那一组；`prefix` 是这个包的前缀。
+fn item((group, prefix): (&'static str, &str), key: &str, setting: &Setting) -> Item {
     Item {
         key: leak(key),
-        kind: leaked(group, &setting.kind),
+        kind: leaked((group, prefix), &setting.kind),
         default: setting.default.clone(),
         layers: Box::leak(setting.layers.clone().into_boxed_slice()),
         tighten: None,
@@ -36,8 +39,8 @@ fn item(group: &'static str, key: &str, setting: &Setting) -> Item {
     }
 }
 
-/// 换成配置清单的类型：选项的字、列表的元素、一组字段的字段（施工 PC-2）留在进程里。
-fn leaked(group: &'static str, kind: &SettingKind) -> Kind {
+/// 换成配置清单的类型：选项的字、列表的元素、一组字段的字段（施工 PC-2）、思考强度跟着的键（接上前缀写全，施工 PC-5）留在进程里。
+fn leaked((group, prefix): (&'static str, &str), kind: &SettingKind) -> Kind {
     match kind {
         SettingKind::Option(choices) => Kind::Option(Box::leak(
             choices
@@ -46,12 +49,17 @@ fn leaked(group: &'static str, kind: &SettingKind) -> Kind {
                 .collect::<Vec<_>>()
                 .into_boxed_slice(),
         )),
-        SettingKind::List(element) => Kind::List(Box::leak(Box::new(leaked(group, element)))),
+        SettingKind::List(element) => {
+            Kind::List(Box::leak(Box::new(leaked((group, prefix), element))))
+        }
+        SettingKind::Effort { model } => Kind::Effort {
+            model: leak(&format!("{prefix}.{model}")),
+        },
         SettingKind::Record { fields, title } => Kind::Record(Box::leak(Box::new(Record {
             fields: Box::leak(
                 fields
                     .iter()
-                    .map(|field| item(group, &field.name, field))
+                    .map(|field| item((group, prefix), &field.name, field))
                     .collect::<Vec<_>>()
                     .into_boxed_slice(),
             ),

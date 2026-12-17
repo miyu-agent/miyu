@@ -42,6 +42,12 @@ pub enum Kind {
     Knowledge,
     /// 预设的编号（施工 PC-3 补，`type = "preset"`）：同 [`Kind::Persona`]，没有的报警告 `unknown_preset`。写成字。
     Preset,
+    /// 思考强度（施工 PC-5，设计 53 第四节，软件包清单的 `type = "effort"`）：一档的名字，照 [`effort_written`] 查（同
+    /// `model.call` 的 `effort`）。不照哪个模型的档位查：模型没有的那一档调用时照配置走（施工 MC-2），跟着的模型也会换。写成字。
+    Effort {
+        /// 它跟着的那个选模型的项的完整键（`<前缀>.<名字>`）：只交 `config.schema`，头照它找那一项现在选的模型；查值不看它。
+        model: &'static str,
+    },
     /// 列表：每一个照元素的类型（施工 8-6：供应商的几个 key 是密钥的列表）。元素不能再是列表。
     List(&'static Kind),
     /// 几个字之一或者一个模型（施工 R-5 补：`models.embedding` 写 `local`、`off` 或 `<供应商>/<模型>`）：等于列出的字的就是
@@ -185,6 +191,7 @@ impl Kind {
                 ok_or_format(crate::secret::valid_name(text))
             }
             (Kind::Reference, Value::Text(text)) => ok_or_format(reference(text)),
+            (Kind::Effort { .. }, Value::Text(text)) => ok_or_format(effort_written(text)),
             (Kind::Model, Value::Text(text)) => ok_or_format(model(text)),
             (Kind::ModelOr(words), Value::Text(text)) => match words.contains(&text.as_ref()) {
                 true => Ok(()),
@@ -253,6 +260,7 @@ impl Kind {
             Kind::Persona => "persona",
             Kind::Knowledge => "knowledge",
             Kind::Preset => "preset",
+            Kind::Effort { .. } => "effort",
         }
     }
 
@@ -274,6 +282,15 @@ impl Kind {
             _ => None,
         }
     }
+}
+
+/// 一档思考强度最多几个字符（施工 MC-2）。
+pub const EFFORT_MOST: usize = 32;
+
+/// 一档思考强度的名字合不合写法（施工 PC-5）：1 到 [`EFFORT_MOST`] 个字符，没有控制字符；档位名照目录原样，别的字符都收。
+/// 包的 `effort` 配置项（[`Kind::Effort`]）和 `model.call` 的 `effort` 共用这一个，两边不会对不上。
+pub fn effort_written(text: &str) -> bool {
+    (1..=EFFORT_MOST).contains(&text.chars().count()) && !text.chars().any(char::is_control)
 }
 
 /// 写法对的是对的，不对的是 `bad_format`。
@@ -354,3 +371,6 @@ mod tests;
 
 #[cfg(test)]
 mod model_or_tests;
+
+#[cfg(test)]
+mod effort_tests;

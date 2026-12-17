@@ -55,6 +55,7 @@ async fn an_effort_of_the_wrong_shape_is_bad_params_and_nothing_is_sent() {
         json!(""),
         json!("x".repeat(33)),
         json!("档".repeat(33)),
+        json!("hi\tgh"),
         json!(3),
         json!(true),
         json!(["off"]),

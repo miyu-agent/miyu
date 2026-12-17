@@ -93,6 +93,13 @@ pub(super) fn scalar(
         "persona" => (SettingKind::Persona, &[]),
         "knowledge" => (SettingKind::Knowledge, &[]),
         "preset" => (SettingKind::Preset, &[]),
+        // 选思考强度（施工 PC-5）：`model` 指哪一项读完全部的项再查（`effort::check`）。
+        "effort" => (
+            SettingKind::Effort {
+                model: super::effort::model(reader, at, fields, node)?,
+            },
+            super::super::fields::SETTING_EFFORT,
+        ),
         "url" => (SettingKind::Url, &[]),
         "secret" => (SettingKind::Secret, &[]),
         _ => return Ok(None),

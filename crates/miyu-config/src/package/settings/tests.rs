@@ -8,6 +8,7 @@ use crate::value::Number;
 
 mod choices_from;
 mod choose;
+mod effort;
 mod record;
 mod reference;
 mod section;

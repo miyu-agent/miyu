@@ -1446,6 +1446,7 @@ flowchart LR
 | PC-1 | 选项带显示名、多行、小数、滑块 | 清单 `choices` 也收表的数组（`value`、`name`、`description`），`config.schema` 的选项照连接的语言带名字、说明；`text` 的 `lines = true` 是几行的框；`type = "number"` 是小数（范围只收整数，精度用 `step`）；`int`、`number` 的 `slider = true` 画滑块，`config.schema` 带 `step`。作者文档 `layers` 那一行改成只能写 `system`。施工单见 `PC-软件包配置项的词汇.md` |
 | PC-2 | 列表里每一项是一组字段 | 清单 `element = "record"`（`fields`、`title`），配置文件写成 `[[<前缀>.<名字>]]`，每一项照字段查、问题报到 `<键>[n].<字段>`（新码 `missing_field`），最多 100 项；`config.set` 整条换、写回照原来的块和注释，密钥字段只收引用；`config.schema` 带 `title`、`fields`；交给扩展、脚本的是对象数组、密钥是真值、没写的照默认值。施工单见 `PC-软件包配置项的词汇.md` |
 | PC-3 | 选模型、人格、知识库 | 清单 `type = "model"`（进配置清单是「引用」，供应商、池没有的 `bad_reference`）、`"persona"`、`"knowledge"`（写法同名字，没有的 `miyu check` 报警告 `unknown_persona`、`unknown_knowledge`）；列表、一组字段里的也查；`config.schema` 的 `type` 是 `reference`、`persona`、`knowledge`，头照它画选择框。施工单见 `PC-软件包配置项的词汇.md` |
+| PC-5 | 选思考强度 | 清单 `type = "effort"` 带 `model`（这个包自己的一项 `type = "model"`，写法同 `shown_when` 的键，指错的 `bad_effort_model`；不当列表的元素、一组字段的字段）；值是 1 到 32 个字符、没有控制字符的字，和 `model.call` 的 `effort` 共用 `effort_written`（`model.call` 跟着多拒控制字符），照写的存、交给包，不照档位查；`config.schema` 的 `type` 是 `effort`、多一格 `model`（指的那一项的完整键），头照 `model.list` 的档位画下拉。编号 PC-4 已经被「终端会话的人格、预设从列表里挑」用掉，这一步记成 PC-5。施工单见 `PC-5-软件包配置项选思考强度.md` |
 
 **下载量和排序**（DL 线，设计 54，2026-10-31 项目主人定）
 
