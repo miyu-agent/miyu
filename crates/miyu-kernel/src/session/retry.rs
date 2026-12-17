@@ -13,9 +13,10 @@
 
 use super::Session;
 use super::action::Action;
+use super::compaction::Compacting;
 use super::turn::Stage;
 use crate::event::{Body, CallError, ErrorClass, Event, Retry, Status, Transient, TransientBody};
-use crate::id::{CommandId, Seq};
+use crate::id::{CommandId, DriverFamily, Seq};
 use crate::origin::By;
 use crate::time::Timestamp;
 
@@ -25,13 +26,16 @@ pub(super) const RETRY_LIMIT: u32 = 5;
 /// 供应商说要等的，最多等多久：更久的不等，这一轮以出错结束。
 const WAIT_LIMIT_MS: u64 = 120_000;
 
-/// 出错时端口说的：要等多久（供应商说的，或者别的候选都在冷却时最早恢复的那一个还要多久），和是不是换了端点（施工 8-9）。
-#[derive(Debug, Clone, Copy, Default)]
+/// 出错时端口说的：要等多久（供应商说的，或者别的候选都在冷却时最早恢复的那一个还要多久），是不是换了端点（施工 8-9），发回去的
+/// 思考是不是被拒了（施工 AN-1）。
+#[derive(Debug, Clone, Default)]
 pub(super) struct Said {
     /// 要等多久，毫秒；没说的没有。
     pub(super) wait_ms: Option<u64>,
     /// 端口换了端点：不管分类都再来。
     pub(super) failover: bool,
+    /// 发回去的思考被这一家驱动的供应商当成绑在别的对话上拒了（施工 AN-1）：照 [`Session::resend_unthought`] 去掉重发。
+    pub(super) bound: Option<DriverFamily>,
 }
 
 /// 定了再来：等多久、是不是换了端点。
@@ -62,6 +66,20 @@ impl Session {
             wait,
             failover: said.failover,
         })
+    }
+
+    /// 发回去的思考被拒、那一条 `model.called` 记下了不再回传（施工 AN-1，`kernel/session.md`「思考被拒，去掉重发」）：不等、
+    /// 不推 `status`、不数进 [`RETRY_LIMIT`]，回到准备好；这一批落了盘照有效历史再组装一次，那些思考组装时已经去掉。主请求标
+    /// 「下一次是重试」（不算进请求数）；摘要请求照这一次截到哪、截了几次、是不是隔离式、被动压缩压什么再发（同出错再来）。
+    pub(super) fn resend_unthought(&mut self, compacting: Option<&Compacting>) {
+        let passive = compacting.and_then(super::shorten::passive);
+        let again = compacting.map(super::shorten::as_before);
+        if let Some(turn) = self.turn.as_mut() {
+            turn.retrying |= compacting.is_none();
+            turn.passive = passive.map(super::overflow::Passive::Again);
+            turn.again = again.or(turn.again);
+            turn.stage = Stage::Ready;
+        }
     }
 
     /// 等着再来：收到了一半的（`cut`），半截已经写成回复，后面追加被打断的那一句；回合停在

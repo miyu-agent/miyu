@@ -13,7 +13,7 @@
 | `crates/miyu-kernel/src/session.rs` | `Session`：造会话、分派输入、收命令、造事件、落盘以后推送和回应 |
 | `crates/miyu-kernel/src/session/input.rs`、`action.rs` | 输入、命令；动作、结局、原因码 |
 | `crates/miyu-kernel/src/session/policy.rs`、`recent.rs` | 冻结在会话上的策略；最近接受的命令编号 |
-| `crates/miyu-kernel/src/session/turn.rs`、`call.rs`、`call/settle.rs`、`spans.rs`、`retry.rs` | 开回合、发请求、结束回合；收回复，一次请求的结局怎么写回复、记 `model.called`（`settle.rs`，施工 4-15 从 `call.rs` 分出来）、回复每一块的起止（施工 2-3 补）；出错再来 |
+| `crates/miyu-kernel/src/session/turn.rs`、`call.rs`、`call/settle.rs`、`spans.rs`、`retry.rs` | 开回合、发请求、结束回合；收回复，一次请求的结局怎么写回复、记 `model.called`（`settle.rs`，施工 4-15 从 `call.rs` 分出来）、回复每一块的起止（施工 2-3 补）；出错再来；思考被拒，去掉重发（施工 AN-1） |
 | `crates/miyu-kernel/src/forged.rs`、`session/call/forged.rs` | 模型在回答后面编出下一轮的（施工 FT-1，「截掉模型编的下一轮」）：这一次请求里人这一边出现过哪些外壳（会话里照上一次主请求接着算）、一块字里从哪儿起是编的（`forged.rs`，纯函数）；写成回复之前截掉、交回截在哪（`call/forged.rs`） |
 | `crates/miyu-kernel/src/session/compaction.rs` | 压缩这一步：到没到线、替代到哪、发摘要请求、收回来写 `context.compacted`（`compaction.md`，施工 6-2 上） |
 | `crates/miyu-kernel/src/session/manual.rs` | 手动压缩单开的那一轮：收命令、替代到哪、那一轮发摘要请求（`compaction.md` 第七条，施工 6-8） |
@@ -350,6 +350,13 @@
 3. 回合回到 `Ready`，落了盘照有效历史再组装、马上请求，不等；不算进请求数（不占步数），连着出错的次数清零。
 4. 连着写到上限几次都照第 1 到 3 条接着（施工 TO-2，2026-12-07 项目主人定），不想再接的由人打断。原来一轮里连着 3 次（`TRUNCATION_LIMIT`，照 Claude Code 的恢复次数）以后，下一次再写到上限照出错收（分类 `output_limit`，原话「回复连着 4 次写到了输出上限」，结束回合），很长的编辑会被拦腰截断。分类 `output_limit` 留着：以前的日志里有。
 5. 摘要请求写到上限的不看它，照常取摘要。
+
+**思考被拒，去掉重发**（施工 AN-1，`call.rs`、`call/settle.rs`、`retry.rs` 的 `resend_unthought`，`drivers/anthropic.md`「出错分类」的「思考被拒」）：端口说完时交了 `bound`（发回去的思考被这一家驱动的供应商当成绑在别的对话上拒了，只有 `anthropic` 驱动认）的：
+
+1. 发请求时内核照统一的请求数好每一家驱动的思考块有几块带着它的私有数据（`Call` 的 `replayed`）。说完时 `bound` 的那一家数出来不是 0 的（这一次真发回过），那一条 `model.called` 记 `thinking_dropped: {driver, blocks}`（`kernel/events-bodies.md`）；有效历史照它记下这一家到第 `seen` 条为止的思考不再回传（`kernel/history.md`「不再回传的思考」）。
+2. 只在出错、发出去了、没写成回复（一段增量都没到）时才记。数出来是 0 的（重发的那一次）照下面的「出错再来」：分类是 `other`，结束回合，不会转圈。
+3. 记了的不等、不推 `status`、不数进「出错再来」的 5 次、不算进请求数（同「出错再来」第 7 条，主请求标「下一次是重试」）：回到 `Ready`，这一轮里切过权限级别的先查一遍事实，出 `Append`；落了盘照「回合」第 5 条再组装一次（先落盘，后请求）。组装时那些思考已经去掉了私有数据（`kernel/request.md`「组装」），驱动不写，别的块一个字节不变。
+4. 摘要请求一样，照这一次截到哪、截了几次、是不是隔离式、被动压缩压什么再发（同「出错再来」里摘要请求的那几样）。辅助请求（提前压好的、回顾、起标题）的说完不看 `bound`。
 
 **出错再来**：
 
@@ -868,6 +875,7 @@
 | `crates/miyu-kernel/src/session/tests/tools.rs` 的 `a_dispatched_call_carries_the_cause_of_its_turn`（施工 7-3） | 派出去的调用带着这一轮的 `cause`，链当场放行的、等人允许了的一样 |
 | `crates/miyu-kernel/src/session/tests/load.rs` | 走完的载入一样往下走；坏日志拒绝；崩在哪都收尾、等你开口；崩之前的命令不再生效；生效的权限回来；检查点重读过文件的，第一个动作是 `Recall`（施工 6-9；撤掉压缩的撤销载入以后见 `history.md`「守着它的」） |
 | `crates/miyu-kernel/src/session/tests/spans.rs`、`scenario/spans.rs`（施工 2-3 补） | 回复每一块的起止：思考、正文、工具调用各一块照增量的时刻，收块不算；驱动流完了才一起收块、字交错着来、私有数据、时钟往回拨；出错收的半截、打断收的半截只记留下的，空块不记；出错没收到字的没有这一格 |
+| `crates/miyu-session/tests/http_thinking.rs`（施工 AN-1） | 思考被拒，去掉重发：主请求、手动压缩的摘要请求被拒一次以后这一轮正好再发一次、不带思考、别的字节不变，`model.called` 记着 `thinking_dropped`；以后每次请求、重新载入以后不带，新的照带；重发也被拒只报一次 |
 | `crates/miyu-kernel/src/session/tests/scenario.rs`、`scenario/retrying.rs`、`scenario/stopping.rs` | 执行器替身（`testkit`）把真会话一整轮一整轮地跑：两个读一起跑、中间来一句；只读拦写入；步数上限和失败的请求；重试的每一种（原样再来、半截接着说、半截的调用丢掉、带着 HTTP 状态码、照供应商等、5 次放弃、不该再来的、等的时候打断、重启、切级别、不算步数、说完清零）；打断接着发、重启接着干、崩了等你；停着的写：停在改之前、改完了、到 10 秒、又打断一次、等的时候来的消息排队和撤销被拒、等的时候重启（退回的不再接着干，接着发的交给下一轮） |
 | `crates/miyu-kernel/src/forged/tests.rs`（施工 FT-1） | 模型编的下一轮怎么认：线上那一段原样截成只剩她说的那一行；五个角色词、大小写、两种冒号、后面隔着空白和换行；请求里没出现过的标签、差一个字母、大小写不一样的不认；记录的行首照交进来的认法；只有角色词（示范对话）、只有外壳的不认；角色词不在行首、接着字母、带符号的不认；截在字的边界上；从第一行起就是编的什么都不剩；最早的一处算；带属性的、自闭合的标签；请求里哪些算开标签、只算 user 消息和 `tail`；一次次请求接着算的（接着加、原样再来、`tail` 不带到下一次、中间变了、变短了、换了角色）每一步和整份扫的一样 |
 | `crates/miyu-kernel/src/session/tests/scenario/forged.rs`（施工 FT-1） | 真会话：线上那一段原样截成只剩她说的那一行，同样的输入两遍日志一字不差、照日志载入以后下一次请求一字不差；截过的才落盘、整份日志里没有编的那一段、下一次请求看不到、`model.called` 的 `cut` 记着第几块、从哪儿起、多少字节；思考、工具调用不动，工具照派；整块都是编的不留那一块、`indexes` 和起止照留下的；一块都不剩的照 `empty_reply` 再来；说了一半断了的半截照样截；记录的行首问组装器、默认的不认；正常的回答一个字节不动、不写 `cut` |

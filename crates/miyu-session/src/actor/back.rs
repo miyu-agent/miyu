@@ -145,6 +145,7 @@ impl Actor {
                     excess,
                     failover,
                     sent,
+                    bound,
                 } => {
                     self.ended(seen, usage.as_ref(), error.as_ref());
                     Input::ModelEnded {
@@ -157,6 +158,7 @@ impl Actor {
                         excess,
                         failover,
                         sent,
+                        bound,
                     }
                 }
             },

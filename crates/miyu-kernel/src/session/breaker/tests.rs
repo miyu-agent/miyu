@@ -26,6 +26,7 @@ fn called(compaction: Option<CompactTrigger>, result: CallResult) -> ModelCalled
         truncated: false,
         fell_back: false,
         cut: Vec::new(),
+        thinking_dropped: None,
     }
 }
 

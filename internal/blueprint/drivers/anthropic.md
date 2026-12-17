@@ -1,6 +1,6 @@
 ## Anthropic 的消息接口
 
-状态：2026-10-02 起草，2026-10-03 主会话审过（改了第 2 处打点的说法、思考强度第 1 条、加了「保留思考的校验」；拍板的两题都定了，见「起草时定的」第 17、18 条）。施工 8-12 做完了（2026-10-03，项目主人验收通过；真模型在 DeepSeek 的兼容接口上实测过，缓存打点命中、保留思考的校验待官方 key，见施工单）：这一页照做好的样子写，施工时定的记在「施工时定的」。
+状态：2026-10-02 起草，2026-10-03 主会话审过（改了第 2 处打点的说法、思考强度第 1 条、加了「保留思考的校验」；拍板的两题都定了，见「起草时定的」第 17、18 条）。施工 8-12 做完了（2026-10-03，项目主人验收通过；真模型在 DeepSeek 的兼容接口上实测过，缓存打点命中、保留思考的校验待官方 key，见施工单）：这一页照做好的样子写，施工时定的记在「施工时定的」。施工 AN-1（2026-12-17）：发回去的思考被当成绑在别的对话上拒了的，认出来、去掉重发一次（「出错分类」）。
 
 ### 是什么
 
@@ -12,7 +12,7 @@
 
 | 代码 | 管什么 |
 |---|---|
-| `crates/miyu-drivers/src/anthropic.rs` | 家族名、路径、版本、顶层怎么写、输出上限、打点怎么接、要哪些 blob、`unmarked`（只在 `testkit`） |
+| `crates/miyu-drivers/src/anthropic.rs` | 家族名、路径、版本、顶层怎么写、输出上限、打点怎么接、要哪些 blob、`unmarked`（只在 `testkit`）、认不认思考被拒（`bound`，施工 AN-1） |
 | `crates/miyu-drivers/src/driver.rs` | `Anthropic` 和它的 `impl Driver`、`impl Decode` |
 | `crates/miyu-drivers/src/anthropic/messages.rs` | 每条消息怎么写：块、合并相邻同角色的、工具调用和结果、思考块回传 |
 | `crates/miyu-drivers/src/anthropic/marks.rs` | 缓存打点放在哪几块 |
@@ -39,7 +39,7 @@
 | `blobs_whole`、`fragments` | 同 openai-chat（施工 V-38）：照原样发的图片、PDF 只要大小、base64 记成一段 `Fragment::Base64`，发的时候才读出来编；`encode` 是它拼起来的整份字节 |
 | `fragments_memo` | 同 openai-chat（施工 V-42，`openai-chat.md`「留着编好的历史」）：一条消息留角色和一块块（不带打点），合并相邻同角色、缓存打点每次照这一次的位置现排；system、工具面照字比，打点照这一次的补 |
 | `decoder()` | 一次响应一个解码器，`feed`、`done`、`finished`、`finish` 的意思同 openai-chat |
-| `classify(Failure)` | 出错分类，共用 `classify::classify`（见「出错分类」） |
+| `classify(Failure)` | 出错分类，共用 `classify::classify`，另认思考被拒（`Classified::bound`，施工 AN-1；见「出错分类」） |
 | `auth(key)` | `x-api-key: <key>`、`anthropic-version: 2023-06-01`，照这个先后。没有 key 的不问它，版本头也不带 |
 | `models_path()` | `/models?limit=1000` |
 | `parse_models(字节)` | 读 `{"data":[{"id":…,"max_input_tokens":…},…],"has_more":…}`：`id` 是模型名，窗口是 `max_input_tokens`（不是正整数的当没报）；名字不是字、是空的跳过。`has_more` 不看：一页 1000 个，官方的模型远没有这么多。不是 JSON、没有 `data` 数组的报 `model list not readable: …` |
@@ -64,7 +64,7 @@
    - 思考、工具调用、不认识的块不写。
 5. **assistant** 的块，照原来的先后：
    - 正文：一块一块写 `text`，空的不写。
-   - 思考：私有数据是这个驱动的，里面有 `signature` 的写 `{"type":"thinking","thinking":<字>,"signature":<签名>}`（字是空的也写：这一家默认不给思考的字，只给签名）；里面有 `redacted` 的写 `{"type":"redacted_thinking","data":<它>}`。别家的、没有私有数据的、只有字没有签名的（说到一半断了的）不写：发回去没签名的思考，这一家报 400。
+   - 思考：私有数据是这个驱动的，里面有 `signature` 的写 `{"type":"thinking","thinking":<字>,"signature":<签名>}`（字是空的也写：这一家默认不给思考的字，只给签名）；里面有 `redacted` 的写 `{"type":"redacted_thinking","data":<它>}`。别家的、没有私有数据的、只有字没有签名的（说到一半断了的）不写：发回去没签名的思考，这一家报 400。被拒过、记下不再回传的那一段（「出错分类」第 2 条，施工 AN-1）组装时已经去掉了私有数据，照「没有私有数据的」不写。
    - 工具调用：`{"type":"tool_use","id":…,"name":…,"input":…}`。`id`：私有数据是这个驱动的、里面有字符串 `id` 的用它；没有的用内核分的 `call_<序号>_<第几个>`（别家的编号不用：可能带这一家不收的字）。`input`：参数原文是一个 JSON 对象的一个字节不改，别的写 `{}`。
    - 供应商侧工具：私有数据是这个驱动的、是 `{"use":{…},"result":{…}}`（两格都是 JSON 对象）的，在它原来的位置照原样写回两块，先 `use` 后 `result`，一个字节不改（施工 HT-5，「解码」第 6 条；结果里加密的内容缺了、改了这一家报 400）。别的（别家的、没带私有数据的、私有数据读不懂的）在它原来的位置写成一块 `text`，和前后的正文各是各的块，不拼；那一段字照 openai-chat 第 4 条（`DriverTexts::hosted_tool`，施工 HT-2），末尾不带换行（这一家不收以空白结尾的最后一条 assistant）。写回的两块是普通的内容块：照常合并、能打点（留着编和整份编逐字节相同，施工 V-42）。
    - 图片、文件、不认识的块不写。
@@ -121,7 +121,7 @@
 1. **开关是接口自带的**：`thinking` 写 `disabled` 就是关。目录里标了开关的只有 Sonnet 5；Opus 5.5、Sonnet 5.5、Fable 收 `disabled` 报 400，它们目录里没有开关，不会多出 `off`（2026-10-03 审图时照官方文档查的）。所以这一家不用档案写 `compat.toggle`，目录有 `toggle` 的模型（例如 Sonnet 5）就多一档 `off`；只有开关、没有档位的是 `off`、`on`。这要改 `miyu_models` 认开关的地方：openai-chat 照档案的 `compat.toggle`，anthropic 自带，openai-responses 没有（「要跟着改的别的页」）。
 2. **`display`**：Opus 4.7 起默认不给思考的字（`omitted`），只给签名。写了思考的就写 `summarized`，头上看得到思考的摘要。不多花钱：思考照样算钱，`display` 只管给不给看。
 3. **思考预算**（`budget_tokens`）：不读、不写（`models.md`「还没有的」）。只有预算的模型（Haiku 4.5、Sonnet 4.5）目录里没有档位，请求里不带思考。
-4. **思考块怎么回传**：见「编码」第 5 条。同一家的原样带签名回传，每一轮都带，不剥；别家的、没签名的丢掉。工具循环里最后那条 assistant 开着思考时一定以思考块开头，原样回传就满足。
+4. **思考块怎么回传**：见「编码」第 5 条。同一家的原样带签名回传，每一轮都带，不剥；别家的、没签名的丢掉；被拒过、记下不再回传的那一段不带（「出错分类」第 2 条，施工 AN-1）。工具循环里最后那条 assistant 开着思考时一定以思考块开头，原样回传就满足。
 5. **换了思考设置**：前面对话的缓存作废（「缓存打点」第 8 条）。
 
 ### 温度
@@ -207,6 +207,7 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 | 400 `invalid_request_error`，`… exceed context limit: …` | `context_too_long`（超了多少、上限不解析） | 新加的那一句 |
 | 400 `invalid_request_error`，`Output blocked by content filtering policy` | `content_policy` | 内容策略的说法 |
 | 400 `invalid_request_error`，`… At least one of the image dimensions exceed max allowed size for many-image requests: 3000 pixels`（图超过 20 张时有一张一边超过 3000）、`… exceed max allowed size: 8000 pixels`、`… image exceeds 5 MB maximum: …` | `image_too_large`（施工 IMG-1） | 图片太大的说法 |
+| 400 `invalid_request_error`，原话里有 `The block is bound to a different conversation.`（施工 AN-1） | `other`，另交 `bound`：内核去掉发回去的思考重发一次 | 只有这一家认（下面第 1 条） |
 | 400 别的 | `other` | |
 | 401 `authentication_error`、403 `permission_error` | `auth` | 401、403 |
 | 402 `billing_error` | `quota`（施工 Q-4 中从 `auth` 里分出来） | 402 |
@@ -217,6 +218,13 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 | 流里的 `error` 事件（例如 `overloaded_error`） | 没有状态：大多 `retryable` | 没有状态 |
 
 `x-should-retry` 头这一家也发，照共用表。
+
+**思考被拒**（施工 AN-1，2026-12-17 主会话定）：Claude 5 这一代（Fable 5.1、5.2，Mythos 5.1、5.2，Opus 5.5，Sonnet 5.5，Haiku 5.5）的思考块签名绑着产生它时的前缀（system、工具面、它前面的每条消息、模型、账号）。发回去的思考块前面被改过的，整个请求 400，原话形如 ``messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to "drop_block".``（后面可能再跟一句说 `anthropic-beta` 头的）。我们会改前缀的地方：压缩留尾巴（尾巴里的思考块绑着压缩前的历史），回合开始换了工具面或 system（人格、预设、软件包、知识库变了），换模型、池换人（私有数据只记驱动家族）。
+
+1. **认法**：`Anthropic::classify` 照共用表分完，HTTP 状态是 400、响应体里有 `The block is bound to a different conversation.` 这一句的，`Classified::bound` 是真（`anthropic::bound`）。官方文档说只认这一句；前面的 `messages.N.content.M` 是合并以后线上第一块出问题的位置，不用。分类照旧 `other`，不换端点、不记冷却。没有这一句的 `Invalid signature in thinking block`（签名被改过）不认，照 `other`。别的驱动不认，`classify::classify` 交的 `bound` 总是假。流里报的错（没有状态）不认。
+2. **怎么办**：路由把 `bound` 连同驱动家族交给内核（`ModelEnded` 的 `bound`）。这次请求真发回过这一家的思考块的，内核在那一条 `model.called` 记 `thinking_dropped`、回到准备好，落了盘照有效历史再组装一次：这一家的、在这次请求看到的第 `seen` 条及以前产生的思考组装时去掉私有数据，这里就不写（「编码」第 5 条），别的块一个字节不变（`kernel/session.md`「思考被拒，去掉重发」）。不等、不数进出错再来的 5 次、不算一步、不算换端点；重发的那一次一块这一家的思考都没有，再被拒就照 `other` 收场，不会转圈。以后这个会话每次请求，包括重启、分叉以后，那些位置的字节和重发的那一次一样；这以后产生的思考照常回传（它们绑着新的前缀）。每压一次缩都可能再撞一次，记下的点只往前走（`kernel/history.md`「不再回传的思考」）。
+3. **哪些请求**：主请求、当场压的摘要请求。提前压好的摘要（辅助请求）被拒照现在的办法收场，到线时当场压，当场压的会重发。回顾、起标题、一次性入口（`model.call`、替它看图、记忆抽取）的请求里只有字，没有带签名的思考，撞不上。
+4. **不做的**：beta 头的 `thinking.block_binding.prefix_mismatch_behavior: "drop_block"`（中转会去掉 beta 头，它还要 adaptive 思考）；先比 system、工具面主动去掉（第三方的兼容接口，例如 DeepSeek 的，不查这个，有的还要求工具循环里回传思考）。
 
 ### 样子
 
@@ -273,6 +281,8 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 | `crates/miyu-drivers/tests/memo/`（施工 V-42） | 留着编和整份编逐字节相同：随机的供应商侧工具里有这一家能写回的私有数据 |
 | `crates/miyu-drivers/src/anthropic/models/tests.rs` | 列模型：名字和窗口、坏的跳过、回应坏了说是模型列表 |
 | `crates/miyu-drivers/src/classify/tests.rs` | 加：`exceed context limit` 算超长；这一家的错误体几类各一个例子 |
+| `crates/miyu-drivers/tests/anthropic_bound.rs`（施工 AN-1） | 思考被拒：原话带不带 beta 头那一句、换一个位置都认，分类照旧 `other`；只说签名不对的、不是 400 的、流里报的、`openai-chat` 遇到同样的字不认 |
+| `crates/miyu-session/tests/http_thinking.rs`、`thinking_log.rs`（施工 AN-1） | 思考被拒：这一轮正好两次请求，重发的那一次去掉思考块以后和被拒的那一次逐字节一样，`model.called` 记着；下一轮、重新载入以后照旧不带、新的照带；重发也被拒只报一次；没撞上的照原样带签名回传；手动压缩的摘要请求被拒一次重发成功，压完尾巴里的被拒一次也恢复；运行日志一行 `thinking dropped` |
 | `crates/miyu-assemble/tests/probe.rs`、`random_logs.rs`、`tests/support` | 加 Anthropic 的脸：每个探针、每段随机日志的每一次请求编码以后去掉打点，是上一次的前缀延伸；主会话（`terminal`）的存档多 `anthropic/` |
 | `crates/miyu-session/tests/route_anthropic.rs` | 路由照供应商的 `driver` 造驱动：发到 `/messages`、带 `x-api-key` 和版本头、不带 `Bearer`；输出上限照一次性入口写的、模型资料的、8192，openai-chat 照旧不写；思考强度照这一家的写法；回来的流照这一家解 |
 | `crates/miyu-models/src/provider/tests.rs`、`facts/tests.rs` | `anthropic` 认得了；能不能关思考 openai-chat 照档案、anthropic 自带，目录有开关的模型多 `off`；要不要替它填输出上限 |
@@ -299,7 +309,7 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 - 对话里第一次出现图片的那一次，对话部分的缓存是不是重来。
 - 走这种写法的别家（Zen 上的 MiniMax、Qwen，DeepSeek 的兼容接口）认不认 `display`、`adaptive`；思考块带不带签名。
 - Zen 上的 Claude 认 `x-api-key` 还是 `Authorization`。
-- **保留思考的校验**：Fable 5.1、Opus 5.5、Sonnet 5.5 的思考块签名绑着产生它时的前缀（system、工具面、它前面的每条消息），2026-08-31 以后建的账号默认查：发回去的思考块前面被改过的，整个请求 400 `invalid_request_error`（原话带 `bound to a different conversation`）。我们会改前缀的地方：压缩留尾巴（尾巴里的思考块绑着压缩前的历史）、回合开始换了工具面或 system。撤销只删后面的，不碰；去掉打点不算改。要官方 key、新建的账号才测得出（2026-10-03 主会话审图时查的官方文档）。
+- **保留思考的校验**（施工 AN-1 做了怎么办，「出错分类」的「思考被拒」）：认法、去掉哪些照 2026-12-17 查的官方文档写，没有真开着校验的账号测过。要官方 key、开着校验的账号（2026-08-31 以后建的默认开）确认：真报错的原话里有那一句、状态是 400；去掉全部回传的思考以后这一家收；压缩留了带思考的尾巴、回合中途换了工具面以后照「真模型实测」第 4 条跑一轮工具循环，`model.called` 记着 `thinking_dropped`、这一轮成了。撤销只删后面的，不碰；去掉打点不算改。
 
 ### 起草时定的
 
@@ -324,7 +334,7 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 | 15 | 一张图算多少 token 照策略的固定数 | 官方公式随模型变（新模型分辨率更高），先不做 | 照官方公式另写一份（「还没有的」） |
 | 16 | 接着写不开 | 4.6 起不收结尾是 assistant 的请求，开着思考也不收 | 给老模型开：只有不思考的老模型用得上 |
 | 17 | 没配思考强度的什么都不加，照供应商的默认（2026-10-03 定，原「要项目主人拍板的」第 1 题的 A，项目主人没反对） | 照 `models.md` 定的第 12 条；想看思考的在头上选一档 | 会思考的模型没配也写 `adaptive`、`summarized`：4.7、4.8 因此默认会思考，多花钱 |
-| 18 | 保留思考的校验撞上以后怎么办（2026-10-03 项目主人定）：这一步照原样回传，不加 beta 头；有官方 key 实测以后另开一步（8-12 补），这一种 400 去掉全部思考块重发一次 | 只影响 2026-08-31 以后建的账号上的三个模型；修法要动执行器，要实测出真的报错原话才写得准 | 只回传这一轮的思考块：每一轮第一次请求都要重写上一轮那段对话的缓存，所有人都付 |
+| 18 | 保留思考的校验撞上以后怎么办（2026-10-03 项目主人定）：这一步照原样回传，不加 beta 头；有官方 key 实测以后另开一步（8-12 补），这一种 400 去掉全部思考块重发一次。施工 AN-1（2026-12-17 主会话派）没等实测先做了，认法照官方文档的原话（「出错分类」的「思考被拒」） | 只影响 2026-08-31 以后建的账号上的三个模型；修法要动执行器，要实测出真的报错原话才写得准 | 只回传这一轮的思考块：每一轮第一次请求都要重写上一轮那段对话的缓存，所有人都付 |
 
 ### 还没有的
 
@@ -334,7 +344,6 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 - 工具参数边生成边流（`eager_input_streaming`）、引用（citations）、文件接口（`file_id`）、思考预算。
 - 服务端工具（施工 HT-5 只做了解码、带回）：Miyu 自己往请求的 `tools` 里开服务端工具的设置；`pause_turn` 续接（要内核支持「最后一条是 assistant 的请求」，现在照「收尾」算 `other`）；和核心的工具并行时的那一次搜索（下一次响应里才来的结果块对不上，不理）；`usage.server_tool_use` 的次数不另记（回复里这种块的个数就是）。没有真端点实测：带回时不带正文的 `citations`、请求的 `tools` 里没声明这件工具，照文档推断这一家收，待有 key 的人实测；不收的话整对不带回、一律写成字（改 `hosted::written_back` 一处）。
 - 接着写：见「起草时定的」第 16 条。
-- 保留思考的校验撞上以后怎么办（「要实测确认的」）：这一步照原样回传；撞上的这个会话每次请求都 400，直到尾巴被下一次压缩压掉。有官方 key 实测以后另开一步：这一种 400 去掉全部思考块重发一次（官方文档给的恢复办法）。
 
 ### 施工时定的
 
@@ -360,6 +369,15 @@ HT-5 施工时定的（2026-11-14 施工时定，写进了正文）：
 | 上限照整份 `data` 的字节数算，正好 1 MiB 的交 | 存进日志的就是它 | 只算结果块 |
 | 一段参数都没收到的，`input` 照起始块里的 | 没有参数的工具线上可能不发增量 | 当坏参数不交私有数据 |
 | 认 `_tool_result` 结尾的块还要带 `tool_use_id`，空的编号不认 | 形状不对的不当结果，照旧不理 | 只看种类 |
+
+AN-1 施工时定的（2026-12-17 施工时照推荐定，写进了正文）：
+
+| 定了什么 | 为什么 | 别的选法 |
+|---|---|---|
+| 重发归内核：路由只交标记，内核记下、回到准备好，落了盘照有效历史再组装 | 施工 V-38 起执行器编完就放掉请求，留着要多占一份；内核本来就照历史重新组装再发，和截短重试、被动压缩是同一条路；记下和重发是同一件事，重启以后也一样 | 执行器留着请求去掉思考再发：等回答时多占一份请求，记下还要另一条路 |
+| 去掉这一家在那次请求看到的第 `seen` 条及以前产生的全部思考，不照报错里的 `messages.N.content.M` | 官方的手动修法去掉点名的那一块和它后面的全部思考块，去掉更早的也合法；那个位置是合并以后线上的，内核不知道，记一个序号规则只有一条 | 照位置只去掉后面的：要把线上的位置换回统一的请求，前缀里还留着更早的思考块 |
+| 组装时去掉私有数据、留着思考的字 | 别的驱动只认自己的私有数据，发出去的字节一个不变；这一家不写没有自己私有数据的思考 | 整块去掉：openai-chat 回传思考的字的会变 |
+| 只有那次请求真发回过这一家思考块的才重发（内核发请求时数好） | 重发的那一次一块都没有，再被拒就收场，不会转圈；判的是这一次真发了什么，不靠别的规矩 | 照记下的点比 `seen`：要另说清哪些请求是记下以前组装的 |
 
 ### 要跟着改的别的页
 

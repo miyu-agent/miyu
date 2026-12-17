@@ -384,7 +384,7 @@ impl Session {
         };
         let started =
             Session::progress(at, Some(turn.id), turn.cause.clone(), compacting.started());
-        let call = Call::new(upto, request.messages.len(), difference).compacting(compacting);
+        let call = Call::new(upto, &request, difference).compacting(compacting);
         turn.stage = Stage::Asking(call);
         // 重读排在摘要请求前面（施工 6-5）：执行器读完再发，摘要回来时结果已经记在这次请求上了。
         let mut actions = Vec::new();

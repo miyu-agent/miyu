@@ -48,7 +48,7 @@ pub use message::{
 };
 pub use model::{
     BlockSpan, CallError, CallResult, ErrorClass, FirstDifference, ForgedCut, ForgedRole,
-    MessageRole, ModelCalled, Part, Purpose, Usage,
+    MessageRole, ModelCalled, Part, Purpose, ThinkingDropped, Usage,
 };
 pub use nested::{NestedStatus, ToolNested};
 pub use package::{PackageState, State};

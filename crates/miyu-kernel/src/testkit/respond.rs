@@ -206,6 +206,7 @@ impl Stage {
     pub(super) fn ended(&mut self, seen: Seq, line: &Line) -> Input {
         Input::ModelEnded {
             sent: None,
+            bound: None,
             at: self.tick(),
             seen,
             usage: line.error.is_none().then(|| {

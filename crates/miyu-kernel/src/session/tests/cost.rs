@@ -26,6 +26,7 @@ fn cost(amount: f64) -> Cost {
 fn priced(seen: u64, cost: Option<Cost>, error: Option<ErrorClass>) -> Input {
     Input::ModelEnded {
         sent: None,
+        bound: None,
         at: at(45),
         seen: seq(seen),
         usage: Some(usage()),

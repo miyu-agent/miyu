@@ -192,6 +192,7 @@ impl Aside {
             truncated: false,
             fell_back: self.fell_back,
             cut: Vec::new(),
+            thinking_dropped: None,
         };
         let blocks = match error {
             Some(error) => Err(error),

@@ -303,3 +303,15 @@ fn a_cut_round_trips_at_the_end_and_old_logs_without_it_still_read() {
     assert!(old.cut.is_empty());
     assert_eq!(serde_json::to_string(&old).unwrap(), CALLED);
 }
+
+/// 不再回传的思考（施工 AN-1）：`thinking_dropped` 读写一字不差，排在最后；以前的日志没有这一格，照没有读。
+#[test]
+fn dropped_thinking_round_trips_and_old_logs_without_it_still_read() {
+    let body = r#"{"seen":44,"messages":3,"result":"error","error":{"class":"other","message":"HTTP 400: bound"},"thinking_dropped":{"driver":"anthropic","blocks":2}}"#;
+    let dropped = called(body);
+    let thinking = dropped.thinking_dropped.as_deref().unwrap();
+    assert_eq!(thinking.driver.as_str(), "anthropic");
+    assert_eq!(thinking.blocks, 2);
+    assert_eq!(serde_json::to_string(&dropped).unwrap(), body);
+    assert_eq!(called(CALLED).thinking_dropped, None);
+}

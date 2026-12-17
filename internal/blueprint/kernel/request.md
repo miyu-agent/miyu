@@ -57,7 +57,7 @@
 | `role` | 其余的格 |
 |---|---|
 | `user` | `blocks`：内容块 |
-| `assistant` | `blocks`：内容块，思考连同私有数据原样带着 |
+| `assistant` | `blocks`：内容块，思考连同私有数据原样带着；供应商拒过、记下不再回传的那一段，思考去掉那一家的私有数据、字留着（施工 AN-1，`kernel/history.md`「不再回传的思考」） |
 | `tool` | `call_id`：哪一次调用；`error`：算不算出错；`blocks`：内容块 |
 
 内容块的写法见 `kernel/blocks.md`。

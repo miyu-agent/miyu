@@ -12,7 +12,7 @@ use crate::event::{
     Question, Said, Usage,
 };
 use crate::facts::Environment;
-use crate::id::{CallId, CommandId, ContentHash, ModuleId, Seq, SessionId, TurnId};
+use crate::id::{CallId, CommandId, ContentHash, DriverFamily, ModuleId, Seq, SessionId, TurnId};
 use crate::origin::{By, Model};
 use crate::raw::RawJson;
 use crate::time::Timestamp;
@@ -106,6 +106,9 @@ pub enum Input {
         /// 出错以后端口换了端点（施工 8-9，`models.md`「怎么走」第五条第 3 条）：不管分类当场再来，`wait_ms` 是别的候选
         /// 都在冷却时要等多久。不进日志。
         failover: bool,
+        /// 发回去的思考被这一家驱动的供应商当成绑在别的对话上拒了（施工 AN-1，`kernel/session.md`「思考被拒，去掉重发」）：
+        /// 这一次真发回过那一家的思考的，内核记下不再回传、当场再发一次。别的没有。
+        bound: Option<DriverFamily>,
     },
     /// 到点了：内核交出去的「到点叫醒」到时候了（`02-内核.md` 第四节）。回合已经不在等了的，不理。
     Woke {

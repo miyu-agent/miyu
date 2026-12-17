@@ -17,6 +17,7 @@ use tracing::Instrument;
 
 use miyu_http::Progress;
 use miyu_kernel::event::ErrorClass;
+use miyu_kernel::id::DriverFamily;
 use miyu_kernel::request::Request;
 use miyu_store::blob::Blobs;
 
@@ -200,6 +201,13 @@ pub(super) async fn attempt(
         .failed(class, classified.error.retry_after_ms, received);
     if retry && switch.cooled && !received {
         return Attempt::Retry(Box::new(reports));
+    }
+    // 发回去的思考被拒（施工 AN-1，`drivers/anthropic.md`「出错分类」）：连同驱动家族交给内核，内核去掉那些思考重发一次。
+    if classified.bound
+        && let Speaker::Builtin(driver) = &ready.speaker
+        && let Ok(family) = DriverFamily::parse(driver.family())
+    {
+        reports.bound(family);
     }
     match switch.failover {
         true => reports.failed_over(usage, classified.error, switch.wait_ms),

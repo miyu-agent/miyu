@@ -1734,6 +1734,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sSF2"><span class="n">SF-2</span>新会话的 system 只留人格<span class="st">…</span></a></li>
         <li><a class="step review" href="#sSH4"><span class="n">SH-4</span>命令输出是二进制时只给一句话<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMC2"><span class="n">MC-2</span>旁路请求定思考强度<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sAN1"><span class="n">AN-1</span>发回去的思考被拒以后去掉它们重发一次<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69653,6 +69654,59 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/MC-2-旁路请求定思考强度.md</code>；蓝图 <code>models.md</code>「协议」<code>model.call</code>、「怎么走」第十一条第 3 条、第十二条第 4 条，<code>protocol.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sAN1" aria-labelledby="h-sAN1">
+  <div class="sheet-head"><h2 id="h-sAN1"><span class="no">AN-1</span>发回去的思考被拒以后去掉它们重发一次</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">Claude 5 这一代的思考块绑着产生它时的前缀：压缩、换工具面以后发回去的旧思考块被 400 拒掉，会话从此每次都失败。认出那一句以后记下不再回传、去掉它们当场重发一次，以后也不再发。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-drivers · anthropic.rs → miyu-session · route/send.rs → miyu-kernel · call/settle.rs · history/thinking.rs → miyu-assemble · render.rs</span><span class="dir-note">AN-1</span></div>
+            <ol class="pipe" aria-label="怎么走">
+              <li>400、原话有 <code>The block is bound to a different conversation.</code>：驱动交 <code>bound</code>，分类照旧 <code>other</code></li>
+              <li>这一次真发回过这一家思考的：<code>model.called</code> 记 <code>thinking_dropped</code></li>
+              <li>有效历史记下到第 <code>seen</code> 条为止，组装时去掉私有数据，驱动不写</li>
+              <li>回到准备好，落了盘再组装、重发一次：不等、不数；摘要请求一样</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">重发归内核</span><span class="rl">执行器不留请求；记下和重发是同一件事，重启以后一样</span></div>
+          <div class="tile new"><span class="nm">去掉记下的点以前的全部</span><span class="rl">官方修法允许；不照线上的位置</span></div>
+          <div class="tile new"><span class="nm">只重发一次</span><span class="rl">重发的那一次没有能去掉的，被拒就收场</span></div>
+          <div class="tile"><span class="nm">不用 beta 头、不主动去掉</span><span class="rl">中转去掉 beta 头；第三方兼容接口要回传</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">AN-1</dd></div>
+        <div><dt>名称</dt><dd>发回去的思考被拒以后去掉它们重发一次</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">AN-1</dd></div>
+        <div><dt>验收</dt><dd>门禁、三平台 CI；真开着校验的官方账号待实测</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>tests/anthropic_bound.rs</code>：官方原话认，签名被改过、不是 400、别的驱动不认</span></li>
+        <li><span class="ok">✓</span><span><code>tests/http_thinking.rs</code>：被拒一次正好再发一次、不带思考；下一轮、重新载入以后不带；摘要请求、压完的尾巴都恢复；改前红</span></li>
+        <li><span class="ok">✓</span><span><code>tests/thinking_log.rs</code>：一行 <code>thinking dropped</code>，不带签名和原话</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/AN-1-思考块绑定被拒后重发.md</code>；蓝图 <code>drivers/anthropic.md</code>「出错分类」，<code>kernel/session.md</code>「思考被拒，去掉重发」，<code>kernel/history.md</code>「不再回传的思考」，<code>kernel/events-bodies.md</code>、<code>models.md</code>。</li>
       </ul>
     </div>
   </div>

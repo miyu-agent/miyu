@@ -103,8 +103,9 @@ pub(crate) fn render_in(history: &History, ordered: &[&Event], texts: &Texts) ->
             }
             Body::MessageAssistant(reply) => {
                 transcript.settle();
+                // 供应商拒过、记下不再回传的思考去掉私有数据（施工 AN-1）。
                 transcript.push(Message::Assistant {
-                    blocks: known(&reply.blocks),
+                    blocks: history.replayable(event.seq, known(&reply.blocks)),
                 });
             }
             // 回报不带回合编号，照它在日志里的位置排：闲着时到的就是开这一轮的那条，照触发挪到回合开始的地方；回合中途

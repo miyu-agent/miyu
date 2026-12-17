@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::event::{CompactTrigger, Cost};
-use crate::id::{ContentHash, ModelName, ProviderId, Seq};
+use crate::id::{ContentHash, DriverFamily, ModelName, ProviderId, Seq};
 use crate::request::{Difference, Role};
 use crate::text_enum::text_enum;
 
@@ -80,6 +80,20 @@ pub struct ModelCalled {
     /// 先后。截掉的原文不记，日志里那条 `message.assistant` 只有截剩下的。没截的不写，以前的日志没有这一格。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cut: Vec<ForgedCut>,
+    /// 发回去的思考被供应商当成绑在别的对话上拒了（施工 AN-1，`kernel/session.md`「思考被拒，去掉重发」）：从这一次起，这一家
+    /// 驱动在第 `seen` 条及以前产生的思考不再回传，内核当场去掉它们重发一次。装在盒子里：照 `first_difference`，`model.called`
+    /// 不再变大。没有的不写，以前的日志没有这一格。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking_dropped: Option<Box<ThinkingDropped>>,
+}
+
+/// 不再回传的思考（施工 AN-1）：哪一家驱动的，和这一次请求里发回去了几块。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ThinkingDropped {
+    /// 驱动家族：私有数据是它的思考才去掉。
+    pub driver: DriverFamily,
+    /// 这一次请求里发回去的这一家的思考块数，运行日志照它记。
+    pub blocks: u64,
 }
 
 /// 回复的一块字里截掉的那一段（施工 FT-1）：模型在回答后面写出一个角色词，接着照这一次请求里人这一边的样子编了一条别人说的话。

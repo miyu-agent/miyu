@@ -395,6 +395,7 @@ pub(super) fn classified(
         },
         excess: None,
         limit: None,
+        bound: false,
     }
 }
 

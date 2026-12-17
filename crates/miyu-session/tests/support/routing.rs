@@ -20,6 +20,8 @@ use miyu_session::{Configs, Handle, ModelData, Observed, Routes, fixed_with};
 
 use super::{Home, ask, say, until_turn_ends, watch};
 
+pub mod thinking;
+
 /// 模型这一块的配置项。
 pub fn items() -> Vec<Item> {
     [

@@ -6,9 +6,9 @@ use crate::accumulate::{blank, renumber_hosted};
 use crate::block::{Block, ToolCall};
 use crate::event::{
     Body, CallError, CallResult, Cost, ErrorClass, Event, FirstDifference, MessageAssistant,
-    ModelCalled, Purpose, Usage,
+    ModelCalled, Purpose, ThinkingDropped, Usage,
 };
-use crate::id::{CommandId, ContentHash, Seq};
+use crate::id::{CommandId, ContentHash, DriverFamily, Seq};
 use crate::origin::By;
 use crate::session::Session;
 use crate::session::aside::bad_stream;
@@ -26,6 +26,8 @@ pub(super) enum Ending {
         error: Option<CallError>,
         /// 真发出去的字节的哈希（施工 MD-2）：扩展驱动报的。
         wire: Option<ContentHash>,
+        /// 发回去的思考被这一家驱动的供应商拒了（施工 AN-1）。
+        bound: Option<DriverFamily>,
     },
     /// 被人打断。
     CutOff,
@@ -47,6 +49,8 @@ pub(super) struct Settled {
     pub(super) isolating: bool,
     /// 主请求照常说完，回复却写到了输出上限（施工 3-10，`truncated.rs`）：怎么接着。
     pub(super) truncated: Option<Truncation>,
+    /// 发回去的思考被拒、这一次真发回过，`model.called` 记下了不再回传（施工 AN-1）：去掉它们重发一次。
+    pub(super) dropped: bool,
 }
 
 /// 写到输出上限的回复怎么接着（施工 3-10）。
@@ -92,6 +96,7 @@ impl Session {
         let Call {
             seen,
             messages,
+            replayed,
             difference,
             sent,
             first_token,
@@ -102,15 +107,16 @@ impl Session {
             asks,
             estimate,
         } = call;
-        let (usage, cost, mut error, stopped, wire) = match ending {
+        let (usage, cost, mut error, stopped, wire, bound) = match ending {
             Ending::Said {
                 usage,
                 cost,
                 error,
                 wire,
-            } => (usage, cost, error, None, wire),
-            Ending::CutOff => (None, None, None, Some(CallResult::Interrupted), None),
-            Ending::Superseded => (None, None, None, Some(CallResult::Superseded), None),
+                bound,
+            } => (usage, cost, error, None, wire, bound),
+            Ending::CutOff => (None, None, None, Some(CallResult::Interrupted), None, None),
+            Ending::Superseded => (None, None, None, Some(CallResult::Superseded), None, None),
         };
         let cut = stopped.is_some();
         let limited = accumulator.truncated();
@@ -206,6 +212,13 @@ impl Session {
             }
             None => {}
         }
+        // 思考被拒（施工 AN-1）：发出去了、出了错、没写成回复，这一次真发回过那一家的思考块的，才记下不再回传。
+        let dropped = bound
+            .filter(|_| sent.is_some() && error.is_some() && reply.is_none())
+            .and_then(|driver| {
+                let blocks = *replayed.get(&driver)?;
+                Some(ThinkingDropped { driver, blocks })
+            });
         let result = match stopped {
             Some(result) => result,
             None if error.is_some() => CallResult::Error,
@@ -247,6 +260,7 @@ impl Session {
             truncated: limited,
             fell_back: false,
             cut: forged,
+            thinking_dropped: dropped.map(Box::new),
         };
         let summary = summary
             .zip(compaction.as_ref())
@@ -268,6 +282,7 @@ impl Session {
                     truncated: Some(compacting.groups()).filter(|groups| *groups > 0),
                 }
             });
+        let dropped = called.thinking_dropped.is_some();
         events.push(self.record(at, By::Kernel, cause, Body::ModelCalled(Box::new(called))));
         Settled {
             events,
@@ -278,6 +293,7 @@ impl Session {
             compaction,
             isolating,
             truncated,
+            dropped,
         }
     }
 }

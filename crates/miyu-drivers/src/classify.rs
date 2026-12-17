@@ -42,6 +42,9 @@ pub struct Classified {
     /// 超长的报了的上限 N（`models.md`「驱动要守的约定」第 7 条，施工 8-7）：执行器照它记下用出来的窗口。别的分类、
     /// 原话里没说的没有。
     pub limit: Option<u64>,
+    /// 发回去的思考被供应商当成绑在别的对话上拒了（施工 AN-1，`internal/blueprint/drivers/anthropic.md`「出错分类」的
+    /// 「思考被拒」）：内核照它去掉那些思考重发一次。只有 anthropic 驱动认（`anthropic::bound`）；这里分的总是假。
+    pub bound: bool,
 }
 
 /// 原话最长多少字节：出错页可能是一整页 HTML。
@@ -192,6 +195,7 @@ pub fn classify(failure: &Failure<'_>) -> Classified {
         },
         excess,
         limit,
+        bound: false,
     }
 }
 

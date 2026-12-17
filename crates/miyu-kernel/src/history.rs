@@ -21,6 +21,7 @@ mod mark;
 mod point;
 mod shelf;
 mod states;
+mod thinking;
 mod todos;
 mod undo;
 
@@ -55,6 +56,8 @@ pub struct History {
     todos: todos::Todos,
     /// 包写过的状态（施工 TW-1，`history/states.rs`）：压缩不丢，撤销、恢复跟着标。
     states: states::States,
+    /// 不再回传的思考（施工 AN-1，`history/thinking.rs`）：压缩、撤销都不动。
+    thinking: thinking::Dropped,
     /// 这个会话自己的编号（施工 O-13 下）：内核造会话、载入、撤销后重建时设上，组装器照它认出别的线替她发进群里的话。
     /// 测试里自己拼的、`history` 读的没有。
     own: Option<SessionId>,
@@ -144,6 +147,17 @@ impl History {
         self.jobs.note(event);
         self.todos.note(event);
         self.states.note(event);
+        self.thinking.note(event);
+    }
+
+    /// 第 `seq` 条回复里的块 `blocks`，照回传的规矩（施工 AN-1，`history/thinking.rs`）：供应商拒过、记下不再回传的思考去掉
+    /// 那一家的私有数据，字留着；别的原样。组装 assistant 消息时照它。
+    pub fn replayable(
+        &self,
+        seq: Seq,
+        blocks: Vec<crate::block::Block>,
+    ) -> Vec<crate::block::Block> {
+        self.thinking.replayable(seq, blocks)
     }
 
     /// 当前的待办（施工 D-3）：最近一份没撤掉的 `todo.written`，压缩换掉了那一条也在。没写过的没有；清空了的是空的。
@@ -162,11 +176,12 @@ impl History {
     }
 
     /// 派出去过的任务照 `before` 那一份的（施工 7-2）：撤掉压缩时从读回的一段重建了有效历史，那一段以前派的只有原来那份
-    /// 记着。
+    /// 记着。待办、包的状态、不再回传的思考（施工 AN-1）一样。
     pub fn jobs_from(&mut self, before: &History) {
         self.jobs = before.jobs.clone();
         self.todos = before.todos.clone();
         self.states = before.states.clone();
+        self.thinking = before.thinking.clone();
     }
 
     /// 最近一次压缩的检查点；没压缩过就没有。
@@ -201,6 +216,7 @@ impl History {
             jobs: self.jobs.clone(),
             todos: self.todos.clone(),
             states: self.states.clone(),
+            thinking: self.thinking.clone(),
             own: self.own.clone(),
             forked_from: self.forked_from.clone(),
             shelf: None,
@@ -224,6 +240,7 @@ impl History {
             jobs: self.jobs.clone(),
             todos: self.todos.clone(),
             states: self.states.clone(),
+            thinking: self.thinking.clone(),
             own: self.own.clone(),
             forked_from: self.forked_from.clone(),
             shelf: None,
@@ -334,9 +351,7 @@ impl History {
     /// 工具结果里改了的文件的原文去掉，只留哈希（施工 V-18）；留着一切的那一份照留。收成了槽的（`history/shelf.rs`）先另放着，
     /// 放回来时再照先后接上。
     pub fn append(&mut self, mut event: Event) {
-        self.jobs.note(&event);
-        self.todos.note(&event);
-        self.states.note(&event);
+        self.note(&event);
         if !self.whole {
             forget_texts(&mut event);
         }

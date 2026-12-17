@@ -12,6 +12,7 @@ use miyu_kernel::session::{Input, Outcome};
 use std::sync::Arc;
 
 mod forged;
+mod thinking;
 
 use super::{Actor, Stop, answer};
 use crate::TARGET;
@@ -143,6 +144,8 @@ impl Actor {
         self.follow_configured(&events).await;
         // 内核截了模型编的下一轮的，记一行（施工 FT-1）。
         forged::note(&events);
+        // 发回去的思考被拒、记下不再回传的，记一行（施工 AN-1）。
+        thinking::note(&events);
         // 阻塞线程带着会话的 span：那边记的 `session index not updated` 也有会话编号（施工 3-8 七补）。
         let span = tracing::Span::current();
         // 这一批结束了几轮：落了盘再交给抽取，从落盘那一刻起算等了多久（施工 FL-2，`Extractor::note_ended`）。

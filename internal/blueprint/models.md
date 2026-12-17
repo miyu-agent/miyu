@@ -762,7 +762,7 @@ flowchart TB
 
 **五、出错换端点、冷却**（8-9；8-20 起在底子里，两个入口共用，第十二条）
 
-1. **哪些错换**：驱动分的 `rate_limited`、`retryable`、`auth`、`quota`（额度、余额用完，施工 Q-4 中从 `auth` 里分出来）。2xx 但驱动拿不到一个可解析的应答（一页 HTML、空的响应体、不是应答的 JSON：中转站、网关的登录页、维护页）报 `retryable`，照样换（施工 Q-4 中补了三家驱动的测试，原来就是这样）；流里已经给出过内容再断的照第 4 条，不换。`context_too_long` 走压缩，`content_policy` 如实说，`other` 是请求本身有错：都不换，不记冷却（`15-模型与供应商.md` 第五节那张表）。内核自己查出的 `bad_stream`、`empty_reply`、`output_limit`（施工 3-10）不经端口，照旧在同一个端点再来。
+1. **哪些错换**：驱动分的 `rate_limited`、`retryable`、`auth`、`quota`（额度、余额用完，施工 Q-4 中从 `auth` 里分出来）。2xx 但驱动拿不到一个可解析的应答（一页 HTML、空的响应体、不是应答的 JSON：中转站、网关的登录页、维护页）报 `retryable`，照样换（施工 Q-4 中补了三家驱动的测试，原来就是这样）；流里已经给出过内容再断的照第 4 条，不换。`context_too_long` 走压缩，`content_policy` 如实说，`other` 是请求本身有错：都不换，不记冷却（`15-模型与供应商.md` 第五节那张表）。`other` 里驱动另交了 `bound` 的（发回去的思考被当成绑在别的对话上拒了，只有 `anthropic` 认，施工 AN-1）同样不换、不记冷却，会话入口交给内核去掉那些思考当场重发一次（`drivers/anthropic.md`「出错分类」的「思考被拒」）。内核自己查出的 `bad_stream`、`empty_reply`、`output_limit`（施工 3-10）不经端口，照旧在同一个端点再来。
 2. **冷却多久**：这个单位连着失败的第 n 次，冷却 = min(`base` × 2^(n−1), `max`)。供应商说了要等多久、比它长的，用供应商说的，也不超过 `max`。`base`、`max` 照分类取 `[models.cooldown]` 的。
    - 单位：这一家的这个模型，`auth` 也一样（8-9 修，项目主人 2026-10-19 报的：中转站把一个上游的 401「key 过期」透传过来，原来停整家，连累了同一家底下别的上游的模型）。
    - 只有经池调用的才记（8-9 修，项目主人 2026-10-19 定：冷却只为池里换人用）：引用是单个模型的出错不记，下一轮照发它，人手动选的也不会被冷却挡；等多久照供应商说的、内核照「出错再来」的规矩等。
@@ -934,7 +934,7 @@ opencode 有两个端点：Zen（按量付费）和 Console Go（订阅）。两
    - 交回（`Answer`）：整段回答的正文（正文块的字照先后接起来，思考不要）、真发给的供应商和模型、用量（供应商报的四项，没报的没有）。
    - 怎么走：先等目录读完。写了引用的，照这一刻不算项目配置的最终值认（和 `session.create` 的 `model` 一样，`miyu_models::reference::record`），再解析；没写的照 `models.chat`。照底子挑一个候选：key 照用途钉（同一个用途同一个 key，和会话编号的算法一样），没有换过去的 key、没有说到一半断了的；钉住的池每次照指针取一个成员、指针加一（和新造的会话一样），成了也不钉。发出去，收到的增量拼成正文，不往外推。
    - 交进去的图，挑中的那个模型不收图的（资料的 `inputs` 没有 `image`）：不发，交 `model_failed`（分类 `other`，原话 `model "<供应商>/<模型>" does not take images`），不记冷却、不换。
-   - 出错了、底子说换了端点、别的候选这时就能用的：当场换下一个再发，这一次里钉住的池从刚才的成员往下绕；最多换 5 次（和会话一轮里的 5 次一样）。只剩等的、只有一个候选的、不换的分类：不等、不再来，交 `model_failed`。收到过增量才出错的也换：半截没人看到，不用接着说。
+   - 出错了、底子说换了端点、别的候选这时就能用的：当场换下一个再发，这一次里钉住的池从刚才的成员往下绕；最多换 5 次（和会话一轮里的 5 次一样）。只剩等的、只有一个候选的、不换的分类：不等、不再来，交 `model_failed`。收到过增量才出错的也换：半截没人看到，不用接着说。交进去的消息只有字，没有带签名的思考，撞不上思考被拒（施工 AN-1，`drivers/anthropic.md`「出错分类」），驱动交的 `bound` 不看。
 5. **出错**（`Unanswered`，协议照它写成拒绝）：
 
    | 哪一种 | 什么时候 | 带什么 |
@@ -1185,6 +1185,7 @@ mimo = ["xiaomi"]
 | `INFO` | `endpoint cooling provider=… key=… model=… class=… for_ms=… failures=…` | 记冷却（没写 key 的没有 `key`） |
 | `WARN` | `provider out of quota provider=… model=… until=…` | 额度用完记了冷却（施工 Q-4 中）：冷却到几点 |
 | `INFO` | `failover from=… to=… class=…`（8-25 起没有只换 key 的那一种） | 换端点 |
+| `INFO` | `thinking dropped seen=… endpoint=… model=… driver=… blocks=…` | 发回去的思考被拒、记下不再回传、去掉重发（施工 AN-1，`session/actor.md`「运行日志」）：会话的 actor 照落盘的 `model.called` 记，带会话编号 |
 | `INFO` | `model gone provider=… model=…`、`model retired model=… pools=…` | 池的成员下架了：路由确认了、端点从池里拿掉了（8-23） |
 | `WARN` | `model not retired model=… layer=… reason=…` | 下架的模型写不回配置（8-23） |
 | `INFO` | `model fallback session=… from=… to=…` | 钉着的没了，退回默认 |

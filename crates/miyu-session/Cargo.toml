@@ -117,6 +117,10 @@ name = "forged_log"
 path = "tests/forged_log.rs"
 
 [[test]]
+name = "thinking_log"
+path = "tests/thinking_log.rs"
+
+[[test]]
 name = "failover_log"
 path = "tests/failover_log.rs"
 

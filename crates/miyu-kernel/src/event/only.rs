@@ -132,6 +132,7 @@ pub(super) fn seen<'de, D: serde::Deserializer<'de>>(
         truncated: false,
         fell_back: false,
         cut: Vec::new(),
+        thinking_dropped: None,
     })))
 }
 

@@ -117,6 +117,7 @@ impl Session {
             truncated: false,
             fell_back: false,
             cut: Vec::new(),
+            thinking_dropped: None,
         };
         let mut events = vec![self.record(
             at,

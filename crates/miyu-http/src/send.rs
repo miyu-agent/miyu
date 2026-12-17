@@ -303,6 +303,7 @@ async fn exchange(
             error,
             excess: None,
             limit: None,
+            bound: false,
         }),
     }
 }
@@ -362,6 +363,7 @@ fn unrecoverable(message: String) -> Outcome {
             },
             excess: None,
             limit: None,
+            bound: false,
         }),
     }
 }

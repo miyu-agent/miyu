@@ -243,8 +243,12 @@ impl Driver for Anthropic {
         Box::new(anthropic::Decoder::new())
     }
 
+    /// 共用的分类，另认思考被拒（施工 AN-1，[`anthropic::bound`]）。
     fn classify(&self, failure: &Failure<'_>) -> Classified {
-        classify::classify(failure)
+        Classified {
+            bound: anthropic::bound(failure),
+            ..classify::classify(failure)
+        }
     }
 
     /// `x-api-key: <key>`、`anthropic-version: 2023-06-01`，照这个先后。

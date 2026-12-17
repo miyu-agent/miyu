@@ -27,6 +27,7 @@
 | `crates/miyu-kernel/src/history/point.rs` | 撤到最近一句（施工 UN-2）：最后一轮里撤到哪一条、跟着撤哪几句 |
 | `crates/miyu-kernel/src/history/mark.rs` | 另记的几张表（派出去过的任务、待办、包的状态）里一项被几次撤销盖着（施工 UN-2） |
 | `crates/miyu-kernel/src/event/turn.rs` 的 `Span` | 一次撤销、恢复管到的范围：读撤销的各处照 `covers` 认哪些事件跟着撤（施工 UN-2） |
+| `crates/miyu-kernel/src/history/thinking.rs` | 不再回传的思考（施工 AN-1）：每一家驱动记到第几条为止，组装照它去掉思考的私有数据 |
 | `crates/miyu-kernel/src/history/jobs.rs` | 派出去过的任务：标题、种类、派它的那一轮撤掉了没有（施工 7-2）；在哪几轮里派的（施工 7-8） |
 | `crates/miyu-kernel/src/session/jobs.rs` 的 `stop_undone` | 撤销时停哪几个（施工 7-8）：撤掉的那几轮里派的、还在跑的 |
 | `crates/miyu-kernel/src/session/revert.rs` | 撤销、恢复两个命令，撤掉压缩时读回日志的来回，取回重读的原文 |
@@ -223,6 +224,12 @@
 3. 压缩、落到检查点上不动它；`until`、`after` 截出来的那一份带着它。一个任务一项，随任务数长。
 4. 载入时重建的那一段以前的事件照 `note` 过一遍，表才是全的；撤掉压缩时换的那一份照原来的（`jobs_from`），读回的那一段再收一遍，结果一样。
 
+**不再回传的思考**（施工 AN-1，`history/thinking.rs`，`kernel/session.md`「思考被拒，去掉重发」）：供应商拒过发回去的思考，以后这个会话再也不发那些，前缀才和重发的那一次一样。
+
+1. 带 `thinking_dropped` 的 `model.called`：那一家驱动记下它的 `seen`；记过的照大的，只往前走。
+2. 组装照它（`History::replayable`）：序号不大于那一家记下的 `seen` 的回复里，私有数据是这一家的思考块去掉私有数据，字留着；别家的、更晚的回复里的照旧。
+3. 撤销、恢复、压缩、落到检查点上都不动它：去掉了的不再放回去，撤掉记下它的那一轮也一样。`until`、`after` 截出来的那一份、撤掉压缩换的那一份（`jobs_from`）带着它；载入、分叉时重建的那一段以前的事件照 `note` 过一遍，所以重启、分叉以后照样。一家驱动一项。
+
 **落到检查点上**（`settle`，施工 6-9）：
 
 1. 事件里有 `context.compacted` 的：最近的那一条当检查点，换掉原来的；事件只留序号大于它的 `upto`、不是 `context.compacted` 的；重读的原文清掉。交回换了。
@@ -351,6 +358,7 @@
 | 测试 | 守哪几条 |
 |---|---|
 | `crates/miyu-kernel/src/ledger/tests.rs` | 一整个会话追加得进；序号；只有第 1 条是会话创建；回合开始；`turn` 是正在进行的；调用编号；结果要有在等的调用；回合结束时调用都有结果；压缩只前进，撤掉的压缩不算；不带 `turn` 的压缩不收；回复、`model.called` 的 `seen`；只能撤回排着的；请求和决定、题和回答跟着调用 |
+| `crates/miyu-kernel/src/history/thinking/tests.rs`（施工 AN-1） | 不再回传的思考：记下的 `seen` 只往前走；序号不大于它的回复里这一家的思考去掉私有数据，别家的、更晚的照留；撤掉记下它的那一轮不放回去；`until`、`after`、载入照 `note`、撤掉压缩换的那一份一样 |
 | `crates/miyu-kernel/src/ledger/tests/hosted.rs`（施工 HT-1） | 供应商侧工具的编号接在工具调用后面的收、混着数的拒（`hosted_tools_are_numbered_after_the_tool_calls`）；它不欠结果，回合不用等它（`a_hosted_tool_is_not_waiting_for_a_result`）；旧版本只数工具调用也读得进（`an_old_version_still_reads_the_tool_call_ids`） |
 | `crates/miyu-kernel/src/ledger/tests/manual.rs` | 没有 `trigger` 的回合开始也收，别的回合的规矩照查（施工 6-8）；摘要是空的只许清空，没写原因、别的几种、不认识的都拦下（施工 6-8 补） |
 | `crates/miyu-kernel/src/ledger/tests/model.rs`（施工 3-8 四补从 `tests.rs` 分出来） | `model.called` 的 `seen`；回顾的两条不带回合编号，有回合在进行时也收；`session.recapped` 照到的在它之前；回顾的 `model.called` 照到了排着的那句，那句照样撤得回，主请求的照到了就撤不回；`replaced` 只和 `model` 一起出现，空闲时、回合里都收（施工 8-10）；`from` 只和 `permission` 一起出现，以前只有 `permission` 的照收（施工 PL-1） |

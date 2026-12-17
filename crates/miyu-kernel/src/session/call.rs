@@ -9,6 +9,8 @@ mod forged;
 mod settle;
 mod shown;
 
+use std::collections::BTreeMap;
+
 use super::Session;
 use super::action::Action;
 use super::aside::bad_stream;
@@ -17,14 +19,15 @@ use super::input::Input;
 use super::spans::{Mark, Spans};
 use super::turn::Stage;
 use crate::accumulate::{Accumulator, Delta, Kind, blank};
+use crate::block::Block;
 use crate::event::{
     CallError, CompactionProgress, Cost, EndReason, ErrorClass, ModelDelta, Piece, Transient,
     TransientBody, Usage,
 };
 use crate::forged::Shells;
-use crate::id::{CommandId, ContentHash, Seq};
+use crate::id::{CommandId, ContentHash, DriverFamily, Seq};
 use crate::origin::{By, Model};
-use crate::request::Difference;
+use crate::request::{Difference, Message, Request};
 use crate::time::Timestamp;
 use settle::Ending;
 pub(super) use settle::Truncation;
@@ -37,6 +40,8 @@ pub(super) struct Call {
     pub(super) seen: Seq,
     /// 统一的请求里有几条消息。
     messages: usize,
+    /// 请求里每一家驱动的思考块带着它的私有数据的有几块（施工 AN-1）：思考被拒时，这一次真发回过那一家的才去掉重发。
+    replayed: BTreeMap<DriverFamily, u64>,
     /// 和这个会话上一次请求比，第一处不同在哪；只是接着加的、前面没有可比的，没有。
     difference: Option<Difference>,
     /// 发出去了没有。
@@ -69,11 +74,12 @@ struct Sent {
 }
 
 impl Call {
-    /// 一次刚交给执行器、还没发出去的请求。
-    pub(super) fn new(seen: Seq, messages: usize, difference: Option<Difference>) -> Call {
+    /// 一次刚交给执行器、还没发出去的请求：照第 `seen` 条为止组装的 `request`。
+    pub(super) fn new(seen: Seq, request: &Request, difference: Option<Difference>) -> Call {
         Call {
             seen,
-            messages,
+            messages: request.messages.len(),
+            replayed: replayed(request),
             difference,
             sent: None,
             first_token: None,
@@ -156,6 +162,24 @@ impl Call {
         }
         Some((By::Model(sent.model.clone()), pieces))
     }
+}
+
+/// 请求里每一家驱动的思考块带着它的私有数据的有几块（施工 AN-1）：驱动只回传带着自己私有数据的思考，这就是这一次发回去的。
+fn replayed(request: &Request) -> BTreeMap<DriverFamily, u64> {
+    let mut counts = BTreeMap::new();
+    for message in &request.messages {
+        let Message::Assistant { blocks } = message else {
+            continue;
+        };
+        for block in blocks {
+            if let Block::Reasoning(thought) = block
+                && let Some(private) = &thought.private
+            {
+                *counts.entry(private.driver.clone()).or_insert(0) += 1;
+            }
+        }
+    }
+    counts
 }
 
 /// 要推给头的：主请求的几段增量（第几块、哪一段），和它们的 `by`，那个模型；摘要请求的进度。
@@ -272,11 +296,16 @@ impl Session {
             excess,
             failover,
             sent,
+            bound,
         } = input
         else {
             return Vec::new();
         };
-        let said = super::retry::Said { wait_ms, failover };
+        let said = super::retry::Said {
+            wait_ms,
+            failover,
+            bound,
+        };
         self.model_ended(at, seen, (usage, cost, sent), error, said, excess)
     }
 
@@ -289,7 +318,7 @@ impl Session {
         seen: Seq,
         (usage, cost, wire): (Option<Usage>, Option<Cost>, Option<ContentHash>),
         error: Option<CallError>,
-        said: super::retry::Said,
+        mut said: super::retry::Said,
         excess: Option<u64>,
     ) -> Vec<Action> {
         let Some((call, cause)) = self.take_call(seen) else {
@@ -306,10 +335,17 @@ impl Session {
                 cost,
                 error,
                 wire,
+                bound: said.bound.take(),
             },
         );
         let mut events = settled.events;
         if let Some(error) = settled.error {
+            // 发回去的思考被拒、记下了不再回传（施工 AN-1）：不等、不数，落了盘照有效历史再组装、再发一次。
+            if settled.dropped {
+                self.resend_unthought(settled.compaction.as_deref());
+                events.extend(self.refresh_facts(at));
+                return vec![Action::Append(events)];
+            }
             // 摘要请求自己超长：截掉最老的几组，落了盘再发（施工 6-6 中，`shorten.rs`）。
             if error.class == ErrorClass::ContextTooLong
                 && settled

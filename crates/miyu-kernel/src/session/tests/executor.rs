@@ -66,6 +66,7 @@ pub(super) fn delta(seen: u64, second: u64, delta: Delta) -> Input {
 pub(super) fn ended(seen: u64) -> Input {
     Input::ModelEnded {
         sent: None,
+        bound: None,
         at: at(45),
         seen: seq(seen),
         usage: Some(usage()),
@@ -81,6 +82,7 @@ pub(super) fn ended(seen: u64) -> Input {
 pub(super) fn failed(seen: u64, class: ErrorClass, message: &str) -> Input {
     Input::ModelEnded {
         sent: None,
+        bound: None,
         at: at(45),
         seen: seq(seen),
         usage: None,

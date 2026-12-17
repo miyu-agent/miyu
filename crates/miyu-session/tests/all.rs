@@ -41,6 +41,7 @@ mod history_other;
 mod history_speed;
 mod http;
 mod http_scaled;
+mod http_thinking;
 mod jobs;
 mod jobs_moved;
 mod jobs_stop;

@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 use miyu_drivers::DriverTexts;
 use miyu_kernel::accumulate::Delta;
 use miyu_kernel::event::{CallError, Cost, EffortInUse, Forked, Purpose, Usage};
-use miyu_kernel::id::{ContentHash, Seq, SessionId};
+use miyu_kernel::id::{ContentHash, DriverFamily, Seq, SessionId};
 use miyu_kernel::origin::Model;
 use miyu_kernel::request::Request;
 use miyu_kernel::session::{Limits, Replaced};
@@ -220,6 +220,8 @@ pub struct Reports {
     fell_back: bool,
     /// 真发出去的字节的哈希（施工 MD-2，[`Reports::wired`]）：扩展驱动在结尾报的，随说完了交给内核。
     wire: Option<ContentHash>,
+    /// 发回去的思考被这一家驱动的供应商拒了（施工 AN-1，[`Reports::bound`]）：随说完了交给内核。
+    bound: Option<DriverFamily>,
     /// 分段量用时带着走的那一半（施工 YC-14，`timing.rs`）：`DEBUG` 关着的是空的。
     lead: Lead,
     back: mpsc::UnboundedSender<Back>,
@@ -233,6 +235,7 @@ impl Reports {
             tariff: None,
             fell_back: false,
             wire: None,
+            bound: None,
             lead: Lead::start(seen),
             back,
         }
@@ -246,6 +249,7 @@ impl Reports {
             tariff: None,
             fell_back: false,
             wire: None,
+            bound: None,
             lead: Lead::start(upto),
             back,
         }
@@ -283,6 +287,12 @@ impl Reports {
     /// `model.called` 的 `sent`。内置驱动不交。
     pub(crate) fn wired(&mut self, wire: Option<ContentHash>) {
         self.wire = wire;
+    }
+
+    /// 发回去的思考被驱动家族 `family` 的供应商当成绑在别的对话上拒了（施工 AN-1，`drivers/anthropic.md`「出错分类」）：说完了
+    /// 交给内核，内核去掉那些思考重发一次。
+    pub(crate) fn bound(&mut self, family: DriverFamily) {
+        self.bound = Some(family);
     }
 
     /// 扩展驱动进行中要人确认时问哪个会话（施工 ACP-8）：主请求问这个会话，辅助请求没有。
@@ -331,6 +341,7 @@ impl Reports {
             excess,
             failover: false,
             sent: self.wire.clone(),
+            bound: self.bound.clone(),
         });
     }
 
@@ -346,6 +357,7 @@ impl Reports {
             excess: None,
             failover: true,
             sent: self.wire.clone(),
+            bound: None,
         });
     }
 
@@ -397,6 +409,8 @@ pub(crate) enum Report {
         failover: bool,
         /// 真发出去的字节的哈希（施工 MD-2）：扩展驱动报的。
         sent: Option<ContentHash>,
+        /// 发回去的思考被这一家驱动的供应商拒了（施工 AN-1）。
+        bound: Option<DriverFamily>,
     },
 }
 

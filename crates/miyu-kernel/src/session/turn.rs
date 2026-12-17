@@ -437,7 +437,7 @@ impl Session {
         turn.interjected = None;
         turn.reports.clear();
         turn.stage = Stage::Asking(
-            Call::new(seen, request.messages.len(), difference)
+            Call::new(seen, &request, difference)
                 .facing(shells)
                 .estimating(estimate),
         );

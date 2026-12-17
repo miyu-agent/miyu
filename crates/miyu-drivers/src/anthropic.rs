@@ -30,6 +30,7 @@ use serde::Serialize;
 
 pub use crate::{EncodeError, Encoded};
 
+use crate::classify::Failure;
 use crate::fragments::Builder;
 use crate::{BlobBytes, Call, DriverTexts, Fragments, Memo, media};
 
@@ -44,6 +45,10 @@ pub const VERSION: &str = "2023-06-01";
 
 /// `Call.max_output` 没有时写的输出上限：这一家一定要写，8192 是现役模型都收的保守值（图纸「起草时定的」第 9 条）。
 pub const FALLBACK_MAX_TOKENS: u32 = 8192;
+
+/// 思考被拒的那一句（施工 AN-1，「出错分类」的「思考被拒」）：官方文档说只认这一句，前面点名位置的那一截、后面说 beta 头的
+/// 那一句都不看。
+const BOUND: &str = "The block is bound to a different conversation.";
 
 /// 打点的写法，一份请求里只有这一种（「缓存打点」第 3 条）：接在一块的最后一格后面。
 const MARK: &[u8] = br#","cache_control":{"type":"ephemeral"}"#;
@@ -166,6 +171,13 @@ fn rest(body: &mut Builder, call: &Call) {
     crate::write_temperature(body, effort::temperature(call));
     effort::write(body, call.effort.as_deref());
     body.push(b'}');
+}
+
+/// 发回去的思考被当成绑在别的对话上拒了（施工 AN-1，「出错分类」的「思考被拒」）：HTTP 状态是 400、响应体里有 `BOUND` 那一句。
+/// Claude 5 这一代的思考块签名绑着产生它时的前缀，前缀变了就这样拒；只说签名不对、没有这一句的（签名被改过）不算，流里报的
+/// 错不算。那一句里没有要转义的字，照响应体的原文找就行。
+pub fn bound(failure: &Failure<'_>) -> bool {
+    failure.status == Some(400) && String::from_utf8_lossy(failure.body).contains(BOUND)
 }
 
 /// 这份请求编码时要用哪些 blob：同 openai-chat（`media.rs`）。

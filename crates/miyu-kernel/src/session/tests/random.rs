@@ -224,6 +224,7 @@ fn some_input(rng: &mut Rng, watch: &mut Watch, next_id: &mut u64) -> Input {
             // 金额照序号造，不多取随机数（原来那串输入不跟着错开）：说完了的带，出错的不带（施工 8-15）。先算它再交出 `error`。
             Input::ModelEnded {
                 sent: None,
+                bound: None,
                 at: at(45),
                 seen,
                 usage: None,

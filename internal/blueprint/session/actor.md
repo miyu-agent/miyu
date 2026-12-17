@@ -346,6 +346,7 @@ actor 退出以后：等着回应的命令、要订阅的、要停下的，都�
 | INFO | `image not described` | `blob`、`why` | 替它看图没成（第 7 条第 9 款，施工 8-17）：没配 `models.vision` 的、一次性入口没答成的（原话照它的）、回答是空的。成了的不另记：一次性入口那一行 `model call purpose=vision` 带着会话编号 |
 | WARN | `retrying` | `seen`、`attempt`、`limit`、`wait_ms`、`class` | 等着重试 |
 | WARN | `forged turn cut` | `seen`、`endpoint`、`model`、`block`（流里的第几块）、`role`（角色词）、`bytes`（截掉多少字节） | 内核截掉了回答后面模型编的下一轮（施工 FT-1，`kernel/session.md`「截掉模型编的下一轮」）：这一批落盘的 `model.called` 带着 `cut` 的，一处一行（`actor/store/forged.rs`）。截掉的原文不记 |
+| INFO | `thinking dropped` | `seen`、`endpoint`、`model`、`driver`（驱动家族）、`blocks`（去掉了几块） | 发回去的思考被供应商拒了，内核记下不再回传、去掉重发（施工 AN-1，`kernel/session.md`「思考被拒，去掉重发」）：这一批落盘的 `model.called` 带着 `thinking_dropped` 的，一条一行（`actor/store/thinking.rs`）。原话、签名、思考的字不记 |
 | INFO | `compacted` | `seen`、`trigger`、`before`、`after`、`summary_in`、`summary_cached`、`summary_out`、`took_ms`、`prepared` | 压好了（`compaction.md` 第十三条）：摘要请求的输入、命中、输出、用时照它的 `model.called`，没有的不写；换上的是提前压好的写 `prepared=yes`（施工 6-11 上） |
 | WARN | `compaction failed` | `seen`、`took_ms`、`class` | 提前压好的摘要请求出错（第 7 条，施工 6-11 上） |
 | INFO | `turn trust` | `turn`（回合编号）、`trusted`（这一轮照会话的级别跑是 `true`，关着是 `false`）、`why`（`owner`、`trusted`、`member`、`judged`、`unprompted`，`kernel/session.md`「这一轮谁叫的」；桥关掉了沙盒的会话是 `unsandboxed`，`trusted` 总是 `true`，施工 SEC-10） | 关起来的会话里，内核收下一条输入以后这一轮算的和收下以前不一样（施工 SEC-9，`actor/trust.rs`）：开轮算出来一行，中途降了再一行，桥中途换了沙盒开关的也一行；关掉了沙盒的，中途谁说了话都不再记。不写说话的人是谁（平台身份），只写种类。本机的会话、主人本人的私聊不记 |
@@ -465,6 +466,7 @@ actor 退出以后：等着回应的命令、要订阅的、要停下的，都�
 | `crates/miyu-session/tests/log.rs` | 会话造、请求、出错、重试、收场、停下、载入、没人拿着、端口 panic 的几行；手动压缩的 `compacted` 写 `trigger=manual`（施工 6-8）；撤销以后 `changed=message:0:user`；`DEBUG` 的输入和动作、增量在 `TRACE`；没有对话的字 |
 | `crates/miyu-session/tests/recap_log.rs`（施工 3-8 四补） | 回顾的请求记 `recap request`、`recap ended`、`recap failed`，`seen` 是照到的那一条，格和主请求的一样；没有对话的字 |
 | `crates/miyu-session/tests/forged_log.rs`（施工 FT-1） | 真的会话、出厂的字：模型在回答后面写 `user`、接着照环境那块事实的标签编一句，落盘的回复只有她真说的，`model.called` 的 `cut` 对得上，运行日志一行 `WARN forged turn cut` 带会话、模型、第几块、角色词、字节数，整份运行日志里没有截掉的原文 |
+| `crates/miyu-session/tests/thinking_log.rs`（施工 AN-1） | 假服务器说 Anthropic 的写法：第二轮发回去的思考被拒一次，运行日志一行 `INFO thinking dropped` 带会话、请求、端点、模型、驱动、块数，整份运行日志里没有签名和思考的字 |
 | `crates/miyu-session/tests/prepare_log.rs`、`tests/prepare.rs`（施工 6-11 上） | 配置开着（默认）的过了起压线旁路发一次摘要请求、到线换上不再请求，`compacted` 那一行带 `prepared=yes`、有 `compaction request`；出错的记 `WARN compaction failed`；`compaction.prepare = false` 的照当场压 |
 | `crates/miyu-session/tests/title_log.rs`（施工 3-8 五补） | 起标题的请求记 `title request`、`title ended`、`title failed`，`seen` 是照到的那一条；两次都没起成，第三轮不再试；没有对话的字 |
 | `crates/miyu-session/tests/http_log.rs` | HTTP 的两行带会话编号，key 不在日志里 |
