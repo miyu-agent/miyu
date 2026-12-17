@@ -177,6 +177,7 @@ fn an_older_snapshot_writes_named_images_as_if_they_had_no_names() {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     })
     .expect("用得了");
     let plain = without_names(&attached());

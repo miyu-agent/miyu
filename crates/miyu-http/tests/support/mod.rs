@@ -50,6 +50,7 @@ fn texts() -> DriverTexts {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     })
     .expect("占位用得了")
 }

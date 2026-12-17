@@ -77,6 +77,21 @@ impl Blobs {
         self.fan(hash).join(hash.hex())
     }
 
+    /// 这个 blob 在不在（施工 BL-1）：只看文件的 `metadata`，不读内容、不核对。发请求前照它分「没有」和「读不了」：没有的
+    /// 换成一句话照常发（`session/actor.md`「8. 经路由请求」第 8 款），读不了的照旧去取、报错。不在的（连同 blob 目录、前两位
+    /// 的目录都不在）交回 `Ok(false)`，和 [`Blobs::get`] 报「没有」的口径一样。
+    ///
+    /// # Errors
+    ///
+    /// 不是「不在」的出错：没有权限、I/O 错误。
+    pub fn exists(&self, hash: &ContentHash) -> io::Result<bool> {
+        match std::fs::metadata(self.path(hash)) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     /// 存一份内容，返回它的哈希。返回时它交给了系统，不强制写盘（施工 IO-1）。已经有了、长短对得上的不重写，只把修改时间
     /// 刷成现在：回收的宽限期按修改时间算，刚又传了一遍的不能当成旧的删掉（07 第五节）。长短对不上的（断电时还没写全的）
     /// 照没有重写，盖掉它。

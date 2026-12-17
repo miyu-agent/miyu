@@ -347,6 +347,10 @@ fn the_core_texts_are_read_and_the_persona_texts_are_as_given() {
     assert_eq!(hosted.hosted_tool_failed, driver!("hosted-tool-failed.txt"));
     assert_eq!(hosted.hosted_tool_open, driver!("hosted-tool-open.txt"));
     assert_eq!(hosted.hosted_tool_cut, driver!("hosted-tool-cut.txt"));
+    // blob 没了的两句（施工 BL-1）：同上。
+    let missing = drivers.blob_missing.expect("出厂的有 blob 没了的两句");
+    assert_eq!(missing.image_missing, driver!("image-missing.txt"));
+    assert_eq!(missing.file_missing, driver!("file-missing.txt"));
 }
 
 /// 资源目录里缺了一份核心的字：说是哪一份，英文，写进运行日志（施工 4-9 再补四中）。

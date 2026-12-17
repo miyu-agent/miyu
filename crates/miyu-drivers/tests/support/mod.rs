@@ -12,9 +12,9 @@ use std::path::PathBuf;
 
 use miyu_drivers::openai_chat::Compat;
 use miyu_drivers::{
-    AttachedPathSources, Call, DriverTextSources, DriverTexts, HostedToolSources,
-    ImageDescriptionSources, ImageNameSources, Inputs, OpenPathSources, PathOnlySources,
-    TextFileSources,
+    AttachedPathSources, BlobMissingSources, Call, DriverTextSources, DriverTexts,
+    HostedToolSources, ImageDescriptionSources, ImageNameSources, Inputs, OpenPathSources,
+    PathOnlySources, TextFileSources,
 };
 use miyu_kernel::block::{Block, File, Image, Private, Reasoning, Text, ToolCall};
 use miyu_kernel::id::{CallId, ContentHash, DriverFamily, FileName, MediaType, ModelName};
@@ -86,6 +86,10 @@ pub fn sources() -> DriverTextSources<'static> {
                 "../../../../resources/core/drivers/hosted-tool-open.txt"
             ),
             hosted_tool_cut: include_str!("../../../../resources/core/drivers/hosted-tool-cut.txt"),
+        }),
+        blob_missing: Some(BlobMissingSources {
+            image_missing: include_str!("../../../../resources/core/drivers/image-missing.txt"),
+            file_missing: include_str!("../../../../resources/core/drivers/file-missing.txt"),
         }),
     }
 }

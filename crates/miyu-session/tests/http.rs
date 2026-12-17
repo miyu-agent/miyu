@@ -1,5 +1,5 @@
 //! 经驱动和 HTTP 请求模型（`internal/construction/3-7-会话actor（下）.md` 验收第 2 条）：本机的假服务器照样本
-//! 的流回；限速了等够再请求；打断了断开连接；编码要的 blob 取不出来，出错、不发。
+//! 的流回；限速了等够再请求；打断了断开连接（blob 没了的图换成一句话照常发，施工 BL-1 挪到 `missing_blob.rs`）。
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -207,53 +207,6 @@ async fn interrupting_drops_the_connection() {
     until_turn_ends(&mut pushes).await;
     // 叫停了，HTTP 丢掉连接，假服务器看到断开。
     server.wait_closed(1).await;
-}
-
-#[tokio::test]
-async fn a_missing_blob_fails_without_sending() {
-    let mut home = Home::new();
-    let server = Server::start(Vec::new()).await;
-    let images = Inputs {
-        images: true,
-        pdf: false,
-    };
-    let routes = models(&mut home, &server, images, false);
-    let handle = home.create(&routes).await;
-    let mut pushes = watch(&handle).await;
-    // 一张图，它的 blob 从没存过。
-    let missing = ContentHash::of(b"never stored");
-    let blocks = vec![
-        Block::Text(Text::new("看这张图".to_string())),
-        Block::Image(Image {
-            blob: missing.clone(),
-            name: None,
-            media_type: MediaType::parse("image/png").expect("媒体类型合写法"),
-            width: 1,
-            height: 1,
-            path: None,
-        }),
-    ];
-    ask(
-        &handle,
-        "cmd-1",
-        Command::Send {
-            blocks,
-            urgent: false,
-            venue: None,
-        },
-    )
-    .await
-    .expect("会话在跑");
-    until_turn_ends(&mut pushes).await;
-
-    let log = home.log(handle.id());
-    let calls = called(&log);
-    assert_eq!(calls.len(), 1, "分类是其他，重试也没用：只请求了一次");
-    assert_eq!(calls[0].result, CallResult::Error);
-    let error = calls[0].error.as_ref().expect("出错了");
-    assert_eq!(error.class, ErrorClass::Unclassified);
-    assert!(error.message.contains(missing.hex()), "{}", error.message);
-    assert!(server.received().is_empty(), "没发出去");
 }
 
 #[tokio::test]

@@ -1735,6 +1735,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sSH4"><span class="n">SH-4</span>命令输出是二进制时只给一句话<span class="st">…</span></a></li>
         <li><a class="step review" href="#sMC2"><span class="n">MC-2</span>旁路请求定思考强度<span class="st">…</span></a></li>
         <li><a class="step review" href="#sAN1"><span class="n">AN-1</span>发回去的思考被拒以后去掉它们重发一次<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sBL1"><span class="n">BL-1</span>历史里的附件数据没了，会话照样能用<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69707,6 +69708,61 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/AN-1-思考块绑定被拒后重发.md</code>；蓝图 <code>drivers/anthropic.md</code>「出错分类」，<code>kernel/session.md</code>「思考被拒，去掉重发」，<code>kernel/history.md</code>「不再回传的思考」，<code>kernel/events-bodies.md</code>、<code>models.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sBL1" aria-labelledby="h-sBL1">
+  <div class="sheet-head"><h2 id="h-sBL1"><span class="no">BL-1</span>历史里的附件数据没了，会话照样能用</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">历史里的图、文件引用的 blob 没了，以前每次请求都报「取不出来」、什么都不发，会话从此用不了。发请求前问存处，没有的那一块换成一句话照常发；读不了的照旧报错。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-session · route/exchange/gone.rs → miyu-store · Blobs::exists → miyu-drivers · missing.rs</span><span class="dir-note">BL-1</span></div>
+            <ol class="pipe" aria-label="怎么走">
+              <li>大图换成缩好的那一步之后：列出 user、tool 消息引用的图片、文件的 blob，一个都没有的不问</li>
+              <li>阻塞线程里问 <code>Blobs::exists</code>：<code>Ok(false)</code> 的算没了，在的、问出错的不换</li>
+              <li>没了的那一块换成一块字：<code>image-missing.txt</code>、<code>file-missing.txt</code>（带文件名），记一行 <code>missing blob replaced</code></li>
+              <li>照常取 blob、编码、发：读不了的照旧报「取不出来」</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">在路由换，不在驱动里换</span><span class="rl">三个驱动、扩展驱动、摘要请求一处管；留着的编好的历史逐条比，自然重编</span></div>
+          <div class="tile new"><span class="nm">只换「没有」</span><span class="rl">读不了的可能只是一时的，不瞒着模型</span></div>
+          <div class="tile new"><span class="nm">以前造的会话退回资源目录</span><span class="rl">快照有的照快照；没有的补现在的两句，不然每次都失败</span></div>
+          <div class="tile"><span class="nm">替它看图照旧没成</span><span class="rl">不让看图的模型把「图没了」当转述记下</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">BL-1</dd></div>
+        <div><dt>名称</dt><dd>历史里的附件数据没了，会话照样能用</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-17</dd></div>
+        <div><dt>提交</dt><dd class="mono">BL-1</dd></div>
+        <div><dt>验收</dt><dd>门禁、三平台 CI</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span><code>miyu-drivers/tests/missing.rs</code>：三个驱动里那一句在原来那一块的位置，字节和亲手换的一样；老快照不换</span></li>
+        <li><span class="ok">✓</span><span><code>route/exchange/tests.rs</code>：没了的照常发；坏了的、读不了的照旧报错、不发</span></li>
+        <li><span class="ok">✓</span><span><code>tests/missing_blob.rs</code>、<code>missing_blob_log.rs</code>：删掉图的 blob，下两轮照常发、那条消息字节一样；一行日志；改前红</span></li>
+        <li><span class="ok">✓</span><span><code>tests/missing_blob_old.rs</code>：老会话照资源目录的那一句、两轮一样；新会话照快照的；改前红</span></li>
+        <li><span class="ok">✓</span><span><code>tests/route_vision.rs</code>：图没了，看图的模型没被问，主请求写那一句</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/BL-1-历史里的附件数据没了.md</code>；蓝图 <code>session/actor.md</code>「8. 经路由请求」第 8 款，<code>http.md</code>、<code>store.md</code>、<code>drivers/openai-chat.md</code> 第 9 条、<code>models.md</code>、<code>policy.md</code>；设计 05 第七节、26 登记簿。</li>
       </ul>
     </div>
   </div>

@@ -299,6 +299,7 @@ fn texts() -> miyu_drivers::DriverTexts {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     })
     .expect("造得出")
 }

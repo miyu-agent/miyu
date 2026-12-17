@@ -190,6 +190,7 @@ fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
             texts: hosted::texts(),
             asker: None,
         })),
+        texts: hosted::texts(),
         call: Call {
             model: ModelName::parse("m").expect("模型名"),
             max_output: Some(100),

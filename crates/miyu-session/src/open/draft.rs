@@ -16,7 +16,7 @@ use crate::blocking::blocking;
 use crate::config::Turning;
 use crate::knowledge::listing;
 use crate::port::ForSession;
-use crate::snapshot::{Parts, laid};
+use crate::snapshot::{Parts, driver_texts, laid};
 use crate::{Context, SystemPart, skills};
 
 /// 拼好的料，和造会话还要的几样：技能的文件夹（放开只读）、名字，回合开始再找技能用的。
@@ -192,7 +192,7 @@ async fn previewed(setup: Create<'_>, modeled: bool) -> Result<Context, CreateEr
         let mut snapshot = snapshot.with_line(Some(line));
         snapshot.no_tools = no_tools;
         let policy = snapshot.policy().map_err(CreateError::Policy)?;
-        let texts = snapshot.driver_texts().map_err(CreateError::Policy)?;
+        let texts = driver_texts(&snapshot, &resources).map_err(CreateError::Policy)?;
         Ok::<_, CreateError>((snapshot, layout, policy, texts))
     })
     .await?;

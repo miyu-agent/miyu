@@ -180,6 +180,12 @@ pub(crate) fn core() -> CoreTexts {
                 )
                 .to_string(),
             }),
+            blob_missing: Some(crate::BlobMissingTexts {
+                image_missing: include_str!("../../../resources/core/drivers/image-missing.txt")
+                    .to_string(),
+                file_missing: include_str!("../../../resources/core/drivers/file-missing.txt")
+                    .to_string(),
+            }),
         },
         compaction: Some(CompactionTexts {
             summarize_task: include_str!("../../../resources/core/compaction/summarize-task.txt")

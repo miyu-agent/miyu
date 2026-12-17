@@ -212,6 +212,10 @@ name = "tool_log"
 path = "tests/tool_log.rs"
 
 [[test]]
+name = "missing_blob_log"
+path = "tests/missing_blob_log.rs"
+
+[[test]]
 name = "trust_log"
 path = "tests/trust_log.rs"
 

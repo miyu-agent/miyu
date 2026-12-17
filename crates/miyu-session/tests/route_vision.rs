@@ -177,6 +177,45 @@ async fn without_models_vision_the_placeholder_goes_out() {
     );
 }
 
+/// 图的 blob 存处里没有（施工 BL-1）：转述那一次照旧没成、看图的服务器什么都没收到（不让它把「图没了」当转述记下来）；主请求
+/// 照发，图的位置是 `image-missing.txt` 那一句，不是「看不了图」的占位，回合成了。
+#[tokio::test]
+async fn a_missing_picture_is_not_described_and_the_request_says_so() {
+    let (first, second) = (
+        Server::start(hellos(4)).await,
+        Server::start(hellos(2)).await,
+    );
+    let mut home = Home::new();
+    home.configs = configs(&config(&first, &second, "", "vision = \"b/v\"\n"), &[]);
+    let routes = plain();
+    let handle = home.create(&routes).await;
+    let never = ContentHash::of(b"never stored");
+    show(&handle, "cmd-1", "这是什么？", &never).await;
+    assert!(
+        bodies(&second).is_empty(),
+        "看图的模型没被问：{:?}",
+        bodies(&second)
+    );
+    assert!(described(&home, &handle).is_empty(), "没记转述");
+    let main = bodies(&first);
+    let gone = include_str!("../../../resources/core/drivers/image-missing.txt");
+    assert!(
+        main[0].contains(gone.trim_end()),
+        "图的位置是那一句：{}",
+        main[0]
+    );
+    assert!(
+        !main[0].contains("cannot view images"),
+        "不是看不了图的占位"
+    );
+    let calls = crate::support::routing::called(&home, &handle);
+    assert_eq!(
+        calls[0].result,
+        miyu_kernel::event::CallResult::Ok,
+        "回合成了"
+    );
+}
+
 /// 池里有一个成员看不了图，钉住的、轮换的都算看不了：钉住的池这时钉着的是看得了图的那个，也先转述（出错会换到别的成员）。
 #[tokio::test]
 async fn a_pool_with_one_blind_member_is_blind() {

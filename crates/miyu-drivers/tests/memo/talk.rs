@@ -114,6 +114,7 @@ pub(super) fn other_texts() -> DriverTexts {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     })
     .expect("这一套占位用得了")
 }

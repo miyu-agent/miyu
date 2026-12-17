@@ -107,6 +107,7 @@
      3. 别的：换成 `file-omitted.txt` 那一句，带文件名、媒体类型、大小（字节数），照文字接上。
    - 只有路径的附件（施工 AT-1，`kernel/blocks.md` 的 `path` 块：超过上传上限的文件，头只交了它在核心那台机器上的路径）：没有内容可发，哪个模型都写同一句，和 `Call.inputs` 无关，照文字接上。块里有 `size` 的写 `file-path-only-sized.txt`（名字、大小、路径），没有的写 `file-path-only.txt`（名字、路径）。user 消息、工具结果里都这样写；assistant 消息里的不写。不要 blob。快照里没有这两句的（以前造的会话）只写路径本身，照模板的规矩转义：等于人在话里写了一个路径，不多出没登记的字。三个驱动一样（`media.rs` 的 `Media::path_only`）。
    - 为什么文本文件照字给（施工 3-9 三补，2026-09-30 项目主人定附件现在就排）：哪个模型都读得了字，不用另有本事；64 KiB 的上限是一个附件不占掉大半个上下文，它每次请求都跟着。以前造的快照里没有那三句，文本文件照第 3 小条写占位（`file-omitted.txt` 那时也没有大小）。
+   - blob 没了的（施工 BL-1）：驱动编码前，执行器已经把存处里没有的图片、文件块换成了一块字（`image-missing.txt`、`file-missing.txt`，`session/actor.md`「8. 经路由请求」第 8 款），驱动照文字接上，工具结果里的就地留在结果里（不挪到后面那条 user），和看不了图的占位一样。换的那一段纯逻辑在 `crates/miyu-drivers/src/missing.rs`（`referenced`、`replace_missing`），三个驱动、扩展驱动共用；快照里没有这两句的（以前造的会话）执行器造占位时补上资源目录里现在的那两句（同上第 8 款第 3 点）；一次性入口的占位是空的，不换。
    - data URL：`data:<媒体类型>;base64,<内容>`，base64 用 RFC 4648 的标准字母表，末尾补 `=`，不换行（施工 V-38 起用 `base64` 这个库，写出来逐字一样）。驱动不碰文件：编码时只要大小，`<内容>` 那一段记成片段清单里的一段 `Fragment::Base64`（开头的引号和前缀照 JSON 转义写在前一段字里），HTTP 执行器发的时候才从 blob 一小块一小块地读出来编（`http.md`「发一次」第 3 条）。拼起来和整份写的一个字节不差：base64 的字母表里没有要转义的字。
 10. **接着写**：开关是 `Prefix`、统一的请求带着 `continuation` 的：
     - 最后一条是 user 的（只有被打断的那一句），不发；
@@ -277,12 +278,14 @@
 | `file-omitted-path.txt` | `A file was attached here ({name}, {media_type}, {size} bytes, from {path}), but this model cannot read it.` | 同 `file-omitted`，另加 `path`（施工 3-9 五补：带原来的路径的文件） |
 | `file-path-only.txt` | `A file was attached here ({name}, at {path}). Its content is not included. Tools can read it.` | `name`、`path`，照模板的规矩转义（施工 AT-1：只有路径的附件，头没写大小的） |
 | `file-path-only-sized.txt` | `A file was attached here ({name}, {size} bytes, at {path}). Its content is not included. Tools can read it.` | `name`、`size`（头写的字节数）、`path`（施工 AT-1：只有路径的附件，头写了大小的） |
+| `image-missing.txt` | `An image was attached here, but its data is no longer available.` | 没有（施工 BL-1：图片的 blob 存处里没有了） |
+| `file-missing.txt` | `A file was attached here ({name}), but its data is no longer available.` | `name`，照模板的规矩转义（施工 BL-1：文件的 blob 存处里没有了） |
 | `hosted-tool.txt` | `<hosted-tool name="{name}">`、`{args}`、`<result>`、`{text}`、`</result>`、`</hosted-tool>` 六行 | `name` 照模板的规矩转义，`args`、`text` 原样、只把 `</` 写成 `<\/`（施工 HT-2：供应商侧工具，有结果的）；末尾的换行不要 |
 | `hosted-tool-failed.txt` | 同上，`<result>`、`</result>` 换成 `<error>`、`</error>` | 同上（施工 HT-2：结果是失败的） |
 | `hosted-tool-open.txt` | `<hosted-tool name="{name}">`、`{args}`、`</hosted-tool>` 三行 | `name`、`args`，同上（施工 HT-2：没结果的） |
 | `hosted-tool-cut.txt` | `The result is cut.` | 没有（施工 HT-2：结果截过的，接在结果的字后面另起一行，末尾的换行不要） |
 
-几份在 `DriverTexts::new` 时读成模板，拿字段试换一次：`file-omitted` 只能要 `name`、`media_type`、`size`，`file-omitted-path` 另加 `path`，`image-omitted-path` 只能要 `name`、`path`，`file-path-only` 只能要 `name`、`path`，`file-path-only-sized` 另加 `size`（施工 AT-1，这两句以前造的快照里也没有），`hosted-tool`、`hosted-tool-failed` 只能要 `name`、`args`、`text`，`hosted-tool-open` 只能要 `name`、`args`（施工 HT-2，这四份以前造的快照里也没有），`file-open`、`image-open`、`image-omitted-named` 只能要 `name`，`file-cut` 只能要 `shown`、`total`，别的不能要字段。原文随会话的策略快照（`policy.md`）；文本文件的三句、带名字的图片的三句、带路径的两句（施工 3-9 五补）以前造的快照里没有。看不了的附件带着原来的路径（`kernel/blocks.md` 的 `path`）、快照里有带路径的两句的，占位写带路径的那一句：她照路径用工具去读；没有的照旧（施工 3-9 五补）。看得了的照旧发，路径不进请求。
+几份在 `DriverTexts::new` 时读成模板，拿字段试换一次：`file-omitted` 只能要 `name`、`media_type`、`size`，`file-omitted-path` 另加 `path`，`image-omitted-path` 只能要 `name`、`path`，`file-path-only` 只能要 `name`、`path`，`file-path-only-sized` 另加 `size`（施工 AT-1，这两句以前造的快照里也没有），`file-missing` 只能要 `name`（施工 BL-1，它和 `image-missing` 以前造的快照里也没有），`hosted-tool`、`hosted-tool-failed` 只能要 `name`、`args`、`text`，`hosted-tool-open` 只能要 `name`、`args`（施工 HT-2，这四份以前造的快照里也没有），`file-open`、`image-open`、`image-omitted-named` 只能要 `name`，`file-cut` 只能要 `shown`、`total`，别的不能要字段。原文随会话的策略快照（`policy.md`）；文本文件的三句、带名字的图片的三句、带路径的两句（施工 3-9 五补）以前造的快照里没有。看不了的附件带着原来的路径（`kernel/blocks.md` 的 `path`）、快照里有带路径的两句的，占位写带路径的那一句：她照路径用工具去读；没有的照旧（施工 3-9 五补）。看得了的照旧发，路径不进请求。
 
 `text-files.json` 这份样本里那条 user 的 `content`，写开来是：
 
@@ -306,7 +309,7 @@ A file was attached here (报告.pdf, application/pdf, 15 bytes), but this model
 
 | 什么时候 | 分类 | 怎么说 |
 |---|---|---|
-| 编码要的 blob 执行器没交进来 | 编码失败 `EncodeError::MissingBlob` | `编码要用 blob <哈希>，执行器没交进来` |
+| 编码要的 blob 执行器没交进来（有、却读不了的；存处里没有的执行器先换成了字，施工 BL-1） | 编码失败 `EncodeError::MissingBlob` | `编码要用 blob <哈希>，执行器没交进来` |
 | 流里有一段解不开 | `bad_stream` | `流里有一段不是 JSON：<那一段的前 200 个字>` |
 | 流完了才冲刷出来的一段解不开 | `retryable` | `流断在半段 JSON 上：<前 200 个字>` |
 | 两样都没等到 | `retryable` | `流断了：没等到 finish_reason，也没等到 [DONE]` |
@@ -324,6 +327,7 @@ A file was attached here (报告.pdf, application/pdf, 15 bytes), but this model
 | `crates/miyu-drivers/tests/openai_chat_image_names.rs` | 带名字的图片（施工 3-9 四补）：能看图的前后各一段标签，和挨着的字拼成一段；不能看图的占位写名字（两份样本）；工具结果里带名字的连同标签一起挪、就地的占位写名字；以前造的快照没有那三句的，带名字的和不带名字的一字不差，不带名字的出厂这一份也照旧 |
 | `crates/miyu-drivers/tests/hosted_tool.rs`（施工 HT-2） | 供应商侧工具：三个驱动和样本 `hosted-tool.json` 一字不差（`every_driver_matches_its_sample`：有结果的、失败的、没结果的、截过的）；正文、它、正文、它、工具调用的先后保住，Anthropic 各是一块 `text`、另两家照正文接上（`blocks_keep_their_order`）；正文、它、正文之间各有一个换行、不出空行（`text_around_it_starts_on_its_own_line`）；结果里的 `</` 写成 `<\/`、收不住外壳，别的字原样（`a_result_cannot_close_the_shell`）；4 KiB 加一个多字节的字截在字的边界上（`a_long_result_is_cut_at_a_char_boundary`）；以前造的快照不写它，编出来和请求里没有它的逐字节一样（`an_older_snapshot_leaves_it_out`）。`src/texts/hosted/tests.rs`：挑模板、截、转义、模板要了不该有的字段造不出来 |
 | `crates/miyu-drivers/tests/path_only.rs`（施工 AT-1） | 只有路径的附件：三个驱动写同一句（写了大小的、没写的），模型能收什么都一样，不要 blob；名字、路径转义；工具结果里的就地写、assistant 里的不写；以前造的快照没有那两句的只写路径本身 |
+| `crates/miyu-drivers/tests/missing.rs`（施工 BL-1） | blob 没了的图片、文件：三个驱动（openai-chat 看得了图、看不了图两套，anthropic，openai-responses）里那一句在原来那一块的位置，其余字节和把那一块直接写成同一句字编出来的一样；人附的图、文件，工具结果里的图；快照里没有这两句的不换；只列 user、tool 里引用的 |
 | `crates/miyu-drivers/tests/openai_chat_described.rs`（施工 8-17） | 替它看的图：不能看图的换成带名字的标签和转述（样本 `image-descriptions.json`），转述原样、尖括号引号不转义，没转述的照旧占位；能看图的有没有转述一个字节不差；工具结果里不带名字的就地换、末尾有换行的不再补；以前造的快照没有标签的照旧写占位 |
 | `crates/miyu-drivers/src/text_file/tests.rs` | 什么算文本：空的、UTF-8、BOM 算，NUL（在后面的也算）、Latin-1、PDF 不算；截到 64 KiB、截在字的边界上 |
 | `crates/miyu-drivers/tests/openai_chat_effort.rs` | 思考强度（施工 8-18）：没写的不加；档位发 `reasoning_effort`、接在最后；`off`、`on` 照开关；没有开关的 `off` 发 `none`、`on` 不加；前面的字节一个不动 |

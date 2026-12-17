@@ -6,6 +6,7 @@ use miyu_kernel::template::TemplateError;
 use serde::{Deserialize, Serialize};
 
 use crate::attached_path::AttachedPathTexts;
+use crate::blob_missing::BlobMissingTexts;
 use crate::hosted_tool::HostedToolTexts;
 use crate::image_name::ImageNameTexts;
 use crate::open_path::OpenPathTexts;
@@ -48,6 +49,10 @@ pub struct DriverPlaceholders {
     /// 供应商侧工具写成的字的四份（施工 HT-2）。以前造的快照里没有，读成没有：供应商侧工具不写进请求；没有的不写。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosted_tool: Option<HostedToolTexts>,
+    /// blob 没了的图片、文件换成的两句（施工 BL-1）。以前造的快照里没有，读成没有、不写；那种会话发请求时退回资源目录里现在的那两句（`miyu-session` 的
+    /// `snapshot::driver_texts`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob_missing: Option<BlobMissingTexts>,
 }
 
 impl DriverPlaceholders {
@@ -73,6 +78,7 @@ impl DriverPlaceholders {
             open_path: self.open_path.as_ref().map(OpenPathTexts::sources),
             path_only: self.path_only.as_ref().map(PathOnlyTexts::sources),
             hosted_tool: self.hosted_tool.as_ref().map(HostedToolTexts::sources),
+            blob_missing: self.blob_missing.as_ref().map(BlobMissingTexts::sources),
         })
     }
 }

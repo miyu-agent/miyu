@@ -12,6 +12,7 @@
 mod appended;
 mod attached_path;
 mod bare;
+mod blob_missing;
 mod compose;
 mod drivers;
 mod facts;
@@ -56,6 +57,7 @@ mod test_support;
 
 pub use appended::{APPEND_MAX, MCP_KEY, is_mcp};
 pub use attached_path::AttachedPathTexts;
+pub use blob_missing::BlobMissingTexts;
 pub use compose::{CoreLines, LAYOUT, PersonaTexts, Sources, Wrap, compose};
 pub use drivers::DriverPlaceholders;
 pub use facts::{ChannelTexts, FactTexts};

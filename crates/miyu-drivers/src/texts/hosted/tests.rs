@@ -177,6 +177,7 @@ fn templates_asking_for_fields_they_cannot_have_are_refused() {
         assert!(
             DriverTexts::new(DriverTextSources {
                 hosted_tool: Some(broken),
+                blob_missing: None,
                 ..texts_sources()
             })
             .is_err()
@@ -198,5 +199,6 @@ fn texts_sources() -> DriverTextSources<'static> {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     }
 }

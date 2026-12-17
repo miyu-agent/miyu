@@ -700,6 +700,32 @@ A file was attached here ({name}, at {path}). Its content is not included. Tools
 A file was attached here ({name}, {size} bytes, at {path}). Its content is not included. Tools can read it.
 ```
 
+### 图片的位置，人这边或者工具结果里
+
+#### `core/drivers/image-missing.txt`
+
+- 什么时候加进来：历史里的图片引用的 blob 存处里没有了（施工 BL-1：断电后只剩引用、人删了数据根里的文件）；哪个模型都写这一句；以前造的快照没有，那种会话退回资源目录里现在的这一句（这是「以前造的快照里没有，读成没有」的例外（2026-12-17 主会话定）：不换的话那种请求每次都失败，没有能断的缓存；代价是以后改了那两份文件，这种老会话那个位置的字节跟着变）
+- token：14（o200k 本机数，带行尾换行；真端点的数待主会话补）
+- 为什么加：历史只追加，blob 没了以前这个会话以后每次请求都报「取不出来」、什么都不发。不写这一句、整块拿掉，她不知道这里附过图，人问起来答不上。没复用 `image-omitted.txt`：那一句说的是「this model cannot view images」，这里和模型看不看得了无关，是数据没了。照 J13 只写事实；不带名字（图片块不一定有名字，带名字要另一份模板）
+- 指纹：`6d59a291`
+
+```text
+An image was attached here, but its data is no longer available.
+```
+
+### 文件的位置，人这边或者工具结果里
+
+#### `core/drivers/file-missing.txt`
+
+- 什么时候加进来：同 `image-missing.txt`，文件的（施工 BL-1）
+- token：17（文件名 `报告.pdf`，o200k 本机数，带行尾换行；真端点的数待主会话补）
+- 为什么加：同 `image-missing.txt`。带文件名：文件块一定有名字，她知道没了的是哪一个；不写媒体类型、大小、路径：数据没了，照路径读到的也不一定是那一份。没复用 `file-omitted.txt`：那一句要大小（数据没了量不出），说的是「this model cannot read it」
+- 指纹：`8fdf7584`
+
+```text
+A file was attached here ({name}), but its data is no longer available.
+```
+
 ### assistant 消息里的一段字
 
 #### `core/drivers/hosted-tool.txt`

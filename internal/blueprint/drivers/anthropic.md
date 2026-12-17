@@ -260,7 +260,7 @@ SSE 分帧共用 `sse.rs`（`drivers/openai-chat.md`「解码」）。一条事�
 
 | 什么时候 | 分类 | 怎么说 |
 |---|---|---|
-| 编码要的 blob 执行器没交进来 | `EncodeError::MissingBlob` | 同 openai-chat |
+| 编码要的 blob 执行器没交进来（有、却读不了的；存处里没有的执行器先换成了字，施工 BL-1，同 openai-chat 第 9 条） | `EncodeError::MissingBlob` | 同 openai-chat |
 | 流里有一段解不开 | `bad_stream` | `流里有一段不是 JSON：<前 200 个字>` |
 | 流完了才冲刷出来的一段解不开 | `retryable` | `流断在半段 JSON 上：<前 200 个字>` |
 | 两样都没等到 | `retryable` | `流断了：没等到 stop_reason，也没等到 message_stop` |

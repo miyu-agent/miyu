@@ -205,6 +205,7 @@ pub(super) fn ready(
         endpoint: Endpoint::new(server.base_url.clone(), "sk-golden"),
         waiting: Waiting::new(Vec::new(), None, None),
         speaker: Speaker::Builtin(driver),
+        texts: texts(),
         call,
         idle: Duration::from_secs(30),
         learn: Learn {

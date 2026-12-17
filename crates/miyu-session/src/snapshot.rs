@@ -3,12 +3,14 @@
 //! （`internal/designs/26-提示词.md` 第四节）。核心的几行里本机是什么系统照 [`miyu_store::env::os_name`] 写（施工 2-7 再补）。
 
 use std::ops::Range;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use miyu_drivers::{BlobMissingSources, DriverTexts};
 use miyu_policy::steps::StepLimits;
-use miyu_policy::{PersonaTexts, PresetPin, SearchPin, Snapshot, ToolEntry, compose};
+use miyu_policy::{BuildError, PersonaTexts, PresetPin, SearchPin, Snapshot, ToolEntry, compose};
 use miyu_store::resources::{ResourceRoot, SourceError};
 
-use crate::SystemPart;
+use crate::{SystemPart, TARGET};
 
 /// system 一块块在哪（施工 CX-1 下）：照拼的先后，每块是它在 system 里的字节范围，连着它前面那个空行；连起来正好是整段。
 pub(crate) type Layout = Vec<(SystemPart, Range<usize>)>;
@@ -248,6 +250,48 @@ pub(crate) fn pieces(layout: &Layout, total: u64) -> Vec<(SystemPart, u64)> {
     }
     parts.retain(|(_, tokens)| *tokens > 0);
     parts
+}
+
+/// 快照 `snapshot` 的驱动占位（造会话、载入、换快照都照它）：快照里没有 blob 没了那两句的（施工 BL-1 以前造的会话），退回资源
+/// 目录 `resources` 里现在的那两句（`internal/blueprint/session/actor.md`「8. 经路由请求」第 8 款第 3 点）。这是「以前造的快照
+/// 里没有，读成没有」的例外：不换的话那种请求每次都失败，没有能断的缓存；代价是以后改了那两份文件，这种老会话那个位置的
+/// 字节跟着变。快照里有的照快照的，新会话照旧冻住。资源目录里读不了、写坏了的照快照的（照旧报错），一个进程只记一行
+/// `WARN blob missing texts not read`。
+///
+/// # Errors
+///
+/// 快照里的占位模板坏了。
+pub(crate) fn driver_texts(
+    snapshot: &Snapshot,
+    resources: &ResourceRoot,
+) -> Result<DriverTexts, BuildError> {
+    let texts = snapshot.driver_texts()?;
+    if texts.knows_missing() {
+        return Ok(texts);
+    }
+    let Ok(shipped) = resources.blob_missing() else {
+        unread("unreadable");
+        return Ok(texts);
+    };
+    let sources = BlobMissingSources {
+        image_missing: &shipped.image_missing,
+        file_missing: &shipped.file_missing,
+    };
+    match texts.clone().or_missing(sources) {
+        Ok(filled) => Ok(filled),
+        Err(_) => {
+            unread("bad template");
+            Ok(texts)
+        }
+    }
+}
+
+/// 资源目录里那两句用不了：一个进程只记一行（路径、原话不写，`log.md` 第 7 条第 6 款）。
+fn unread(why: &str) {
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if !SAID.swap(true, Ordering::Relaxed) {
+        tracing::warn!(target: TARGET, error = why, "blob missing texts not read");
+    }
 }
 
 #[cfg(test)]

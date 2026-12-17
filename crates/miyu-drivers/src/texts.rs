@@ -20,6 +20,8 @@
 //!   快照里没有这两句，只写路径本身。
 //! - 供应商侧工具（施工 HT-2，`hosted.rs`）：写成一段字，有结果的、失败的、没结果的各一份，字段是 `name`、`args`、`text`；
 //!   截过的结果另接一句。以前造的快照里没有这四份，不写它。
+//! - blob 没了的图片、文件（施工 BL-1，`blob_missing.rs`）：图片的没有字段，文件的字段是 `name`。以前造的快照里没有这两句，
+//!   不换，照旧由编码报缺了哪一个。
 //!
 //! 字段照模板的规矩转义（`08-上下文投影.md` 第五节「模板与转义怎么写」）。由执行器从资源目录读好
 //! 交进来，造会话时读一次，冻结在会话上。
@@ -30,8 +32,10 @@ use miyu_kernel::template::{Template, TemplateError};
 
 use crate::text_file;
 
+mod blob_missing;
 mod hosted;
 mod path_only;
+pub use blob_missing::BlobMissingSources;
 pub use hosted::{HOSTED_TEXT_BYTES, HostedToolSources};
 pub use path_only::PathOnlySources;
 
@@ -62,6 +66,8 @@ pub struct DriverTexts {
     path_only: Option<path_only::PathOnly>,
     /// 供应商侧工具写成的字的四份（施工 HT-2）；以前造的快照里没有。
     hosted: Option<hosted::Hosted>,
+    /// blob 没了的两句（施工 BL-1）；以前造的快照里没有。
+    blob_missing: Option<blob_missing::BlobMissing>,
 }
 
 /// 看得了的附件开头带路径的两句（施工 3-9 六补）。
@@ -142,6 +148,8 @@ pub struct DriverTextSources<'a> {
     pub path_only: Option<PathOnlySources<'a>>,
     /// 供应商侧工具写成的字的四份（施工 HT-2）；以前造的快照里没有的是 `None`。
     pub hosted_tool: Option<HostedToolSources<'a>>,
+    /// blob 没了的两句（施工 BL-1）；以前造的快照里没有的是 `None`。
+    pub blob_missing: Option<BlobMissingSources<'a>>,
 }
 
 /// 看得了的附件开头带路径的两句的原文（施工 3-9 六补）。
@@ -266,6 +274,10 @@ impl DriverTexts {
                 .map(path_only::PathOnly::new)
                 .transpose()?,
             hosted: sources.hosted_tool.map(hosted::Hosted::new).transpose()?,
+            blob_missing: sources
+                .blob_missing
+                .map(blob_missing::BlobMissing::new)
+                .transpose()?,
         };
         texts.file_omitted.render(&file("", "", ""))?;
         if let Some(path) = &texts.open_path {

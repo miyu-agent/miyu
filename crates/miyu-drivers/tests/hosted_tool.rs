@@ -284,6 +284,7 @@ fn a_long_result_is_cut_at_a_char_boundary() {
 fn an_older_snapshot_leaves_it_out() {
     let old = DriverTexts::new(miyu_drivers::DriverTextSources {
         hosted_tool: None,
+        blob_missing: None,
         ..sources()
     })
     .expect("用得了");

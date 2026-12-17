@@ -1,7 +1,7 @@
 //! blob 的测试：存了再取；放在哪；同一份存两遍；崩溃留下的临时文件；撞名；改名时目标已经有了；
 //! 读出来不对；分块上传的暂存、改名进位置、扔掉、核心起来时清（施工 W-5）；
 //! 读一段（施工 W-6），不跟 blob 目录里的链接（施工 SEC-3）；核对过、文件没变的不再算哈希（施工 V-24）；只核对、打开了
-//! 从某处读（施工 V-38）；平常不强制写盘、断电没写全的再存一遍时重写（`forced.rs`，施工 IO-1）。
+//! 从某处读（施工 V-38）；平常不强制写盘、断电没写全的再存一遍时重写（`forced.rs`，施工 IO-1）；在不在（施工 BL-1）。
 
 mod forced;
 
@@ -451,4 +451,19 @@ fn checking_and_opening_follow_the_same_rules_as_get() {
         blobs.open_at(&missing, 0),
         Err(BlobError::Missing(_))
     ));
+}
+
+/// 在不在（施工 BL-1）：存了的在；从没存过的、存了又删掉的、blob 目录都没有的不在，都不是出错。
+#[test]
+fn exists_tells_missing_from_present() {
+    let scratch = Scratch::new();
+    let blobs = blobs_in(&scratch);
+    let never = ContentHash::of(b"never stored");
+    assert!(!blobs.exists(&never).unwrap(), "blob 目录都没有的不在");
+    let kept = blobs.put(b"kept").unwrap();
+    let gone = blobs.put(b"gone").unwrap();
+    fs::remove_file(blobs.path(&gone)).unwrap();
+    assert!(blobs.exists(&kept).unwrap());
+    assert!(!blobs.exists(&gone).unwrap(), "删掉的不在");
+    assert!(!blobs.exists(&never).unwrap());
 }

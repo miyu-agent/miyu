@@ -60,6 +60,8 @@ pub(super) struct Ready {
     pub(super) waiting: Waiting,
     /// 驱动：照真发的那个模型的驱动造（施工 8-12、8-14），开关照档案和目录，占位照交进来的；扩展提供的经端口发（施工 MD-2）。
     pub(super) speaker: Speaker,
+    /// 驱动的占位（交进来的那一份）：blob 没了的图片、文件换成的那一句照它写（施工 BL-1，`exchange/gone.rs`）。
+    pub(super) texts: DriverTexts,
     /// 这一次的调用：模型名、输出上限、能收什么、思考强度。
     pub(super) call: Call,
     /// 等的基数（[`super::IDLE`]）：只定说完以后再等的那一截、读出错的响应体时每一片等多久。
@@ -164,6 +166,7 @@ impl Routes {
         };
         Ok(Ready {
             client,
+            texts: texts.clone(),
             search: miyu_models::provider_search::offered(&speaking, effort.as_deref())
                 .map(|search| search.effort.clone()),
             model: model_of(target),

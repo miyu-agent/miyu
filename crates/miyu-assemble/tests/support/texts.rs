@@ -213,6 +213,7 @@ pub(super) fn driver_texts() -> DriverTexts {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     })
     .expect("出厂的占位用得了")
 }

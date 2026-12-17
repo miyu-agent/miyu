@@ -32,6 +32,7 @@ use crate::memory::{self, TurnLane, connect};
 use crate::port::ForSession;
 use crate::report::{Reporter, Upstream, wake_children};
 use crate::skills;
+use crate::snapshot::driver_texts;
 use crate::spawn::Lineage;
 use crate::store::{Indexed, LogDir};
 use crate::tools::ToolKit;
@@ -139,7 +140,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
             tracing::warn!(target: TARGET, error = %error, "shell outputs not cleared");
         }
         let snapshotting = Instant::now();
-        let texts = snapshot.driver_texts().map_err(LoadError::Policy)?;
+        let texts = driver_texts(&snapshot, &place_resources).map_err(LoadError::Policy)?;
         let run = snapshot.run_texts().map_err(LoadError::Policy)?;
         let guard = snapshot.guard_texts().map_err(LoadError::Policy)?;
         // 关不关（施工 SU-4 中）：照日志里 `session.created` 记的 `confined`。

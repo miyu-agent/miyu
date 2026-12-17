@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use miyu_drivers::{
-    AttachedPathSources, DriverTextSources, DriverTexts, ImageDescriptionSources, ImageNameSources,
-    OpenPathSources, TextFileSources,
+    AttachedPathSources, BlobMissingSources, DriverTextSources, DriverTexts,
+    ImageDescriptionSources, ImageNameSources, OpenPathSources, TextFileSources,
 };
 use miyu_kernel::block::{Block, File, Image, Private, Reasoning, Text, ToolCall};
 use miyu_kernel::id::{
@@ -206,6 +206,10 @@ pub(super) fn texts() -> DriverTexts {
         }),
         path_only: None,
         hosted_tool: None,
+        blob_missing: Some(BlobMissingSources {
+            image_missing: "An image was attached here, but its data is no longer available.",
+            file_missing: "A file was attached here ({name}), but its data is no longer available.",
+        }),
     })
     .expect("占位用得了")
 }

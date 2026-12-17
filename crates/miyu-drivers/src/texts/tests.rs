@@ -44,6 +44,7 @@ fn sources<'a>(file_omitted: &'a str) -> DriverTextSources<'a> {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     }
 }
 

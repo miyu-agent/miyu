@@ -6,7 +6,8 @@
 //! 主请求编码时前面没变的历史接着用会话留着的那一份（施工 V-42，[`miyu_drivers::Memo`]；什么时候放掉见 [`Kept`]，施工
 //! LW-3）：发出去的字节和整份编的一个都不差；旁路请求、一次性的照旧整份编。
 //!
-//! 编码前先把日志里哪一边超过 2000 像素的图换成缩好的那一份（施工 IMG-1，`route/scaled.rs`），扩展驱动也一样。
+//! 编码前先把日志里哪一边超过 2000 像素的图换成缩好的那一份（施工 IMG-1，`route/scaled.rs`），再把 blob 存处里没有了的图片、
+//! 文件换成一句话（施工 BL-1，[`gone`]），扩展驱动也一样。
 //!
 //! 请求体边编边发（施工 V-38）：照原样发的图片、PDF 只核对、量大小，发的时候 HTTP 执行器才从 blob 一小块一小块地读出来编
 //! （[`StoreBlobs`]）；照字放进消息的文件照旧取整份。编码完，交进来的请求（主请求那一份）、取来的字节、线上的中间结构当场
@@ -58,7 +59,7 @@ impl Learn {
 
 /// 发一次怎么收场的。
 pub(super) enum Exchanged {
-    /// 编码要的 blob 取不出来：没发出去（分类「其他」，重试也没用）。
+    /// 编码要的 blob 取不出来（有、却读不了的，施工 BL-1 起没有的先换成了字）：没发出去（分类「其他」，重试也没用）。
     Missing(CallError),
     /// 被叫停了：之后什么都没报。
     Cancelled,
@@ -102,6 +103,8 @@ pub(super) async fn exchange(
         true => super::scaled::scaled(request, blobs).await,
         false => request,
     };
+    // blob 没了的图片、文件换成一句话（施工 BL-1，`gone.rs`）：缩好的那一步之后，原图没了、缩好的还在的照缩好的发。
+    let request = gone::replaced(request, &ready.texts, blobs).await;
     let driver = match &ready.speaker {
         Speaker::Builtin(driver) => driver.as_ref(),
         // 扩展提供的驱动（施工 MD-2）：不编码、不走 HTTP，经端口交给扩展。
@@ -181,8 +184,8 @@ fn sees_images(ready: &Ready) -> bool {
     }
 }
 
-/// 编码前取好的 blob（施工 V-38）：照原样发的只有大小（核对过），照字放进消息的文件有整份的字节。取不出来的（丢了、坏了、
-/// 读不了）不在里面：编码时驱动报缺的是哪一个。
+/// 编码前取好的 blob（施工 V-38）：照原样发的只有大小（核对过），照字放进消息的文件有整份的字节。取不出来的（坏了、读不了，
+/// 换成字以后又没了的）不在里面：编码时驱动报缺的是哪一个。
 #[derive(Default)]
 struct Fetched(BTreeMap<ContentHash, Got>);
 
@@ -237,7 +240,8 @@ impl BlobSource for StoreBlobs {
     }
 }
 
-/// 编码要的 blob 取不出来（`05-内核接口.md` 第七节）：分类「其他」，重试也没用。
+/// 编码要的 blob 取不出来（`05-内核接口.md` 第七节）：分类「其他」，重试也没用。施工 BL-1 起只剩有、却读不了的（存处里没有的
+/// 已经由 [`gone`] 换成了字），扩展驱动交出去之前取不出来的也走这里。
 pub(super) fn missing(hash: &ContentHash) -> CallError {
     CallError {
         class: ErrorClass::Unclassified,
@@ -246,6 +250,8 @@ pub(super) fn missing(hash: &ContentHash) -> CallError {
         retry_after_ms: None,
     }
 }
+
+mod gone;
 
 #[cfg(test)]
 pub(super) mod golden;

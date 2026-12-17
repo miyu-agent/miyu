@@ -37,6 +37,7 @@ pub(crate) fn texts_with(hosted: bool) -> DriverTexts {
                 "../../../../../../../resources/core/drivers/hosted-tool-cut.txt"
             ),
         }),
+        blob_missing: None,
     })
     .expect("占位用得了")
 }

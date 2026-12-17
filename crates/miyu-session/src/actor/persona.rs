@@ -28,7 +28,7 @@ use crate::agents::{Agents, Reach};
 use crate::blocking::blocking;
 use crate::knowledge::Shelves;
 use crate::open::PresetPlaces;
-use crate::snapshot::{Parts, build};
+use crate::snapshot::{Parts, build, driver_texts};
 use crate::spawn::Lineage;
 use face::{followed, offered, refaced, reshelved, shelf_tools};
 use preset::{Preset, preset};
@@ -430,7 +430,7 @@ fn look(
     }
     let built = || -> Result<(Policy, Retext), String> {
         let texts = Retext {
-            driver: new.driver_texts().map_err(|error| error.to_string())?,
+            driver: driver_texts(&new, &refresh.resources).map_err(|error| error.to_string())?,
             run: new.run_texts().map_err(|error| error.to_string())?,
             guard: new.guard_texts().map_err(|error| error.to_string())?,
         };

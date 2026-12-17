@@ -143,6 +143,7 @@ fn an_older_snapshot_writes_the_placeholder() {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     })
     .expect("用得了");
     let described = body(&attached(&[(PNG, SUNSET)]), Inputs::default(), &old);

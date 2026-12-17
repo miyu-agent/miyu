@@ -2,8 +2,8 @@
 //! 拆出来，那边到了行数上限。
 
 use miyu_policy::{
-    AttachedPathTexts, DriverPlaceholders, HostedToolTexts, ImageDescriptionTexts, ImageNameTexts,
-    OpenPathTexts, PathOnlyTexts, TextFileTexts,
+    AttachedPathTexts, BlobMissingTexts, DriverPlaceholders, HostedToolTexts,
+    ImageDescriptionTexts, ImageNameTexts, OpenPathTexts, PathOnlyTexts, TextFileTexts,
 };
 
 use super::{ResourceRoot, SourceError};
@@ -51,6 +51,21 @@ impl ResourceRoot {
                 hosted_tool_open: driver("hosted-tool-open.txt")?,
                 hosted_tool_cut: driver("hosted-tool-cut.txt")?,
             }),
+            blob_missing: Some(self.blob_missing()?),
+        })
+    }
+
+    /// blob 没了的图片、文件换成的两句（施工 BL-1）：进新会话的快照；以前造的会话快照里没有，发请求时退回这里读的
+    /// （`session/actor.md`「8. 经路由请求」第 8 款第 3 点）。
+    ///
+    /// # Errors
+    ///
+    /// 两份文件读不了。
+    pub fn blob_missing(&self) -> Result<BlobMissingTexts, SourceError> {
+        let driver = |name: &str| self.read(&["core", "drivers", name]);
+        Ok(BlobMissingTexts {
+            image_missing: driver("image-missing.txt")?,
+            file_missing: driver("file-missing.txt")?,
         })
     }
 }

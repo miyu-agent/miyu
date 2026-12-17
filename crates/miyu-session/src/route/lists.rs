@@ -156,6 +156,7 @@ pub(crate) fn listing_texts() -> Result<DriverTexts, String> {
         open_path: None,
         path_only: None,
         hosted_tool: None,
+        blob_missing: None,
     })
     .map_err(|error| error.to_string())
 }

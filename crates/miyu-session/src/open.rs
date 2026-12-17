@@ -31,7 +31,7 @@ use crate::lettering::Lettering;
 use crate::memory::{self, connect};
 use crate::port::ForSession;
 use crate::report::{Reporter, Upstream};
-use crate::snapshot::build;
+use crate::snapshot::{build, driver_texts};
 use crate::spawn::Lineage;
 use crate::store::{Indexed, LogDir};
 use crate::tools::ToolKit;
@@ -209,7 +209,7 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
             snapshot.system = system.trim_end().to_string();
         }
         let policy = snapshot.policy().map_err(CreateError::Policy)?;
-        let texts = snapshot.driver_texts().map_err(CreateError::Policy)?;
+        let texts = driver_texts(&snapshot, &resources).map_err(CreateError::Policy)?;
         let run = snapshot.run_texts().map_err(CreateError::Policy)?;
         let guard = snapshot.guard_texts().map_err(CreateError::Policy)?;
         let place = place(&place_venue, &place_resources, shut_in).map_err(CreateError::Shipped)?;
