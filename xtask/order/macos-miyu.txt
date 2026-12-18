@@ -15578,3 +15578,157 @@ tokio::runtime::task::raw::try_read_output::<tokio::runtime::blocking::task::Blo
 core::ptr::drop_glue::<tokio::runtime::task::core::Stage<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::check::skipped::skipped::{closure#0}::{closure#0}>>>
 core::ptr::drop_glue::<[(std::path::PathBuf, miyu_endpoint::packages::verify::Drift)]>
 core::ptr::drop_glue::<alloc::vec::Vec<miyu_store::presets::Checked>>
+<core::iter::adapters::copied::Copied<core::iter::adapters::chain::Chain<core::iter::adapters::chain::Chain<core::iter::adapters::filter::Filter<core::slice::iter::Iter<&str>, miyu_config::package::settings::kind::{closure#3}>, core::slice::iter::Iter<&str>>, core::slice::iter::Iter<&str>>> as core::iter::traits::iterator::Iterator>::size_hint
+<alloc::vec::Vec<miyu_kernel::history::kept::Noted> as core::ops::drop::Drop>::drop
+<miyu_knowledge::edit::Edit as miyu_tool::Tool>::background_parameters
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::commands::words::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+<miyu_endpoint::commands::auto_compact::AutoCompact as miyu_endpoint::commands::registry::Slash>::usage
+<alloc::vec::into_iter::IntoIter<miyu_kernel::history::kept::Standing>>::forget_allocation_drop_remaining
+<alloc::vec::into_iter::IntoIter<miyu_kernel::history::kept::Standing> as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<core::iter::adapters::chain::Chain<core::array::iter::IntoIter<rusqlite::types::value::Value, 28>, core::array::iter::IntoIter<rusqlite::types::value::Value, 3>>>
+<aho_corasick::nfa::noncontiguous::Compiler>::densify
+<core::iter::adapters::step_by::StepBy<core::iter::adapters::skip::Skip<core::slice::iter::Iter<u8>>> as core::iter::adapters::step_by::StepByImpl<core::iter::adapters::skip::Skip<core::slice::iter::Iter<u8>>>>::spec_fold::<usize, core::iter::adapters::map::map_fold<&u8, usize, usize, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&u8, miyu_tool::binary::alternating::{closure#0}::{closure#0}>::{closure#0}, <usize as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::iter::adapters::step_by::StepBy<core::iter::adapters::skip::Skip<core::slice::iter::Iter<u8>>>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&u8, miyu_tool::binary::alternating::{closure#0}::{closure#0}>::{closure#0}>>::{closure#0}>::{closure#0}>
+<alloc::collections::btree::map::BTreeMap<miyu_kernel::id::DriverFamily, miyu_kernel::id::Seq> as core::clone::Clone>::clone
+tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::source::upgrade::survey_core::{closure#0}::{closure#2}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::manage::clear_of_conflicts::{closure#0}::{closure#2}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+<core::option::Option<miyu_config::package::links::Connection> as core::cmp::PartialEq>::eq
+<miyu_config::package::provider::ProviderDecl as core::slice::cmp::SlicePartialEq<miyu_config::package::provider::ProviderDecl>>::equal_same_length
+core::ptr::drop_glue::<tokio::runtime::task::core::Stage<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::manage::from_path::{closure#0}::{closure#1}>>>
+core::ptr::drop_glue::<miyu_endpoint::subscriptions::config::package_changed::{closure#0}>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::manage::from_path::{closure#0}::{closure#3}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::complete
+tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::manage::from_path::{closure#0}::{closure#6}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<tokio::runtime::blocking::task::BlockingTask<<miyu_session::tools::Tools>::run_nested::{closure#4}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>
+core::ptr::drop_glue::<tracing::instrument::Instrumented<<miyu_session::tools::Tools>::run_nested::{closure#4}>>
+core::ptr::drop_glue::<miyu_call::unix::accept::{closure#0}::__tokio_select_util::Out<core::result::Result<(tokio::net::unix::stream::UnixStream, tokio::net::unix::socketaddr::SocketAddr), std::io::error::Error>, core::option::Option<core::result::Result<(), tokio::runtime::task::error::JoinError>>>>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_session::blocking::blocking<core::result::Result<(alloc::boxed::Box<miyu_policy::snapshot::Snapshot>, alloc::boxed::Box<miyu_kernel::session::policy::Policy>, miyu_kernel::id::ContentHash), alloc::string::String>, <miyu_session::actor::Actor>::reskill::{closure#0}::{closure#1}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, miyu_kernel::id::DriverFamily, u64, alloc::collections::btree::node::marker::Internal>, alloc::collections::btree::node::marker::Edge>>::insert_fit
+core::ptr::drop_glue::<alloc::vec::Vec<miyu_mcp::http::params::Param>>
+core::ptr::drop_glue::<miyu_endpoint::mcp::supervise::run::{closure#0}>
+<tokio::runtime::task::core::Core<miyu_mcp::http::relay::{closure#0}, alloc::sync::Arc<tokio::runtime::scheduler::current_thread::Handle>>>::set_stage
+core::ptr::drop_glue::<std::sync::poison::mutex::Mutex<miyu_mcp::link::Waiting>>
+<serde_json::ser::Compound<&mut alloc::vec::Vec<u8>, serde_json::ser::PrettyFormatter> as serde_core::ser::SerializeMap>::serialize_entry::<str, core::option::Option<alloc::string::String>>
+miyu_endpoint::packages::methods::call::{closure#35}::{closure#0}
+<alloc::vec::into_iter::IntoIter<miyu_endpoint::hooks::Block> as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<<miyu_endpoint::hooks::Hooks as miyu_tool::hooks::HooksPort>::turn_start::{closure#0}::{closure#0}::{closure#0}>
+core::ptr::drop_glue::<miyu_endpoint::provide::effects::vetted::{closure#0}>
+miyu_endpoint::extensions::guards::ask::{closure#0}::{closure#1}
+core::ptr::drop_glue::<miyu_tool::hooks::GuardAsk>
+tokio::runtime::task::raw::dealloc::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::view::page::{closure#0}::{closure#1}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+core::ptr::drop_glue::<miyu_endpoint::sessions::state::get::{closure#0}>
+core::iter::adapters::try_process::<core::iter::adapters::map::Map<core::slice::iter::Iter<serde_json::value::Value>, <miyu_session::embed::remote::Remote>::ask::{closure#0}::{closure#8}::{closure#0}>, f32, core::option::Option<core::convert::Infallible>, <core::option::Option<alloc::vec::Vec<f32>> as core::iter::traits::collect::FromIterator<core::option::Option<f32>>>::from_iter<core::iter::adapters::map::Map<core::slice::iter::Iter<serde_json::value::Value>, <miyu_session::embed::remote::Remote>::ask::{closure#0}::{closure#8}::{closure#0}>>::{closure#0}, alloc::vec::Vec<f32>>
+core::ptr::drop_glue::<miyu_endpoint::packages::methods::call::{closure#32}::{closure#0}>
+core::ptr::drop_glue::<miyu_endpoint::commands::speaker::{closure#0}>
+core::ptr::drop_glue::<miyu_endpoint::commands::declared::run::{closure#0}>
+<[(&miyu_endpoint::presets::entry::Entry, &str)]>::sort_by::<miyu_endpoint::presets::sections::sections::{closure#2}>::{closure#0}
+<alloc::sync::Arc<tokio::io::split::Inner<tokio::io::join::Join<tokio::process::ChildStdout, tokio::process::ChildStdin>>>>::drop_slow
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<miyu_endpoint::widgets::watch::tell::{closure#0}, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<miyu_endpoint::extensions::stderr::copy<tokio::process::ChildStderr>::{closure#0}, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<miyu_endpoint::subscriptions::extension_config::forward::{closure#0}, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::info::installed::{closure#0}::{closure#2}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::complete
+core::ptr::drop_glue::<miyu_endpoint::packages::methods::call::{closure#6}::{closure#0}>
+core::ptr::drop_glue::<miyu_session::actor::skills::Listed>
+<tokio::runtime::task::harness::Harness<miyu_endpoint::extensions::afters::open::{closure#0}, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>::dealloc
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::venues::mains<miyu_endpoint::venues::find::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+miyu_assemble::group::text_of
+<alloc::vec::into_iter::IntoIter<miyu_endpoint::models::call::Line> as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<alloc::vec::Vec<(miyu_kernel::origin::By, miyu_kernel::id::FactKind)>>
+<serde_json::value::Value as serde_core::de::Deserializer>::deserialize_seq::<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<miyu_endpoint::venues::message::NodeParams>>
+<miyu_kernel::event::venue::MediaKind as core::fmt::Debug>::fmt
+miyu_endpoint::venues::records::read::finished
+<&mut serde_json::de::Deserializer<serde_json::read::StrRead> as serde_core::de::Deserializer>::deserialize_seq::<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<miyu_kernel::id::Seq>>
+<serde_json::value::Value as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>, serde_json::ser::PrettyFormatter>>
+core::ptr::drop_glue::<<miyu_endpoint::spawn::Table as miyu_session::spawn::SessionPort>::sessions::{closure#0}>
+core::ptr::drop_glue::<miyu_endpoint::forking::fork::{closure#0}>
+<<miyu_endpoint::export::Inline as serde_core::de::Deserialize>::deserialize::__FieldVisitor as serde_core::de::Visitor>::visit_str::<serde_json::error::Error>
+<miyu_view::status::Speed>::of
+core::ptr::drop_glue::<(core::option::Option<miyu_kernel::origin::By>, core::option::Option<miyu_kernel::id::CommandId>)>
+<miyu_view::projector::Projector>::join_group
+<miyu_view::summary::Tally>::count
+core::ptr::drop_glue::<miyu_view::entry::Tool>
+<alloc::collections::btree::map::BTreeMap<miyu_kernel::id::call::CallId, miyu_view::projector::progress::Line>>::remove_entry::<miyu_kernel::id::call::CallId>
+core::ptr::drop_glue::<miyu_view::projector::parts::Job>
+<alloc::collections::btree::map::BTreeMap<alloc::string::String, (alloc::collections::btree::set::BTreeSet<u32>, miyu_view::entry::nested::Nested)> as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<alloc::vec::Vec<miyu_view::markdown::Draft>>
+core::ptr::drop_glue::<miyu_endpoint::view::project::HumanWords>
+<tokio::runtime::task::core::Core<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::export::markdown::export::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::set_stage
+<serde::private::de::content::ContentRefDeserializer<serde_json::error::Error> as serde_core::de::Deserializer>::deserialize_str::<serde_core::de::impls::PathBufVisitor>
+<alloc::vec::Vec<zip::extra_fields::extra_field::ExtraField>>::insert
+core::ptr::drop_glue::<zip::write::GenericZipWriter<std::io::buffered::bufwriter::BufWriter<std::fs::File>>>
+zlib_rs::deflate::gen_codes
+<zlib_rs::deflate::BitWriter>::send_code
+<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, miyu_kernel::id::Seq, usize, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::KV>>::remove_leaf_kv::<<alloc::collections::btree::map::entry::OccupiedEntry<miyu_kernel::id::Seq, usize>>::remove_kv::{closure#0}, alloc::alloc::Global>
+tokio::runtime::task::raw::drop_join_handle_slow::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::sessions::delete::family::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+core::ptr::drop_glue::<tokio::sync::broadcast::Sender<alloc::sync::Arc<miyu_session::handle::Pushed>>>
+<alloc::sync::Arc<miyu_session::agents::Agents>>::drop_slow
+core::ptr::drop_glue::<core::option::Option<miyu_session::guard::confined::Confined>>
+core::ptr::drop_glue::<tracing::instrument::Instrumented<<miyu_session::actor::Actor>::run::{closure#0}>>
+<tokio::runtime::task::core::Core<tokio::runtime::blocking::task::BlockingTask<<miyu_endpoint::sessions::Sessions>::delete::{closure#0}::{closure#2}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::set_stage
+core::ptr::drop_glue::<miyu_mcp::http::Remote>
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::projects::read::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>
+<tokio::runtime::task::core::Core<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::memory::follow::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::set_stage
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::personas::get::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::personas::write::read_prompt::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::projects::change<miyu_endpoint::projects::create::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+tokio::runtime::task::raw::drop_join_handle_slow::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::usage::kids::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::usage::kids::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::files::list::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::complete
+core::ptr::drop_glue::<miyu_endpoint::files::blocking<(), miyu_endpoint::files::find::{closure#0}::{closure#1}>::{closure#0}>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_core::settings::follow::watching::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::complete
+tokio::runtime::task::raw::try_read_output::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::usage::convert::convert::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+alloc::vec::in_place_collect::from_iter_in_place::<core::iter::adapters::map::Map<core::iter::adapters::filter::Filter<alloc::vec::into_iter::IntoIter<(alloc::string::String, &miyu_models::onboard::listing::Listed)>, miyu_endpoint::providers::detect::{closure#0}::{closure#0}>, miyu_endpoint::providers::detect::{closure#0}::{closure#1}>, serde_json::value::Value>
+core::ptr::drop_glue::<miyu_endpoint::providers::detect::{closure#0}>
+core::ptr::drop_glue::<miyu_session::route::probe::ask::{closure#0}>
+core::ptr::drop_glue::<miyu_endpoint::methods::call::{closure#74}::{closure#0}>
+tokio::runtime::task::raw::drop_join_handle_slow::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::knowledge::manage::document::{closure#0}::{closure#1}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+core::ptr::drop_glue::<miyu_endpoint::knowledge::blocking<(), miyu_endpoint::knowledge::manage::document::{closure#0}::{closure#3}>::{closure#0}>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::knowledge::background_ids::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<tokio::runtime::blocking::task::BlockingTask<miyu_session::blocking::blocking<core::result::Result<(), miyu_store::sqlite::DbError>, miyu_session::memory::vectors::fill_all::{closure#0}::{closure#1}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>
+tokio::runtime::task::raw::dealloc::<tokio::runtime::blocking::task::BlockingTask<miyu_session::blocking::blocking<(), <miyu_session::embed::remote::Remote>::record::{closure#0}::{closure#2}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::knowledge::call::{closure#0}::{closure#5}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<tokio::runtime::blocking::task::BlockingTask<miyu_session::blocking::blocking<core::result::Result<alloc::vec::Vec<miyu_store::knowledge::Hit>, alloc::string::String>, <miyu_session::knowledge::Shelves>::recall::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_session::blocking::blocking<core::result::Result<(miyu_tool::knowledge::KbFound, alloc::vec::Vec<alloc::string::String>), miyu_tool::knowledge::KbRefused>, <miyu_session::knowledge::Port as miyu_tool::knowledge::KnowledgePort>::search::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::knowledge::call::{closure#0}::{closure#2}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::dealloc
+core::ptr::drop_glue::<miyu_mcp::content::Listed>
+tokio::runtime::task::raw::try_read_output::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::memory::turns::turns::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+tokio::runtime::task::raw::drop_join_handle_slow::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::memory::write::update::{closure#0}::{closure#2}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+core::ptr::drop_glue::<miyu_endpoint::memory::write::update::{closure#0}>
+miyu_endpoint::memory::read::<miyu_endpoint::memory::params::Restore>
+<alloc::vec::into_iter::IntoIter<miyu_recall::memory::book::PersonCard> as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<tokio::runtime::blocking::task::BlockingTask<miyu_session::blocking::blocking<core::result::Result<miyu_tool::memory::Searched, alloc::string::String>, <miyu_session::memory::port::Port as miyu_tool::memory::MemoryPort>::search::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>
+<miyu_basesystem::history::collect::Collect>::page::{closure#0}
+<miyu_session::usage::Port as miyu_tool::usage::UsagePort>::busy_ms
+core::ptr::drop_glue::<miyu_mcp::resource::Page>
+core::ptr::drop_glue::<tokio::time::timeout::Timeout<<miyu_mcp::client::Client>::prompt::{closure#0}>>
+core::ptr::drop_glue::<miyu_mcp::oauth::flow::first_json::{closure#0}>
+<alloc::vec::Vec<alloc::string::String> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<alloc::string::String, core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<serde_json::value::Value>, <serde_json::value::Value>::as_str>, <str as alloc::string::ToString>::to_string>>>::from_iter
+tokio::runtime::task::raw::poll::<miyu_mcp::oauth::callback::request::{closure#0}, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>
+core::ptr::drop_glue::<alloc::vec::Vec<jiff::tz::db::zoneinfo::inner::ZoneInfoName>>
+<core::result::Result<miyu_store::schedules::Target, serde_json::error::Error>>::map_err::<miyu_store::schedules::Unreadable, miyu_store::schedules::row::read::{closure#1}::{closure#16}>
+<miyu_endpoint::schedules::Schedules>::resume
+<croner::pattern::CronPattern>::day_match
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::commands::looping::autonomous::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>
+<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::result::Result<miyu_net::document::Ready, ()>>>::initialize<<std::sync::once_lock::OnceLock<core::result::Result<miyu_net::document::Ready, ()>>>::get_or_init<<miyu_net::document::Pages>::ready::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}
+<&mut serde_json::de::Deserializer<serde_json::read::StrRead> as serde_core::de::Deserializer>::deserialize_seq::<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<u16>>
+<html5ever::tokenizer::Tokenizer<html5ever::tree_builder::TreeBuilder<alloc::rc::Rc<markup5ever_rcdom::Node>, markup5ever_rcdom::RcDom>>>::discard_tag
+<html5ever::tokenizer::interface::Tag as core::clone::Clone>::clone
+<html5ever::tree_builder::TreeBuilder<alloc::rc::Rc<markup5ever_rcdom::Node>, markup5ever_rcdom::RcDom>>::close_p_element_in_button_scope
+miyu_net::document::convert::elements
+<htmd::element_handler::ElementHandlers>::handle
+htmd::element_handler::table::extract_row_cells
+<htmd::element_handler::pre::pre_handler as htmd::element_handler::ElementHandler>::handle
+<<htmd::HtmlToMarkdownBuilder>::skip_tags::{closure#0} as htmd::element_handler::ElementHandler>::append
+<alloc::rc::Rc<markup5ever_rcdom::Node>>::drop_slow
+miyu_net::search::sources::date
+miyu_net::search::sources::iso_day
+miyu_net::html::tag_value
+core::ptr::drop_glue::<miyu_net::sites::Draft>
+miyu_endpoint::packages::methods::call::{closure#7}::{closure#0}
+core::ptr::drop_glue::<tokio::runtime::task::core::Cell<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::verify::check::{closure#0}::{closure#1}>, tokio::runtime::blocking::schedule::BlockingSchedule>>
+miyu_endpoint::methods::answer::<miyu_endpoint::packages::methods::call::{closure#17}, miyu_endpoint::packages::methods::call::{closure#17}::{closure#0}>
+<tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::remove::remove_package::{closure#0}::{closure#4}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::complete
+<hashbrown::map::HashMap<alloc::string::String, alloc::collections::btree::set::BTreeSet<miyu_kernel::id::ContentHash>, std::hash::random::RandomState>>::remove::<str>
+core::ptr::drop_glue::<[(alloc::sync::Arc<miyu_endpoint::mcp::Shared>, core::option::Option<tokio::runtime::task::join::JoinHandle<()>>)]>
+core::ptr::drop_glue::<tokio::runtime::task::core::Stage<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::check::check::{closure#0}::{closure#4}>>>
+tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::check::check_packages::{closure#0}::{closure#3}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+core::ptr::drop_glue::<tokio::runtime::task::core::Stage<tokio::runtime::blocking::task::BlockingTask<miyu_endpoint::packages::verify::drifted::{closure#0}::{closure#0}>>>
+core::ptr::drop_glue::<alloc::vec::Vec<miyu_store::personas::Checked>>
