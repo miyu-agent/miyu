@@ -82,8 +82,21 @@ fn the_shipped_profiles_keep_what_was_in_the_code() {
         !include_str!("../../../../resources/core/drivers/placeholder-tool.txt").is_empty(),
         "占位说明在资源里"
     );
+    // 施工 CMC-1：Command Code 只多一个会话编号的头（2026-12-23 起不带的回 400），驱动、地址照目录。
+    let command = &profiles.providers["commandcode"];
+    assert_eq!(
+        command.headers.iter().collect::<Vec<_>>(),
+        [(
+            &"CommandCode-Session-Id".to_string(),
+            &"ses_{session_digest}".to_string()
+        )]
+    );
+    assert_eq!(
+        (command.driver.as_deref(), command.base_url.as_deref()),
+        (None, None)
+    );
     for (id, profile) in &profiles.providers {
-        if id != "opencode-go" && id != "opencode" {
+        if id != "opencode-go" && id != "opencode" && id != "commandcode" {
             assert!(profile.headers.is_empty(), "{id}");
         }
     }

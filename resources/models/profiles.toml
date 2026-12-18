@@ -64,6 +64,13 @@ base_url = "https://api.openai.com/v1"
 headers = { "x-opencode-session" = "ses_{session_digest}" }
 quota = { url = "https://opencode.ai/inference/go/v1/usage", format = "opencode-go" }
 
+# Command Code（施工 CMC-1）：驱动、地址照目录（https://api.commandcode.ai/provider/v1）。2026-12-23 00:00 UTC 起，发往
+# /chat/completions、/responses、/messages 的请求不带会话编号的回 400 session_id_required。官方文档
+# https://commandcode.ai/docs/provider 写明：每段对话一个不变的值放在 CommandCode-Session-Id 里，可打印的 ASCII、至多 256 个字。
+# 照官方文档写的，没有 key、没有实测过。
+[providers.commandcode]
+headers = { "CommandCode-Session-Id" = "ses_{session_digest}" }
+
 # opencode Zen（施工 8-14 补，2026-10-04 实测；2026-10-13 再测）：免费档按客户端识别，几件同时成立——User-Agent 要是
 # opencode/<版本≥1.18> 的形状、请求带至少一个 x-opencode-* 头、x-opencode-session 的前 12 位是 opencode 那种倒序的时间编号
 # （10-13 起查：哈希出来的乱码、正序的一律 403，时间新旧不管；{session_digest} 照这个编）、工具面里有 shell 和 read；
