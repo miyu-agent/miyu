@@ -161,7 +161,7 @@
 
 ## `package.reset`
 
-**参数**：`package`。移除该软件包在数据根中的受管覆盖副本，让出厂版本重新生效，保留用户的配置、状态与开关；返回恢复后生效的那一份软件包信息（与 `package.list` 的一项相同）。该软件包没有受管覆盖副本时返回 `bad_params`。
+**参数**：`package`。移除该软件包在数据根中的受管覆盖副本，让出厂版本重新生效，保留用户的配置、状态与开关；返回恢复后生效的那一份软件包信息（与 `package.list` 的一项相同）。该软件包没有受管覆盖副本时返回 `not_managed_overlay`。
 
 ## `package.enable`、`package.disable`、`package.restart`
 

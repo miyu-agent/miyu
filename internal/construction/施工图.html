@@ -1740,6 +1740,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sSH5"><span class="n">SH-5</span>后台命令的输出是二进制时也只给一句话<span class="st">…</span></a></li>
         <li><a class="step review" href="#sVL5"><span class="n">VL-5</span>场所会话里主人的话和封存的支线<span class="st">…</span></a></li>
         <li><a class="step review" href="#sKF1"><span class="n">KF-1</span>压缩、清空以后还在的事实<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sIR7"><span class="n">IR-7</span>出厂组件升级装得上<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -69983,6 +69984,56 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/KF-1-压缩清空以后还在的事实.md</code>；蓝图 <code>venues.md</code>、<code>compaction.md</code>、<code>kernel/request.md</code>、<code>kernel/session.md</code>、<code>kernel/history.md</code>、<code>kernel/events-bodies.md</code>、<code>protocol.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sIR7" aria-labelledby="h-sIR7">
+  <div class="sheet-head"><h2 id="h-sIR7"><span class="no">IR-7</span>出厂组件升级装得上</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">出厂的网页界面、终端界面在官方源有新版时，<code>package.upgrade</code> 真的把它装成受管覆盖副本、<code>package.list</code> 照新版，<code>package.reset</code> 回得去；人自己装同编号的照旧被拒。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · source/fetch.rs Arrival → archive.rs → manage.rs from_path → folder.rs source</span><span class="dir-note">IR-7</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>标了受管覆盖的那一步不查和出厂的同编号，别的路照旧 <code>package_exists</code></li>
+              <li>头一回升成覆盖副本的来路当没变：出厂时批过的能力接着用</li>
+              <li>本地库记下 <code>managed_overlay</code> 以后再重读一遍：不完整的当场退回出厂版</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">出厂组件的受管覆盖</span><span class="rl">internal/blueprint/protocol.md「package.upgrades、package.upgrade」</span></div>
+          <div class="tile new"><span class="nm">package.reset 与 not_managed_overlay</span><span class="rl">internal/blueprint/protocol.md、docs/zh/reference/packages.md</span></div>
+          <div class="tile"><span class="nm">三层怎么认的例外</span><span class="rl">internal/blueprint/packages.md「三层怎么认」</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">IR-7</dd></div>
+        <div><dt>名称</dt><dd>出厂组件升级装得上</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-18</dd></div>
+        <div><dt>提交</dt><dd class="mono">IR-7</dd></div>
+        <div><dt>验收</dt><dd>升得上、列得对、回得去，手动装同编号照旧拒</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>端点 <code>tests/packages_upgrade_shipped.rs</code> 六条：改前红、改后绿</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/IR-7-出厂组件升级装得上.md</code>；蓝图 <code>packages.md</code>、<code>protocol.md</code>；协议参考 <code>packages.md</code>、<code>errors.md</code>。</li>
       </ul>
     </div>
   </div>

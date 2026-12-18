@@ -1,5 +1,6 @@
 //! 假的软件源（施工 G-3）：测试自己的钥匙签索引，假服务器先后回索引和签名，核心照写好的系统配置找软件源、认这把钥匙。
 
+use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -66,6 +67,37 @@ pub fn core_holding(
     keys: Vec<PublicKey>,
     hold: &[&str],
 ) -> Arc<Core> {
+    let config = config(home, source, mirrors, hold);
+    Arc::new(
+        home.core_full(&Script::new([]), Catalog::default(), None, TOKEN)
+            .with_config(config)
+            .with_source_keys(keys),
+    )
+}
+
+/// 同 [`core`]，资源目录是 `resources`（施工 IR-7：出厂那一层多放测试自己的包，[`super::shipped::resources`]）。
+pub fn core_with_resources(
+    home: &Home,
+    resources: &Path,
+    source: &str,
+    mirrors: &[&str],
+    keys: Vec<PublicKey>,
+) -> Arc<Core> {
+    let config = config(home, source, mirrors, &[]);
+    Arc::new(
+        super::shipped::core(home, resources, &Script::new([]))
+            .with_config(config)
+            .with_source_keys(keys),
+    )
+}
+
+/// 系统配置写上软件源、镜像、`packages.hold`，读成配置。
+fn config(
+    home: &Home,
+    source: &str,
+    mirrors: &[&str],
+    hold: &[&str],
+) -> miyu_endpoint::config::Config {
     let quoted = |items: &[&str]| -> String {
         items
             .iter()
@@ -81,16 +113,11 @@ pub fn core_holding(
             quoted(hold)
         ),
     );
-    let config = miyu_endpoint::config::Config::load(
+    miyu_endpoint::config::Config::load(
         &home.root,
         None,
         miyu_endpoint::settings::SourceSettings::ITEMS.to_vec(),
         miyu_endpoint::config::Environment::of(&[]),
-    );
-    Arc::new(
-        home.core_full(&Script::new([]), Catalog::default(), None, TOKEN)
-            .with_config(config)
-            .with_source_keys(keys),
     )
 }
 

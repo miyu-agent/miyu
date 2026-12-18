@@ -18,14 +18,18 @@ use crate::refusal::Refusal;
 /// 清单。路径不是绝对的、编号不合写法的 `bad_params`；读不了的 `path_unreadable`；写错的、编号是保留名字的 `package_invalid`；清单写了
 /// `targets`、里面没有本机这一种的，写了 `systems`、里面没有本机的系统的 `wrong_target`（施工 G-1、PL-2）；和出厂的撞了的
 /// `package_exists`。
+///
+/// `overlay` 是经官方源升级出厂组件、要装成受管覆盖副本的那一步（施工 IR-7，`Arrival::managed_overlay`）：只有它和出厂的同
+/// 编号是本意，不拒；人自己从文件夹、包文件、软件源装的照旧拒。
 pub(super) fn source(
     core: &Core,
     peer: Peer,
     path: &Path,
+    overlay: bool,
 ) -> Result<(PathBuf, String, package::Manifest), Refusal> {
     let (folder, id, manifest) = read(core, peer, path)?;
     let shipped = Packages::shipped(&core.resources).read();
-    if shipped.iter().any(|one| one.id == id) {
+    if !overlay && shipped.iter().any(|one| one.id == id) {
         return Err(Refusal::PACKAGE_EXISTS);
     }
     Ok((folder, id, manifest))

@@ -135,6 +135,7 @@ The errors of this kind are `protocol_mismatch`, `bad_token`, `bad_code`, `bad_l
 | `package_invalid` | The manifest is wrong | `problem`, `line` |
 | `no_provider`, `package_required` | `bus.call`: no package on the bus provides the name; a `plugs` name comes without `package`, so it doesn't say which provider to pick | |
 | `package_conflict`, `package_exists` | A name the package brings clashes with an existing one; the package has the same id as a built-in one | |
+| `not_managed_overlay` | `package.reset`: the package has no managed overlay upgraded from the official package source, so there is no shipped version to restore | |
 | `package_file_bad`, `wrong_target` | The package file can't be unpacked; the package isn't supported on this system (the manifest's `targets` doesn't list this one, or its `systems` doesn't list this system) | |
 | `download_failed`, `source_unreachable` | Installing from a package source: the package file couldn't be downloaded from anywhere; no package source could be reached and there is no local index | `why` |
 | `depends_missing`, `package_depended` | A dependency isn't installed, or the installed version is below its floor; another package depends on this one | `missing`, `by` |

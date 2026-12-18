@@ -258,6 +258,7 @@ mod packages_sync;
 mod packages_systems;
 mod packages_tool;
 mod packages_upgrade;
+mod packages_upgrade_shipped;
 mod peers;
 mod permission;
 mod persona_appearance;

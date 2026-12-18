@@ -161,7 +161,7 @@ Shipped components (in the `shipped` layer with no `distro` layer copy) that are
 
 ## `package.reset`
 
-**Params**: `package`. Removes the managed overlay copy of that package from the data root so the shipped version takes over again, keeping user configuration, state and switches; returns the active package item (same shape as an item of `package.list`). Returns `bad_params` if the package has no managed overlay.
+**Params**: `package`. Removes the managed overlay copy of that package from the data root so the shipped version takes over again, keeping user configuration, state and switches; returns the active package item (same shape as an item of `package.list`). Returns `not_managed_overlay` if the package has no managed overlay.
 
 ## `package.enable`, `package.disable`, `package.restart`
 

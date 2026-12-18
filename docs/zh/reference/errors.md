@@ -135,6 +135,7 @@
 | `package_invalid` | 清单写错了 | `problem`、`line` |
 | `no_provider`、`package_required` | `bus.call`：总线上没有软件包提供这个名字；`plugs` 的名字没有写明选哪一家 | |
 | `package_conflict`、`package_exists` | 软件包带的名字和已有的冲突；和出厂的软件包编号相同 | |
+| `not_managed_overlay` | `package.reset`：这个软件包没有经官方软件源升级出来的受管覆盖副本，没有可以恢复的出厂版本 | |
 | `package_file_bad`、`wrong_target` | 包文件无法解开；不支持当前系统（清单写的 `targets` 里没有本机这一种，或者 `systems` 里没有本机的系统） | |
 | `download_failed`、`source_unreachable` | 从软件源安装时：包文件从哪一处都没有下载成功；一个软件源都没有连上，本机也没有索引 | `why` |
 | `depends_missing`、`package_depended` | 依赖没有安装，或者已安装的版本低于下限；其他软件包依赖它 | `missing`、`by` |

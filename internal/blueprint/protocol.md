@@ -212,6 +212,7 @@
 | `package.search` | 在软件源里搜（施工 G-3 下，设计 `37-软件源.md` 第四节第 3 条） |
 | `package.clean` | 清掉缓存里不是装着那一版的包文件（施工 G-4 下，设计 `37-软件源.md` 第四节第 5 条） |
 | `package.upgrades`、`package.upgrade` | 盘点能升级的、照软件源升级（施工 G-5，设计 `37-软件源.md` 第四节第 6、7 条） |
+| `package.reset` | 去掉出厂组件的受管覆盖副本，回到出厂版（施工 IR-2、IR-7，设计 `74-组件独立发版.md` 第四节） |
 | `package.info`、`package.files` | 一个包的信息、装了哪些文件（施工 F-8 中上，`packages.md`「本地库」） |
 | `package.logo` | 读一个装着的包自带的图标：`{"package", "logo", "media_type", "data"}`，没写、不合规矩的 `null`（施工 F-18 上，`package-pages.md`「`package.logo`」）；写了 `from` 的读那个软件源里的（施工 F-18 下） |
 | `package.owns`、`package.check` | 一个路径归哪个包；装好的文件改了、少了、多了（施工 F-8 中下，`packages.md`「本地库」） |
@@ -926,8 +927,10 @@
 
 - 照装的时候的软件源比（施工 U23 下下，本地库的 `feed`，没记的是官方的）：那个源从配置里删了的进 `gone`，不换到别的源上同名的包；升照那个源装。
 - 只碰从软件源装的：本地库 `desc` 记了来源仓库 `origin` 的；从本机文件夹、包文件装的不碰（照 pacman 的 `-Qm`）。先照 `package.sync` 不带 `force` 那样拿索引。
-- `package.upgrades`（没有参数）盘点：只看认的那一份在家目录这一层（`home`）、本地库记了来源仓库的；出厂的、系统加装的（`distro`）不看，本地库里哪怕留着同编号的记录也不看（施工 FX-7：系统的包管理器装的归它升级）。被拉黑的（编号或来源仓库对上）进 `blocked`；索引里没有了的进 `gone`；来源仓库和装的时候不一样的进 `moved`，不升；版本和索引的一样的不动；系统配置 `packages.hold` 里的进 `held`；索引那一条写了要更新的 Miyu 的（`miyu`，正在跑的这一版比不过，比法同清单的 `[package] miyu`）进 `needs_newer_miyu`，不升（施工 FX-7）；别的进 `upgrades`。回应 `{"upgrades": [{"package", "from", "to"}], "moved": [{"package", "was", "now"}], "gone": [...], "blocked": [{"package", "reason"}], "held": [...], "needs_newer_miyu": [{"package", "to", "miyu"}], "generated", "stale"?}`。版本不比大小：索引的那一版和装着的不一样就升，作者撤回新版也跟着回去。
+- `package.upgrades`（没有参数）盘点：只看认的那一份在家目录这一层（`home`）、本地库记了来源仓库的；系统加装的（`distro`）不看，本地库里哪怕留着同编号的记录也不看（施工 FX-7：系统的包管理器装的归它升级）；出厂的照下面「出厂组件的受管覆盖」那一条。被拉黑的（编号或来源仓库对上）进 `blocked`；索引里没有了的进 `gone`；来源仓库和装的时候不一样的进 `moved`，不升；版本和索引的一样的不动；系统配置 `packages.hold` 里的进 `held`；索引那一条写了要更新的 Miyu 的（`miyu`，正在跑的这一版比不过，比法同清单的 `[package] miyu`）进 `needs_newer_miyu`，不升（施工 FX-7）；别的进 `upgrades`。回应 `{"upgrades": [{"package", "from", "to"}], "moved": [{"package", "was", "now"}], "gone": [...], "blocked": [{"package", "reason"}], "held": [...], "needs_newer_miyu": [{"package", "to", "miyu"}], "generated", "stale"?}`。版本不比大小：索引的那一版和装着的不一样就升，作者撤回新版也跟着回去。
 - `package.upgrade {"packages"?, "preview"?, "approve"?}`：升 `upgrades` 里的（写了 `packages` 的只升列着的）；看一眼回 `{"upgrades", "download", "with", "notice"?}`（`download` 是要下多少字节），真升回 `{"upgraded": [{"package", "from", "to"}]}`。施工 PK-3 上起看一眼的 `upgrades` 每一项多 `source`、`feed`、`capabilities`（新版声明的，带 `held`；没声明的不写），`with` 是这一次一起装的新依赖（不是本来就升的那几个，去重，形状同 `package.install` 看一眼的 `with`），`notice` 同 `package.install`；照索引看不成的那一项（缺依赖之类，真升时照旧拒）只有编号和版本。升一个就是照 `package.install {"source"}` 重装它（缺的新依赖一起装，下载进度照推）：设置、状态、开关都留着；`approve` 同 `package.install`（升级一定是来路没变，批过的接着用，新版不要的去掉，新多要的照 `approve` 批，没批的打开时再批）。没有能升的回空的列表。只给人。
+- **出厂组件的受管覆盖**（施工 IR-2、IR-7，设计 `74-组件独立发版.md` 第四节）：出厂那一层有、没有同编号系统加装的（`distro`）包，也盘点、也升，只照官方源里官方收录的那一条，版本严格比认的那一份高才算能升（比大小，不降级）。升就是照 `package.install {"source"}` 装进家目录，本地库 `desc` 记 `managed_overlay: true`；只有这一步不拒和出厂的同编号，人自己从文件夹、包文件装的照旧 `package_exists`，只写编号的照旧走装回出厂那一路（`already_installed`）。来路当没变：出厂时批过的能力接着用，开关、设置、状态照编号留着。记下以后当场照两层重读：覆盖副本清单读不成、缺它声明的程序或页面目录、不比出厂的新、要更新的 Miyu 的，当场退回出厂版，`package.list` 那一项带 `overlay_fallback`（`not_newer_than_shipped`、`incomplete_unit`、`unreadable_manifest`、`needs_newer_miyu`、`distro_present`）；以后 Miyu 自带的追平、超过了也一样退回。
+- `package.reset {"package"}`：删掉家目录里的受管覆盖副本和本地库那一份，出厂的重新生效，设置、状态、开关不动；回应同 `package.list` 的一项（出厂的那一份）。退让着的覆盖副本也删得掉。本地库没记 `managed_overlay` 的、下面没有出厂或系统加装那一层的 `not_managed_overlay`。只给人。
 
 **`package.enable`、`package.disable`**（施工 F-6 上，`package-pages.md`「开关」）
 
@@ -1633,6 +1636,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `not_a_directory` | -32010 | `session.set_workspace` 换到的是文件（施工 9-7 上）；`/workspace` 也一样（施工 9-7 下） |
 | `unknown_package`、`not_an_extension`、`extension_off` | -32010 | `extension.*`：没有这个包、清单读不成；是界面包；重启、启动（施工 EX-9）一个关着的，`data.package` 是它的编号（施工 9-4 上，`extensions.md`）。`package.remove`、`package.install {"package"}` 也回 `unknown_package`（施工 F-5 上） |
 | `already_installed` | -32010 | `package.install {"package"}`：出厂、系统加装那一层有、没卸过的，它装着，没什么可装回来的；`data.layer` 是装着的那一份在哪一层（施工 PK-13） |
+| `not_managed_overlay` | -32010 | `package.reset`：没有经官方源升级出来的受管覆盖副本（施工 IR-2） |
 | `unknown_source` | -32010 | `package.install` 写的 `from` 没有这个软件源：配置里没加、写错了（施工 U23 下下） |
 | `not_a_ui_package`、`prefs_too_big` | -32010 | `prefs.*`、订 `prefs` 流：装着的包不是界面包；并好的整份超过 64 KiB，`data` 带 `size`、`limit`（施工 HP-1，「头自己的设置」） |
 | `depends_missing`、`package_depended` | -32010 | `package.install`：依赖的包没装、装着的版本不够下限（施工 PK-2），`data.missing`（照清单写的原样）；`package.remove`、`package.disable`：别的装着的包依赖它，`data.by`（施工 F-11，`packages.md`「依赖」） |
@@ -1828,6 +1832,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `unknown_package` | 软件包不存在。 | Package not found. |
 | `already_installed` | 软件包已安装。 | Package is already installed. |
 | `package_exists` | 编号与内置软件包重复。 | Id conflicts with a built-in package. |
+| `not_managed_overlay` | 这个包不是从官方源升级来的出厂组件，没有可恢复的出厂版本。 | This package is not a managed overlay upgraded from the official source and has no shipped version to restore. |
 | `package_invalid` | 清单有误，无法安装。 | Invalid manifest, cannot install. |
 | `package_conflict` | 名称已被占用，无法安装。 | Names already in use, cannot install. |
 | `program_missing` | 程序未安装。 | Program not installed. |

@@ -45,7 +45,7 @@ pub(super) async fn looked(
     peer: Peer,
     path: &Path,
 ) -> Result<(Map<String, Value>, Manifest), Refusal> {
-    let (folder, id, manifest) = source(core, peer, path)?;
+    let (folder, id, manifest) = source(core, peer, path, false)?;
     clear_of_conflicts((core, peer), &id, manifest.clone(), folder.clone()).await?;
     let (files, content) =
         tokio::task::spawn_blocking(move || (local::scan(&folder), Content::of(&folder)))
