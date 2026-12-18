@@ -65,7 +65,7 @@ fn an_exported_bundle_imports_byte_for_byte_with_its_marker_and_again_is_a_no_op
     let scratch = Scratch::new();
     let (from, to) = (side(&scratch, "a"), side(&scratch, "b"));
     let (bundle, id, first, second) = exported(&scratch, &from, 1);
-    let got = import(&bundle, &to.sessions, &to.blobs, &marker(false)).expect("导得进");
+    let got = import(&bundle, &to.sessions, None, &to.blobs, &marker(false)).expect("导得进");
     assert_eq!(got.added, std::slice::from_ref(&id));
     let dir = to.sessions.join(id.as_str());
     assert_eq!(
@@ -84,7 +84,7 @@ fn an_exported_bundle_imports_byte_for_byte_with_its_marker_and_again_is_a_no_op
         to.blobs.get(&ContentHash::of(b"png bytes")).is_ok(),
         "blob 跟着进来"
     );
-    let again = import(&bundle, &to.sessions, &to.blobs, &marker(false)).expect("重导不报错");
+    let again = import(&bundle, &to.sessions, None, &to.blobs, &marker(false)).expect("重导不报错");
     assert!(again.added.is_empty());
     assert_eq!(again.present, [id]);
     assert_eq!(sessions_in(&to).len(), 1, "不留暂存目录");
@@ -99,7 +99,14 @@ fn an_archive_stays_an_archive_when_exported_and_imported_again() {
         side(&scratch, "c"),
     );
     let (bundle, id, _, _) = exported(&scratch, &from, 2);
-    import(&bundle, &middle.sessions, &middle.blobs, &marker(true)).expect("导得进");
+    import(
+        &bundle,
+        &middle.sessions,
+        None,
+        &middle.blobs,
+        &marker(true),
+    )
+    .expect("导得进");
     let again = scratch.path().join("again.zip");
     let parts = [Part {
         session: id.clone(),
@@ -108,7 +115,7 @@ fn an_archive_stays_an_archive_when_exported_and_imported_again() {
     }];
     let written = write(&parts, &middle.blobs, &about(&id), &again).expect("打得成");
     assert!(written.manifest.sessions[0].archived);
-    import(&again, &last.sessions, &last.blobs, &marker(false)).expect("导得进");
+    import(&again, &last.sessions, None, &last.blobs, &marker(false)).expect("导得进");
     let kept: Marker = serde_json::from_slice(
         &fs::read(last.sessions.join(id.as_str()).join(MARKER)).expect("有标记"),
     )
@@ -124,12 +131,54 @@ fn a_different_session_with_the_same_id_is_refused() {
     let dir = to.sessions.join(id.as_str());
     fs::create_dir_all(&dir).expect("建得了");
     fs::write(dir.join("000000000001.jsonl"), line(1, "something else")).expect("写得进");
-    let got = import(&bundle, &to.sessions, &to.blobs, &marker(false));
+    let got = import(&bundle, &to.sessions, None, &to.blobs, &marker(false));
     assert!(
         matches!(&got, Err(ImportError::Exists(same)) if *same == id),
         "{got:?}"
     );
     assert!(dir.join(MARKER).symlink_metadata().is_err());
+}
+
+#[test]
+fn a_trashed_session_allows_superset_import_and_refuses_older_or_diverged_import() {
+    let scratch = Scratch::new();
+    let (from, to) = (side(&scratch, "a"), side(&scratch, "b"));
+    let (bundle, id, first, second) = exported(&scratch, &from, 4);
+    let trash = scratch.path().join("trash");
+    let old = trash.join(id.as_str());
+    fs::create_dir_all(&old).expect("建得了");
+
+    // 1. 回收处里的会话有更新的内容（多出一条事件）时，拒绝导入旧包且不落盘。
+    fs::write(old.join("000000000001.jsonl"), &first).expect("写得进");
+    fs::write(
+        old.join("000000000003.jsonl"),
+        format!("{second}{}", line(5, "newer turn in trash")),
+    )
+    .expect("写得进");
+    let newer = import(
+        &bundle,
+        &to.sessions,
+        Some(&trash),
+        &to.blobs,
+        &marker(false),
+    );
+    assert!(
+        matches!(&newer, Err(ImportError::Exists(same)) if *same == id),
+        "回收处更新时应拒：{newer:?}"
+    );
+    assert!(sessions_in(&to).is_empty(), "拒绝后 sessions 不应落盘");
+
+    // 2. 回收处里的会话是包里内容的前缀时，放行导入。
+    fs::remove_file(old.join("000000000003.jsonl")).expect("删得了");
+    let allowed = import(
+        &bundle,
+        &to.sessions,
+        Some(&trash),
+        &to.blobs,
+        &marker(false),
+    )
+    .expect("前缀应放行");
+    assert_eq!(allowed.added, std::slice::from_ref(&id));
 }
 
 /// 照 `entries` 自己拼一个包（清单原样写）。
@@ -211,7 +260,7 @@ fn broken_bundles_leave_nothing_behind() {
             &manifest,
             &[(at.as_str(), &bytes)],
         );
-        let got = import(&bundle, &to.sessions, &to.blobs, &marker(false));
+        let got = import(&bundle, &to.sessions, None, &to.blobs, &marker(false));
         let kind = match &got {
             Err(ImportError::Mismatch(_)) => "mismatch",
             Err(ImportError::TooNew(_)) => "too_new",

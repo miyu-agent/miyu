@@ -414,3 +414,80 @@ async fn archived_session_preserves_unshaken_and_invisible_error_priority() {
         );
     }
 }
+
+#[tokio::test]
+async fn importing_a_deleted_session_clears_trash_and_allows_deleting_again() {
+    let (source, target) = (Home::new(), Home::new());
+    let (session, bundle) = exported_with_memory(&source, "reimport.zip").await;
+    let script = Script::new([]);
+    let core = target.core(&script);
+    let mut client = Client::connect(core);
+    client.hello().await;
+
+    let first_import = client
+        .call("i1", "session.import", json!({"path": bundle}))
+        .await;
+    assert_eq!(first_import["result"]["sessions"], json!([session]));
+
+    let first_delete = client
+        .call("d1", "session.delete", json!({"session": session}))
+        .await;
+    assert_eq!(first_delete["result"], json!({}), "{first_delete}");
+    let trashed = target.root.trashed_sessions().join(&session);
+    assert!(trashed.exists(), "第一次删除应移入回收处");
+
+    let second_import = client
+        .call("i2", "session.import", json!({"path": bundle}))
+        .await;
+    assert_eq!(second_import["result"]["sessions"], json!([session]));
+    assert!(!trashed.exists(), "重新导回同编号会话应清掉回收处旧条目");
+
+    let second_delete = client
+        .call("d2", "session.delete", json!({"session": session}))
+        .await;
+    assert_eq!(second_delete["result"], json!({}), "{second_delete}");
+    assert!(trashed.exists(), "第二次删除应成功移入回收处");
+}
+
+#[tokio::test]
+async fn importing_an_older_bundle_refuses_when_trash_has_newer_turns() {
+    let (source, target) = (Home::new(), Home::new());
+    let (session, bundle) = exported_with_memory(&source, "older.zip").await;
+    let script = Script::new([Play::Says("后续一轮。")]);
+    let core = target.core(&script);
+    let mut client = Client::connect(core);
+    client.hello().await;
+
+    let first_import = client
+        .call("i1", "session.import", json!({"path": bundle}))
+        .await;
+    assert_eq!(first_import["result"]["sessions"], json!([session]));
+
+    // 导回后继续聊一轮再删掉：回收处里保存着比旧导出包更新的记录。
+    client.say("m1", &session, "再补一轮").await;
+    target.until_turns(&session, 2).await;
+    let deleted = client
+        .call("d1", "session.delete", json!({"session": session}))
+        .await;
+    assert_eq!(deleted["result"], json!({}), "{deleted}");
+    let trashed = target.root.trashed_sessions().join(&session);
+    assert!(trashed.exists());
+
+    // 再导旧包应被拒绝，且回收处的新记录原样保留。
+    let refused = client
+        .call("i2", "session.import", json!({"path": bundle}))
+        .await;
+    assert_eq!(
+        refused["error"]["data"]["reason"],
+        json!("session_exists"),
+        "旧包不应静默覆盖更新的回收处条目：{refused}"
+    );
+    assert!(trashed.exists(), "回收处的新记录应原样保留");
+    assert!(
+        !target
+            .root
+            .session_dir(&SessionId::parse(&session).expect("合写法"))
+            .exists(),
+        "被拒绝后 sessions/ 不应落盘"
+    );
+}
