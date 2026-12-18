@@ -8,8 +8,9 @@
 //!    要么在清单的 `absent` 里。
 //! 3. 段先写进会话目录旁边的暂存目录（名字点开头，不算会话），全部核对完再一个个改名进位置，各写一份 [`MARKER`]。
 //! 4. 这个数据根里已经有同编号的会话：包里那几段是它日志的开头（一个字节不差）的，当已经导过、跳过；不是的整个拒
-//!    （[`ImportError::Exists`]）。回收处里存在同编号旧条目时，若旧条目各段是包里对应段的开头（或完全一样），放行并由调用方
-//!    落盘后顺手清理；否则（旧条目含更新或分叉内容）同样拒，避免静默覆盖。
+//!    （[`ImportError::Exists`]）。回收处里存在同编号旧条目时：活动会话还不存在的，旧条目各段是包里对应段的开头（或完全一样）
+//!    才放行并记进 [`Imported::stale_trash`]，否则拒；活动会话已在（`present`）且旧条目是活动会话现有日志的开头时也记进
+//!    `stale_trash`，不是的不动也不拒。
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -56,6 +57,8 @@ pub struct Imported {
     pub added: Vec<SessionId>,
     /// 早就在的（导过了），跳过的。
     pub present: Vec<SessionId>,
+    /// 回收处里已核对过是对应活动会话开头（或完全一样）、可安全清理的同编号旧条目。
+    pub stale_trash: Vec<SessionId>,
 }
 
 /// 导入失败。
@@ -113,11 +116,19 @@ pub fn import(
     );
     // 暂存目录收不掉的（Windows 上还开着）不碍事：点开头，列会话时不认。
     drop(fs::remove_dir_all(&staging));
-    done.map(|(added, present)| Imported {
+    done.map(|placed| Imported {
         manifest,
-        added,
-        present,
+        added: placed.added,
+        present: placed.present,
+        stale_trash: placed.stale_trash,
     })
+}
+
+/// 一次落盘的结果。
+struct Placed {
+    added: Vec<SessionId>,
+    present: Vec<SessionId>,
+    stale_trash: Vec<SessionId>,
 }
 
 /// 核对、暂存、放 blob，最后改名进位置。
@@ -129,7 +140,7 @@ fn stage_and_place(
     staging: &Path,
     blobs: &Blobs,
     marker: &Marker,
-) -> Result<(Vec<SessionId>, Vec<SessionId>), ImportError> {
+) -> Result<Placed, ImportError> {
     if let Some(transcript) = &manifest.transcript {
         check_transcript(archive, transcript)?;
     }
@@ -157,19 +168,28 @@ fn stage_and_place(
         )));
     }
     let mut present = Vec::new();
+    let mut stale_trash = Vec::new();
     for session in &manifest.sessions {
         let at = sessions.join(session.id.as_str());
         let staged = staging.join(session.id.as_str());
+        let old = trashed
+            .map(|dir| dir.join(session.id.as_str()))
+            .filter(|path| path.symlink_metadata().is_ok());
         if at.symlink_metadata().is_ok() {
             if !prefix_of(&staged, &at, session)? {
                 return Err(ImportError::Exists(session.id.clone()));
             }
             present.push(session.id.clone());
-        } else if let Some(trash_dir) = trashed {
-            let old = trash_dir.join(session.id.as_str());
-            if old.symlink_metadata().is_ok() && !trashed_prefix_of(&old, &staged)? {
+            if let Some(old) = old
+                && trashed_prefix_of(&old, &at)?
+            {
+                stale_trash.push(session.id.clone());
+            }
+        } else if let Some(old) = old {
+            if !trashed_prefix_of(&old, &staged)? {
                 return Err(ImportError::Exists(session.id.clone()));
             }
+            stale_trash.push(session.id.clone());
         }
     }
     for blob in &manifest.blobs {
@@ -199,7 +219,11 @@ fn stage_and_place(
         added.push(session.id.clone());
     }
     sync_dir(sessions)?;
-    Ok((added, present))
+    Ok(Placed {
+        added,
+        present,
+        stale_trash,
+    })
 }
 
 /// 读清单。

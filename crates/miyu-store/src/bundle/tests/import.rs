@@ -179,6 +179,35 @@ fn a_trashed_session_allows_superset_import_and_refuses_older_or_diverged_import
     )
     .expect("前缀应放行");
     assert_eq!(allowed.added, std::slice::from_ref(&id));
+    assert_eq!(allowed.stale_trash, std::slice::from_ref(&id));
+
+    // 3. 已两处并存（present 分支）：回收处是现有会话前缀时记进 stale_trash；更新或分叉时不动也不拒。
+    let coexisting = import(
+        &bundle,
+        &to.sessions,
+        Some(&trash),
+        &to.blobs,
+        &marker(false),
+    )
+    .expect("两处并存重导不拒");
+    assert!(coexisting.added.is_empty());
+    assert_eq!(coexisting.present, std::slice::from_ref(&id));
+    assert_eq!(coexisting.stale_trash, std::slice::from_ref(&id));
+
+    fs::write(old.join("000000000001.jsonl"), line(1, "diverged in trash")).expect("写得进");
+    let kept = import(
+        &bundle,
+        &to.sessions,
+        Some(&trash),
+        &to.blobs,
+        &marker(false),
+    )
+    .expect("present 分支下回收处内容不同也不拒导入");
+    assert_eq!(kept.present, std::slice::from_ref(&id));
+    assert!(
+        kept.stale_trash.is_empty(),
+        "内容不同的回收处条目不应标为待清"
+    );
 }
 
 /// 照 `entries` 自己拼一个包（清单原样写）。

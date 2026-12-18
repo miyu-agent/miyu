@@ -175,3 +175,43 @@ fn remove_deletes_existing_trash_entry_and_ignores_missing() {
     assert!(!dir.exists());
     assert!(!remove(&root, &id).unwrap(), "再删返回 false");
 }
+
+#[test]
+fn rescue_attachments_moves_files_back_without_overwriting_existing() {
+    let scratch = Scratch::new();
+    let root = root_in(&scratch);
+    let id = session(1);
+    let active = made(&root, &id);
+    let old = trashed(&root, &id, "2026-09-29T12:00:00.000Z\n");
+
+    assert!(
+        !rescue_attachments(&root, &id).unwrap(),
+        "没有附件目录返回 false"
+    );
+
+    // 目标没有 attachments/ 时整目录挪回。
+    let old_att = old.join("attachments");
+    fs::create_dir_all(&old_att).unwrap();
+    fs::write(old_att.join("clip.png"), b"png-1").unwrap();
+    assert!(rescue_attachments(&root, &id).unwrap());
+    assert!(!old_att.exists());
+    assert_eq!(
+        fs::read(active.join("attachments").join("clip.png")).unwrap(),
+        b"png-1"
+    );
+
+    // 目标已有 attachments/ 时逐个挪回，同名文件不覆盖。
+    fs::create_dir_all(&old_att).unwrap();
+    fs::write(old_att.join("clip.png"), b"old-conflict").unwrap();
+    fs::write(old_att.join("note.txt"), b"from-trash").unwrap();
+    assert!(rescue_attachments(&root, &id).unwrap());
+    assert_eq!(
+        fs::read(active.join("attachments").join("clip.png")).unwrap(),
+        b"png-1",
+        "已有同名文件不应被覆盖"
+    );
+    assert_eq!(
+        fs::read(active.join("attachments").join("note.txt")).unwrap(),
+        b"from-trash"
+    );
+}

@@ -77,6 +77,65 @@ pub fn remove(root: &DataRoot, session: &SessionId) -> io::Result<bool> {
     }
 }
 
+/// 清理回收处旧条目之前，把它的 `attachments/` 挪回活动会话目录 `sessions/<session>/attachments/`。
+/// 若目标目录里已有同名文件则不覆盖；回收处条目没有 `attachments/` 目录时什么都不做、交回 `false`。
+///
+/// # Errors
+///
+/// 读源目录、挪动文件或同步目录失败；或目标 `attachments` 存在但不是目录。
+// 单拎成不内联的函数：核心启动路径不走这里（`perf.md`「排函数」）。
+#[inline(never)]
+pub fn rescue_attachments(root: &DataRoot, session: &SessionId) -> io::Result<bool> {
+    let trash_dir = root.trashed_sessions().join(session.as_str());
+    let from = trash_dir.join("attachments");
+    match from.symlink_metadata() {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => return Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    }
+    let session_dir = root.session_dir(session);
+    let to = crate::attachments::dir(root, session);
+    match to.symlink_metadata() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            fs::rename(&from, &to)?;
+            sync_dir(&session_dir)?;
+            sync_dir(&trash_dir)?;
+            return Ok(true);
+        }
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "attachments destination is not a directory",
+            ));
+        }
+        Err(error) => return Err(error),
+    }
+    let mut moved = false;
+    let mut failed: Option<io::Error> = None;
+    for entry in fs::read_dir(&from)? {
+        let entry = entry?;
+        let dst = to.join(entry.file_name());
+        if dst.symlink_metadata().is_ok() {
+            continue;
+        }
+        match fs::rename(entry.path(), &dst) {
+            Ok(()) => moved = true,
+            Err(error) if failed.is_none() => failed = Some(error),
+            Err(_) => {}
+        }
+    }
+    if moved {
+        sync_dir(&to)?;
+        sync_dir(&from)?;
+    }
+    if let Some(error) = failed {
+        return Err(error);
+    }
+    Ok(moved)
+}
+
 /// 清了一次回收处。
 #[derive(Debug, Default)]
 pub struct Purged {
