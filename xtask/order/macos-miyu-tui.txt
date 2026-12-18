@@ -2563,3 +2563,12 @@ miyu_tui::ui::agents::lines::{closure#1}
 miyu_tui::ui::agents::indent
 core::slice::sort::shared::smallsort::insertion_sort_shift_left::<(i64, usize, &miyu_tui::commands::Spec), <[(i64, usize, &miyu_tui::commands::Spec)]>::sort_by<miyu_tui::fuzzy::rank<&miyu_tui::commands::Spec, <miyu_tui::commands::Commands>::filter::{closure#1}>::{closure#1}>::{closure#0}>
 core::slice::sort::shared::pivot::median3_rec::<usize, <[usize]>::sort_by<miyu_tui::settings::pages::store::sort::shown::{closure#1}>::{closure#0}>
+core::ptr::drop_glue::<alloc::vec::Vec<miyu_tui::core::push::attached::Attached>>
+<miyu_tui::settings::data::Data as core::default::Default>::default
+<miyu_tui::settings::pages::store::Store>::shown_name
+<miyu_tui::transcript::Transcript>::reverted_chips
+<core::iter::adapters::flatten::FlatMap<alloc::boxed::Box<dyn core::iter::traits::iterator::Iterator<Item = &miyu_tui::transcript::entry::Entry>>, core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<miyu_tui::transcript::chips::Chip>>, <miyu_tui::transcript::Transcript>::reverted_chips::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+<core::iter::adapters::take::Take<core::iter::adapters::filter::Filter<core::iter::adapters::filter::Filter<core::slice::iter::Iter<miyu_tui::transcript::entry::Entry>, <miyu_tui::transcript::Transcript>::reverted_mine::{closure#0}>, <miyu_tui::transcript::Transcript>::reverted_mine::{closure#2}>> as core::iter::traits::iterator::Iterator>::next
+miyu_tui::app::paste::returned
+<miyu_tui::input::editor::Editor>::set
+core::ptr::drop_glue::<alloc::vec::Vec<miyu_tui::input::pasted::Piece>>
