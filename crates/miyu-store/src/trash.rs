@@ -31,7 +31,7 @@ pub const DELETED_AT: &str = "deleted_at";
 
 /// 把会话 `session` 挪进回收处，删的时刻是 `at`：先在会话目录里写下 `deleted_at`、同步，再把整个目录
 /// 改名成回收处里的那一个，同步两头的上一层。回收处没有的先建（Unix 上 0700）。调的一方先停下这个会话：开着的文件
-/// Windows 上挪不走。
+/// Windows 上挪不走。建回收处或改名失败时，删掉刚写的 `deleted_at` 并同步原目录，不在原会话里留脏标记。
 ///
 /// # Errors
 ///
@@ -44,12 +44,96 @@ pub fn discard(root: &DataRoot, session: &SessionId, at: Timestamp) -> io::Resul
     stamp.write_all(format!("{at}\n").as_bytes())?;
     sync_all(&stamp, &stamped)?;
     drop(stamp);
-    create_dir(&trash)?;
-    fs::rename(&from, trash.join(session.as_str()))?;
+    let moved = create_dir(&trash).and_then(|()| fs::rename(&from, trash.join(session.as_str())));
+    if let Err(error) = moved {
+        drop(fs::remove_file(&stamped));
+        drop(sync_dir(&from));
+        return Err(error);
+    }
     if let Some(sessions) = from.parent() {
         sync_dir(sessions)?;
     }
     sync_dir(&trash)
+}
+
+/// 如果回收处里存在会话 `session` 的同编号条目，将它连目录整个删掉（如重新导入已覆盖旧内容的同编号会话后）。
+/// 存在并删掉了交回 `true`，本来就不在的交回 `false`。
+///
+/// # Errors
+///
+/// 删不掉或同步不了回收处目录。
+// 单拎成不内联的函数：核心启动路径不走这里（`perf.md`「排函数」）。
+#[inline(never)]
+pub fn remove(root: &DataRoot, session: &SessionId) -> io::Result<bool> {
+    let trash = root.trashed_sessions();
+    let dir = trash.join(session.as_str());
+    match fs::remove_dir_all(&dir) {
+        Ok(()) => {
+            sync_dir(&trash)?;
+            Ok(true)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// 清理回收处旧条目之前，把它的 `attachments/` 挪回活动会话目录 `sessions/<session>/attachments/`。
+/// 若目标目录里已有同名文件则不覆盖；回收处条目没有 `attachments/` 目录时什么都不做、交回 `false`。
+///
+/// # Errors
+///
+/// 读源目录、挪动文件或同步目录失败；或目标 `attachments` 存在但不是目录。
+// 单拎成不内联的函数：核心启动路径不走这里（`perf.md`「排函数」）。
+#[inline(never)]
+pub fn rescue_attachments(root: &DataRoot, session: &SessionId) -> io::Result<bool> {
+    let trash_dir = root.trashed_sessions().join(session.as_str());
+    let from = trash_dir.join("attachments");
+    match from.symlink_metadata() {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => return Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    }
+    let session_dir = root.session_dir(session);
+    let to = crate::attachments::dir(root, session);
+    match to.symlink_metadata() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            fs::rename(&from, &to)?;
+            sync_dir(&session_dir)?;
+            sync_dir(&trash_dir)?;
+            return Ok(true);
+        }
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "attachments destination is not a directory",
+            ));
+        }
+        Err(error) => return Err(error),
+    }
+    let mut moved = false;
+    let mut failed: Option<io::Error> = None;
+    for entry in fs::read_dir(&from)? {
+        let entry = entry?;
+        let dst = to.join(entry.file_name());
+        if dst.symlink_metadata().is_ok() {
+            continue;
+        }
+        match fs::rename(entry.path(), &dst) {
+            Ok(()) => moved = true,
+            Err(error) if failed.is_none() => failed = Some(error),
+            Err(_) => {}
+        }
+    }
+    if moved {
+        sync_dir(&to)?;
+        sync_dir(&from)?;
+    }
+    if let Some(error) = failed {
+        return Err(error);
+    }
+    Ok(moved)
 }
 
 /// 清了一次回收处。

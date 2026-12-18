@@ -18,6 +18,7 @@ use miyu_kernel::id::{ContentHash, SessionId};
 use miyu_store::blob::Blobs;
 use miyu_store::bundle::{self, ImportError, Marker};
 use miyu_store::root::DataRoot;
+use miyu_store::trash;
 
 use crate::Core;
 use crate::refusal::Refusal;
@@ -61,13 +62,36 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
         exported: String::new(),
     };
     let done = tokio::task::spawn_blocking(move || {
-        bundle::import(
+        let done = bundle::import(
             &bundle,
             &root.sessions_dir(),
+            Some(&root.trashed_sessions()),
             &Blobs::new(root.blobs()),
             &marker,
         )
-        .map_err(refused_import)
+        .map_err(refused_import)?;
+        // 落盘前已核对过回收处里的同编号旧条目不含更新或分叉内容，导回后顺手清理，避免两处并存导致再次删除冲突或用量重复计入。
+        for session in &done.stale_trash {
+            // 先把旧条目的 attachments/ 挪回活动会话目录（已有同名文件不覆盖），避免删旧条目时把日志引用的附件文件一并清掉。
+            if let Err(error) = trash::rescue_attachments(&root, session) {
+                tracing::warn!(
+                    target: TARGET,
+                    session = session.as_str(),
+                    error = %error,
+                    "trashed attachments not moved back on import"
+                );
+                continue;
+            }
+            if let Err(error) = trash::remove(&root, session) {
+                tracing::warn!(
+                    target: TARGET,
+                    session = session.as_str(),
+                    error = %error,
+                    "stale trash entry not removed on import"
+                );
+            }
+        }
+        Ok::<_, Refusal>(done)
     })
     .await
     .map_err(|_| Refusal::INTERNAL)??;
