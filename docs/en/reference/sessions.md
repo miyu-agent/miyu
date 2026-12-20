@@ -567,6 +567,7 @@ Imports a raw bundle made by `session.export`: use it to move sessions to anothe
 
 - **Checked before anything is written**: every item's hash and the log's sequence numbers must match before anything is written; if anything doesn't match, the whole bundle is refused, and the data root gains nothing.
 - **Ids are kept as they are**: if a session with the same id and the same content already exists, it counts as already imported and is skipped; if the content is different, the import is refused. Importing the same bundle again changes nothing.
+- **Importing a deleted session back**: when the copy in the trash is the same as the bundle, or is the start of it, the import clears that copy from the trash and moves its attachments back into the session folder; when the copy in the trash is newer than the bundle, the import is refused with `session_exists`.
 - **Archives** can be read, searched and exported, and the AI finds them when it searches past conversations; but they can't be continued: sending, reverting, compacting, running slash commands, stopping jobs and other changes to the session (whether sequential or background) are uniformly refused at entry with `archived`. A session marked as an archive in the bundle is still an archive after import. A session that isn't an archive can be continued right after import.
 - Imported sessions can be searched right away, without opening them first. The session list gets a change pushed.
 

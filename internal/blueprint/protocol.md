@@ -1343,6 +1343,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 
 1. 导入照 `miyu_store::bundle::import`（`store.md`「导入原始包」）：先核对再落盘，坏了什么都不留；同编号内容一样的跳过、不一样的拒。
 2. 导完：新落盘的每个会话推一条会话列表的变化（`Listing::changed`）；交给记忆在后台接进回合库（`Memory::index_imported`，照每个会话快照里的人格进那一间，不载入、不抽取），导完就搜得到。
+   删了的会话导回来（施工 TRI-1，`store.md`「导入原始包」第 6、7 条）：回收处里的旧条目比包新的拒 `session_exists`；落盘以后，包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（`trash::forget_superseded`），收不掉的记一行 `WARN trashed copy not cleared after import`，导入照常成功。
 3. 只读存档（会话目录的 `imported.json` 写了 `archive`）：`session.list` 那一项写 `archived: true`；改会话的方法照它拒 `archived`（`import.rs` 的 `refused`，施工 SE-1 补收进连接层 `connection/checks.rs`，在所有业务分派之前对已握手的连接统一查一次，顺序、后台两条路都过这一道）：`session.send`、`interrupt`、`withdraw`、`revert`、`unrevert`、`redo`、`compact`、`clear`、`configure`、`fork`、`respond`、`answer`、`set_permission_level`、`set_workspace`、`set_state`、`command.run`、`job.stop`，`schedule.add` 的 `target.session` 指到存档的也拒。读的（`view.page`、`session.prompts`、导出……）、删、改标题照常。记忆照它不交工具端口：存档载入了也不抽取、不记用到几次。
 4. 运行日志记一行 `INFO sessions imported`（主会话、新的几个、早就在的几个、是不是存档）；读不成的、对不上的各记一行 `WARN bundle not read` / `WARN bundle mismatch`，原因照它说。
 5. 出错：两样都写或都没写、`path` 不是绝对路径、`blob` 不合写法、写了别的格：`bad_params`。`blob` 不在：`unknown_attachment`。不是认得的包：`bad_bundle`。对不上：`bundle_mismatch`。清单的格式比核心新：`bundle_too_new`。同编号内容不一样：`session_exists`（`data.session`）。只给人的头（`People`）。

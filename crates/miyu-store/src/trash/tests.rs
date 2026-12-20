@@ -1,5 +1,6 @@
 //! 回收处的测试：挪进去的整个目录一个字节不变、多一个 `deleted_at`，原处没了；会话不在的报错；清的时候满了时限的删、
 //! 正好满的也删、没满的留、时钟往回拨的留、读不出删的时刻的留并报出来、别的名字不看、没有回收处什么都不做。时钟用测试的。
+//! 删了的会话导回来的几条在 `superseded.rs`（施工 TRI-1）。
 
 use std::time::Duration;
 
@@ -141,3 +142,5 @@ fn nothing_to_purge_without_a_trash() {
     let purged = purge(&root, at(0), WEEK).unwrap();
     assert_eq!((purged.removed, purged.failed.len()), (0, 0));
 }
+
+mod superseded;

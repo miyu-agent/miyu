@@ -5,6 +5,9 @@
 //! - 先核对再落盘（[`miyu_store::bundle::import`]）：坏了什么都不留；同编号、内容一样的当导过了跳过，不一样的拒。
 //! - `archive: true` 的是只读存档（迁移程序导旧版的会话都这样）；包里写了存档的照样是存档。存档能翻、能搜，不能接着说
 //!   （[`refused`]）。
+//! - 回收处里有同编号的（删了以后导回来，施工 TRI-1）：旧条目的日志是包的开头才导，不是的拒 `session_exists`；落盘以后，
+//!   包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（[`trash::forget_superseded`]），
+//!   早就两处并存的也这样自愈；收不掉的留着、记一条警告。
 //! - 导完：新落盘的会话在后台接进回合库，不等人打开一次才搜得到；会话列表推一条变化。
 //! - 只给人的头（`connection/rights.rs`）：包是外面来的，导进来就是这个人的会话。
 
@@ -18,6 +21,7 @@ use miyu_kernel::id::{ContentHash, SessionId};
 use miyu_store::blob::Blobs;
 use miyu_store::bundle::{self, ImportError, Marker};
 use miyu_store::root::DataRoot;
+use miyu_store::trash::{self, Superseded};
 
 use crate::Core;
 use crate::refusal::Refusal;
@@ -61,13 +65,21 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
         exported: String::new(),
     };
     let done = tokio::task::spawn_blocking(move || {
-        bundle::import(
+        let done = bundle::import(
             &bundle,
             &root.sessions_dir(),
+            &root.trashed_sessions(),
             &Blobs::new(root.blobs()),
             &marker,
         )
-        .map_err(refused_import)
+        .map_err(refused_import)?;
+        for session in &done.manifest.sessions {
+            match trash::forget_superseded(&root, &session.id) {
+                Ok(Superseded::Absent) => {}
+                outcome => trashed_copy(&session.id, outcome),
+            }
+        }
+        Ok::<_, Refusal>(done)
     })
     .await
     .map_err(|_| Refusal::INTERNAL)??;
@@ -95,6 +107,31 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
         "sessions": ids(&done.added),
         "present": ids(&done.present),
     }))
+}
+
+/// 回收处里有同编号旧条目的会话收没收掉，记一条（施工 TRI-1）。
+// 单拎成不内联的函数：回收处里几乎从来没有同编号的（`perf.md`「排函数」）。
+#[inline(never)]
+fn trashed_copy(session: &SessionId, outcome: std::io::Result<Superseded>) {
+    match outcome {
+        Ok(Superseded::Cleared) => tracing::info!(
+            target: TARGET,
+            session = session.as_str(),
+            "trashed copy cleared after import"
+        ),
+        Ok(Superseded::Kept) => tracing::info!(
+            target: TARGET,
+            session = session.as_str(),
+            "trashed copy kept: its log is not the start of the session's"
+        ),
+        Ok(Superseded::Absent) => {}
+        Err(error) => tracing::warn!(
+            target: TARGET,
+            session = session.as_str(),
+            error = %error,
+            "trashed copy not cleared after import"
+        ),
+    }
 }
 
 /// 导入失败照哪一种拒。

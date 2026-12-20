@@ -6,8 +6,11 @@
 //! `usage.purged`（[`crate::usage::purged`]），写进去了才删目录；写不进去的留着，下次再清。
 //!
 //! 挪是一次改名：要么挪了、要么没挪，不会留半个会话。`deleted_at` 先写进还在原处的会话目录、落了盘，再改名：回收处里
-//! 的每一个都带着它；写了没来得及挪的，会话照旧在原处，日志只认 12 位数字的段，不碍着它。blob 不动：回收随存储的回收
-//! 那一步（`07-存储.md` 第五节）。
+//! 的每一个都带着它；写了没挪成的（回收处建不了、改名出错）当场删掉它（施工 TRI-1）；崩在中间留下的，会话照旧在原处，
+//! 日志只认 12 位数字的段，不碍着它。blob 不动：回收随存储的回收那一步（`07-存储.md` 第五节）。
+//!
+//! 导回删了的会话（施工 TRI-1）：原始包导进来以后，回收处里同编号的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目
+//! 删掉（[`forget_superseded`]），不让一个会话两处并存。
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -19,7 +22,8 @@ use miyu_kernel::origin::By;
 use miyu_kernel::raw::RawJson;
 use miyu_kernel::time::Timestamp;
 
-use crate::durable::{create_dir, sync_all, sync_dir};
+use crate::bundle::segment_names;
+use crate::durable::{create_dir, is_temp_name, sync_all, sync_dir};
 
 pub mod personas;
 use crate::journal::{self, Entry};
@@ -31,7 +35,7 @@ pub const DELETED_AT: &str = "deleted_at";
 
 /// 把会话 `session` 挪进回收处，删的时刻是 `at`：先在会话目录里写下 `deleted_at`、同步，再把整个目录
 /// 改名成回收处里的那一个，同步两头的上一层。回收处没有的先建（Unix 上 0700）。调的一方先停下这个会话：开着的文件
-/// Windows 上挪不走。
+/// Windows 上挪不走。写不完、建不了回收处、改不了名的，删掉刚写的 `deleted_at` 再报错（施工 TRI-1）。
 ///
 /// # Errors
 ///
@@ -40,16 +44,150 @@ pub fn discard(root: &DataRoot, session: &SessionId, at: Timestamp) -> io::Resul
     let from = root.session_dir(session);
     let trash = root.trashed_sessions();
     let stamped = from.join(DELETED_AT);
-    let mut stamp = File::create(&stamped)?;
-    stamp.write_all(format!("{at}\n").as_bytes())?;
-    sync_all(&stamp, &stamped)?;
-    drop(stamp);
-    create_dir(&trash)?;
-    fs::rename(&from, trash.join(session.as_str()))?;
+    let moved = stamp(&stamped, at)
+        .and_then(|()| create_dir(&trash))
+        .and_then(|()| fs::rename(&from, trash.join(session.as_str())));
+    if let Err(error) = moved {
+        // 没挪成的收回刚写的 `deleted_at`（施工 TRI-1）：会话照旧在原处，不带着一个说它删了的文件。会话目录不在的本来就没写成，
+        // 删不掉的不另报，原来的错要紧。
+        drop(fs::remove_file(&stamped));
+        return Err(error);
+    }
     if let Some(sessions) = from.parent() {
         sync_dir(sessions)?;
     }
     sync_dir(&trash)
+}
+
+/// 往还在原处的会话目录里写 `deleted_at`：删的时刻 `at` 加换行，同步。
+fn stamp(stamped: &Path, at: Timestamp) -> io::Result<()> {
+    let mut stamp = File::create(stamped)?;
+    stamp.write_all(format!("{at}\n").as_bytes())?;
+    sync_all(&stamp, stamped)
+}
+
+/// 导入以后回收处里同编号的旧条目怎么处理了（[`forget_superseded`]，施工 TRI-1）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Superseded {
+    /// 回收处里没有这个会话。
+    Absent,
+    /// 有，但它的日志不是活动会话日志的开头（可能有活动会话没有的内容），或者活动会话不在：留着不动。
+    Kept,
+    /// 有，日志是活动会话日志的开头：附件挪回了活动会话，旧条目删了。
+    Cleared,
+}
+
+/// 会话 `session` 在原处（导进来的、早就在的）、回收处里又有同编号的旧条目时，收掉旧条目（施工 TRI-1）：两处并存的话用量会算两遍，
+/// 再删时改名撞上同名的目录。只有旧条目的日志是活动会话日志的开头（`log_starts`，一样的也算）才收：先把它的 `attachments/`
+/// 挪回活动会话的 `attachments/`（日志可能引用它们；同名的已经在、内容一样的不挪，内容不一样的整个不收），再删掉旧条目。
+/// 别的情形不动。
+///
+/// # Errors
+///
+/// 读不了；附件挪不动（同名的内容不一样也算）；删不掉。出错时旧条目留着（附件可能已经挪回了一部分，不丢）。
+pub fn forget_superseded(root: &DataRoot, session: &SessionId) -> io::Result<Superseded> {
+    let old = root.trashed_sessions().join(session.as_str());
+    match fs::symlink_metadata(&old) {
+        Ok(_) => clear_superseded(&old, &root.session_dir(session)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Superseded::Absent),
+        Err(error) => Err(error),
+    }
+}
+
+/// [`forget_superseded`] 的后一半：回收处里真有同编号的旧条目时才走到。
+// 单拎成不内联的函数：导入时回收处里几乎从来没有同编号的，平常只走到上面那一次查看；并在一起的话这一块算执行过、留在核心的
+// 内存里（`perf.md`「排函数」，同 [`sweep`]）。
+#[inline(never)]
+fn clear_superseded(old: &Path, live: &Path) -> io::Result<Superseded> {
+    if !live.is_dir() || !log_starts(old, live)? {
+        return Ok(Superseded::Kept);
+    }
+    restore_attachments(&old.join("attachments"), &live.join("attachments"))?;
+    fs::remove_dir_all(old)?;
+    if let Some(trash) = old.parent() {
+        sync_dir(trash)?;
+    }
+    Ok(Superseded::Cleared)
+}
+
+/// 把回收处旧条目的附件目录 `from` 里的文件挪进活动会话的附件目录 `to`，不覆盖：同名的已经在、内容一样的不挪（随旧条目删），
+/// 不一样的报错。崩溃留下的临时文件不挪。`from` 不在的什么都不做。
+fn restore_attachments(from: &Path, to: &Path) -> io::Result<()> {
+    let entries = match fs::read_dir(from) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    let mut moved = false;
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_str().is_some_and(is_temp_name) {
+            continue;
+        }
+        let source = entry.path();
+        if !entry.file_type()?.is_file() {
+            return Err(io::Error::other(format!(
+                "{} is not a file, not moving it",
+                source.display()
+            )));
+        }
+        let target = to.join(&name);
+        match fs::symlink_metadata(&target) {
+            Ok(_) if same_bytes(&source, &target)? => continue,
+            Ok(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    format!("{} already exists with other bytes", target.display()),
+                ));
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        if !moved {
+            create_dir(to)?;
+            moved = true;
+        }
+        // 先看过不在再改名：这时活动会话刚导进来、或者早就在，同一个名字同时被存进来的空当可以不管。
+        fs::rename(&source, &target)?;
+    }
+    if moved {
+        sync_dir(to)?;
+    }
+    Ok(())
+}
+
+/// 两个文件的字节一样不一样：先比长度。
+fn same_bytes(one: &Path, other: &Path) -> io::Result<bool> {
+    if fs::metadata(one)?.len() != fs::metadata(other)?.len() {
+        return Ok(false);
+    }
+    Ok(fs::read(one)? == fs::read(other)?)
+}
+
+/// 目录 `head` 里的日志是不是目录 `whole` 里日志的开头（施工 TRI-1）：段名一段段对得上，前几段一个字节不差，`head` 的最后一段是
+/// `whole` 那一段的开头；一样的也算。`head` 一段都没有的算。
+///
+/// # Errors
+///
+/// 两个目录、哪一段读不了。
+pub(crate) fn log_starts(head: &Path, whole: &Path) -> io::Result<bool> {
+    let (ours, theirs) = (segment_names(head)?, segment_names(whole)?);
+    if ours.len() > theirs.len() || ours.iter().zip(&theirs).any(|(one, other)| one != other) {
+        return Ok(false);
+    }
+    for (n, name) in ours.iter().enumerate() {
+        let (one, other) = (fs::read(head.join(name))?, fs::read(whole.join(name))?);
+        let same = if n + 1 == ours.len() {
+            other.starts_with(&one)
+        } else {
+            one == other
+        };
+        if !same {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// 清了一次回收处。

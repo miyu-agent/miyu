@@ -1,5 +1,5 @@
 //! 导入原始包（施工 SE-1 下）：导出再导入一个字节不差、带上标记；重导是空操作；存档的再导出、再导入还是存档；坏了的（哈希不对、
-//! 序号不连、引用的 blob 不在包里、格式太新）什么都不留；同编号内容不一样的拒。
+//! 序号不连、引用的 blob 不在包里、格式太新）什么都不留；同编号内容不一样的拒；回收处里同编号的旧条目比包新的拒（施工 TRI-1）。
 
 use std::io::Write;
 
@@ -10,6 +10,7 @@ use super::*;
 /// 一个数据根里的会话目录和 blob 库。
 struct Side {
     sessions: PathBuf,
+    trashed: PathBuf,
     blobs: Blobs,
 }
 
@@ -18,6 +19,7 @@ fn side(scratch: &Scratch, name: &str) -> Side {
     fs::create_dir_all(&root).expect("建得了");
     Side {
         sessions: root.join("sessions"),
+        trashed: root.join("trash").join("sessions"),
         blobs: Blobs::new(root.join("blobs")),
     }
 }
@@ -65,7 +67,14 @@ fn an_exported_bundle_imports_byte_for_byte_with_its_marker_and_again_is_a_no_op
     let scratch = Scratch::new();
     let (from, to) = (side(&scratch, "a"), side(&scratch, "b"));
     let (bundle, id, first, second) = exported(&scratch, &from, 1);
-    let got = import(&bundle, &to.sessions, &to.blobs, &marker(false)).expect("导得进");
+    let got = import(
+        &bundle,
+        &to.sessions,
+        &to.trashed,
+        &to.blobs,
+        &marker(false),
+    )
+    .expect("导得进");
     assert_eq!(got.added, std::slice::from_ref(&id));
     let dir = to.sessions.join(id.as_str());
     assert_eq!(
@@ -84,7 +93,14 @@ fn an_exported_bundle_imports_byte_for_byte_with_its_marker_and_again_is_a_no_op
         to.blobs.get(&ContentHash::of(b"png bytes")).is_ok(),
         "blob 跟着进来"
     );
-    let again = import(&bundle, &to.sessions, &to.blobs, &marker(false)).expect("重导不报错");
+    let again = import(
+        &bundle,
+        &to.sessions,
+        &to.trashed,
+        &to.blobs,
+        &marker(false),
+    )
+    .expect("重导不报错");
     assert!(again.added.is_empty());
     assert_eq!(again.present, [id]);
     assert_eq!(sessions_in(&to).len(), 1, "不留暂存目录");
@@ -99,7 +115,14 @@ fn an_archive_stays_an_archive_when_exported_and_imported_again() {
         side(&scratch, "c"),
     );
     let (bundle, id, _, _) = exported(&scratch, &from, 2);
-    import(&bundle, &middle.sessions, &middle.blobs, &marker(true)).expect("导得进");
+    import(
+        &bundle,
+        &middle.sessions,
+        &middle.trashed,
+        &middle.blobs,
+        &marker(true),
+    )
+    .expect("导得进");
     let again = scratch.path().join("again.zip");
     let parts = [Part {
         session: id.clone(),
@@ -108,7 +131,14 @@ fn an_archive_stays_an_archive_when_exported_and_imported_again() {
     }];
     let written = write(&parts, &middle.blobs, &about(&id), &again).expect("打得成");
     assert!(written.manifest.sessions[0].archived);
-    import(&again, &last.sessions, &last.blobs, &marker(false)).expect("导得进");
+    import(
+        &again,
+        &last.sessions,
+        &last.trashed,
+        &last.blobs,
+        &marker(false),
+    )
+    .expect("导得进");
     let kept: Marker = serde_json::from_slice(
         &fs::read(last.sessions.join(id.as_str()).join(MARKER)).expect("有标记"),
     )
@@ -124,7 +154,13 @@ fn a_different_session_with_the_same_id_is_refused() {
     let dir = to.sessions.join(id.as_str());
     fs::create_dir_all(&dir).expect("建得了");
     fs::write(dir.join("000000000001.jsonl"), line(1, "something else")).expect("写得进");
-    let got = import(&bundle, &to.sessions, &to.blobs, &marker(false));
+    let got = import(
+        &bundle,
+        &to.sessions,
+        &to.trashed,
+        &to.blobs,
+        &marker(false),
+    );
     assert!(
         matches!(&got, Err(ImportError::Exists(same)) if *same == id),
         "{got:?}"
@@ -211,7 +247,13 @@ fn broken_bundles_leave_nothing_behind() {
             &manifest,
             &[(at.as_str(), &bytes)],
         );
-        let got = import(&bundle, &to.sessions, &to.blobs, &marker(false));
+        let got = import(
+            &bundle,
+            &to.sessions,
+            &to.trashed,
+            &to.blobs,
+            &marker(false),
+        );
         let kind = match &got {
             Err(ImportError::Mismatch(_)) => "mismatch",
             Err(ImportError::TooNew(_)) => "too_new",
@@ -223,5 +265,87 @@ fn broken_bundles_leave_nothing_behind() {
             "{name}: 什么都不留：{:?}",
             sessions_in(&to)
         );
+    }
+}
+
+/// 在 `side` 的回收处里放会话 `id` 的旧条目：照 `segments`（段名、原文）写，带一个 `deleted_at`。
+fn trashed(side: &Side, id: &SessionId, segments: &[(&str, &str)]) -> PathBuf {
+    let dir = side.trashed.join(id.as_str());
+    fs::create_dir_all(&dir).expect("建得了");
+    for (name, text) in segments {
+        fs::write(dir.join(name), text).expect("写得进");
+    }
+    fs::write(dir.join("deleted_at"), "2026-12-20T00:00:00.000Z\n").expect("写得进");
+    dir
+}
+
+/// 回收处里的旧条目比包新（导出以后又说过话再删的，施工 TRI-1）：整个拒，会话目录里什么都不多，回收处一个字节不动。
+#[test]
+fn a_newer_trashed_copy_refuses_an_older_bundle_and_stays_untouched() {
+    let scratch = Scratch::new();
+    let (from, to) = (side(&scratch, "a"), side(&scratch, "b"));
+    let (bundle, id, first, second) = exported(&scratch, &from, 5);
+    let longer = format!("{second}{}", line(4, "导出以后又聊了一句"));
+    let old = trashed(
+        &to,
+        &id,
+        &[
+            ("000000000001.jsonl", &first),
+            ("000000000003.jsonl", &longer),
+        ],
+    );
+    let got = import(
+        &bundle,
+        &to.sessions,
+        &to.trashed,
+        &to.blobs,
+        &marker(false),
+    );
+    assert!(
+        matches!(&got, Err(ImportError::Exists(same)) if *same == id),
+        "{got:?}"
+    );
+    assert!(sessions_in(&to).is_empty(), "{:?}", sessions_in(&to));
+    assert_eq!(
+        fs::read_to_string(old.join("000000000003.jsonl")).expect("还在"),
+        longer
+    );
+    assert_eq!(
+        fs::read_to_string(old.join("000000000001.jsonl")).expect("还在"),
+        first
+    );
+}
+
+/// 回收处里的旧条目和包一样、或者是包的开头：照常导进来（收掉旧条目是端点落盘以后的事，这里不动回收处）。
+#[test]
+fn a_trashed_copy_that_is_the_start_of_the_bundle_lets_it_in() {
+    let scratch = Scratch::new();
+    let from = side(&scratch, "a");
+    let (bundle, id, first, second) = exported(&scratch, &from, 6);
+    let half = line(1, "hi");
+    let cases: [(&str, Vec<(&str, &str)>); 3] = [
+        (
+            "same",
+            vec![
+                ("000000000001.jsonl", &first),
+                ("000000000003.jsonl", &second),
+            ],
+        ),
+        ("one", vec![("000000000001.jsonl", &first)]),
+        ("half", vec![("000000000001.jsonl", &half)]),
+    ];
+    for (name, segments) in cases {
+        let to = side(&scratch, name);
+        let old = trashed(&to, &id, &segments);
+        let got = import(
+            &bundle,
+            &to.sessions,
+            &to.trashed,
+            &to.blobs,
+            &marker(false),
+        )
+        .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        assert_eq!(got.added, std::slice::from_ref(&id), "{name}");
+        assert!(old.join("deleted_at").exists(), "{name}: 回收处这里不动");
     }
 }

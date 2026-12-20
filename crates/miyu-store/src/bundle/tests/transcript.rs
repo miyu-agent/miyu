@@ -36,6 +36,7 @@ fn import_into(scratch: &Scratch, bundle: &Path, name: &str) -> Result<Imported,
     import(
         bundle,
         &root.join("sessions"),
+        &root.join("trash").join("sessions"),
         &Blobs::new(root.join("blobs")),
         &marker,
     )

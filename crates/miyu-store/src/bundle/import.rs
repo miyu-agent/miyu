@@ -9,6 +9,9 @@
 //! 3. 段先写进会话目录旁边的暂存目录（名字点开头，不算会话），全部核对完再一个个改名进位置，各写一份 [`MARKER`]。
 //! 4. 这个数据根里已经有同编号的会话：包里那几段是它日志的开头（一个字节不差）的，当已经导过、跳过；不是的整个拒
 //!    （[`ImportError::Exists`]）。
+//! 5. 回收处（`trashed`，数据根的 `root/trash/sessions/`）里有同编号的旧条目、这个数据根里没有活动的（施工 TRI-1）：旧条目的日志
+//!    是包里这几段的开头（一样的也算）才导，不是的（导出以后又说过话再删的）整个拒（[`ImportError::Exists`]），导进来就丢了那几条。
+//!    放行以后收掉旧条目是调的一方落盘以后的事（[`crate::trash::forget_superseded`]）。
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -79,7 +82,8 @@ impl From<io::Error> for ImportError {
 }
 
 /// 读包 `bundle`，把会话导进 `sessions`（数据根的 `root/sessions/`），blob 放进 `blobs`，每个导进来的会话放一份
-/// `marker` 的内容（`miyu`、`exported` 照清单填）。见模块的说明。
+/// `marker` 的内容（`miyu`、`exported` 照清单填）；`trashed` 是回收处的会话目录（数据根的 `root/trash/sessions/`），只读、不改。
+/// 见模块的说明。
 ///
 /// # Errors
 ///
@@ -87,6 +91,7 @@ impl From<io::Error> for ImportError {
 pub fn import(
     bundle: &Path,
     sessions: &Path,
+    trashed: &Path,
     blobs: &Blobs,
     marker: &Marker,
 ) -> Result<Imported, ImportError> {
@@ -99,7 +104,14 @@ pub fn import(
     fs::create_dir_all(sessions)?;
     let staging = sessions.join(staging_name());
     fs::create_dir(&staging)?;
-    let done = stage_and_place(&mut archive, &manifest, sessions, &staging, blobs, marker);
+    let done = stage_and_place(
+        &mut archive,
+        &manifest,
+        (sessions, trashed),
+        &staging,
+        blobs,
+        marker,
+    );
     // 暂存目录收不掉的（Windows 上还开着）不碍事：点开头，列会话时不认。
     drop(fs::remove_dir_all(&staging));
     done.map(|(added, present)| Imported {
@@ -113,7 +125,7 @@ pub fn import(
 fn stage_and_place(
     archive: &mut ZipArchive<File>,
     manifest: &Manifest,
-    sessions: &Path,
+    (sessions, trashed): (&Path, &Path),
     staging: &Path,
     blobs: &Blobs,
     marker: &Marker,
@@ -152,6 +164,8 @@ fn stage_and_place(
                 return Err(ImportError::Exists(session.id.clone()));
             }
             present.push(session.id.clone());
+        } else if trashed_newer(trashed, &staging.join(session.id.as_str()), &session.id)? {
+            return Err(ImportError::Exists(session.id.clone()));
         }
     }
     for blob in &manifest.blobs {
@@ -403,6 +417,24 @@ fn prefix_of(staged: &Path, at: &Path, session: &ManifestSession) -> io::Result<
         }
     }
     Ok(true)
+}
+
+/// 回收处 `trashed` 里有会话 `id` 的旧条目、它的日志却不是暂存的这几段（`staged`）的开头：导进来再收掉旧条目就丢了它多出来的
+/// 那几条（施工 TRI-1）。回收处里没有的交回 `false`。
+fn trashed_newer(trashed: &Path, staged: &Path, id: &SessionId) -> io::Result<bool> {
+    let old = trashed.join(id.as_str());
+    match old.symlink_metadata() {
+        Ok(_) => not_a_head(&old, staged),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// [`trashed_newer`] 的后一半：回收处里真有同编号的才走到。
+// 单拎成不内联的函数：导入时回收处里几乎从来没有同编号的，同 `trash.rs` 的 `sweep`（`perf.md`「排函数」）。
+#[inline(never)]
+fn not_a_head(old: &Path, staged: &Path) -> io::Result<bool> {
+    Ok(!crate::trash::log_starts(old, staged)?)
 }
 
 /// 暂存目录的名字：点开头（不是会话编号，列会话时不认），带进程号和计数。
