@@ -1,5 +1,7 @@
 //! 记忆的协议几个测试共用的（施工 R-3 补）：回应里的一条怎么读、连上一个核心。
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 use miyu_session::testkit::Script;
@@ -45,4 +47,22 @@ pub async fn connected(home: &Home, script: &Script) -> Client {
     let mut client = Client::connect(with_persona(home, script, Catalog::default()));
     client.hello().await;
     client
+}
+
+/// 搜到为止（最多十秒）：日志先落盘、回合库后写，看到这一轮结束时它可能还没进回合库。
+pub async fn until_found(client: &mut Client, params: Value) -> Vec<Value> {
+    for n in 0..500 {
+        let reply = client
+            .call(&format!("t{n}"), "memory.turns", params.clone())
+            .await;
+        let turns = reply["result"]["turns"]
+            .as_array()
+            .unwrap_or_else(|| panic!("有 turns：{reply}"))
+            .clone();
+        if !turns.is_empty() {
+            return turns;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("十秒内回合库里没有")
 }

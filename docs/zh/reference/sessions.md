@@ -1,4 +1,4 @@
-# 会话：`session.*`、`view.*`
+# 会话：`session.*`、`trash.*`、`view.*`
 
 > <sub>本文档由 Anthropic 的 Claude Fable 5.2 生成。</sub>
 
@@ -33,6 +33,10 @@
 | [`session.prompts`](#sessionprompts) | 列出会话里问过的话 |
 | [`session.export`](#sessionexport) | 把会话导出成原始包或者 Markdown |
 | [`session.import`](#sessionimport) | 导入原始包 |
+| [`trash.list`](#trashlist) | 列出回收处里已经删除的会话 |
+| [`trash.restore`](#trashrestore) | 恢复一个已经删除的会话 |
+| [`trash.purge`](#trashpurge) | 彻底删除回收处里的一个会话 |
+| [`trash.clear`](#trashclear) | 清空回收处 |
 | [`view.page`](#viewpage) | 按页读取历史 |
 | [`view.detail`](#viewdetail) | 读取一次工具调用的完整差异，或者一次压缩的摘要原文 |
 
@@ -41,7 +45,7 @@
 ## 通用
 
 - **会话编号**是 UUIDv7 字符串，按创建的先后排序。
-- **谁能调用**：人可以调用下面所有的方法；对于关在沙盒里的场所会话（群聊、陌生人的私聊），人只能以只读的方式查看，读取类的几个方法仍然可用，其他方法返回 `session_not_found`（见[场所](venues.md)「主人看场所会话」）。扩展只能对它看得到的会话调用这些方法（平台桥只看得到它自己平台上的场所会话，其他扩展看得到本机的会话和你自己的私聊），并且还需要相应的能力：读取类的方法（`session.list`、`session.recap`、`session.tools`、`session.context`、`session.usage_parts`、`session.quota`、`session.prompts`、`view.page`、`view.detail`）需要 `events.read`；创建会话、发送消息、打断、撤回、恢复、重做、压缩、清空、更换配置、分叉、修改标题、重起标题需要 `sessions.drive`；`session.answer`、`session.set_permission_level`、`session.set_workspace`、`session.terminal`、`session.set_terminal`、`session.delete`、`session.export`、`session.import` 只给人调用（`local_only`）。扩展发送消息时如果不带 `as`，这句话记成扩展自己说的（`harness`，名字是软件包的编号）；扩展不能填写 `from`。
+- **谁能调用**：人可以调用下面所有的方法；对于关在沙盒里的场所会话（群聊、陌生人的私聊），人只能以只读的方式查看，读取类的几个方法仍然可用，其他方法返回 `session_not_found`（见[场所](venues.md)「主人看场所会话」）。扩展只能对它看得到的会话调用这些方法（平台桥只看得到它自己平台上的场所会话，其他扩展看得到本机的会话和你自己的私聊），并且还需要相应的能力：读取类的方法（`session.list`、`session.recap`、`session.tools`、`session.context`、`session.usage_parts`、`session.quota`、`session.prompts`、`view.page`、`view.detail`）需要 `events.read`；创建会话、发送消息、打断、撤回、恢复、重做、压缩、清空、更换配置、分叉、修改标题、重起标题需要 `sessions.drive`；`session.answer`、`session.set_permission_level`、`session.set_workspace`、`session.terminal`、`session.set_terminal`、`session.delete`、`session.export`、`session.import` 和 `trash.*` 的四个方法只给人调用（`local_only`）。扩展发送消息时如果不带 `as`，这句话记成扩展自己说的（`harness`，名字是软件包的编号）；扩展不能填写 `from`。
 - **没有在运行的会话会先载入**：核心重启过，或者会话闲置太久已经退下，这样的会话在第一次用到时会自动载入，头不需要处理。
 - **变化通过推送告知**：多数方法只返回 `{}` 或者几条事件的序号，变化本身以事件的形式推送给订阅了这个会话的头（见 [推送](pushes.md)）。
 - **查找会话时的出错**：每个带 `session` 参数的方法都可能返回下面这些错误：
@@ -488,7 +492,7 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 
 ## `session.delete`
 
-把会话挪进回收处，保留 7 天。它派出去的子会话会一起删除。
+把会话挪进回收处，保留 7 天。它派出去的子会话会一起删除。在这 7 天里，你可以用 [`trash.list`](#trashlist) 查看它，用 [`trash.restore`](#trashrestore) 恢复它。
 
 **参数**：`session`。**回应**：`{}`，挪好以后才返回。订阅了这个会话的头会收到 `resync`。
 
@@ -572,6 +576,76 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 - 导入完马上就能搜索到，不需要先打开一次。会话列表会推送一条变化。
 
 **出错**：`bad_params`；`unknown_attachment`（`blob` 不存在）；`bad_bundle`（不是会话包）；`bundle_mismatch`（包已损坏）；`bundle_too_new`（包是更新的版本导出的）；`session_exists`（已经有同样编号、内容不一样的会话，`data.session` 说明是哪一个）。
+
+## `trash.list`
+
+列出回收处里已经删除的会话。这个方法和下面的 `trash.restore`、`trash.purge`、`trash.clear` 都只给人使用的头调用。
+
+**参数**：`limit`（最多列出几项，不填写时列出全部）。
+
+**回应**：`{"sessions": [<一项>…], "keep_days": 7}`。`keep_days` 是删除的会话保留几天：核心每次启动时，会把超过这个天数的会话彻底删除。
+
+- **一项就是一组**：回收处里的一个会话，连同回收处里它的子会话（一层层往下算），合并成一项，列出来的是最上面的那个会话。如果只删除了一个子会话，它的父会话还在，那么这个子会话自己就是一项。
+- **排列**：按删除的时刻从新到旧排列；读不出删除时刻的排在最后。
+- 每一项的字段和 [`session.list`](#sessionlist) 的一项相同，另外还有下面三个字段。已经删除的会话没有在运行，所以 `busy`、`waiting`、`viewed`、`operable` 都不会出现。
+
+| 名字 | 说明 |
+|---|---|
+| `deleted_at` | 删除的时刻；读不出来时不写 |
+| `bytes` | 这一组在磁盘上一共占用多少字节，附件和后台命令的输出也计算在内；无法统计时不写 |
+| `children` | 这一项带着几个子会话；没有时是 0 |
+
+- 只列出你能操作的会话，即本机的会话和没有关进沙盒的场所会话。关在沙盒里的场所会话（例如群聊）不会列出来，下面三个方法也不会处理它们，保留的天数满了以后由核心清除。
+- 日志已经损坏、连第一条事件都读不出来的会话不会列出来，同样在天数满了以后由核心清除。
+
+下面的例子省略了一部分字段：
+
+```json
+→ {"jsonrpc":"2.0","id":"t1","method":"trash.list","params":{"limit":20}}
+← {"id":"t1","jsonrpc":"2.0","result":{"keep_days":7,"sessions":[{"bytes":18342,"children":1,"cwd":"~/src/miyu","deleted_at":"2026-12-22T08:15:42.317Z","last_active":"2026-12-22T08:10:03.120Z","oneshot":false,"parent":null,"session":"01a14aca-d2c4-768c-acc6-a67e35106d22","title":"修 CI"}]}}
+```
+
+**出错**：`bad_params`；`internal_error`（无法读取回收处）。
+
+## `trash.restore`
+
+把一个已经删除的会话从回收处恢复到原处，回收处里它的子会话会一起恢复。
+
+**参数**：`session`：`trash.list` 里的一项，或者它带着的一个子会话。
+
+**回应**：`{"sessions": ["<编号>", …]}`，即恢复了哪几个会话，你指定的那一个排在最前面。
+
+- 恢复以后，会话和删除以前完全一样：对话、附件、标题都在，可以接着对话，也可以再次删除。
+- 如果删除时有子代理还在运行，恢复以后它不会接着运行。下一次打开父会话时，父会话会收到这个子代理的回报（`child.reported`），`reason` 是 `aborted`。
+- 每个恢复的会话都会推送一条 `sessions.changed`。你不需要先打开会话，就能搜索到里面的对话。
+- **编号冲突**：只要这一组里有一个会话，在原处已经有同样编号的会话，整组都不会恢复，返回 `session_exists`。
+- **只恢复子会话**：如果指定的是一个子会话，就只恢复它和它的子会话，它的父会话仍然留在回收处。从父会话分叉出来的会话要读取父会话的日志，在父会话恢复以前，对它的操作会返回 `session_not_found`；父会话被彻底删除以后，它就无法再打开了。
+- **中途出错**：返回 `internal_error` 时，可能已经有几个子会话恢复好了。你指定的那个会话还在回收处，再恢复一次，就会接着恢复剩下的部分。
+
+**出错**：`bad_params`；`session_not_found`（回收处里没有这个会话）；`session_exists`（原处已经有同样编号的会话，`data.session` 说明是哪一个）；`internal_error`（无法移动会话）。
+
+## `trash.purge`
+
+不等保留的天数满，立刻彻底删除回收处里的一个会话，回收处里它的子会话会一起删除。彻底删除以后无法恢复，界面应当先请人确认。
+
+**参数**：`session`，和 `trash.restore` 相同。
+
+**回应**：`{"removed": <彻底删除了几个会话>}`。
+
+- 会话用掉的 token 和金额会先记下来，再删除会话，所以 [`usage.query`](config.md#usagequery) 的总数不会改变。
+- 如果有一个会话无法记下用量或者无法删除，就停在那里，返回 `internal_error`。你指定的那个会话仍然在回收处，可以再删除一次。
+
+**出错**：`bad_params`；`session_not_found`（回收处里没有这个会话）；`internal_error`。
+
+## `trash.clear`
+
+清空回收处：把 `trash.list` 能列出来的会话全部彻底删除，规则和 `trash.purge` 相同。彻底删除以后无法恢复，界面应当先请人确认。
+
+**参数**：没有参数，写 `{}`。写了任何字段都返回 `bad_params`。
+
+**回应**：`{"removed": <彻底删除了几个会话>, "failed": <有几个会话没有删除成功>}`，子会话也计算在内。一组没有删除成功时，不影响其他各组。
+
+**出错**：`bad_params`；`internal_error`（无法读取回收处）。
 
 ## `view.page`
 

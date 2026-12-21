@@ -89,6 +89,7 @@ mod test_support;
 mod timing;
 mod toggles;
 mod toml_changes;
+mod trash;
 mod undo;
 mod uploads;
 mod usage;

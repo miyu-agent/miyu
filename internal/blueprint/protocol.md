@@ -31,12 +31,14 @@
 | `crates/miyu-endpoint/src/sessions/orphans.rs` | 载入时收掉派到一半的空子会话（施工 7-8，「会话表」第 8 条） |
 | `crates/miyu-endpoint/src/sessions/idle.rs` | 闲够了的会话退下：看空闲的任务、问退不退、从表里拿掉（施工 V-2 再补，「会话表」第 9 条；`retire_all` 内存紧时照 `Retiring::Tight` 问、没退的照原因计数，施工 MEM-2、MEM-3；一批至多 `BATCH` 个一起问、问完一批放一次锁，施工 MEM-5）；封存了的报了退得下，任务当场醒来只问报了的那几个（`retirable`、`retire_due`，施工 V-51）；`Core::with_session_idle`（测试里设短的）、`Core::loaded`（这时载入着几个会话） |
 | `crates/miyu-endpoint/src/sessions/delete.rs` | 会话表删会话：认出它派的子会话、停下、挪进回收处（施工 3-8 三补）；删子会话照人停掉它、父会话记回报，都在表的锁里（施工 7-8） |
+| `crates/miyu-endpoint/src/sessions/restore.rs`（施工 TRI-2） | 会话表恢复删了的会话：拿着表的锁挪回去，揭墓碑、报会话列表的变化、接回回合库（「`trash.restore`」） |
 | `crates/miyu-endpoint/src/sessions/pressure.rs`（施工 MEM-2） | 内存紧时把闲着的会话卸出内存：判紧不紧（`judge`、门槛 `threshold`：`FLOOR_PERCENT` 5、`SPARE_PERCENT` 10、`SPARE_CAP` 2 GiB，施工 MEM-4；`MOSTLY_MINE` 50）、隔一阵看一眼的任务（远的照离近线多远隔 10 秒到 2 分钟，`far_wait`，施工 IDLE-1；近线时隔 1 秒，`NEAR_EVERY`，施工 MEM-4）、开会话时叫的那一声（`opened`）、判成紧记的那一行和它的限速（`REPEAT`，施工 MEM-3）（「会话表」第 10 条）；`Core::with_memory_probe`（测试里换读法、设隔多久） |
 | `crates/miyu-endpoint/src/sessions/held.rs`（施工 MEM-3） | 问了一遍以后没退下的照原因各几个（`Held`）：内存紧时那一行的 `held` |
 | `crates/miyu-endpoint/src/from.rs` | `session.send` 的 `from`：去掉控制字符、截到 128 字节，记成 `harness`（施工 7-10） |
 | `crates/miyu-endpoint/src/spawn.rs` | 会话表交给会话的端口：造子会话、给会话发命令（施工 7-5，`session/tools.md`「派子代理」）；停下子会话、照日志看它（施工 7-4）；列主会话（施工 C-3） |
 | `crates/miyu-endpoint/src/list.rs` | `session.list`：标题、置顶照日志算（施工 3-8 三补）；工作目录、最近一次动静、忙不忙（施工 C-3）；读会话列表的索引、照日志补，起来时打开它，删会话删行（施工 3-8 七补，`store/index.md`）。她用 `sessions` 列会话也是这一个 `scan`（`tools/sessions.md`） |
 | `crates/miyu-endpoint/src/import.rs`（施工 SE-1 下） | `session.import`：导入原始包，导完在后台接进回合库；改只读存档的方法照它拒 `archived`（「`session.import`」） |
+| `crates/miyu-endpoint/src/trash.rs`、`list/trashed.rs`（施工 TRI-2） | `trash.list`、`trash.restore`、`trash.purge`、`trash.clear`：认组、判人的头碰不碰得到（`trash.rs`），回收处里的会话写成会话列表的一项（`list/trashed.rs`） |
 | `crates/miyu-endpoint/src/export.rs`（施工 SE-1 上） | `session.export`：一个会话连着后代、分叉来源打成原始包，写到人给的路径（「`session.export`」）；包里放一份 `read` 预设的 `transcript.md`（施工 SE-1 中下中） |
 | `crates/miyu-endpoint/src/export/markdown.rs`、`export/params.rs`、`export/assets.rs`（施工 SE-1 中下上、中下中、中下下） | `session.export {format: "markdown"}`：参数照预设和开关读（`params.rs`），整份喂投影、记原文、要的算有效历史、取 blob，渲染、写文件或放进回应；`children: append` 照任务编号一个个渲染子会话、接在后面；`assets: files` 查 blob、拷进旁边的文件夹（`assets.rs`）；原始包的 `transcript.md` 也照它 |
 | `crates/miyu-endpoint/src/asked.rs`、`asked/tests.rs`（施工 SP-2） | `session.prompts`：一个会话里主人问过的话，照有效历史，只读日志、一遍读完（「`session.prompts`」）；新旧对照平时 300 份，`MIYU_ASKED_FULL` 三千份（CI 的 randomized 那一项设，施工 CI-2） |
@@ -266,6 +268,10 @@
 | `session.set_workspace` | 换会话在哪个目录干活（施工 9-7 上） |
 | `session.configure` | 换模型、人格、预设、思考强度、钉的看图模型、钉的压缩触发线，下一个回合开始生效、换模型和思考强度给头看的当场换（施工 MC-1）（施工 8-10，`models.md`「协议」；人格、预设施工 P-13；思考强度施工 SM-1；看图模型施工 VM-1；压缩触发线施工 CT-1）；会话的上下文上限，当场生效（施工 CTX-1）；场所会话的沙盒开关 `sandbox`，当场生效，只给接这个平台的桥，别的连接 `needs_approval`、什么都不换，主人本人的私聊写了不理（施工 SEC-10，`venues.md`「`venue.session`」） |
 | `session.delete` | 删除会话：挪进回收处，留 7 天（施工 3-8 三补） |
+| `trash.list` | 列出回收处里删了的会话，子会话并进它的父会话那一项（施工 TRI-2）；只给人的头，下面三个也是 |
+| `trash.restore` | 恢复一个删了的会话，连同回收处里它的子孙（施工 TRI-2） |
+| `trash.purge` | 不等 7 天，真删一个删了的会话，连同它的子孙（施工 TRI-2） |
+| `trash.clear` | 清空回收处（施工 TRI-2） |
 | `config.schema` | 配置清单，名字和说明照这个连接的语言（施工 8-2，`config.md`「协议」）；选项可以带 `note`：只有核心查得出的才有，头接在名字后面暗色写（施工 R-5 再补）；可以带 `available: false`：核心查得出用不了的才有，头画成灰的、选不了（施工 R-5 三补）（施工 5-15 再补的 `ticks` 随私密目录去掉了，施工 PV-RM）；包引用了依赖包的设置的，不写 `keys` 的回应在这个包那一组里多一行被引用的那一项，`key` 照旧、`package`、`group` 是引用它的包，带 `declared_by`，所以 `items` 里同一个键可以出现几次（施工 PK-11，`config.md`「协议」「引用依赖包的设置」） |
 | `config.get` | 最终值和来源，每一份文件在哪、版本，现在的全部问题；带 `cwd` 的算上那个目录的项目配置（施工 8-2）。`files` 多 `secrets`，只有 `file`；问题里有密钥文件的、引用取不到的（施工 8-5） |
 | `config.check` | 把一段字当成一层的配置查，不生效（施工 8-2） |
@@ -1342,11 +1348,68 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 回应 `{"main", "sessions", "present"}`：包的主会话、这一次新落盘的会话、早就在的（跳过的），都照清单的先后。
 
 1. 导入照 `miyu_store::bundle::import`（`store.md`「导入原始包」）：先核对再落盘，坏了什么都不留；同编号内容一样的跳过、不一样的拒。
-2. 导完：新落盘的每个会话推一条会话列表的变化（`Listing::changed`）；交给记忆在后台接进回合库（`Memory::index_imported`，照每个会话快照里的人格进那一间，不载入、不抽取），导完就搜得到。
+2. 导完：新落盘的每个会话推一条会话列表的变化（`Listing::changed`）；先揭掉它们在各个人格的回合库里的墓碑（删会话时埋的，施工 TRI-2：原来不揭，删了又导回来的一直搜不到，`memory.md` 第一条第 7 款），再交给记忆在后台接进回合库（`Memory::index_placed`，照每个会话快照里的人格进那一间，不载入、不抽取），导完就搜得到。
    删了的会话导回来（施工 TRI-1，`store.md`「导入原始包」第 6、7 条）：回收处里的旧条目比包新的拒 `session_exists`；落盘以后，包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（`trash::forget_superseded`），收不掉的记一行 `WARN trashed copy not cleared after import`，导入照常成功。
 3. 只读存档（会话目录的 `imported.json` 写了 `archive`）：`session.list` 那一项写 `archived: true`；改会话的方法照它拒 `archived`（`import.rs` 的 `refused`，施工 SE-1 补收进连接层 `connection/checks.rs`，在所有业务分派之前对已握手的连接统一查一次，顺序、后台两条路都过这一道）：`session.send`、`interrupt`、`withdraw`、`revert`、`unrevert`、`redo`、`compact`、`clear`、`configure`、`fork`、`respond`、`answer`、`set_permission_level`、`set_workspace`、`set_state`、`command.run`、`job.stop`，`schedule.add` 的 `target.session` 指到存档的也拒。读的（`view.page`、`session.prompts`、导出……）、删、改标题照常。记忆照它不交工具端口：存档载入了也不抽取、不记用到几次。
 4. 运行日志记一行 `INFO sessions imported`（主会话、新的几个、早就在的几个、是不是存档）；读不成的、对不上的各记一行 `WARN bundle not read` / `WARN bundle mismatch`，原因照它说。
 5. 出错：两样都写或都没写、`path` 不是绝对路径、`blob` 不合写法、写了别的格：`bad_params`。`blob` 不在：`unknown_attachment`。不是认得的包：`bad_bundle`。对不上：`bundle_mismatch`。清单的格式比核心新：`bundle_too_new`。同编号内容不一样：`session_exists`（`data.session`）。只给人的头（`People`）。
+
+**`trash.list`**（施工 TRI-2，`store.md` 第 12 条第 5 款）
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `limit` | 整数，0 起 | 最多几项，不写是全部 |
+
+回应 `{"sessions": [<一项>…], "keep_days": 7}`。`keep_days` 是删了的在回收处留几天（`miyu_store::trash::KEEP_DAYS`，核心起来时照它清）。
+
+1. 一项是一组：回收处里一个会话，连同回收处里它的子孙；列的是组长，父会话不在回收处的那一个。照删的时刻从新到旧，读不出删的时刻的排最后。
+2. 一项就是 `session.list` 的那一项（同一个 `Listed::to_json`，同一套算法读日志），`tokens` 一样连同子孙的，另加三格：
+
+| 格 | 类型 | 说明 |
+|---|---|---|
+| `deleted_at` | 时刻 | 删的时刻；读不出来的不写 |
+| `bytes` | 整数 | 这一组在磁盘上占多少字节，附件、后台命令的输出都算；量不了的不写（记一行 `WARN trashed session not measured`） |
+| `children` | 整数 | 带着几个子孙，没有的写 0 |
+
+   `busy`、`waiting`、`viewed`、`operable` 从来不写：没在跑，也操作不了。
+3. 先照每个会话日志的第一条认父子、判碰不碰得到、排好、套上 `limit`，才整份读要交的那几组的日志。每次都整份读，不写进会话列表的索引：写了，`session.list` 认父子、加 token 时会把删了的算进去。
+4. 第一条读不出来的不列：认不出是谁的、是不是子会话。各记一行 `DEBUG trashed session not recognized`，到了时限由核心起来时的清理收掉。
+5. **谁碰得到**（这四个方法一样）：只给人的头（`People`），扩展调回 `local_only`。人的头碰得到的和活动的会话一样判（`reaches(core, None, 场所, 关没关着)`，施工 Y-2 上）：本机的，没关起来的场所会话，照组长日志的第一条。碰不到的当没有：不列，恢复、真删回 `session_not_found`，清空不动它，等它自己到时限。
+6. 在后台答（`methods/later.rs`）：要读磁盘上的整份日志。
+
+**`trash.restore`**（施工 TRI-2，`store.md` 第 12 条第 5 款）
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `session` | 字符串，必写 | 哪个会话：`trash.list` 的一项，或者它带着的一个子会话 |
+
+回应 `{"sessions": ["<编号>", …]}`：挪回去的会话，它自己在最前。
+
+1. 会话表拿着锁办完一整件，同 `session.delete`：这期间谁都载入不了它们、删不了别的。照顺序答：一个会话是一次改名，和它多大没有关系。
+2. 它和回收处里它的子孙整组挪回。哪一个在 `sessions/` 里已经有同编号的，整组不动：`session_exists`，`data.session` 是哪一个。回收处里没有它、人的头碰不到它：`session_not_found`。
+3. 从最深的子孙挪起，它自己最后。挪每一个之前先揭掉它在各个人格的回合库里的墓碑（`memory.md` 第一条第 7 款），揭不掉的记一行、不挡。挪不了：记一行运行日志，`internal_error`；它自己还在回收处里、`trash.list` 列得出来，再恢复一次接着挪完。
+4. 挪回去的每一个推一条会话列表的变化（`Listing::changed`），在后台接回回合库（`Memory::index_placed`），不用打开就搜得到。出错时出错以前挪回去的也一样。会话列表的索引里没有它们那一行（删的时候删了），下次列的时候照日志补。
+5. 挪回去的就是删以前的那个会话：日志、附件、只读存档的记号都不变。恢复不载入它，用到时才载入，载入照平常：删的时候有一轮没走完的（跟着父会话一起停下的子代理，崩了以后没再打开过的），这时照崩了的收尾（`kernel/session.md`「载入和崩溃」），欠着父会话的回报补上（`aborted`），不接着跑。
+6. 传的是组里的一个子会话：它和它的子孙挪回去，父会话还在回收处。分叉出来的支线（`session.created` 的 `forked`）要读父会话的日志，父会话没恢复时对它的命令回 `session_not_found`，父会话恢复了就打得开；父会话真删了的，它再也打不开。
+
+**`trash.purge`**（施工 TRI-2，`store.md` 第 12 条第 6 款）
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `session` | 字符串，必写 | 同 `trash.restore` |
+
+回应 `{"removed": <真删了几个会话>}`。
+
+1. 不等时限，真删它和回收处里它的子孙，从最深的起。每一个先往 `journal.jsonl` 留用量的底（`usage.purged`，`models.md` 第九条第 5 条），`usage.query` 的总数不变。
+2. 有一个留不了底（日志读不了、`journal.jsonl` 写不进）、删不掉的，停在那里：记一行 `WARN trashed session not purged`，`internal_error`。它和比它浅的都留着，组长还列得出来，再来一次接着删完。
+3. 没有它、碰不到它、等锁的时候恢复走了或者清掉了：`session_not_found`。
+4. 在后台答：要照整份日志算用量、删很多文件。
+
+**`trash.clear`**（施工 TRI-2）
+
+参数 `{}`：写了任何一格都是 `bad_params`，免得以为能指一个会话、却清空了全部。回应 `{"removed": <真删了几个会话>, "failed": <没删成、还留着几个会话>}`，都连子孙一起数。
+
+人的头碰得到的各组一组一组照 `trash.purge` 真删，一组停下了接着办下一组；`deleted_at` 读不出来的也删。组和组之间把回收处的锁放开（`store.md` 第 12 条第 7 款），清得久也不会一直挡着别人删会话、恢复。在后台答。
 
 **`view.detail`**（施工 9-6 三补，2026-10-09 形状和终端界面、网页的会话对过；`04-核心协议.md` 第九节「条目只带摘要，完整的 diff 头展开时用 `view.detail` 按需取」）
 
@@ -1525,7 +1588,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 
 **一个连接**
 
-1. 请求一条条办：上一条的回应放进了写队列（订阅着的会话的，交给了它的转发任务，下面「先见结果，后见回应」），才读下一行。要等的（`session.send` 等落盘，撤销等改完文件，载入会话）等着的时候，这个连接上的下一条也等着。例外是在后台答的：登记成在后台答的查询（现在只有 `link.preview`，施工 W-7），和自带的 `model.call`（要等模型说完，施工 8-20 补）、`memory.dream`、`command.run` 的 `/dream`（几秒到十几秒，施工 R-7 补）、`job.stop`（停子代理要等它连它派的停下、回报落了盘，几秒；一下子停上百个不能排成一队，施工 7-4 修，2026-10-26；`command.run` 的照命令表问，别的命令照旧按顺序答）、装卸软件包的 `package.install`（看一眼 `preview` 的除外）、`package.remove`、`package.upgrade`（下载、解包几秒到几分钟，原来装包时网页点开别的包看详情一直在等，施工 PK-9；几个装包之间照旧由 `Core::packaging` 排队），施工 CB-1 补全的：要连网的（软件源的索引、模型目录、试一家、额度、回顾、算向量、查驱动的编码、查用量补日志和汇率、MCP 的浏览器登录：`package.info`、`package.search`、`package.sync`、`package.upgrades`、`model.list`、`model.embed`、`provider.detect`、`provider.catalog`、`provider.test`、`session.quota`、`session.recap`、`driver.check`、`usage.query`、`usage.convert`、`mcp.login`、`mcp.login_finish`），碰大量磁盘的（`package.check`、`package.clean`、`session.export`、`session.import`），知识库要补索引、等补索引、拉起抽字小程序的（`kb.reindex`、`kb.mount`、`kb.delete`、`kb.read`，带 `wait: true` 的 `kb.list`、`kb.documents`、`kb.search`），由 `methods/later.rs` 的 `answered_later` 认：交给这个连接的一个后台任务，接着读下一行；办完了回应照 `id` 对上，照办完那一刻的订阅走「先见结果，后见回应」第 1 条（`/dream` 的回应排在它那条 `command.ran` 后面，和按顺序答的命令一样；`subscriptions/later.rs`），别的直接放进写队列；连接断了，这些任务一起停，装卸软件包的例外（`outlives_connection`）：它不进这个连接的任务组，办完为止，回应发不出去就丢掉，免得刷新、断网砍在下载、解包的中途留下装了一半的目录。照顺序答的每个方法都登记在 `methods/pace.toml` 的一组里，写明为什么不会压住连接；两边都没登记的新方法，门禁的「文档」一项报（`xtask/src/pace.rs`，施工 CB-1）。
+1. 请求一条条办：上一条的回应放进了写队列（订阅着的会话的，交给了它的转发任务，下面「先见结果，后见回应」），才读下一行。要等的（`session.send` 等落盘，撤销等改完文件，载入会话）等着的时候，这个连接上的下一条也等着。例外是在后台答的：登记成在后台答的查询（现在只有 `link.preview`，施工 W-7），和自带的 `model.call`（要等模型说完，施工 8-20 补）、`memory.dream`、`command.run` 的 `/dream`（几秒到十几秒，施工 R-7 补）、`job.stop`（停子代理要等它连它派的停下、回报落了盘，几秒；一下子停上百个不能排成一队，施工 7-4 修，2026-10-26；`command.run` 的照命令表问，别的命令照旧按顺序答）、装卸软件包的 `package.install`（看一眼 `preview` 的除外）、`package.remove`、`package.upgrade`（下载、解包几秒到几分钟，原来装包时网页点开别的包看详情一直在等，施工 PK-9；几个装包之间照旧由 `Core::packaging` 排队），施工 CB-1 补全的：要连网的（软件源的索引、模型目录、试一家、额度、回顾、算向量、查驱动的编码、查用量补日志和汇率、MCP 的浏览器登录：`package.info`、`package.search`、`package.sync`、`package.upgrades`、`model.list`、`model.embed`、`provider.detect`、`provider.catalog`、`provider.test`、`session.quota`、`session.recap`、`driver.check`、`usage.query`、`usage.convert`、`mcp.login`、`mcp.login_finish`），碰大量磁盘的（`package.check`、`package.clean`、`session.export`、`session.import`，施工 TRI-2 起 `trash.list`、`trash.purge`、`trash.clear`），知识库要补索引、等补索引、拉起抽字小程序的（`kb.reindex`、`kb.mount`、`kb.delete`、`kb.read`，带 `wait: true` 的 `kb.list`、`kb.documents`、`kb.search`），由 `methods/later.rs` 的 `answered_later` 认：交给这个连接的一个后台任务，接着读下一行；办完了回应照 `id` 对上，照办完那一刻的订阅走「先见结果，后见回应」第 1 条（`/dream` 的回应排在它那条 `command.ran` 后面，和按顺序答的命令一样；`subscriptions/later.rs`），别的直接放进写队列；连接断了，这些任务一起停，装卸软件包的例外（`outlives_connection`）：它不进这个连接的任务组，办完为止，回应发不出去就丢掉，免得刷新、断网砍在下载、解包的中途留下装了一半的目录。照顺序答的每个方法都登记在 `methods/pace.toml` 的一组里，写明为什么不会压住连接；两边都没登记的新方法，门禁的「文档」一项报（`xtask/src/pace.rs`，施工 CB-1）。
 2. 读和写分开：写的一头从写队列里一行行写出去，队列最多攒 256 行。这时已经排在队列里的几行一起写、只冲一次（施工 V-22，`connection/outbox.rs`）：不等后面的，一次最多攒 256 KiB；写出去的字节、先后和一行行写的一模一样（回应、推送都从这一个队列出来）。流式时一个字一条推送，以前每条两次写、一次冲。写不出去就停；读的一头往写队列放回应、放不进去时发现，断开（交给转发任务的那一条放得进，要到再下一条）。
 3. 断开：`protocol_mismatch`、`bad_token` 回完；对方关了、读出错。一行太长的只回 `line_too_long`（施工 YC-5），不断开（施工 FX-1）。
 4. 断开以后，这个连接的订阅都停了。会话照常跑：头走了，在跑的那一轮照样跑完。
@@ -1775,6 +1838,15 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `WARN` | `session index row not removed session=… error=…` | 删会话时删不掉索引里那一行 |
 | `WARN` | `session not deleted session=… error=…` | 删会话时这一个挪不进回收处 |
 | `ERROR` | `delete panicked panic=…` | 删会话崩了 |
+| `INFO` | `session restored session=…` | 从回收处恢复了一个会话（施工 TRI-2），一组里一个一行 |
+| `WARN` | `session not restored session=… error=…` | 恢复时停在这一个（施工 TRI-2） |
+| `INFO` | `trashed session purged session=… removed=…` | 人真删了一组（施工 TRI-2）：哪个会话、连子孙几个 |
+| `WARN` | `trashed session not purged session=… error=…` | 真删、清空时停在这一个：留不了用量的底、删不掉（施工 TRI-2） |
+| `INFO` | `trash cleared removed=… failed=…` | 人清空了回收处（施工 TRI-2） |
+| `WARN` | `trash not read error=…` | 看回收处时读不了它（施工 TRI-2） |
+| `DEBUG` | `trashed session not recognized session=… error=…` | 看回收处时这一个的日志第一条读不出来（施工 TRI-2） |
+| `WARN` | `trashed session not measured session=… error=…` | 列回收处时量不了这一组占多少字节（施工 TRI-2） |
+| `ERROR` | `restore panicked panic=…`、`trash panicked panic=…` | 恢复、列、真删、清空崩了（施工 TRI-2） |
 | `WARN` | `workspace not prepared kind=…` | 退回的工作区建不成 |
 | `DEBUG` | `already stopped session=…` | 停下全部会话、删会话时，这一个已经停了 |
 | `DEBUG` | `created session already stopped` | 停下全部会话时，要停的时候还在写 `session.created` 的那一个写完时已经停了（施工 CS-9，「会话表」第 11 条） |
@@ -1969,6 +2041,8 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `crates/miyu-endpoint/tests/sessions_changed.rs`、`src/listing/tests.rs`、`src/subscriptions/sessions/tests.rs`（施工 9-5） | 订阅的回应是整张列表、没标题的带 `preview`；造会话、一轮开始、空下来、改名、置顶、删会话各推一项，整项和 `session.list` 的一样，有标题就不带预览；内核起的标题也推；取消以后不推；`sessions` 带 `session`、`after` 是参数不对；另一个连接一直改名时订阅，回应以后推来的不比回应里的旧；列表记的号盖住它前面的变化；转发任务先写回应、丢掉号不大于它的、掉队推 `resync` 停下 |
 | `crates/miyu-endpoint/tests/delete.rs` | 删除会话（施工 3-8 三补）：空闲的整个目录挪进回收处、日志不变、`deleted_at` 是删的时刻，列不出来，再发命令、订阅、改名、打断、再删都是没有这个会话，重发造它的那一条另造一个；回合进行中的拒绝、什么都没动，打断以后删得掉；核心重启以后没在跑的不载入就删（被重启打断的那一轮不接着干）；参数不对、没有的会话 |
 | `crates/miyu-endpoint/src/sessions/delete/tests.rs`（施工 7-8） | 删子会话在表的锁里停它、父会话记回报：父会话一记下它停了就去叫醒它，拿到表的锁时它已经删掉了，删得掉（挪进锁以前，这时它又开了一轮，删的时候说有回合在进行） |
+| `crates/miyu-endpoint/tests/trash_sessions.rs`（施工 TRI-2） | 真核心，看和恢复：列出来的一项和删以前 `session.list` 的那一项逐格相同，另加三格；子会话并进组长，后删的在前，`limit`，不进会话列表，读不出删的时刻的最后，第一条读不出来的不列；恢复以后日志一个字节不变、列表里同删以前、推了会话列表的变化、不打开就搜得到、接着说话的请求带着以前的话、能再删；单独恢复一个支线，父会话恢复以前打不开、恢复以后打得开；有同编号的整组不动；没有的、写错的编号；删的时候还在跑的子代理恢复以后不接着跑、打开父会话时补报 `aborted`；子会话挪回去了、组长挪不动时回 `internal_error`，组长还列得出来，再来一次接着挪完（只在 Unix 上） |
+| `crates/miyu-endpoint/tests/trash_purge.rs`（施工 TRI-2） | 真核心，真删和清空：连同子孙没了、别的组不动，`journal.jsonl` 留了底、`usage.query` 前后一样；日志读不下去的留不了底，回 `internal_error`、清空时数进 `failed`、别的照清，读得了以后再清一次清掉；支线的父会话真删了以后支线打不开、照样列得出来、能删；`trash.clear` 写了参数的拒；桥删了的关着的私聊人的头四个方法都碰不到，桥自己调四个都是 `local_only` |
 | `crates/miyu-endpoint/tests/orphans.rs`（施工 7-8） | 真核心：父会话派出去一个子代理，没来得及记下 `job.started` 就崩了（日志截在派它的那条回复后面），再载入父会话时子会话挪进回收处；一次派两个、只记下一个的只收那一个；记下了的照留 |
 | `crates/miyu-endpoint/tests/delete_children.rs` | 删会话连子会话（施工 3-8 三补）：主会话派的子代理、子代理派的孙代理一起停下、各自挪进回收处，两条后台命令各杀一次、谁都不记回报；删一个正忙的子会话，主会话记一条 `stopped` 的回报（`by` 是子会话、不带 `by_model`）、被叫醒，子会话挪走、主会话还在；报过 `done` 又被留了言、主会话又在等它的，删它也记一条 `stopped`、叫醒主会话（施工 7-7）；主会话已经进了回收处的，删子会话照样删、不送；子代理派的编号带着它自己的 `j1`（`j1.1`、`j1.2`），删孙会话时子会话记的 `stopped` 回报是 `j1.1`（施工 7-1 补） |
 | `crates/miyu-endpoint/tests/spawn.rs` | 会话里派子代理，会话表造出子会话、交代送进去、替身模型在子会话里答话；`session.list` 里子会话写着父会话、主会话写 `null`（施工 7-5） |
@@ -2048,7 +2122,7 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 - `04-核心协议.md` 第九节 `session.recap`：回顾（2026-10-01 项目主人定），照 codex 的做法单独发一次辅助请求。
 - `04-核心协议.md` 第九节 `session.set_permission_level`、`02-内核.md` 第六节「权限级别怎么切」、`11-权限与沙盒.md` 第二节：切权限级别。
 - `04-核心协议.md` 第九节 `blob.put`、`22-命令行.md` 第三节 `--file`、`03-事件模型.md` 第四节（量不出尺寸的不当图片）、E4：附件（施工 3-9 三补）。
-- `04-核心协议.md` 第九节 `session.set_meta`、`session.delete`，`03-事件模型.md` 第三节 `session.meta_changed`：改标题、置顶、删除会话；删了的进回收处、留 7 天（2026-09-30 项目主人定）。
+- `04-核心协议.md` 第九节 `session.set_meta`、`session.delete`，`03-事件模型.md` 第三节 `session.meta_changed`：改标题、置顶、删除会话；删了的进回收处、留 7 天（2026-09-30 项目主人定）；看、恢复、手动清施工 TRI-2。
 - `04-核心协议.md` 第九节 `mermaid.render`：mermaid 源码画成 SVG，细节见 `mermaid.md`（施工 W-4）。
 - `04-核心协议.md` 第九节、`10-自带软件.md` 第四节 `net`：`link.preview`，细节见 `net.md`（施工 W-7）。
 - `04-核心协议.md` 第十节「后续再定」（分块上传）：`blob.open`、`blob.write`、`blob.close`，细节见 `web-module.md`「六、分块上传」（施工 W-5）。
@@ -2064,7 +2138,6 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 - 第九节表里的其余方法：`session.fork`、`command.run`、查询……（`04-核心协议.md` 第九节）。
 - blob 的一般回收（删会话以后没人引用的、`blob.put` 自己崩溃留下的那种临时文件）：`store.md`「还没有的」。
 - 视图流，`view.*` 这些推送；核心决定「显示什么」（第五节、P3）。会话列表流 `sessions.changed` 施工 9-5 做了。
-- 找回删了的会话、自动起标题（照第一句话生成，要请求模型）：以后（施工 3-8 三补）。回收处里的文件留着，找回时挪回去。
 - 队列紧张时先合并同一条目的连续增量（第七节）。
 - 头发现核心比自己旧，请求它空闲时重启（第八节，`kernel.restart_when_idle`）。
 - 远程连接、登录令牌、WebSocket 和它的 Origin 检查；扩展、桥当提供者，反向调用（第二节、第四节）。

@@ -8,7 +8,7 @@
 //! - 回收处里有同编号的（删了以后导回来，施工 TRI-1）：旧条目的日志是包的开头才导，不是的拒 `session_exists`；落盘以后，
 //!   包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（[`trash::forget_superseded`]），
 //!   早就两处并存的也这样自愈；收不掉的留着、记一条警告。
-//! - 导完：新落盘的会话在后台接进回合库，不等人打开一次才搜得到；会话列表推一条变化。
+//! - 导完：新落盘的会话先揭掉删它时埋的墓碑（施工 TRI-2），在后台接进回合库，不等人打开一次才搜得到；会话列表推一条变化。
 //! - 只给人的头（`connection/rights.rs`）：包是外面来的，导进来就是这个人的会话。
 
 use std::path::PathBuf;
@@ -64,6 +64,7 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
         miyu: String::new(),
         exported: String::new(),
     };
+    let recall = Arc::clone(&core.memory.turns);
     let done = tokio::task::spawn_blocking(move || {
         let done = bundle::import(
             &bundle,
@@ -73,6 +74,10 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
             &marker,
         )
         .map_err(refused_import)?;
+        // 删了又导回来的（施工 TRI-2）：删的时候在回合库里埋了墓碑，不揭掉的话接不回去、一直搜不到。
+        for session in &done.added {
+            crate::trash::unbury(&recall, session);
+        }
         for session in &done.manifest.sessions {
             match trash::forget_superseded(&root, &session.id) {
                 Ok(Superseded::Absent) => {}
@@ -87,7 +92,7 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
         core.listing.changed(core, session.clone());
     }
     if !done.added.is_empty() {
-        core.memory.index_imported(done.added.clone());
+        core.memory.index_placed(done.added.clone());
     }
     tracing::info!(
         target: TARGET,

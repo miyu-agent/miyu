@@ -42,6 +42,8 @@ mod subagent_model_fact;
 mod support;
 mod system_append;
 mod ticket_extension;
+mod trash_purge;
+mod trash_sessions;
 mod turn_inject;
 
 mod advisor;

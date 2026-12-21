@@ -489,6 +489,7 @@ pub(crate) mod defaults;
 mod pages;
 pub(crate) mod shown;
 pub(crate) mod tokens;
+pub(crate) mod trashed;
 
 #[cfg(test)]
 mod tests;

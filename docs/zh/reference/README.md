@@ -18,7 +18,7 @@
 | 页 | 方法 |
 |---|---|
 | [连接](connection.md) | 怎样连接、一行一条消息、`hello`、`subscribe`、`unsubscribe`、`account.*`、`login.*` |
-| [会话](sessions.md) | `session.*`、`view.page`、`view.detail` |
+| [会话](sessions.md) | `session.*`、`trash.*`、`view.page`、`view.detail` |
 | [视图流](view.md) | 可以直接画到界面上的条目、会话的状态 |
 | [事件](events.md) | 会话日志里的每一种事件 |
 | [推送](pushes.md) | 每一条流推送什么 |

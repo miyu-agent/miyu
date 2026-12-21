@@ -276,6 +276,7 @@ AI 要做需要确认的操作时（例如开放权限下安装软件包、只�
 | 分叉 | `session.fork` |
 | 导出 | `session.export`：`format` 写 `bundle`（原始包）或 `markdown` |
 | 删除 | `session.delete` |
+| 查看已经删除的会话、恢复、彻底删除、清空回收处 | `trash.list`、`trash.restore`、`trash.purge`、`trash.clear` |
 
 多数方法只回 `{}` 或几条事件的序号，变化本身会通过推送到达。每个方法详细的见 [会话](../reference/sessions.md)。
 

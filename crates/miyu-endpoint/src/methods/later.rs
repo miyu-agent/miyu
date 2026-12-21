@@ -38,6 +38,8 @@ pub(crate) fn answered_later(core: &Core, request: &Request) -> bool {
         "mcp.login" | "mcp.login_finish" => true,
         // 施工 CB-1：导出、导入会话要读写整个会话连同后代的日志和附件，大的几秒以上。
         "session.export" | "session.import" => true,
+        // 施工 TRI-2：列回收处要整份读删了的会话的日志，真删、清空要照整份日志留用量的底、删很多文件。恢复只改名，照顺序答。
+        "trash.list" | "trash.purge" | "trash.clear" => true,
         // 施工 CB-1：知识库要补索引、等补索引的（上万篇要几分钟）：重建、挂目录当场补完；删库要等这个库后台那一趟补完；读 PDF、
         // 网页要拉起抽字的小程序。列库、列文档、搜带 `wait: true` 的补完再回，不带的不等补、照顺序答（施工 K-11、KB-1）。
         "kb.reindex" | "kb.mount" | "kb.delete" | "kb.read" => true,
@@ -112,6 +114,7 @@ pub(crate) async fn call_later(
         "session.recap" => super::session::recap(core, request).await,
         "session.export" => crate::export::export(core, peer, params(request)?).await,
         "session.import" => crate::import::import(core, params(request)?).await,
+        "trash.list" | "trash.purge" | "trash.clear" => crate::trash::call(core, request).await,
         "usage.query" => crate::usage::query(core, peer.language, params(request)?).await,
         "usage.convert" => crate::usage::convert::convert(core, params(request)?).await,
         // 查扩展驱动的编码稳不稳（施工 MD-3）：会重启那个扩展。

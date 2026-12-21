@@ -139,3 +139,38 @@ fn forgetting_a_session_buries_it_first() {
         .unwrap();
     assert!(index.keys().unwrap().is_empty(), "删掉以后补进来的一批不写");
 }
+
+/// 会话回到 `sessions/`（施工 TRI-2）：揭掉每个人格的回合库里它那块墓碑，补进来的一批又写得进、从头补；别的会话的墓碑、它撤销了
+/// 的那一轮的墓碑不动。没埋过的再揭一次不要紧。
+#[test]
+fn a_session_that_came_back_is_unburied_everywhere_and_written_again() {
+    let scratch = Scratch::new("recall-unbury");
+    let root = root_in(&scratch);
+    let indexes = RecallIndexes::new(&root);
+    let back = SessionId::parse("0192f3a0-1111-7abc-8def-001122334455").unwrap();
+    let gone = SessionId::parse("0192f3a0-2222-7abc-8def-001122334455").unwrap();
+    let rooms = ["engineer", "写作助手"].map(|persona| indexes.turns(&Room::persona(persona)).0);
+    let whole = |session: &SessionId| {
+        [Edit::Put {
+            key: format!("{session}/3"),
+            text: "删了又恢复的那一句".into(),
+            at: at(1),
+        }]
+    };
+    for index in &rooms {
+        index.apply(back.as_str(), &whole(&back), seq(9)).unwrap();
+        index.bury(&format!("{back}/5")).unwrap();
+    }
+    indexes.forget_session(&back).unwrap();
+    indexes.forget_session(&gone).unwrap();
+    indexes.unbury_session(&back).unwrap();
+    indexes.unbury_session(&back).unwrap();
+    for index in &rooms {
+        assert_eq!(index.mark(back.as_str()).unwrap(), None, "从头补");
+        index.apply(back.as_str(), &whole(&back), seq(9)).unwrap();
+        index.apply(gone.as_str(), &whole(&gone), seq(9)).unwrap();
+        assert_eq!(index.keys().unwrap(), [format!("{back}/3")]);
+        assert!(index.is_buried(&format!("{gone}/")).unwrap());
+        assert!(index.is_buried(&format!("{back}/5")).unwrap());
+    }
+}

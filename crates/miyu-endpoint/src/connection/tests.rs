@@ -57,6 +57,11 @@ fn people_only_stays_people_only() {
         "account.setup_code",
         "core.stop",
         "login.ticket",
+        // 施工 TRI-2：看、恢复、真删删了的会话。
+        "trash.list",
+        "trash.restore",
+        "trash.purge",
+        "trash.clear",
         // 表里没有的。
         "no.such_method",
         "tool.call",

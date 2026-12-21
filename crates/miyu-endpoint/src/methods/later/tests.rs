@@ -114,6 +114,9 @@ fn slow_knowledge_and_network_methods_are_answered_in_the_background() {
         "usage.convert",
         "session.export",
         "session.import",
+        "trash.list",
+        "trash.purge",
+        "trash.clear",
         "mcp.login",
         "mcp.login_finish",
     ] {
@@ -127,5 +130,10 @@ fn slow_knowledge_and_network_methods_are_answered_in_the_background() {
     assert!(!answered_later(
         &core,
         &request("kb.add", json!({"kb": "a"}))
+    ));
+    // 恢复照顺序答（施工 TRI-2）：后面的请求看得到它回来了。
+    assert!(!answered_later(
+        &core,
+        &request("trash.restore", json!({"session": "x"}))
     ));
 }

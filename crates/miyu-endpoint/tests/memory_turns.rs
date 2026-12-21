@@ -3,33 +3,14 @@
 //! 搜得到以前那一轮：会话、轮、时刻、人的话加她的回答；`limit`；另一间的搜不到；空的、写错的 `bad_params`，没装的
 //! `memory_not_installed`。
 
-use std::time::Duration;
-
-use serde_json::{Value, json};
+use serde_json::json;
 
 use miyu_session::testkit::{Play, Script};
 use miyu_tool::Catalog;
 
-use crate::support::memories::with_persona;
+use crate::support::deleting::delete;
+use crate::support::memories::{until_found, with_persona};
 use crate::support::*;
-
-/// 搜到为止（最多十秒）：日志先落盘、回合库后写，看到这一轮结束时它可能还没进回合库。
-async fn until_found(client: &mut Client, params: Value) -> Vec<Value> {
-    for n in 0..500 {
-        let reply = client
-            .call(&format!("t{n}"), "memory.turns", params.clone())
-            .await;
-        let turns = reply["result"]["turns"]
-            .as_array()
-            .unwrap_or_else(|| panic!("有 turns：{reply}"))
-            .clone();
-        if !turns.is_empty() {
-            return turns;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    panic!("十秒内回合库里没有")
-}
 
 /// 日志里 `kind` 那一条的序号。
 fn seq_of(home: &Home, session: &str, kind: &str) -> u64 {
@@ -158,4 +139,45 @@ async fn an_imported_archive_is_found_without_being_loaded() {
     // 只接回合库，不抽取：存档里的话不变成记下的记忆。
     let memories = client.call("l1", "memory.list", json!({})).await;
     assert_eq!(memories["result"]["memories"], json!([]), "{memories}");
+}
+
+/// 删了的会话导回来又搜得到（施工 TRI-2）：删的时候在回合库里埋的整个会话的墓碑，导入接回去之前先揭掉。
+#[tokio::test]
+async fn a_deleted_session_imported_back_is_found_again() {
+    let home = Home::new();
+    let script = Script::new([Play::Says("记住了，你用 N 卡。")]);
+    let mut client = Client::connect(with_persona(&home, &script, Catalog::default()));
+    client.hello().await;
+    let session = client.create("c1", "~").await;
+    client.say("c2", &session, "我的显卡是 N 卡").await;
+    home.until_turns(&session, 1).await;
+    until_found(&mut client, json!({"query": "显卡"})).await;
+    let bundle = home.work.join("back.zip");
+    let exported = client
+        .call(
+            "e1",
+            "session.export",
+            json!({"session": session, "format": "bundle", "to": {"path": bundle}}),
+        )
+        .await;
+    assert!(exported.get("error").is_none(), "{exported}");
+    let (_, deleted) = delete(&mut client, "d1", &session).await;
+    assert_eq!(deleted["result"], json!({}), "{deleted}");
+    let gone = client
+        .call("t-gone", "memory.turns", json!({"query": "显卡"}))
+        .await;
+    assert_eq!(gone["result"]["turns"], json!([]), "删了的搜不到：{gone}");
+
+    let imported = client
+        .call("i1", "session.import", json!({"path": bundle}))
+        .await;
+    assert_eq!(
+        imported["result"]["sessions"],
+        json!([session]),
+        "{imported}"
+    );
+    let found = until_found(&mut client, json!({"query": "显卡"})).await;
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["session"], session.as_str());
+    assert_eq!(found[0]["text"], "我的显卡是 N 卡\n\n记住了，你用 N 卡。");
 }

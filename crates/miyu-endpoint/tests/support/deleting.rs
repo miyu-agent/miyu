@@ -44,6 +44,16 @@ pub async fn listed(client: &mut Client, id: &str) -> Vec<String> {
         .collect()
 }
 
+/// `trash.list` 照 `params` 列出来的（施工 TRI-2）；保留天数一直是 7。
+pub async fn in_trash(client: &mut Client, params: Value) -> Vec<Value> {
+    let reply = client.call("trash", "trash.list", params).await;
+    assert_eq!(reply["result"]["keep_days"], 7, "{reply}");
+    reply["result"]["sessions"]
+        .as_array()
+        .unwrap_or_else(|| panic!("有 sessions：{reply}"))
+        .clone()
+}
+
 /// 删会话，交回回应之前读到的推送和回应。
 pub async fn delete(client: &mut Client, id: &str, session: &str) -> (Vec<Value>, Value) {
     let request = json!({"jsonrpc": "2.0", "id": id, "method": "session.delete", "params": {"session": session}});

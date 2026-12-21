@@ -11,10 +11,14 @@
 //!
 //! 导回删了的会话（施工 TRI-1）：原始包导进来以后，回收处里同编号的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目
 //! 删掉（[`forget_superseded`]），不让一个会话两处并存。
+//!
+//! 看、恢复、手动清（施工 TRI-2）：[`Contents`] 只读每个会话的第一条认父子，分好组；[`restore`] 把一组挪回原处，[`remove_group`]
+//! 不等时限真删一组。动里面的会话目录都先拿同一把锁（`hold`）：不然核心起来时的过期清理删到一半，这一个被恢复走，会话就坏了。
 
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use miyu_kernel::id::{EventKind, SessionId};
@@ -24,14 +28,34 @@ use miyu_kernel::time::Timestamp;
 
 use crate::bundle::segment_names;
 use crate::durable::{create_dir, is_temp_name, sync_all, sync_dir};
-
-pub mod personas;
 use crate::journal::{self, Entry};
 use crate::root::DataRoot;
 use crate::usage;
 
+mod by_hand;
+mod groups;
+pub mod personas;
+
+pub use by_hand::{RestoreError, Stuck, remove_group, restore};
+pub use groups::{Contents, Trashed, bytes};
+
+/// 删了的在回收处留几天：7 天（2026-09-30 项目主人定）。以后放进配置。`trash.list` 的 `keep_days` 也照它（施工 TRI-2）。
+pub const KEEP_DAYS: u64 = 7;
+
+/// 删了的在回收处留多久（[`KEEP_DAYS`]）：核心起来时照它清，会话、人格共用。
+pub const KEEP: Duration = Duration::from_secs(KEEP_DAYS * 24 * 3600);
+
 /// 回收处里每个会话目录下写着删的时刻的那个文件：一行，事件的时刻写法，例如 `2026-09-30T12:00:00.000Z`，加换行。
 pub const DELETED_AT: &str = "deleted_at";
+
+/// 挪进、挪出、删掉回收处里的会话目录之前先拿的锁（施工 TRI-2）：一个进程一把。
+static CHANGING: Mutex<()> = Mutex::new(());
+
+/// 拿 [`CHANGING`]：挪进来的、过期清理的一个会话拿一次，恢复、手动清的一组拿一次，不整趟占着。等锁的时候别人可能已经动过那个
+/// 目录，拿到以后要重新看一遍。别的线程拿着锁崩了，锁护着的是磁盘上的目录、没有内存里的状态，照常用。
+fn hold() -> MutexGuard<'static, ()> {
+    CHANGING.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// 把会话 `session` 挪进回收处，删的时刻是 `at`：先在会话目录里写下 `deleted_at`、同步，再把整个目录
 /// 改名成回收处里的那一个，同步两头的上一层。回收处没有的先建（Unix 上 0700）。调的一方先停下这个会话：开着的文件
@@ -41,6 +65,7 @@ pub const DELETED_AT: &str = "deleted_at";
 ///
 /// 会话目录不在；写不了 `deleted_at`；建不了回收处；改不了名（回收处里已经有同名的也算）；同步不了。
 pub fn discard(root: &DataRoot, session: &SessionId, at: Timestamp) -> io::Result<()> {
+    let _held = hold();
     let from = root.session_dir(session);
     let trash = root.trashed_sessions();
     let stamped = from.join(DELETED_AT);
@@ -86,6 +111,7 @@ pub enum Superseded {
 ///
 /// 读不了；附件挪不动（同名的内容不一样也算）；删不掉。出错时旧条目留着（附件可能已经挪回了一部分，不丢）。
 pub fn forget_superseded(root: &DataRoot, session: &SessionId) -> io::Result<Superseded> {
+    let _held = hold();
     let old = root.trashed_sessions().join(session.as_str());
     match fs::symlink_metadata(&old) {
         Ok(_) => clear_superseded(&old, &root.session_dir(session)),
@@ -202,7 +228,7 @@ pub struct Purged {
 /// 清一次回收处：删的时刻离 `now` 满了 `keep` 的，先往日志 `journal.jsonl` 里留一条用量的底（`usage.purged`，时刻是
 /// `now`），再连目录整个删掉；留不了底的（会话日志读不了、`journal.jsonl` 写不进）留着，记进 [`Purged::failed`]。没满的、删的时刻比 `now` 还晚的
 /// （时钟往回拨过）留着；读不出删的时刻的也留着，记进 [`Purged::failed`]：说不清它删了多久，不猜。名字不合会话编号写法的
-/// 不是这里放的，不看。回收处还没有的，什么都不做。
+/// 不是这里放的，不看。回收处还没有的，什么都不做。看每一个之前拿一次锁（施工 TRI-2）：等锁的时候恢复走了、手动清掉了的跳过。
 ///
 /// # Errors
 ///
@@ -238,6 +264,11 @@ fn sweep(
             continue;
         };
         let dir = entry.path();
+        let _held = hold();
+        // 列目录以后、拿到锁以前恢复走了、手动清掉了的，不算没清成。
+        if fs::symlink_metadata(&dir).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+            continue;
+        }
         let deleted = match deleted_at(&dir) {
             Ok(deleted) => deleted,
             Err(why) => {
@@ -248,16 +279,19 @@ fn sweep(
         if now.unix_millis().saturating_sub(deleted.unix_millis()) < keep {
             continue;
         }
-        if let Err(why) = keep_usage(root, &session, &dir, now) {
-            purged.failed.push((session, why));
-            continue;
-        }
-        match fs::remove_dir_all(&dir) {
+        match remove(root, &session, &dir, now) {
             Ok(()) => purged.removed += 1,
-            Err(error) => purged.failed.push((session, error.to_string())),
+            Err(why) => purged.failed.push((session, why)),
         }
     }
     Ok(purged)
+}
+
+/// 真删回收处里的会话 `session`（目录在 `dir`），锁在调的一方手里：先留用量的底，留不了的不删，再连目录删掉。没删成的交回为
+/// 什么。
+fn remove(root: &DataRoot, session: &SessionId, dir: &Path, now: Timestamp) -> Result<(), String> {
+    keep_usage(root, session, dir, now)?;
+    fs::remove_dir_all(dir).map_err(|error| error.to_string())
 }
 
 /// 真删会话 `session`（目录在 `dir`）之前，照它的日志算好用量的合计，追加进 `journal.jsonl`。一次请求都没有的不写。

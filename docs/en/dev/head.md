@@ -276,6 +276,7 @@ The other common session actions in an interface, and the methods behind them, a
 | Fork | `session.fork` |
 | Export | `session.export`: `format` is `bundle` (the raw bundle) or `markdown` |
 | Delete | `session.delete` |
+| See deleted sessions, restore one, delete one permanently, empty the trash | `trash.list`, `trash.restore`, `trash.purge`, `trash.clear` |
 
 Most methods only reply with `{}` or the numbers of a few events, and the change itself arrives as pushes. For details on each method, see [Sessions](../reference/sessions.md).
 

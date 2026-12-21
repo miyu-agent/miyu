@@ -1,6 +1,6 @@
 //! 会话表（`internal/designs/07-存储.md` 第七节「会话按需载入」）：照编号找会话；这次运行里没在跑的，从磁盘
 //! 载入；停了的、闲够了退下的拿掉，下次用到再载入（退下在 `sessions/idle.rs`，施工 V-2 再补）。删会话连子会话在
-//! `sessions/delete.rs`（施工 3-8 三补）。造会话在 `sessions/creating.rs`（施工 CS-9 挪出去）。
+//! `sessions/delete.rs`（施工 3-8 三补），恢复删了的在 `sessions/restore.rs`（施工 TRI-2）。造会话在 `sessions/creating.rs`（施工 CS-9 挪出去）。
 //!
 //! 表拿 tokio 的锁护着，载入期间一直拿着：两个连接同时说给同一个没在跑的会话，只载入一次、只起一个
 //! actor（一个会话只能有一个写者，`07-存储.md` 第三节）。造会话也拿着，可核心要停时不拿着它等写盘（`sessions/stopping.rs`）。
@@ -40,6 +40,7 @@ mod peek;
 mod places;
 pub(crate) mod prefix;
 mod pressure;
+mod restore;
 mod setup;
 pub(crate) mod state;
 mod stopping;

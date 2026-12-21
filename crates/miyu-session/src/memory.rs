@@ -176,12 +176,13 @@ impl Memory {
         self.backfills.settle();
     }
 
-    /// 导进来的会话接进回合库（施工 SE-1 下，设计 58 第二节第 8 条）：在后台照日志铺，不载入、不抽取，导完马上搜得到。
-    /// 等它写完照 [`Memory::settle`]。起不来后台线程的记一行。
-    pub fn index_imported(&self, sessions: Vec<SessionId>) {
+    /// 刚放进 `sessions/` 的会话接进回合库：导进来的（施工 SE-1 下，设计 58 第二节第 8 条）、从回收处恢复的（施工 TRI-2）。在后台照
+    /// 日志铺，不载入、不抽取，放好马上搜得到。删过的先照 [`RecallIndexes::unbury_session`] 揭掉墓碑，不然写不进。等它写完照
+    /// [`Memory::settle`]。起不来后台线程的记一行。
+    pub fn index_placed(&self, sessions: Vec<SessionId>) {
         let (recall, root) = (Arc::clone(&self.turns), self.root.clone());
-        self.backfills.run("memory-imported", move || {
-            backfill::imported(&recall, &root, &sessions)
+        self.backfills.run("memory-placed", move || {
+            backfill::placed(&recall, &root, &sessions)
         });
     }
 

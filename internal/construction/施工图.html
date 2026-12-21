@@ -1742,6 +1742,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sKF1"><span class="n">KF-1</span>压缩、清空以后还在的事实<span class="st">…</span></a></li>
         <li><a class="step review" href="#sIR7"><span class="n">IR-7</span>出厂组件升级装得上<span class="st">…</span></a></li>
         <li><a class="step review" href="#sTRI1"><span class="n">TRI-1</span>删了的会话导回来不两处并存<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sTRI2"><span class="n">TRI-2</span>看、恢复、清掉删了的会话<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -70086,6 +70087,59 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/TRI-1-删了的会话导回来不两处并存.md</code>；蓝图 <code>store.md</code>、<code>protocol.md</code>；用户文档 <code>sessions.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sTRI2" aria-labelledby="h-sTRI2">
+  <div class="sheet-head"><h2 id="h-sTRI2"><span class="no">TRI-2</span>看、恢复、清掉删了的会话</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">删了的会话在回收处留 7 天，这期间能列出来、恢复、提前真删、一次清空。一个会话连同它的子会话是一组，一起回来、一起删掉。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · trash.rs、sessions/restore.rs → miyu-store · trash/</span><span class="dir-note">TRI-2</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>trash.list</code>：照每个会话的第一条认父子、只列组长；一项同 <code>session.list</code>，另加 <code>deleted_at</code>、<code>bytes</code>、<code>children</code></li>
+              <li><code>trash.restore</code>：拿着会话表的锁整组改名回去，从最深的挪起；有同编号的整组不动</li>
+              <li><code>trash.purge</code>、<code>trash.clear</code>：先往 <code>journal.jsonl</code> 留用量的底，再真删</li>
+              <li>回到 <code>sessions/</code> 的先揭掉回合库里的墓碑、再接回去：恢复的、导回来的都搜得到</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">trash.* 四个方法</span><span class="rl">internal/blueprint/protocol.md「trash.list」起四节、docs/zh/reference/sessions.md</span></div>
+          <div class="tile new"><span class="nm">组、恢复、手动清、一把锁</span><span class="rl">internal/blueprint/store.md「12. 回收处」第 5 到 7 条</span></div>
+          <div class="tile"><span class="nm">会话回来先揭墓碑</span><span class="rl">internal/blueprint/memory.md 第一条第 7 款</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">TRI-2</dd></div>
+        <div><dt>名称</dt><dd>看、恢复、清掉删了的会话</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-22</dd></div>
+        <div><dt>提交</dt><dd class="mono">TRI-2</dd></div>
+        <div><dt>验收</dt><dd>恢复以后一个字节不变、搜得到、能接着说；真删以后用量总数不变；人碰不到的四个方法都碰不到</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>存储 <code>trash/tests/by_hand.rs</code> 十条、<code>tests/recall_marks.rs</code> 一条</span></li>
+        <li><span class="ok">✓</span><span>端点 <code>tests/trash_sessions.rs</code>、<code>tests/trash_purge.rs</code>：真核心走一遍</span></li>
+        <li><span class="ok">✓</span><span>端点 <code>tests/memory_turns.rs</code>：删了又导回来的搜得到，没修时失败、修完通过</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/TRI-2-看恢复清掉删了的会话.md</code>；蓝图 <code>store.md</code>、<code>protocol.md</code>、<code>memory.md</code>、<code>recall.md</code>、<code>core.md</code>；用户文档 <code>sessions.md</code>。</li>
       </ul>
     </div>
   </div>

@@ -208,6 +208,10 @@ tool.after
 tool.call
 tool.cancel
 tool.guard
+trash.clear
+trash.list
+trash.purge
+trash.restore
 usage.convert
 usage.query
 user.append

@@ -18,7 +18,7 @@ This reference is for programs that connect to the core: "heads" (interface prog
 | Page | Methods |
 |---|---|
 | [Connection](connection.md) | How to connect, one message per line, `hello`, `subscribe`, `unsubscribe`, `account.*`, `login.*` |
-| [Sessions](sessions.md) | `session.*`, `view.page`, `view.detail` |
+| [Sessions](sessions.md) | `session.*`, `trash.*`, `view.page`, `view.detail` |
 | [View stream](view.md) | Entries ready to draw in an interface, and the session's status |
 | [Events](events.md) | Every kind of event in a session log |
 | [Pushes](pushes.md) | What each stream pushes |

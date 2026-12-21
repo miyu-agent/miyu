@@ -243,6 +243,18 @@ impl RecallIndex {
         })
     }
 
+    /// 揭掉一块墓碑，不碰照到哪（施工 TRI-2：会话从回收处恢复、删了又导回来）。没埋的不要紧。
+    ///
+    /// # Errors
+    ///
+    /// 写不进。
+    pub fn unbury(&self, key: &str) -> Result<(), DbError> {
+        self.write(|tx| {
+            tx.execute("DELETE FROM buried WHERE key = ?1", [key])?;
+            Ok(())
+        })
+    }
+
     /// 键 `key` 埋了墓碑没有（施工 R-3 上）。库用不了的当没埋：记忆的出处照活的算，宁可多想起来，不吞掉人说过的。
     ///
     /// # Errors

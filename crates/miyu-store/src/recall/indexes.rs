@@ -81,14 +81,32 @@ impl RecallIndexes {
     ///
     /// 列不出目录；有一份写不进（其余的照样拿掉，报最后一个错）。
     pub fn forget_session(&self, session: &SessionId) -> Result<(), DbError> {
-        let personas = self.personas()?;
         let source = session.to_string();
+        let tomb = tomb(session);
+        // 先埋再拿掉（施工 R-2 下）：埋了以后补进来的一批写不进（`apply`），拿掉以后不会又多出来。
+        self.in_each(|index| index.bury(&tomb).and_then(|()| index.forget(&source)))
+    }
+
+    /// 会话 `session` 又回到 `sessions/`（从回收处恢复、删了又导回来，施工 TRI-2）：揭掉每一份回合库里 [`RecallIndexes::forget_session`]
+    /// 埋的那块整个会话的墓碑。不揭的话 [`RecallIndex::apply`] 一直不写它的，搜不到。要在别人载入得了它之前揭：先揭，载入时、后台
+    /// 接回去时才都从头补一遍；载入在前、揭在后的，它往后写了新的，落后的那一批就补不进了。没埋过的不要紧。
+    ///
+    /// # Errors
+    ///
+    /// 列不出目录；有一份写不进（其余的照样揭，报最后一个错）。
+    // 单拎成不内联的函数：恢复、导入很少见（`perf.md`「排函数」）。
+    #[inline(never)]
+    pub fn unbury_session(&self, session: &SessionId) -> Result<(), DbError> {
+        let tomb = tomb(session);
+        self.in_each(|index| index.unbury(&tomb))
+    }
+
+    /// 对磁盘上有的每一份回合库做 `act`，没开过的这时开。有一份做不成的，其余的照样做，报最后一个错。
+    fn in_each(&self, act: impl Fn(&RecallIndex) -> Result<(), DbError>) -> Result<(), DbError> {
         let mut failed = None;
-        let tomb = format!("{source}/");
-        for persona in personas {
+        for persona in self.personas()? {
             let (index, _) = self.turns(&Room::persona(&persona));
-            // 先埋再拿掉（施工 R-2 下）：埋了以后补进来的一批写不进（`apply`），拿掉以后不会又多出来。
-            if let Err(error) = index.bury(&tomb).and_then(|()| index.forget(&source)) {
+            if let Err(error) = act(&index) {
                 failed = Some(error);
             }
         }
@@ -146,4 +164,9 @@ impl RecallIndexes {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
+}
+
+/// 整个会话的墓碑的键：`会话/`。
+fn tomb(session: &SessionId) -> String {
+    format!("{session}/")
 }
