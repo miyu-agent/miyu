@@ -58,6 +58,7 @@ pub fn samples(driver: &str) -> Vec<Sample> {
             Block::Reasoning(Reasoning {
                 text: "Look at the file first.".to_string(),
                 private: owned("sig-1"),
+                summary: false,
             }),
             Block::HostedTool(HostedTool {
                 call_id: CallId::parse("call_3_2").expect("合写法"),

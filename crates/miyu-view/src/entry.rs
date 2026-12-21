@@ -196,6 +196,10 @@ pub struct Thought {
     pub group: EntryId,
     /// 想的字。
     pub text: String,
+    /// 供应商给的思考摘要，不是原样的思考（施工 THS-1）：条目一出现就带着，头照它决定要不要从里面取标题。不是摘要的不写，读时
+    /// 缺了当不是。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub summary: bool,
     /// 还在想。
     #[serde(default, skip_serializing_if = "is_false")]
     pub open: bool,

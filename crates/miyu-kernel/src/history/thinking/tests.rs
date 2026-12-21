@@ -47,6 +47,7 @@ fn thought(driver: &str) -> Block {
             driver: DriverFamily::parse(driver).unwrap(),
             data: RawJson::of(&serde_json::json!({"signature": "S"})).unwrap(),
         }),
+        summary: false,
     })
 }
 
@@ -55,6 +56,7 @@ fn bare() -> Block {
     Block::Reasoning(Reasoning {
         text: "想一想。".to_string(),
         private: None,
+        summary: false,
     })
 }
 
@@ -122,4 +124,21 @@ fn compaction_undo_and_cuts_keep_it() {
         bare(),
         "撤掉压缩换的那一份一样"
     );
+}
+
+/// 思考是不是摘要只给头看（施工 THS-1）：交去组装的一律去掉，字和私有数据照留。
+#[test]
+fn whether_a_thought_is_a_summary_never_reaches_the_request() {
+    let marked: Vec<Block> = reply()
+        .into_iter()
+        .map(|block| match block {
+            Block::Reasoning(thought) => Block::Reasoning(Reasoning {
+                summary: true,
+                ..thought
+            }),
+            other => other,
+        })
+        .collect();
+    assert_ne!(marked, reply());
+    assert_eq!(History::default().replayable(seq(3), marked), reply());
 }

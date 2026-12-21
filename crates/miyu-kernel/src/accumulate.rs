@@ -64,6 +64,14 @@ pub enum Delta {
         /// 数据本身，原样留着。
         private: Private,
     },
+    /// 这一块的字是供应商给的思考摘要，不是原样的思考（施工 THS-1）：只有思考块有，一块至多一次，在这一块的第一段字以前。
+    ///
+    /// 不放在 [`Delta::Start`] 里：有的接口开块时还没说给的是哪一种，要到第一段字才知道。必须在字以前，因为头照第一段字开
+    /// 条目，条目一出现就要带着它。
+    Summary {
+        /// 第几块。
+        index: usize,
+    },
     /// 供应商侧工具的结果（施工 HT-1）：只有供应商侧工具有，一块至多一次，在这一块收全以前。累积器收下时截到
     /// [`OUTCOME_BYTES`] 以内（[`cut_outcome`]）。
     Outcome {
@@ -102,6 +110,21 @@ pub enum Kind {
     },
 }
 
+/// 到目前为止的一块（[`Accumulator::so_far`]）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SoFar<'a> {
+    /// 是什么。
+    pub kind: &'a Kind,
+    /// 思考的字是摘要（施工 THS-1）。
+    pub summary: bool,
+    /// 拼好的字。
+    pub text: &'a str,
+    /// 供应商侧工具收到的结果（施工 HT-1），截过的。
+    pub outcome: Option<&'a Outcome>,
+    /// 收全了没有。
+    pub ended: bool,
+}
+
 /// 一次响应的累积器。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Accumulator {
@@ -118,6 +141,8 @@ struct Building {
     /// 收到的字，照先后接起来。
     text: String,
     private: Option<Private>,
+    /// 思考的字是摘要（施工 THS-1）。
+    summary: bool,
     /// 供应商侧工具的结果，截过的。
     outcome: Option<Outcome>,
     /// 收全了没有。
@@ -145,7 +170,7 @@ impl Accumulator {
     ///
     /// 增量对不上，是驱动的错，返回 [`DeltaError`]，写明是哪一块、哪里对不上：跳过的编号、
     /// 又开始一次的块、还没开始的块、收全以后又来的、来了两次的私有数据、
-    /// 给供应商侧工具以外的块的结果、来了两次的结果。
+    /// 给供应商侧工具以外的块的结果、来了两次的结果、给思考以外的块的摘要标记、来了两次的和字来了以后才来的摘要标记。
     pub fn apply(&mut self, delta: Delta) -> Result<(), DeltaError> {
         match delta {
             Delta::Start { index, kind } => {
@@ -161,6 +186,7 @@ impl Accumulator {
                     kind,
                     text: String::new(),
                     private: None,
+                    summary: false,
                     outcome: None,
                     ended: false,
                 });
@@ -172,6 +198,19 @@ impl Accumulator {
                     return Err(DeltaError::new(index, "私有数据来了两次"));
                 }
                 block.private = Some(private);
+            }
+            Delta::Summary { index } => {
+                let block = self.open(index)?;
+                if block.kind != Kind::Reasoning {
+                    return Err(DeltaError::new(index, "只有思考分是不是摘要"));
+                }
+                if block.summary {
+                    return Err(DeltaError::new(index, "摘要的标记来了两次"));
+                }
+                if !block.text.is_empty() {
+                    return Err(DeltaError::new(index, "摘要的标记要在字以前"));
+                }
+                block.summary = true;
             }
             Delta::Outcome {
                 index,
@@ -198,16 +237,14 @@ impl Accumulator {
         self.truncated
     }
 
-    /// 到目前为止的每一块（施工 9-8 八补，中途订阅的补推）：是什么、拼好的字、收全了没有、供应商侧工具收到的结果
-    /// （施工 HT-1，截过的），照开始的先后。私有数据不给。
-    pub fn so_far(&self) -> impl Iterator<Item = (&Kind, &str, bool, Option<&Outcome>)> {
-        self.blocks.iter().map(|block| {
-            (
-                &block.kind,
-                block.text.as_str(),
-                block.ended,
-                block.outcome.as_ref(),
-            )
+    /// 到目前为止的每一块（施工 9-8 八补，中途订阅的补推），照开始的先后。私有数据不给。
+    pub fn so_far(&self) -> impl Iterator<Item = SoFar<'_>> {
+        self.blocks.iter().map(|block| SoFar {
+            kind: &block.kind,
+            summary: block.summary,
+            text: &block.text,
+            outcome: block.outcome.as_ref(),
+            ended: block.ended,
         })
     }
 
@@ -266,6 +303,7 @@ impl Accumulator {
                 Kind::Reasoning => Block::Reasoning(Reasoning {
                     text: block.text,
                     private: block.private,
+                    summary: block.summary,
                 }),
                 Kind::ToolCall { name } if block.ended || whole => {
                     calls += 1;

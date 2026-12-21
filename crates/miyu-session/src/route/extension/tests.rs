@@ -144,6 +144,7 @@ fn request(private: Option<&str>) -> Request {
                     driver: DriverFamily::parse(family).expect("家族"),
                     data: RawJson::of(&json!({"sig": family})).expect("JSON"),
                 }),
+                summary: false,
             })],
         });
     }

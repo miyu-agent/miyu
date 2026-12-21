@@ -156,12 +156,18 @@ impl History {
     }
 
     /// 第 `seq` 条回复里的块 `blocks`，照回传的规矩（施工 AN-1，`history/thinking.rs`）：供应商拒过、记下不再回传的思考去掉
-    /// 那一家的私有数据，字留着；别的原样。组装 assistant 消息时照它。
+    /// 那一家的私有数据，字留着；思考是不是摘要只给头看，一律去掉（施工 THS-1），有没有它，请求一个字节都不差；别的原样。
+    /// 组装 assistant 消息时照它。
     pub fn replayable(
         &self,
         seq: Seq,
-        blocks: Vec<crate::block::Block>,
+        mut blocks: Vec<crate::block::Block>,
     ) -> Vec<crate::block::Block> {
+        for block in &mut blocks {
+            if let crate::block::Block::Reasoning(thought) = block {
+                thought.summary = false;
+            }
+        }
         self.thinking.replayable(seq, blocks)
     }
 

@@ -17,9 +17,10 @@ use miyu_kernel::request::{Message, Request};
 use serde_json::{Value, json};
 
 /// 流的样本，一份一种情形。
-const STREAMS: [&str; 16] = [
+const STREAMS: [&str; 17] = [
     "text",
     "reasoning-summary",
+    "reasoning-text",
     "reasoning-encrypted-only",
     "function-calls",
     "done-only",
@@ -82,6 +83,7 @@ fn render((deltas, ending): &(Vec<Delta>, Ending)) -> String {
                 text,
                 failed,
             } => format!("outcome {index} {} failed={failed}", json(text)),
+            Delta::Summary { index } => format!("summary {index}"),
             Delta::Private { index, private } => {
                 format!("private {index} {} {}", private.driver, private.data.get())
             }

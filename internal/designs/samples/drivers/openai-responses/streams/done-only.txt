@@ -1,4 +1,5 @@
 start 0 reasoning
+summary 0
 text 0 "一段\n\n两段"
 start 1 text
 text 1 "整段给的"

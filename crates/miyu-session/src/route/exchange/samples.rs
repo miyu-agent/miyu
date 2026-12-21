@@ -114,6 +114,7 @@ pub(super) fn request(
         Block::Reasoning(Reasoning {
             text: "先读文件，再看图。\n第二行".to_string(),
             private: Some(private(family, thought)),
+            summary: false,
         }),
         text("我看一下。"),
         Block::ToolCall(ToolCall {

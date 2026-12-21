@@ -33,7 +33,12 @@ pub(super) enum Block {
     /// 正文：出了字才有条目。
     Text(Option<EntryId>),
     /// 思考：出了字才有条目。
-    Thought(Option<EntryId>),
+    Thought {
+        /// 它的条目。
+        entry: Option<EntryId>,
+        /// 是摘要（施工 THS-1）：在字以前来，先记着，开条目时写上。
+        summary: bool,
+    },
     /// 调工具：开始就有条目。
     Tool(EntryId),
     /// 供应商侧工具（施工 HT-3）：开始就有条目，不等 `tool.result`。

@@ -215,7 +215,7 @@ fn so_far_gives_the_outcome() {
         outcome(1, "找到了", false),
         start(2, search()),
     ]);
-    let outcomes: Vec<Option<&Outcome>> = accumulator.so_far().map(|(_, _, _, got)| got).collect();
+    let outcomes: Vec<Option<&Outcome>> = accumulator.so_far().map(|block| block.outcome).collect();
     assert_eq!(outcomes, [None, found("找到了").as_ref(), None]);
 }
 

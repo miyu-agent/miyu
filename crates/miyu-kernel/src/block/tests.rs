@@ -41,6 +41,19 @@ fn a_text_carries_private_data_only_when_it_has_some() {
     );
 }
 
+/// 思考是不是摘要（施工 THS-1）：是的读写一字不差，写在最后；以前的日志里没有这一格，读成不是，写出去也没有。
+#[test]
+fn a_reasoning_says_it_is_a_summary_only_when_it_is_one() {
+    for json in [
+        r#"{"type":"reasoning","text":"**先看目录**","summary":true}"#,
+        r#"{"type":"reasoning","text":"**先看目录**","private":{"driver":"openai-responses","data":{"id":"rs_1"}},"summary":true}"#,
+        r#"{"type":"reasoning","text":"**先看目录**"}"#,
+        r#"{"type":"reasoning","text":"","private":{"driver":"openai-responses","data":{"id":"rs_1"}}}"#,
+    ] {
+        round_trip::<Block>(json);
+    }
+}
+
 /// 驱动私有数据里的空格、数字的写法（1.50）都原样留着。
 #[test]
 fn private_data_is_kept_byte_for_byte() {

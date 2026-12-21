@@ -58,7 +58,7 @@
 | `role` | 其余的格 |
 |---|---|
 | `user` | `blocks`：内容块 |
-| `assistant` | `blocks`：内容块，思考连同私有数据原样带着；供应商拒过、记下不再回传的那一段，思考去掉那一家的私有数据、字留着（施工 AN-1，`kernel/history.md`「不再回传的思考」） |
+| `assistant` | `blocks`：内容块，思考连同私有数据原样带着；供应商拒过、记下不再回传的那一段，思考去掉那一家的私有数据、字留着（施工 AN-1，`kernel/history.md`「不再回传的思考」）；思考块的 `summary` 一律没有（施工 THS-1）：它只给头看，请求的字节、哈希和没有它的时候一样 |
 | `tool` | `call_id`：哪一次调用；`error`：算不算出错；`blocks`：内容块 |
 
 内容块的写法见 `kernel/blocks.md`。
@@ -118,13 +118,14 @@
 
 **模板** `Template`：`parse(原文)`、`render(字段)`、`fill(字段, 清理)`、`fields()`；另有 `escape(值)`。字段用 `BTreeMap<&str, &str>` 交进来。
 
-**累积器** `Accumulator`：`apply(增量)`、`finish(回复的序号)`、`cut_off(回复的序号)`；`held(第几块)` 交回还没出过字的正文攒下的空白（施工 BT-1，会话照它扣着这一块不推给头），`blank(字)` 是「只有空白」的那一个判法。增量 `Delta` 六种，除了 `Truncated` 都带 `index`（第几块）：
+**累积器** `Accumulator`：`apply(增量)`、`finish(回复的序号)`、`cut_off(回复的序号)`；`held(第几块)` 交回还没出过字的正文攒下的空白（施工 BT-1，会话照它扣着这一块不推给头），`blank(字)` 是「只有空白」的那一个判法。增量 `Delta` 七种，除了 `Truncated` 都带 `index`（第几块）：
 
 | 增量 | 另外带着 |
 |---|---|
 | `Start` | `kind`：`Text`、`Reasoning`、`ToolCall { name }`、`HostedTool { name }`（供应商侧工具，施工 HT-1） |
 | `Text` | `text`：正文、思考、或者工具调用、供应商侧工具参数原文的一段 |
 | `Private` | `private`：驱动私有数据 |
+| `Summary`（施工 THS-1） | 没有：这一块思考的字是供应商给的摘要，不是原样的思考。在 `Start` 以后、这一块的第一段字以前交，一块至多一次；不放进 `Start`，是因为有的接口开块时还没说给的是哪一种 |
 | `Outcome`（施工 HT-1） | `text`：供应商侧工具的结果的字，原样；`failed`：供应商说跑失败了 |
 | `End` | 没有 |
 | `Truncated`（施工 3-10） | 不带 `index`：回复写到了输出上限，驱动在收块以后交，至多一次；累积器记下（`truncated()`），不推给头、不算块的起止 |
@@ -143,7 +144,7 @@
 | `context.injected` | 一个文本块，就是它的原文，攒进人这一边 |
 | `turn.started` | 不出块。记下这个回合开始的地方、触发它的那一条；没有触发的（手动压缩、清空单开的那一轮，施工 6-8、6-8 补）不记 |
 | `turn.ended` | 原因是 `interrupted`、`error`、`step_limit`、`aborted`、`restarted` 的，出一个文本块，就是那一句，攒进人这一边；`completed` 和不认识的原因不出；没有触发的那一轮的不出：她没看到过那一轮，写了她会当成是上一轮没走完（施工 6-8，`compaction.md` 第七条第 8 条） |
-| `message.assistant` | 一条 assistant，内容块原样。供应商侧工具（施工 HT-2，`kernel/blocks.md` 的 `hosted_tool` 块）也照原来的位置留着，线上写成一段字是驱动的事（`drivers/openai-chat.md` 第 4 条）；HT-1 时它和不认识的块一起滤掉 |
+| `message.assistant` | 一条 assistant，内容块原样，只去掉思考块的 `summary`（施工 THS-1）。供应商侧工具（施工 HT-2，`kernel/blocks.md` 的 `hosted_tool` 块）也照原来的位置留着，线上写成一段字是驱动的事（`drivers/openai-chat.md` 第 4 条）；HT-1 时它和不认识的块一起滤掉 |
 | `tool.result` | 一条 tool：`call_id`；状态不是 `ok` 的（包括不认识的状态），`error` 是真；内容块 |
 | `job.reported`、`child.reported`、`job.lines`（施工 MN-1 上） | 一个文本块，带标签的事实（下面「回报」），攒进人这一边；派它的那一轮撤掉了的、没派过的、快照里没有写法的，不出（施工 7-2） |
 | `session.*`、`tool.approval_*`、`question.*`、`model.called`、不认识的种类 | 不渲染。`session.recapped` 也在这里（施工 3-8 四补）：回顾不进她的上下文；内核起的标题（`session.meta_changed`）也一样（施工 3-8 五补）。`command.ran` 也不渲染（施工 O-6） |
@@ -721,7 +722,7 @@ Carry on from where the summary leaves off, without redoing work it records as d
 | 名字不合写法（含 `{}`） | `bad template: {<名字>} is not a field: a name starts with a lowercase letter and has only lowercase letters, digits and _` |
 | 单独一个 `}` | `bad template: a lone }: write } itself as }}` |
 | 要的字段没给 | `bad template: missing field <名字>` |
-| 增量对不上 | `模型的增量对不上，第 <几> 块：<哪里>`，哪里是：`这一块已经开始过了`、`跳过了编号，块要一块接一块地开始`、`这一块还没开始`、`这一块已经收全了`、`私有数据来了两次`、`只有供应商侧工具有结果`、`结果来了两次` |
+| 增量对不上 | `模型的增量对不上，第 <几> 块：<哪里>`，哪里是：`这一块已经开始过了`、`跳过了编号，块要一块接一块地开始`、`这一块还没开始`、`这一块已经收全了`、`私有数据来了两次`、`只有供应商侧工具有结果`、`结果来了两次`、`只有思考分是不是摘要`、`摘要的标记来了两次`、`摘要的标记要在字以前`（后三句施工 THS-1） |
 
 - 事实模板坏了，造策略时报，会话造不成、载入不了（`policy.md`）。
 - 组装、事实、累积器收尾不会出错：请求里没有写不成 JSON 的东西，模板造的时候试换过，调用编号从 1 数起。
@@ -780,6 +781,8 @@ Carry on from where the summary leaves off, without redoing work it records as d
 | `crates/miyu-kernel/src/template/tests.rs` | 换字段、双写的大括号、每种要转的字、转出来是一行合法的 JSON 字符串、伪造属性和记录和标签都失效、`fields()`、`fill`、坏模板、少了字段 |
 | `crates/miyu-kernel/src/accumulate/tests.rs` | 三种块拼对、调用编号、空块、交错、被打断、对不上的增量、随机切片拼出来一样；每一块带着它在流里是第几块（施工 2-3 补） |
 | `crates/miyu-kernel/src/accumulate/tests/text_private.rs`（施工 ME-2） | 正文块收下私有数据、拼出来带着它，没给的照旧没有（`a_text_block_keeps_its_private_data`）；私有数据在字后面来也收、来两次拒（`private_data_on_text_may_come_late_but_only_once`）；带私有数据的空正文照旧不要、只有空白的照旧留给会话去掉（`an_empty_text_with_private_data_is_still_dropped`） |
+| `crates/miyu-kernel/src/accumulate/tests/summary.rs`（施工 THS-1） | 标过的思考块带着 `summary`、没标的不带，流断了的一样，补推拿得到（`the_mark_stays_with_its_block`）；标了没有字的照旧不要，有私有数据的照旧留下（`a_mark_alone_does_not_keep_an_empty_reasoning`）；给了别的块、来了两次、字以后才来、没开始、收全了的都拒（`mismatched_marks_are_driver_errors`） |
+| `crates/miyu-assemble/src/render/tests/summary.rs`（施工 THS-1） | 同一段历史，思考标没标摘要渲染出来的消息一字不差 |
 | `crates/miyu-kernel/src/accumulate/tests/hosted.rs` | 供应商侧工具（施工 HT-1）：拼成块（`a_hosted_tool_is_put_together`）；`[供应商侧, 工具调用, 供应商侧]` 拼出 `_2`、`_1`、`_3`（`hosted_tools_are_numbered_after_the_tool_calls`）；丢掉的半截工具调用不占号（`a_dropped_tool_call_takes_no_number_from_a_hosted_tool`）；没收全的、没结果的一律留下（`a_hosted_tool_stays_whether_or_not_it_ended`）；超长的截在字的边界上、带 `cut`（`a_long_outcome_is_cut_on_a_char_boundary`）；补推拿得到结果（`so_far_gives_the_outcome`）；结果给了别的块、来了两次、收全以后才来、私有数据来两次的都拒（`mismatched_outcomes_are_driver_errors`） |
 
 ### 出处

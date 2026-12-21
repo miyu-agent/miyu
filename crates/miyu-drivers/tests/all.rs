@@ -29,6 +29,7 @@ mod openai_responses_media;
 mod openai_responses_phase;
 mod openai_responses_reasoning;
 mod openai_responses_streams;
+mod openai_responses_summary;
 mod openai_responses_web_search;
 mod path_only;
 mod robust_streams;

@@ -10,6 +10,8 @@
 //! `function_call_arguments.done` 的，都没有的照攒的增量。2026-10-03 实测，有的中转站流过来的增量丢了开头的 `{"`，整段是
 //! 对的；没收全的调用本来就执行不了（被打断的只留收全了的），晚一点交不丢东西。
 
+mod summary;
+
 use std::collections::BTreeMap;
 use std::mem;
 
@@ -248,6 +250,9 @@ impl Decoder {
                     if part.is_some() {
                         opened.summary = part;
                     }
+                    if name == "response.reasoning_summary_text.delta" {
+                        summary::mark(out, opened, text("delta"));
+                    }
                     push(out, opened, text("delta"));
                 }
             }
@@ -409,7 +414,9 @@ impl Decoder {
                 push(out, opened, &said.concat());
             }
             ItemKind::Reasoning if !opened.streamed => {
-                push(out, opened, &texts("summary", "text").join("\n\n"));
+                let whole = texts("summary", "text").join("\n\n");
+                summary::mark(out, opened, &whole);
+                push(out, opened, &whole);
             }
             ItemKind::Message | ItemKind::Reasoning | ItemKind::Hosted => {}
         }

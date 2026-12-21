@@ -5,6 +5,7 @@
 use super::*;
 
 mod hosted;
+mod summary;
 mod text_private;
 
 fn private(json: &str) -> Private {
@@ -88,6 +89,7 @@ fn each_kind_of_block_is_put_together() {
             Block::Reasoning(Reasoning {
                 text: "用户想看 src。".to_string(),
                 private: Some(signature()),
+                summary: false,
             }),
             Block::ToolCall(ToolCall {
                 call_id: call(1),
@@ -147,6 +149,7 @@ fn empty_blocks_are_dropped_but_a_signed_empty_reasoning_stays() {
             Block::Reasoning(Reasoning {
                 text: String::new(),
                 private: Some(signature()),
+                summary: false,
             }),
             Block::Text(Text::new("好。".to_string())),
         ]

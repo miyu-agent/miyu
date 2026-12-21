@@ -1743,6 +1743,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sIR7"><span class="n">IR-7</span>出厂组件升级装得上<span class="st">…</span></a></li>
         <li><a class="step review" href="#sTRI1"><span class="n">TRI-1</span>删了的会话导回来不两处并存<span class="st">…</span></a></li>
         <li><a class="step review" href="#sTRI2"><span class="n">TRI-2</span>看、恢复、清掉删了的会话<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sTHS1"><span class="n">THS-1</span>思考标出是不是摘要<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -70140,6 +70141,61 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/TRI-2-看恢复清掉删了的会话.md</code>；蓝图 <code>store.md</code>、<code>protocol.md</code>、<code>memory.md</code>、<code>recall.md</code>、<code>core.md</code>；用户文档 <code>sessions.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sTHS1" aria-labelledby="h-sTHS1">
+  <div class="sheet-head"><h2 id="h-sTHS1"><span class="no">THS-1</span>思考标出是不是摘要</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">供应商在接口里明说是思考摘要的，核心标出来，一路带到视图；头照标记认，不再把原样的思考里单独一行的加粗当成标题。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-drivers · openai_responses/decode → miyu-kernel · accumulate、block、transient → miyu-view · projector</span><span class="dir-note">THS-1</span></div>
+            <ol class="pipe" aria-label="标记怎么走">
+              <li>驱动：<code>reasoning_summary_text.delta</code>、项完了时 <code>summary</code> 里的整段，第一段字以前交一次 <code>Delta::Summary</code></li>
+              <li>内核：累积器记在那一块思考上，落盘写 <code>"summary":true</code>；推给头的 <code>model.delta</code> 在字以前带一条</li>
+              <li>视图：<code>thought</code> 条目一出现就带 <code>summary: true</code>，流式的和照日志重建的一样</li>
+              <li>组装：<code>History::replayable</code> 去掉它，发出去的请求一个字节不变</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">哪些思考标成摘要</span><span class="rl">internal/blueprint/drivers/openai-responses.md「怎么走：解码」第 6 条</span></div>
+          <div class="tile new"><span class="nm">Delta::Summary</span><span class="rl">internal/blueprint/kernel/request.md「累积器」</span></div>
+          <div class="tile"><span class="nm">reasoning 块的 summary</span><span class="rl">internal/blueprint/kernel/blocks.md「内容块」「写一块」第 9 条</span></div>
+          <div class="tile"><span class="nm">model.delta、thought</span><span class="rl">internal/blueprint/kernel/events.md、view.md</span></div>
+          <div class="tile"><span class="nm">扩展驱动的 summary 增量</span><span class="rl">internal/blueprint/extensions.md、docs/zh/reference/extensions.md</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">THS-1</dd></div>
+        <div><dt>名称</dt><dd>思考标出是不是摘要</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-22</dd></div>
+        <div><dt>提交</dt><dd class="mono">THS-1</dd></div>
+        <div><dt>验收</dt><dd>摘要的条目一出现就带标记，原样的不带；旧日志读写一字不差；请求字节不变</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>视图 <code>tests/thought_summary.rs</code> 四条：真驱动解出来的流，两条路一样</span></li>
+        <li><span class="ok">✓</span><span>驱动 <code>tests/openai_responses_summary.rs</code>、流的样本；三家的请求带不带标记一字不差</span></li>
+        <li><span class="ok">✓</span><span>内核 <code>block/tests.rs</code>、<code>accumulate/tests/summary.rs</code>、<code>session/tests/streaming.rs</code></span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/THS-1-思考标出是不是摘要.md</code>；蓝图 <code>view.md</code>、<code>kernel/</code> 五份、<code>drivers/openai-responses.md</code>、<code>protocol.md</code>、<code>extensions.md</code>；用户文档 <code>view.md</code>、<code>events.md</code>、<code>extensions.md</code>。</li>
       </ul>
     </div>
   </div>

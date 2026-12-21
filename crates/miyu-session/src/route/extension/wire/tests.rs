@@ -83,7 +83,9 @@ fn every_delta_kind_reads() {
             {"text": {"index": 1, "text": "{}"}},
             {"private": {"index": 1, "data": "call_1"}},
             {"end": {"index": 1}},
-            "truncated"
+            "truncated",
+            {"start": {"index": 2, "kind": "reasoning"}},
+            {"summary": {"index": 2}}
         ]),
         &family(),
     )
@@ -105,11 +107,14 @@ fn every_delta_kind_reads() {
         ("pi/ag", "\"call_1\"")
     );
     assert_eq!(read[5], Delta::Truncated);
+    assert_eq!(read[7], Delta::Summary { index: 2 });
     for bad in [
         json!({"start": {"index": 0, "kind": "text"}}),
         json!([{"start": {"index": 0, "kind": "image"}}]),
         json!([{"text": {"index": 0}}]),
         json!([{"end": {"index": 0, "extra": 1}}]),
+        json!([{"summary": {"index": 0, "text": "想"}}]),
+        json!([{"summary": true}]),
         json!(["finished"]),
     ] {
         assert!(deltas(bad.clone(), &family()).is_err(), "{bad}");

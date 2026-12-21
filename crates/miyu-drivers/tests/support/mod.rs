@@ -130,6 +130,7 @@ pub fn thought(text: &str) -> Block {
     Block::Reasoning(Reasoning {
         text: text.to_string(),
         private: None,
+        summary: false,
     })
 }
 
@@ -159,6 +160,7 @@ pub fn private_thought(text: &str, family: &str, data: &str) -> Block {
     Block::Reasoning(Reasoning {
         text: text.to_string(),
         private: Some(private(family, data)),
+        summary: false,
     })
 }
 

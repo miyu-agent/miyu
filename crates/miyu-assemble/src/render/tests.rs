@@ -11,6 +11,7 @@ mod clear;
 mod recap;
 mod reminder;
 mod respond;
+mod summary;
 mod venue;
 
 fn rendered(log: &Log) -> Vec<String> {

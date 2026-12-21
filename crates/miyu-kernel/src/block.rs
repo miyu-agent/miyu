@@ -75,6 +75,11 @@ pub struct Reasoning {
     /// 供应商要原样传回的数据，例如思考块的签名。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub private: Option<Private>,
+    /// 这是供应商给的思考摘要，不是原样的思考（施工 THS-1）：只有供应商在接口里明说了才是，不照模型名、字的样子猜。只给头看，
+    /// 组装请求时去掉（[`History::replayable`](crate::history::History::replayable)）。以前的日志里没有这一格，读成不是；
+    /// 不是的不写，旧日志读进来再写出去一字不差。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub summary: bool,
 }
 
 /// 图片。宽和高在进来的时候就量好了；量不出尺寸的不当图片，当文件。

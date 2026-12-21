@@ -22,6 +22,7 @@ pub(super) fn shown(accumulator: &Accumulator, delta: &Delta) -> Vec<(usize, Pie
             kind: Kind::Text, ..
         } => Vec::new(),
         Delta::Start { index, kind } => vec![(*index, Piece::Start(kind.clone()))],
+        Delta::Summary { index } => vec![(*index, Piece::Summary)],
         Delta::Text { index, text } => match accumulator.held(*index) {
             Some(_) if blank(text) => Vec::new(),
             Some(held) => vec![

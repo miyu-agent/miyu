@@ -132,9 +132,9 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 |---|---|
 | `response.output_item.added` | `item.type` 是 `message` 开正文块，`item.phase` 是不空的字符串的接着交私有数据 `{"driver":"openai-responses","data":{"phase":<原样>}}`（施工 ME-2，值照收到的存，不只认 `commentary`）；`reasoning` 开思考块；`function_call` 开工具调用块 `ToolCall { name }`，私有数据 `{"driver":"openai-responses","data":{"call_id":<它>}}`；`web_search_call` 开供应商侧工具块，见第 5 条 |
 | `response.output_text.delta`、`response.refusal.delta` | 正文块的 `Text`（拒答的字也是她说的话，照正文给人看） |
-| `response.reasoning_summary_text.delta`、`response.reasoning_text.delta` | 思考块的 `Text`。一项里第二段摘要开始时（`summary_index` 变了），先交一个空行 `\n\n` 再接着 |
+| `response.reasoning_summary_text.delta`、`response.reasoning_text.delta` | 思考块的 `Text`。一项里第二段摘要开始时（`summary_index` 变了），先交一个空行 `\n\n` 再接着。前一种是摘要，它是这一块的第一段字的，前面先交一次 `Summary`（施工 THS-1，第 6 条） |
 | `response.function_call_arguments.delta` | 攒着，不当场交（「施工时定的」）。原来攒进了就记下有动静，执行器照 `Decode::stirred` 重新算空闲（施工 AU-013）；施工 TO-2 起执行器不照安静多久判错，`stirred` 跟着删了；`response.function_call_arguments.done` 的 `arguments` 来了换成它 |
-| `response.output_item.done` | 搜索项（`web_search_call`）：交结果并收块，见第 5 条。思考项：有 `encrypted_content` 的交私有数据 `{"driver":"openai-responses","data":{"id":<id>,"encrypted_content":<它>}}`；摘要一个字都没流过来、`item.summary` 里有的，照它补上。正文项：一个字都没流过来的（有的网关只在这里给整段），照 `item` 里的补上；开块时没给 `phase`、这里给了的，照上一行交私有数据，一块只交一次（施工 ME-2）。工具调用项：参数照 `item.arguments` 交一整段，没有的照攒着的；没等到这一项完了就说完的，收尾时照攒着的交 |
+| `response.output_item.done` | 搜索项（`web_search_call`）：交结果并收块，见第 5 条。思考项：有 `encrypted_content` 的交私有数据 `{"driver":"openai-responses","data":{"id":<id>,"encrypted_content":<它>}}`；摘要一个字都没流过来、`item.summary` 里有的，照它补上，前面先交一次 `Summary`（第 6 条）。正文项：一个字都没流过来的（有的网关只在这里给整段），照 `item` 里的补上；开块时没给 `phase`、这里给了的，照上一行交私有数据，一块只交一次（施工 ME-2）。工具调用项：参数照 `item.arguments` 交一整段，没有的照攒着的；没等到这一项完了就说完的，收尾时照攒着的交 |
 | `response.completed` | 用量记下，说完了 |
 | `response.incomplete` | 用量记下；`response.incomplete_details.reason` 记下 |
 | `response.failed` | 出错：照「出错分类」分，用的是 `Failure::stream(<data 里的 response 那个对象>)`：共用的读法先找 `error` 一格，`response` 对象里正好有（整段 `data` 交进去找不到，原话会是整段 JSON） |
@@ -148,6 +148,10 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
    - **结果**（`Outcome`，内核截到 64 KiB）：`status` 是 `failed` 时，`failed` 写真，字是 `error.code`（例如 `unavailable`）。搜索（`action.type` 是 `search`）的 `action.sources` 一条一行，写成 `<标题> - <网址>`，和 Anthropic 搜索结果的写法相同。读网页（`open_page`）写 `<网址>`，有标题时下一行写 `<标题>`，网址先取 `page.url`，没有时取 `action.url`；在网页里查找（`find_in_page`）再加一行 `pattern: <查找的字>`。其他情形、缺了需要的格时，字是整项原文。
    - **私有数据**：不交。下一次请求把这一块写成供应商侧工具的那段字（「编码」第 4 条），不需要整项原文，日志里也不用为每一项多存一份。读链接的项带着的 `signature`（加密的网页正文）因此不保存：出厂的档案不声明 `deepseek_read_url`（`models.md` 档案那一段），这种项在 Miyu 的请求里不会出现。
    - **先后**：`response.output_item.added` 交 `Start`、参数的 `Text`；`response.output_item.done` 交 `Outcome`、`End`，当场收块，收尾时不再收。几项可以同时开着，例如先全部 `added`、再逐个完成，块的编号按 `added` 的先后。
+6. **哪些思考标成摘要**（施工 THS-1，`decode/summary.rs`）：只有供应商在接口里明说了的标，也就是 `response.reasoning_summary_text.delta` 的字，和项完了时 `item.summary` 里给的整段；`response.reasoning_text.delta` 是原样的思考，不标。不照模型名、供应商名、字的样子猜：摘要的标题是单独一行的加粗，但原样的思考里也会有这样的一行。openai-chat 的三种思考字段、Anthropic 的 `thinking`，流里都没有哪一格说它是摘要，两家都不交这一种增量（Anthropic 的请求里写了 `display: summarized`，`drivers/anthropic.md`，但回来的流和原样的思考是同一种写法，所以也不标）。
+   - **什么时候交**：`response.output_item.added` 到的时候还不知道这一项给的是哪一种，所以开块时不说，在第一段字以前另交一次 `Delta::Summary`（`kernel/request.md`「累积器」）；头照第一段字开条目，条目一出现就带得上。
+   - **同一项里两种都有的**（少见的中转站）：照第一段字算。两种字接进同一块，这一点和以前一样；先来的是摘要的标着，先来的是原样的不标，后面再来的摘要也不补标，头的条目那时已经开了。
+   - **不交的**：空的增量、空的整段（没有字就谈不上是哪一种，只有加密内容的思考也没有这个标记）；指到思考以外的项上的摘要增量（不照协议的中转站），字照旧接在那一块。
 
 **收尾**（`finish`）：
 
@@ -208,7 +212,7 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 
 探针的每一次请求编码以后的样子：`internal/designs/samples/probe/terminal/openai-responses/`（模型 `gpt-5.4`，没有输出上限、没有思考强度）。
 
-**流**，样本在同一目录的 `streams/` 下：`text`、`reasoning-summary`（两段摘要、加密内容）、`reasoning-encrypted-only`、`function-calls`（两次并行）、`done-only`（只在 `output_item.done` 给整段）、`refusal`、`incomplete-max-tokens`、`incomplete-content-filter`、`failed`、`error-event`、`unknown-item`（不认的项 `image_generation_call`，施工 DSR-4 起 `web_search_call` 认得了，样本换成它）、`cut-off`、`bad-json`、`no-completed`（没等到收尾的事件）、`arguments-dropped`（增量丢了字，整段是对的）、`phase`（施工 ME-2：2026-12-10 经 opencode go 录下的 muse-ember-1.1-free 的真实的流，思考、带 `phase:"commentary"` 的正文、一次调用；编号、加密的思考换成了假的，网关的计费明细去掉了）。另有 `deepseek-web-search.sse`（施工 DSR-4）：2026-11-19 从 DeepSeek 官方 Responses 接口录下的真实的流，声明了 `deepseek_web_search`，里面有 6 项 `web_search_call`（两次搜索、四次读网页，其中一次失败）、穿插的思考、带 `url_citation` 的正文和 `server_tool_use` 用量；只有公开的搜索结果。它有 19 万字节，所以不进上面那一份逐字节比对和逐字节切开的名单，由 `openai_responses_web_search.rs` 单独断言。
+**流**，样本在同一目录的 `streams/` 下：`text`、`reasoning-summary`（两段摘要、加密内容）、`reasoning-encrypted-only`、`function-calls`（两次并行）、`done-only`（只在 `output_item.done` 给整段）、`refusal`、`incomplete-max-tokens`、`incomplete-content-filter`、`failed`、`error-event`、`unknown-item`（不认的项 `image_generation_call`，施工 DSR-4 起 `web_search_call` 认得了，样本换成它）、`cut-off`、`bad-json`、`no-completed`（没等到收尾的事件）、`arguments-dropped`（增量丢了字，整段是对的）、`reasoning-text`（施工 THS-1：只有 `reasoning_text` 的原样的思考，里面有单独一行加粗的，不带标记）、`phase`（施工 ME-2：2026-12-10 经 opencode go 录下的 muse-ember-1.1-free 的真实的流，思考、带 `phase:"commentary"` 的正文、一次调用；编号、加密的思考换成了假的，网关的计费明细去掉了）。另有 `deepseek-web-search.sse`（施工 DSR-4）：2026-11-19 从 DeepSeek 官方 Responses 接口录下的真实的流，声明了 `deepseek_web_search`，里面有 6 项 `web_search_call`（两次搜索、四次读网页，其中一次失败）、穿插的思考、带 `url_citation` 的正文和 `server_tool_use` 用量；只有公开的搜索结果。它有 19 万字节，所以不进上面那一份逐字节比对和逐字节切开的名单，由 `openai_responses_web_search.rs` 单独断言。
 
 **给模型看的几句**：没有新的，照 `DriverTexts`；`tool-attachments.txt`、`tool-attachments-only.txt` 这一家不用。
 
@@ -234,7 +238,8 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 | `crates/miyu-drivers/tests/hosted_tool.rs`（施工 HT-2，三个驱动共用一份） | 供应商侧工具在它原来的位置写成那一段字，和样本 `hosted-tool.json` 一字不差；先后、转义、截在字的边界上、以前造的快照不写它（`drivers/openai-chat.md`「守着它的」） |
 | `crates/miyu-drivers/tests/openai_responses_web_search.rs`（施工 DSR-4） | 真实的流解出来：块的先后、工具名（搜索两块、打开网页四块）、参数是 `action` 原文、结果的字（含失败的那一项）、不带私有数据、思考和正文不变；切开喂一样；编码回去六块都写成那段字、接进上一轮的正文，没有原样带回的项，留着历史的编码和整份编码一字不差；没有 `kind` 的叫 `web_search`，打开网页、在网页里查找的叫 `deepseek_read_url` |
 | `crates/miyu-drivers/tests/openai_responses_phase.rs`（施工 ME-2） | 真实的流里带 `phase` 的正文交私有数据；只在 `output_item.done` 给的也收、值照原样、空的不交；编码写成完整的 `message` 项、同一种接成一项（样本 `phase.json`）；同一条回复里调用后面的 `commentary` 不写 `phase`、`final_answer` 照写；老日志读回来的正文、别家的 `phase` 编出的字节和以前一样 |
-| `crates/miyu-drivers/tests/openai_responses_streams.rs` | 流的样本；从哪里切开喂都一样；解出来的编码回去：`call_id`、加密内容原样；驱动的接口走一遍；`finished()` 在收尾事件以后才说是 |
+| `crates/miyu-drivers/tests/openai_responses_summary.rs`（施工 THS-1） | 第 6 条：同一项里先摘要后原样的标、先原样后摘要的不标，字都接在同一块；空的摘要不标，只有它的不留；指到正文那一项上的不标、累积器收得下。带不带标记，openai-chat（两种兼容写法）、Responses、Anthropic 编码出来一字不差（`the_mark_never_changes_what_is_sent`） |
+| `crates/miyu-drivers/tests/openai_responses_streams.rs` | 流的样本，标没标摘要也写在里面（施工 THS-1）；从哪里切开喂都一样；解出来的编码回去：`call_id`、加密内容原样；驱动的接口走一遍；`finished()` 在收尾事件以后才说是 |
 | `crates/miyu-assemble/tests/probe.rs`、`random_logs.rs`、`tests/support` | 加 Responses 的脸：每个探针、每段随机日志的每一次请求编码以后是上一次的前缀延伸；主会话（`terminal`）的存档多 `openai-responses/` |
 | `crates/miyu-session/tests/route_responses.rs` | 路由照供应商的 `driver` 造驱动：发到 `/responses`、带 `Bearer`；输出上限不替它填、写了的照它；思考强度照这一家的写法；有思考档位的模型没配强度只发 `include`、没有档位的不加（施工 ME-2）；回来的流照这一家解；会话标识（施工 RCA-2）：不写配置就带、主请求和旁路请求同一个值、不写文件，用户写了同名头的照用户的、请求体照旧，一次性调用和 openai-chat 不带，载入后不变、分叉沿用来源的，出厂的 DeepSeek 档案下同样带 |
 | `crates/miyu-drivers/tests/openai_responses.rs` 的 `responses_affinity_key_is_written_fresh_even_when_reusing_history`（施工 RCA-1） | 缓存键从头编码和复用历史时一字不差，换了、去掉都不沿用旧值 |

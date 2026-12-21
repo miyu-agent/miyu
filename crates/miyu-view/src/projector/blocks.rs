@@ -30,7 +30,10 @@ impl Projector {
                 self.close_blocks();
                 let block = match kind {
                     Kind::Text => Block::Text(None),
-                    Kind::Reasoning => Block::Thought(None),
+                    Kind::Reasoning => Block::Thought {
+                        entry: None,
+                        summary: false,
+                    },
                     Kind::ToolCall { name } => {
                         self.tool_step(id.clone(), name, None, String::new(), at);
                         Block::Tool(id)
@@ -41,6 +44,11 @@ impl Projector {
                     }
                 };
                 self.blocks.insert(delta.index, block);
+            }
+            Piece::Summary => {
+                if let Some(Block::Thought { summary, .. }) = self.blocks.get_mut(&delta.index) {
+                    *summary = true;
+                }
             }
             Piece::Text(text) => self.write(delta.index, id, text, at),
             Piece::Outcome(outcome) => {
@@ -59,15 +67,21 @@ impl Projector {
                 self.reply_entry(id.clone(), text.to_string(), true, at);
                 self.blocks.insert(index, Block::Text(Some(id)));
             }
-            Some(Block::Thought(None)) if !text.is_empty() => {
-                self.thought_step(id.clone(), text.to_string(), true, at);
-                self.blocks.insert(index, Block::Thought(Some(id)));
+            Some(Block::Thought {
+                entry: None,
+                summary,
+            }) if !text.is_empty() => {
+                self.thought_step(id.clone(), text.to_string(), summary, true, at);
+                let entry = Some(id);
+                self.blocks.insert(index, Block::Thought { entry, summary });
             }
             Some(Block::Text(Some(id))) => self.append(&id, text, |body| match body {
                 Body::Reply(reply) => Some(&mut reply.text),
                 _ => None,
             }),
-            Some(Block::Thought(Some(id))) => self.append(&id, text, |body| match body {
+            Some(Block::Thought {
+                entry: Some(id), ..
+            }) => self.append(&id, text, |body| match body {
                 Body::Thought(thought) => Some(&mut thought.text),
                 _ => None,
             }),
@@ -100,7 +114,9 @@ impl Projector {
                 }
                 _ => false,
             }),
-            Some(Block::Thought(Some(id))) => {
+            Some(Block::Thought {
+                entry: Some(id), ..
+            }) => {
                 let mut stopped = false;
                 self.touch_if(&id, |entry| match &mut entry.body {
                     Body::Thought(thought) if thought.open => {
@@ -148,7 +164,9 @@ impl Projector {
             if let Block::Tool(id)
             | Block::Hosted(id)
             | Block::Text(Some(id))
-            | Block::Thought(Some(id)) = block
+            | Block::Thought {
+                entry: Some(id), ..
+            } = block
             {
                 self.drop_step(&id);
             }
@@ -167,7 +185,9 @@ impl Projector {
             if let Block::Tool(id)
             | Block::Hosted(id)
             | Block::Text(Some(id))
-            | Block::Thought(Some(id)) = block
+            | Block::Thought {
+                entry: Some(id), ..
+            } = block
             {
                 self.drop_step(&id);
             }
@@ -210,18 +230,23 @@ impl Projector {
             }
             Content::Reasoning(reasoning) if reasoning.text.is_empty() => None,
             Content::Reasoning(reasoning) => {
+                let (full, summary) = (reasoning.text.clone(), reasoning.summary);
                 if exists {
-                    let full = reasoning.text.clone();
                     self.touch_if(&id, |entry| match &mut entry.body {
-                        Body::Thought(thought) if thought.open || thought.text != full => {
+                        Body::Thought(thought)
+                            if thought.open
+                                || thought.text != full
+                                || thought.summary != summary =>
+                        {
                             thought.text = full;
+                            thought.summary = summary;
                             thought.open = false;
                             true
                         }
                         _ => false,
                     });
                 } else {
-                    self.thought_step(id.clone(), reasoning.text.clone(), false, at);
+                    self.thought_step(id.clone(), full, summary, false, at);
                 }
                 Some(id)
             }
@@ -313,8 +338,15 @@ impl Projector {
         });
     }
 
-    /// 思考记进在进行的那一段。
-    fn thought_step(&mut self, id: EntryId, text: String, open: bool, at: Timestamp) {
+    /// 思考记进在进行的那一段；`summary` 是供应商给的摘要（施工 THS-1）。
+    fn thought_step(
+        &mut self,
+        id: EntryId,
+        text: String,
+        summary: bool,
+        open: bool,
+        at: Timestamp,
+    ) {
         let group = self.open_group(&id, at);
         let turn = self.turn.as_ref().map(|t| t.id);
         self.add(Entry {
@@ -322,6 +354,7 @@ impl Projector {
             body: Body::Thought(Thought {
                 group: group.clone(),
                 text,
+                summary,
                 open,
                 took_ms: None,
             }),

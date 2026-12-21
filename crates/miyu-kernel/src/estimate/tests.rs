@@ -138,6 +138,7 @@ fn every_kind_of_block_is_counted() {
             Block::Reasoning(Reasoning {
                 text: "hmmm".to_string(),
                 private: Some(private()),
+                summary: false,
             }),
             // 名字 4 字节，参数 2 字节，私有数据 10 字节。
             Block::ToolCall(ToolCall {

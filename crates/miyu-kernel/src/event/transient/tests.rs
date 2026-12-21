@@ -61,6 +61,7 @@ fn each_piece_is_written_its_own_way() {
             }),
             r#"{"seen":44,"index":1,"start":"hosted_tool","name":"web_search"}"#,
         ),
+        (Piece::Summary, r#"{"seen":44,"index":1,"summary":true}"#),
         (
             Piece::Outcome(Outcome {
                 text: "1. Rust".to_string(),

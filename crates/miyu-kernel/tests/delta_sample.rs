@@ -74,6 +74,7 @@ fn pushed_in((turn, seen, cause): (u64, u64, &str), at: &str, delta: &Delta) -> 
             text,
             failed,
         } => (*index, Piece::Outcome(cut_outcome(text.clone(), *failed))),
+        Delta::Summary { index } => (*index, Piece::Summary),
         Delta::End { index } => (*index, Piece::End),
         Delta::Private { .. } | Delta::Truncated => panic!("私有数据、写到上限都不推"),
     };

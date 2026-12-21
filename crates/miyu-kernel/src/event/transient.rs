@@ -271,6 +271,8 @@ pub struct ModelDelta {
 pub enum Piece {
     /// 一块开始了，是什么块。
     Start(Kind),
+    /// 这一块思考的字是供应商给的摘要，不是原样的思考（施工 THS-1）：在它的第一段字以前推。
+    Summary,
     /// 这一块的一段字。
     Text(String),
     /// 供应商侧工具的结果（施工 HT-1）：截过的，就是会落进块里的那一份。
@@ -356,8 +358,8 @@ impl Serialize for TransientBody {
     }
 }
 
-/// `model.delta` 的 `body` 写出去的样子：一块开始写 `start`（工具调用、供应商侧工具再带 `name`），
-/// 一段字写 `text`，供应商侧工具的结果写 `outcome`，收全了写 `"end":true`。
+/// `model.delta` 的 `body` 写出去的样子：一块开始写 `start`（工具调用、供应商侧工具再带 `name`），思考的字是摘要写
+/// `"summary":true`，一段字写 `text`，供应商侧工具的结果写 `outcome`，收全了写 `"end":true`。
 #[derive(Serialize)]
 struct DeltaOut<'a> {
     seen: Seq,
@@ -366,6 +368,8 @@ struct DeltaOut<'a> {
     start: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<&'a str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    summary: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     text: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -381,6 +385,7 @@ impl Serialize for ModelDelta {
             index: self.index,
             start: None,
             name: None,
+            summary: false,
             text: None,
             outcome: None,
             end: false,
@@ -396,6 +401,7 @@ impl Serialize for ModelDelta {
                 out.start = Some("hosted_tool");
                 out.name = Some(name);
             }
+            Piece::Summary => out.summary = true,
             Piece::Text(text) => out.text = Some(text),
             Piece::Outcome(outcome) => out.outcome = Some(outcome),
             Piece::End => out.end = true,

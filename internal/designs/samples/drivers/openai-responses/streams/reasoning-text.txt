@@ -1,0 +1,9 @@
+start 0 reasoning
+text 0 "**先看目录**\n\n用户"
+text 0 "想看目录。"
+start 1 text
+text 1 "好。"
+end 0
+end 1
+usage uncached=40 cache_read=0 cache_write=0 output=30
+ok

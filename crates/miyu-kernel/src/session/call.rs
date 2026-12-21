@@ -139,24 +139,28 @@ impl Call {
 }
 
 impl Call {
-    /// 到目前为止推过的增量，拼好了重推一遍（施工 9-8 八补）：每块先 `start`，有字的再一段拼好的字，供应商侧工具收到了
-    /// 结果的再一条结果（施工 HT-1），收全了的再 `end`。还没出过字的正文扣着没推过，这里也不带（施工 BT-1，[`shown()`]）。
+    /// 到目前为止推过的增量，拼好了重推一遍（施工 9-8 八补）：每块先 `start`，思考的字是摘要的再一条标记（施工 THS-1），有字的
+    /// 再一段拼好的字，供应商侧工具收到了结果的再一条结果（施工 HT-1），收全了的再 `end`。还没出过字的正文扣着没推过，这里也不带
+    /// （施工 BT-1，[`shown()`]）。
     /// 还没发出去的、摘要请求（推的是进度）没有。
     fn so_far(&self) -> Option<(By, Vec<(usize, Piece)>)> {
         let sent = self.sent.as_ref().filter(|_| self.compaction.is_none())?;
         let mut pieces = Vec::new();
-        for (index, (kind, text, ended, outcome)) in self.accumulator.so_far().enumerate() {
-            if *kind == Kind::Text && blank(text) {
+        for (index, block) in self.accumulator.so_far().enumerate() {
+            if *block.kind == Kind::Text && blank(block.text) {
                 continue;
             }
-            pieces.push((index, Piece::Start(kind.clone())));
-            if !text.is_empty() {
-                pieces.push((index, Piece::Text(text.to_string())));
+            pieces.push((index, Piece::Start(block.kind.clone())));
+            if block.summary {
+                pieces.push((index, Piece::Summary));
             }
-            if let Some(outcome) = outcome {
+            if !block.text.is_empty() {
+                pieces.push((index, Piece::Text(block.text.to_string())));
+            }
+            if let Some(outcome) = block.outcome {
                 pieces.push((index, Piece::Outcome(outcome.clone())));
             }
-            if ended {
+            if block.ended {
                 pieces.push((index, Piece::End));
             }
         }

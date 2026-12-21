@@ -13,6 +13,7 @@ fn thinking(text: &str) -> Block {
     Block::Reasoning(Reasoning {
         text: text.to_string(),
         private: None,
+        summary: false,
     })
 }
 

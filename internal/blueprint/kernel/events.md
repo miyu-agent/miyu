@@ -98,7 +98,7 @@
 
 | 种类 | `body` | `by` |
 |---|---|---|
-| `model.delta` | 模型输出的一段增量：`seen` 这次请求看到了第几条为止，和这次响应最后写成的回复的 `seen` 一样；`index` 第几块，从 0 数起；再加下面七种写法之一 | 模型 |
+| `model.delta` | 模型输出的一段增量：`seen` 这次请求看到了第几条为止，和这次响应最后写成的回复的 `seen` 一样；`index` 第几块，从 0 数起；再加下面八种写法之一 | 模型 |
 | `tool.progress` | 工具执行中的一段输出：`call_id` 哪一次调用，`text` 一段输出。结果以 `tool.result` 为准，这些只给人看着它在跑 | 那次调用 |
 | `tool.nested_started` | 脚本里的一次 `miyu call` 过了链、派去跑了（施工 M-1，设计 `39-脚本调工具.md` 第七节第 4 条）：`id` 嵌套调用编号，`name` 工具名。了结以 `tool.nested` 为准；头照它在那次 `shell`、那个任务的那一行后面接 `#序号 显示名` | 内核（前台的 `turn`、`cause` 照这一轮，后台的都没有） |
 | `status` | 出了错，等着重试：`seen` 哪一次请求；`retry` 里 `attempt` 这是第几次重试（从 1 数起）、`limit` 一共最多几次（现在是 5，`kernel/session.md`）、`wait_ms` 等多久（毫秒）、`class` 出错的分类、`message` 出错的原话、`status` 出错的 HTTP 状态码（照那一次的 `model.called` 带过来，没有的不写；施工 3-5 三补）、`failover` 换了端点当场再来（是 `true` 才写，施工 8-9） | 内核 |
@@ -118,6 +118,7 @@
 | 一块开始了：思考 | `"start":"reasoning"` |
 | 一块开始了：工具调用 | `"start":"tool_call","name":<工具名>` |
 | 一块开始了：供应商侧工具（施工 HT-1） | `"start":"hosted_tool","name":<供应商的工具名>` |
+| 这一块思考的字是供应商给的摘要，不是原样的思考（施工 THS-1） | `"summary":true`：在这一块的 `start` 以后、第一段 `text` 以前推一次，不是摘要的不推；落进块里的是同一格（`kernel/blocks.md`） |
 | 这一块的一段字 | `"text":<那一段>` |
 | 供应商侧工具的结果（施工 HT-1） | `"outcome":{"text":<结果的字>,"failed":true?,"cut":true?}`：截过的，就是会落进块里的那一份（`kernel/blocks.md`），`failed`、`cut` 是假的不写 |
 | 这一块收全了 | `"end":true` |
@@ -202,7 +203,7 @@ serde_json 在每一句后面加上 ` at line <几> column <几>`（没有测试
 | `crates/miyu-kernel/src/event/tests.rs` 的 `an_event_stays_small`（施工 LW-10 上） | 「在内存里多大」：`Body` 不超过 88 字节，`Event` 不超过 200 字节 |
 | `crates/miyu-kernel/tests/only_samples.rs`、`src/event/only/tests.rs`（施工 V-39 上补） | `Event::from_line_only`：样本里每一行外壳和全解的一样，有效历史认的（测试里照规矩另抄一份，不引 `only.rs` 的表）、要的种类全解的一样，回复、请求那几格一样，别的读成 `null`，要的写全了的和全解一样（`each_kind_reads_as_deep_as_it_should`）；种类写在 `body` 后面的照样分（`a_kind_after_its_body_reads_the_same`）；外壳坏了、正文不是合法 JSON、要的种类正文不合写法、那几格不对的，报的错和全解一字不差（`a_broken_line_is_refused_word_for_word`）；不要的种类正文合 JSON、不合写法的不报（`a_skipped_body_that_is_still_json_is_not_checked`） |
 | `crates/miyu-kernel/tests/kind_written.rs`（施工 V-41 上） | `Event::kind_written`：样本里每一种写出去的都认得、和读成的种类一样；带空白、换了先后、种类转义了、序号写成字符串、半行的认不出；打头之后又写了一遍 `kind` 的读不成 |
-| `crates/miyu-kernel/src/event/transient/tests.rs` | 图纸上的那一行照写；每样增量各自的写法，供应商侧工具的开始和结果也在（`each_piece_is_written_its_own_way`，施工 HT-1）；没有 `turn`、`cause` 的不写；`tool.progress` 的写法 |
+| `crates/miyu-kernel/src/event/transient/tests.rs` | 图纸上的那一行照写；每样增量各自的写法，供应商侧工具的开始和结果、思考的摘要标记也在（`each_piece_is_written_its_own_way`，施工 HT-1、THS-1）；没有 `turn`、`cause` 的不写；`tool.progress` 的写法 |
 | `crates/miyu-kernel/tests/samples.rs` | 第 13 条：每一份样本的每一行读写一字不差、认得出种类、种类和文件名对得上（`every_sample_round_trips_as_its_own_kind`）；认识的每一种都有样本（`every_known_kind_has_a_sample`）；几份样本讲同一个会话，序号不重复、时刻不往回走（`samples_tell_one_session_in_order`）；子代理的样本对得上：回报的会话、`by` 就是派它的 `job.started` 记的，子会话的第一条带着父会话、第 1 层（`the_child_in_the_samples_is_the_one_the_parent_started`，施工 7-1）；空了的通知对得上：等的会话前面订过，`idle` 的 `by` 是它、作废的是内核（`the_notices_in_the_samples_answer_the_watches`，施工 C-1） |
 | `crates/miyu-kernel/tests/transient_sample.rs` | 瞬时样本在代码里照着造、写出去一字不差（施工 8-9 加 `status` 带 `failover` 的一条、`model.changed`；施工 8-10 加 `why` 是 `turn` 的一条；施工 8-18 那一条带 `effort`，`from` 是 `system`，8-18（补）起）；`model.delta` 的几条在 `tests/delta_sample.rs`（施工 HT-1 拆出来，原来那份到了行数上限）：推给头的几段增量交给累积器，拼出来的就是日志里 45 号回复的内容块；供应商侧工具的开始和结果两条一字不差，推的结果就是 194 号回复里落盘的那一份 |
 | `crates/miyu-kernel/src/test_support.rs` 的 `read_body`，各种 `body` 的测试都用它 | 每一种读写一字不差、认得出种类 |

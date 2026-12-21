@@ -38,7 +38,7 @@
 | `turn.reverted`、`turn.unreverted` | 撤回了几轮；恢复了最近一次撤回。`turns` 是撤回的几轮。只撤回你最近说的一句时（见 [`session.revert`](sessions.md#sessionrevertsessionunrevert)）多两格：`from` 是序号，`turns` 里第一轮中序号不小于它的事件都撤掉了，前面的保留；`messages` 是跟着撤掉的那几句话的序号，都比 `from` 小。撤回整轮时没有这两格。`turn.unreverted` 照它恢复的那一条 `turn.reverted` 原样写这三格。 |
 | `message.user` | 人（或者其他会话、其他 agent、平台上的人）说的一句话；人用 `!` 输入的命令多带一个 `shell: true`，`blocks` 是那一行命令。由人敲的斜杠命令发出的那一句多带 `command`：`{"name", "text"}`，`name` 是命令名，`text` 是人敲的那一行（去掉了前后空白），例如 `{"name": "loop", "text": "/loop 5m 看看 CI"}`；命令模板、MCP 提示词展开的那一句，人敲 `/loop` 当场开的第一轮（`by` 是 `schedule`）都带，之后到点的不带。头显示 `text`，`blocks` 是发给 AI 的内容；`command` 不进给 AI 的请求。只给出路径的附件（见 `session.send` 的第 3 条）在 `blocks` 里写成 `{"type": "path", "name", "path", "size"?}`：它没有 blob，`size` 是头填写的字节数。 |
 | `message.withdrawn` | 消息被退回了：正在排队的消息，或者已经被请求带上、AI 还没有开始回应的消息。 |
-| `message.assistant` | 模型一次响应的完整内容：正文、思考、工具调用和供应商侧工具（`hosted_tool`：供应商自己运行的一次工具，例如供应商那边的搜索，核心不执行它，只如实记下；带 `call_id`、`name`、`args`，有结果的另外带 `outcome`：`{"text", "failed"?, "cut"?}`，`cut` 表示结果超过 64 KiB，后面的部分被截掉了）。如果模型在回答后面编出了下一轮（一行开头是一个角色词，后面模仿这一次请求里人这一边的标签或者群消息的那一行），这一段在写入磁盘以前就被截掉了，这里只有截剩下的内容；流式推送的 `model.delta` 是原样的内容，应当以这一条事件为准。 |
+| `message.assistant` | 模型一次响应的完整内容：正文、思考、工具调用和供应商侧工具（`hosted_tool`：供应商自己运行的一次工具，例如供应商那边的搜索，核心不执行它，只如实记下；带 `call_id`、`name`、`args`，有结果的另外带 `outcome`：`{"text", "failed"?, "cut"?}`，`cut` 表示结果超过 64 KiB，后面的部分被截掉了）。思考块（`reasoning`）带有 `"summary": true` 时，表示这是供应商给出的思考摘要，不是模型原样的思考；供应商的回应没有说明是摘要的思考、以及旧版本写下的思考没有这一格。如果模型在回答后面编出了下一轮（一行开头是一个角色词，后面模仿这一次请求里人这一边的标签或者群消息的那一行），这一段在写入磁盘以前就被截掉了，这里只有截剩下的内容；流式推送的 `model.delta` 是原样的内容，应当以这一条事件为准。 |
 | `model.called` | 一次模型请求的记录：用了哪个模型、用量、花费，出错时带 `error`。回复被截过的带 `cut`，每一块文字一项：`[{"block", "at", "bytes", "role"}]`（`block` 是第几块，和 `model.delta` 的 `index` 相同；`at` 是从那一块原文的第几个字节开始截；`bytes` 是截掉了多少字节；`role` 是那个角色词：`user`、`assistant`、`system`、`human`、`tool`）。截掉的原文不记录；没有截过的就不写。如果发回去的思考被模型供应商拒绝（Claude 5 系列模型在对话前缀改变以后会这样拒绝），这次请求带 `thinking_dropped`：`{"driver", "blocks"}`（`driver` 是驱动家族，例如 `anthropic`；`blocks` 是这次请求发回去的思考块数）。它表示从这次请求起，这个驱动在这次请求看到的内容为止产生的思考不再发回去，核心去掉这些思考以后立即重新发送一次；没有被拒绝的就不写。 |
 | `tool.result` | 一次工具调用的结果：`status` 是 `ok`、`error`、`denied`、`cancelled`、`skipped`。 |
 | `tool.nested` | 脚本里的一次 `miyu call` 结束了：带 `id`（前台调用下面的写成 `call_12_1#3`，后台任务下面的写成 `j7#3`）、`name`、`args`、`status`（`ok`、`error`、`denied`、`needs_approval`、`cancelled`），有的另外带 `duration_ms`、`result`（blob）、`bytes`、`reason`。这条事件不进入 AI 的上下文；后台任务下面的不带 `turn`。 |
@@ -67,7 +67,7 @@
 
 | `kind` | 是什么 |
 |---|---|
-| `model.delta` | 模型输出的一段增量：带 `seen`、`index`（第几块），再加上 `start`（块的种类：`text`、`reasoning`、`tool_call`、`hosted_tool`，后两种带 `name`）、`text`、`outcome`（供应商侧工具的结果 `{"text", "failed"?, "cut"?}`，和写进 `message.assistant` 的是同一份）、`end` 中的一个。正文块要等出现第一个不是空白的字时，才推送它的 `start`，攒下的空白和这个字合成一段 `text` 一起推送；从头到尾只有空白的正文块不会推送，也不会写进 `message.assistant`，因此 `index` 可能不连续。 |
+| `model.delta` | 模型输出的一段增量：带 `seen`、`index`（第几块），再加上 `start`（块的种类：`text`、`reasoning`、`tool_call`、`hosted_tool`，后两种带 `name`）、`summary`（值为 `true`，表示这一块思考是供应商给出的摘要，在这一块的第一段 `text` 之前推送一次；供应商的回应没有说明这是摘要时不推送）、`text`、`outcome`（供应商侧工具的结果 `{"text", "failed"?, "cut"?}`，和写进 `message.assistant` 的是同一份）、`end` 中的一个。正文块要等出现第一个不是空白的字时，才推送它的 `start`，攒下的空白和这个字合成一段 `text` 一起推送；从头到尾只有空白的正文块不会推送，也不会写进 `message.assistant`，因此 `index` 可能不连续。 |
 | `tool.progress` | 工具执行过程中的一段输出：带 `call_id`、`text`。 |
 | `tool.nested_started` | 脚本里的一次 `miyu call` 通过了检查，已经派出去运行：带 `id`、`name`；它什么时候结束以 `tool.nested` 为准。 |
 | `status` | 请求正在重试，或者换了供应商。 |

@@ -306,6 +306,7 @@ impl Talk {
                     blocks.push(Block::Reasoning(Reasoning {
                         text,
                         private: self.rng.chance(80).then(|| private(family, data)),
+                        summary: false,
                     }));
                 }
                 _ => {

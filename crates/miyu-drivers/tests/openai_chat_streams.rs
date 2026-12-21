@@ -83,6 +83,7 @@ fn render((deltas, ending): &(Vec<Delta>, Ending)) -> String {
                 text,
                 failed,
             } => format!("outcome {index} {} failed={failed}", json(text)),
+            Delta::Summary { index } => format!("summary {index}"),
             Delta::Private { index, private } => {
                 format!("private {index} {} {}", private.driver, private.data.get())
             }

@@ -406,6 +406,7 @@ fn private_data_is_kept_in_the_reply_but_not_pushed() {
         Block::Reasoning(Reasoning {
             text: "想想".to_string(),
             private: Some(private),
+            summary: false,
         })
     );
 }

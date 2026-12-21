@@ -76,3 +76,65 @@ fn the_blocks_streamed_so_far_are_rebuilt_for_a_late_subscriber() {
     session.handle(ended(5));
     assert!(session.streaming(at(51)).is_empty(), "说完了没有在流的");
 }
+
+/// 思考的摘要标记（施工 THS-1）：实时推的在第一段字以前；中途订阅的补推一样带着、一样在字以前；原样的思考不带。
+#[test]
+fn a_late_subscriber_gets_the_summary_mark_before_the_words() {
+    let mut session = asking();
+    session.handle(sent(5));
+    let start = |index| Delta::Start {
+        index,
+        kind: Kind::Reasoning,
+    };
+    let text = |index, text: &str| Delta::Text {
+        index,
+        text: text.to_string(),
+    };
+    let mut pushed = Vec::new();
+    for piece in [
+        start(0),
+        Delta::Summary { index: 0 },
+        text(0, "**看"),
+        text(0, "目录**"),
+        start(1),
+        text(1, "**原样的**"),
+    ] {
+        for action in session.handle(delta(5, 41, piece)) {
+            if let Action::PushTransient(transient) = action
+                && let TransientBody::ModelDelta(body) = transient.body
+            {
+                pushed.push((body.index, body.piece));
+            }
+        }
+    }
+    let said = |text: &str| Piece::Text(text.to_string());
+    assert_eq!(
+        pushed,
+        [
+            (0, Piece::Start(Kind::Reasoning)),
+            (0, Piece::Summary),
+            (0, said("**看")),
+            (0, said("目录**")),
+            (1, Piece::Start(Kind::Reasoning)),
+            (1, said("**原样的**")),
+        ]
+    );
+    let replayed: Vec<(usize, Piece)> = session
+        .streaming(at(50))
+        .into_iter()
+        .filter_map(|transient| match transient.body {
+            TransientBody::ModelDelta(body) => Some((body.index, body.piece)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        replayed,
+        [
+            (0, Piece::Start(Kind::Reasoning)),
+            (0, Piece::Summary),
+            (0, said("**看目录**")),
+            (1, Piece::Start(Kind::Reasoning)),
+            (1, said("**原样的**")),
+        ]
+    );
+}

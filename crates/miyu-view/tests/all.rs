@@ -32,6 +32,7 @@ mod speed;
 mod status;
 mod status_used;
 mod steps;
+mod thought_summary;
 mod turns;
 mod undo;
 mod venue_names;

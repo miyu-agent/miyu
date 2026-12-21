@@ -142,6 +142,7 @@ fn a_mixed_reply_keeps_its_order() {
             driver: DriverFamily::parse("anthropic").expect("家族"),
             data: RawJson::of(&json!("sig")).expect("JSON"),
         }),
+        summary: false,
     });
     let request = request(vec![
         thought,
