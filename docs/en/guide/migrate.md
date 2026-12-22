@@ -94,8 +94,8 @@ The following table lists what is migrated, and what each item becomes in this v
 | Item | Where it comes from in the old version | What it becomes in this version | Package to install first |
 |---|---|---|---|
 | Personas | The built-in Miyu, developer mode, and the characters you wrote in `prompts/` | The built-in Miyu becomes a new persona named `Miyu`, which uses the old version's character text, with the role-play prompt and example dialogues you edited laid on top; developer mode maps to no persona, that is, no persona is used; each character you wrote becomes a new persona. If this version already has a persona with the same name, no new one is created, and the existing one is used | |
-| Sessions | The session database `conversation.db` | Each session becomes one read-only archive: you can read and search it, but you cannot continue the conversation; it is in the `Archived` group of the session list (see [Sessions](sessions.md)). Text, tool calls and results, attachments, questions the AI asked you and things you said mid-turn are all kept; subagent sessions are imported along as child sessions; turns pushed out by the old version's compaction are put back into their original session, and if the original session no longer exists, they go into `旧版被挤出的对话` (conversations pushed out in the old version) | |
-| QQ sessions | Sessions in the session database that are bound to a QQ group or private chat | They become a read-only archive of that group or private chat. A turn in a group is split into what each person said, by the number at the start of each line | |
+| Sessions | The session database `conversation.db` | Every session is imported. You can open an old session and continue it, and you can read and search the earlier conversation; see "Continuing your old sessions" below. Text, tool calls and results, attachments, questions the AI asked you and things you said mid-turn are all kept; subagent sessions are imported along as child sessions; turns pushed out by the old version's compaction are put back into their original session, and if the original session no longer exists, they go into `旧版被挤出的对话` (conversations pushed out in the old version) | |
+| QQ sessions | Sessions in the session database that are bound to a QQ group or private chat | They become a read-only archive of that group or private chat, which cannot be continued and does not appear in the session list. When you go on chatting in QQ, this version uses its own sessions. A turn in a group is split into what each person said, by the number at the start of each line | |
 | QQ message records | `history.sqlite3` | Converted to `qq-records.jsonl` in this run's folder, then handed to `miyu im records import` to be imported into im's chat records | `im`: if it is not installed, the report says which line to run after installing it |
 | Memories | The facts in each persona's `memory.db` | Imported into the matching new persona, keeping the time each was originally recorded; developer mode's memories go into the copy shared by sessions that use no persona. Facts about someone else are recorded as that person's, and facts about you as yours. After importing, memories are consolidated once, merging anything that duplicates memories already recorded | |
 | Configuration and keys | `config.jsonc`, and the profile about you | What is migrated: providers (address, key, model context window, temperature, price), the default model (`models.chat`), the multimodal model (`models.vision`), a remote semantic model (`models.embedding`), the models of the three tiers, which go into the `lite`, `normal` and `flagship` pools respectively, Tavily and Exa keys and the SearXNG address, the description about you (`profile.about`), and the old version's admin QQ number, which is taken as you. Only what this version does not have yet is added; anything already configured stays unchanged. Keys are stored in the secrets file | |
@@ -107,6 +107,29 @@ The following table lists what is migrated, and what each item becomes in this v
 | Sponsorship records | The sponsorship records in the session database | Imported into the ledger of the `Sponsorships` plugin, keeping the original times, amounts and exchange rates | `im-sponsor`: if it is not installed, install it and run the migration again |
 
 Every copied file is checked one by one against its SHA-256.
+
+## Continuing your old sessions
+
+After the migration is done, open an old session in the session list and send a message to continue it. QQ sessions are the exception: they are read-only archives. Before you continue, be aware of the following:
+
+- Sessions compacted in the old version: the AI reads the most recent summary and the conversation after it. The earlier conversation can still be read and searched.
+- Long sessions that were never compacted: if the earlier conversation is longer than the model's context, Miyu compacts it automatically when you send the first message, and then answers you.
+- Memories: the conversation from before the migration is not turned into memories again, because the old version's memories are migrated separately.
+- Working directory: the AI works in the directory you last used in the old version. If that directory no longer exists, or is inside Miyu's data folder, the session's own default workspace is used. To use another directory, type `/workspace <path>` in the session; see [Sessions](sessions.md#setting-a-sessions-working-directory).
+
+If you migrated with version 0.1.4 or earlier of `migrate`, the sessions imported at that time can only be viewed and cannot be continued. First upgrade Miyu (see [Installing, upgrading and uninstalling](install.md#upgrading)), then upgrade this package and run the migration once more:
+
+```bash
+miyu pkg upgrade
+miyu migrate ~/.miyu-0.7
+```
+
+```powershell
+miyu pkg upgrade
+miyu migrate $HOME\.miyu-0.7
+```
+
+These sessions are converted so that you can continue them; the earlier conversation stays as it is, and nothing is imported twice. If you have uninstalled `migrate`, run `miyu pkg install migrate` to install it again. If you have already deleted the old folder, unpack the archive `miyu-0.7.tar.zst` that the earlier migration kept into an empty folder, and run the migration on that folder.
 
 ## What is not migrated
 
@@ -172,7 +195,7 @@ The report contains only names and counts, and never keys, cookies or chat conte
 After the migration is done, you can confirm that things came over in these places:
 
 - Personas: the persona list on the settings page has `Miyu` and your own personas.
-- Sessions: the `Archived` group in the session list.
+- Sessions: your old sessions are in the session list, and you can open one and continue it.
 - Memories: run `miyu memory list --persona <id>`. Developer mode's memories are in the copy shared by sessions that use no persona, so run `miyu memory list --persona _none` for them.
 - Knowledge base: run `miyu kb list legacy`.
 - Settings: run `miyu config get` and `miyu provider list`.
@@ -182,7 +205,7 @@ After the migration is done, you can confirm that things came over in these plac
 
 Running `miyu migrate ~/.miyu-0.7` again is safe, and is useful for migrating the rest after you install a package you missed:
 
-- Sessions: the ids of the new sessions are derived from the old ids, so sessions already imported are not imported again.
+- Sessions: the ids of the new sessions are derived from the old ids, so sessions already imported are not imported again. Sessions imported with version 0.1.4 or earlier of `migrate` are converted so that you can continue them; see "Continuing your old sessions" above.
 - Memories: each memory records which old entry it came from; ones already imported, and ones you deleted afterwards, are not imported again.
 - Configuration: only settings that are still missing are added.
 - Personas: if a persona with the same name exists, it is reused and not created again.
@@ -218,6 +241,9 @@ After the migration is done, a few things are left to take care of:
 | `not enough disk space for the archive and its check under <folder>: need <N> MiB, have <M> MiB` | There is not enough disk space: the place where the archive goes needs twice the old folder's size. Free up space and run again |
 | `cannot reach the core: …` | Migration cannot connect to this version's core. See [Troubleshooting](troubleshooting.md) |
 | ``MIYU_STATE_DIR is not set; run this as `miyu migrate <old-folder>` `` | You ran the program inside the package directly. Use `miyu migrate` instead |
+| The report says `N local session(s) can only be viewed and searched for now: your Miyu is too old to convert them …` | Upgrade Miyu and run the migration again; you can then continue these sessions |
+| The report says `N local session(s) could not be converted (…) …` | Run the migration again; it converts these sessions once more |
+| The report says `N session(s), subagent sessions included, could not be moved to the working directory used before (…) …` | When you continue such a session, type `/workspace <path>` in it to change the working directory |
 | The report says `consolidation failed (…)` | There was no usable model when memories were migrated. After setting up a model, run `miyu memory dream --persona <id>` |
 | In the report, some category is `Not migrated, kept in the archive`, and the note says a package is not installed | Install that package, then run the line given in the note, or run the migration again |
 | The report says ``N link(s) in the skill `<name>` were not copied …`` | Migration does not follow links in a skill folder (they may point outside the skill), so these links stay in the archive. If you need them, copy them out of the archive yourself |

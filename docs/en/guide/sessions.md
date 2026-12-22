@@ -299,5 +299,5 @@ These are common problems when using sessions, and how to fix them:
 | `working directory … is too broad; using …` | You ran `miyu ask` inside the data root. Run it outside the data root, or give a directory with `-C` |
 | `Nothing to restore` | After the undo, a new message was already sent, or a redo was already done, so it cannot be restored |
 | `Can't redo` | The last turn was not started by your message, or this session has no turn yet |
-| `This is an archive and can't be continued` | A session imported with `--archive` can only be viewed. To continue the conversation, first convert it to a regular session; importing the same bundle again without `--archive` changes nothing for a session that is already there |
+| `This is an archive and can't be continued` | A session imported with `--archive` can only be viewed. To continue the conversation, first convert it to a regular session; importing the same bundle again without `--archive` changes nothing for a session that is already there. If a session migrated from the old 0.7 version shows this, see [Migrating from the old 0.7 version](migrate.md#continuing-your-old-sessions) |
 | `The context cap must be at least …` | The limit set with `/context` is too small; raise it according to the number in the hint |
