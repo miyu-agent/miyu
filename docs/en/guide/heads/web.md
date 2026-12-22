@@ -306,7 +306,7 @@ The `Sessions` page has:
 - Filters: `All`, `Running`, `Unread`. On the right is `Recent activity`; click it to switch to `Date created`.
 - The list is grouped by time. Sessions in projects are not listed here; open the project page to see them.
 - Multi-select works the same way as in the left column: tick, `Shift` for a range, select all and delete.
-- Click `Import session…` to choose an exported `.zip`; imported sessions go into the last group, `Archived`. Archives are read-only, and opening one shows `This is an archive. You can read it but not continue it`. For how to export, see [Sessions](../sessions.md).
+- Click `Import session…` to choose an exported `.zip`. Sessions the bundle marks as archives go into the last group, `Archived`; open one and send a message to keep chatting, and it turns into an ordinary session and moves back to the usual groups. Archives of chat platform sessions are read-only, and opening one shows `This is an archive. You can read it but not continue it`. For how to export, see [Sessions](../sessions.md).
 
 Press `Esc` to close this page.
 
