@@ -28,9 +28,11 @@ fail() {
   exit 1
 }
 
+# dnf 平常低到每秒 1 kB 也接着等同一个镜像，发 2026.12.5 时两趟都在取软件列表上卡了十分钟以上、超时被取消：低于每秒 100 kB
+# 满 15 秒的换下一个镜像。只改这个测试容器里的配置。
 case "${KIND}" in
   apt) apt-get update -qq && apt-get install -y -q curl openssl python3 >/dev/null ;;
-  dnf) dnf install -y -q curl openssl python3 gawk >/dev/null ;;
+  dnf) printf 'minrate=100k\ntimeout=15\n' >>/etc/dnf/dnf.conf && dnf install -y -q curl openssl python3 gawk >/dev/null ;;
   zypper) zypper --non-interactive install curl openssl python3 tar gzip gawk >/dev/null ;;
   pacman) pacman -Sy --noconfirm --needed curl openssl python >/dev/null ;;
 esac

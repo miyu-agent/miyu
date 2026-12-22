@@ -2572,3 +2572,9 @@ core::ptr::drop_glue::<alloc::vec::Vec<miyu_tui::core::push::attached::Attached>
 miyu_tui::app::paste::returned
 <miyu_tui::input::editor::Editor>::set
 core::ptr::drop_glue::<alloc::vec::Vec<miyu_tui::input::pasted::Piece>>
+OUTLINED_FUNCTION_6
+<std::sync::once_lock::OnceLock<[alloc::sync::Arc<core::sync::atomic::Atomic<bool>>; 2]>>::initialize::<<std::sync::once_lock::OnceLock<[alloc::sync::Arc<core::sync::atomic::Atomic<bool>>; 2]>>::get_or_init<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#0}>::{closure#0}, !>
+<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<[alloc::sync::Arc<core::sync::atomic::Atomic<bool>>; 2]>>::initialize<<std::sync::once_lock::OnceLock<[alloc::sync::Arc<core::sync::atomic::Atomic<bool>>; 2]>>::get_or_init<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}
+<std::thread::lifecycle::spawn_unchecked<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+std::sys::backtrace::__rust_begin_short_backtrace::<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#1}, ()>
+miyu_tui::ui::agents::lines::{closure#5}

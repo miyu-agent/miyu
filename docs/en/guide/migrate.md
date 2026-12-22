@@ -138,6 +138,8 @@ After you run it again, the working directory of these sessions is changed to th
 - If the directory you last used in the old version no longer exists, or is inside Miyu's data folder, the session's own default workspace is used instead.
 - Sessions whose working directory could not be changed are listed in the report. You can type `/workspace <path>` in the session to change it.
 
+Running the migration again also brings back subagent sessions that were removed by mistake. When Miyu 2026.12.4 or earlier opens a session imported by version 0.1.4 or earlier of `migrate`, it moves the subagent sessions of that session to the trash by mistake and deletes them after 7 days; the main session is not affected. When you run the migration again, subagent sessions that are still in the trash are restored, and those that have already been deleted are imported again from the old folder. If you deleted a subagent session on its own, it is restored as well, and you can delete it again. If you deleted the main session, the migration does not restore it or its subagent sessions as long as it is still in the trash.
+
 If you have uninstalled `migrate`, run `miyu pkg install migrate` to install it again. If you have already deleted the old folder, unpack the archive `miyu-0.7.tar.zst` that the earlier migration kept into an empty folder, and run the migration on that folder.
 
 ## What is not migrated

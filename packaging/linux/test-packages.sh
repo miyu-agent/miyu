@@ -43,10 +43,12 @@ file() {
   printf '%s/%s-%s-linux-%s.%s' "$1" "$2" "${VERSION}" "${suffix}" "${ext}"
 }
 
+# dnf 平常低到每秒 1 kB 也接着等同一个镜像，发 2026.12.5 时两趟都在取软件列表上卡了十分钟以上、超时被取消：低于每秒 100 kB
+# 满 15 秒的换下一个镜像。只改这个测试容器里的配置。
 prepare() {
   case "${KIND}" in
     apt) apt-get update -qq ;;
-    dnf) dnf -y -q makecache ;;
+    dnf) printf 'minrate=100k\ntimeout=15\n' >>/etc/dnf/dnf.conf && dnf -y -q makecache ;;
     zypper) zypper --non-interactive refresh >/dev/null ;;
     pacman) pacman -Sy --noconfirm >/dev/null ;;
   esac
