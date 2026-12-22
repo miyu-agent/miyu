@@ -104,8 +104,8 @@ pub(super) fn of(reason: &str) -> (&'static str, &'static str) {
             "A session with this id already exists.",
         ),
         "archived" => (
-            "这是存档，不能继续对话。",
-            "This is an archive. It can't be continued.",
+            "这是存档，先转换成普通会话才能继续对话。通讯平台会话的存档不能转换。",
+            "This is an archive. Convert it to a regular session to continue it. Archives of chat platform sessions can't be converted.",
         ),
         "unknown_server" => (
             "设置里没有这个 MCP 服务。",

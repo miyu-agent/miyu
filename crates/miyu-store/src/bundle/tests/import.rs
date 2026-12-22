@@ -27,8 +27,7 @@ fn side(scratch: &Scratch, name: &str) -> Side {
 fn marker(archive: bool) -> Marker {
     Marker {
         archive,
-        miyu: String::new(),
-        exported: String::new(),
+        ..Marker::default()
     }
 }
 

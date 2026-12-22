@@ -276,6 +276,7 @@ The other common session actions in an interface, and the methods behind them, a
 | Fork | `session.fork` |
 | Export | `session.export`: `format` is `bundle` (the raw bundle) or `markdown` |
 | Delete | `session.delete` |
+| Convert a read-only archive into a session that can be continued | `session.unarchive`: sessions with `archived: true` in `session.list` are archives and can't receive messages; after the conversion they can be continued. A head that is showing the session gets `resync` and only needs to subscribe again |
 | See deleted sessions, restore one, delete one permanently, empty the trash | `trash.list`, `trash.restore`, `trash.purge`, `trash.clear` |
 
 Most methods only reply with `{}` or the numbers of a few events, and the change itself arrives as pushes. For details on each method, see [Sessions](../reference/sessions.md).

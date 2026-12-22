@@ -305,10 +305,13 @@ pub(crate) fn connect(
         primed,
     });
     // 导进来的只读存档（施工 SE-1 下）：照样接回合库、搜得到，不交工具的端口，不抽取、不记用到几次（2026-11-03 项目主人定：
-    // 旧版的经历只存档）。
-    if miyu_store::bundle::archived(&memory.root.session_dir(session)) {
+    // 旧版的经历只存档）。转成能接着聊的（施工 ARC-1）从转的那一刻以后抽取：旧对话由迁移程序另外导，不再抽一遍。只管抽取，
+    // 回合库照旧接全部；中途也换过人格的取后面的那一个。
+    let marker = miyu_store::bundle::marked(&memory.root.session_dir(session));
+    if marker.as_ref().is_some_and(|marker| marker.archive) {
         return (lane, None);
     }
+    let floor = floor.max(marker.and_then(|marker| marker.continued_after));
     let listener = Listener::of(confined, venue);
     let calls = Calls::new(memory, room, listener, session).since(floor);
     calls.extracting().0.called(here);

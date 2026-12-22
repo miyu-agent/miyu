@@ -28,11 +28,7 @@ fn bundled(scratch: &Scratch, transcript: Option<&str>) -> (PathBuf, SessionId) 
 
 fn import_into(scratch: &Scratch, bundle: &Path, name: &str) -> Result<Imported, ImportError> {
     let root = scratch.path().join(name);
-    let marker = Marker {
-        archive: false,
-        miyu: String::new(),
-        exported: String::new(),
-    };
+    let marker = Marker::default();
     import(
         bundle,
         &root.join("sessions"),

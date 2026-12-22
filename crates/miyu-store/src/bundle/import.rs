@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use zip::ZipArchive;
 
-use miyu_kernel::id::{ContentHash, Hasher, SessionId};
+use miyu_kernel::id::{ContentHash, Hasher, Seq, SessionId};
 
 use super::{FORMAT, MANIFEST, Manifest, ManifestSession, TRANSCRIPT, hashes_in, segment_names};
 use crate::blob::Blobs;
@@ -39,14 +39,17 @@ const MOST_MANIFEST: u64 = 16 << 20;
 const MOST_SEGMENT: u64 = 2 * crate::log::SEGMENT_LIMIT;
 
 /// [`MARKER`] 的内容。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Marker {
-    /// 只读存档：能翻、能搜，不能接着说。
+    /// 只读存档：能翻、能搜，转成能接着聊的（[`super::unarchive()`]）以前不能接着说。
     pub archive: bool,
     /// 导它的核心的版本（清单的 `miyu`）。
     pub miyu: String,
     /// 导出的时刻（清单的 `exported`）。
     pub exported: String,
+    /// 从只读存档转过来的（施工 ARC-1）：转的那一刻日志末尾的序号，记忆从它后面的开始抽取。没转过的没有这一格，以前写的也没有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continued_after: Option<Seq>,
 }
 
 /// 导进来的。

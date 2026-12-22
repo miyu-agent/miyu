@@ -275,6 +275,12 @@ pub(super) struct DeleteParams {
     pub(super) session: String,
 }
 
+/// `session.unarchive` 的参数（施工 ARC-1）。
+#[derive(Debug, Deserialize)]
+pub(super) struct UnarchiveParams {
+    pub(super) session: String,
+}
+
 /// 协议上能切到的常用的那一级。只认 `full`（A16，施工 LV-1；以前的 `workspace` 施工 AUD-4 起不认），别的是参数不对：内核的
 /// `unknown_level` 从协议上碰不到，和 `queued`、`stream` 一样，值不在表里的算参数读不成（`protocol.md` 的
 /// `session.set_permission_level`）。

@@ -477,3 +477,11 @@ pub(super) async fn delete(core: &Arc<Core>, request: &Request) -> Result<Value,
     core.sessions.delete(core, &session).await?;
     Ok(json!({}))
 }
+
+/// `session.unarchive`：把只读存档转成能接着聊的会话（施工 ARC-1）。
+pub(super) async fn unarchive(core: &Arc<Core>, request: &Request) -> Result<Value, Refusal> {
+    let params: UnarchiveParams = params(request)?;
+    let session = session(&params.session)?;
+    core.sessions.unarchive(core, &session).await?;
+    Ok(json!({}))
+}

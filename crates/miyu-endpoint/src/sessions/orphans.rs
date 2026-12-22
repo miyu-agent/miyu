@@ -7,6 +7,9 @@
 //! 只在父会话的日志里有没派成的 `subagent` 调用（结果里没有 `job.started`，或者还没有结果）时才去认：认要把会话表里每个会话
 //! 的第一条都读一遍，平常的载入不该为它慢下来。改名以前造的会话，日志里的调用叫 `agent`，一样认（施工 7-5 再补）。
 //!
+//! 导进来的子会话（会话目录里有 `imported.json`，施工 ARC-1）连同它下面的不算：它是整个造好以后从包里来的，不是派到一半的；
+//! 一起导进来的父会话，日志里可以从来没有 `job.started`。
+//!
 //! 有没有没派成的调用、哪些子会话记下了 `job.started`，是载入读日志时一条条记下交回的（施工 V-37 上，
 //! `miyu_session::Placed::recorded`）：原来这里另把父会话的整份日志读一遍，大会话每载入一次多一份整份日志在内存里。照的是
 //! 载入读完日志的那一刻，比原来后台读完的那一刻早，不晚。
@@ -16,6 +19,7 @@ use std::sync::Arc;
 
 use miyu_kernel::event::Body;
 use miyu_kernel::id::SessionId;
+use miyu_store::bundle;
 use miyu_store::log::first_event;
 use miyu_store::root::DataRoot;
 use miyu_store::trash;
@@ -84,19 +88,20 @@ impl Open {
 }
 
 /// 在阻塞线程里认：`parent` 派到一半的空子会话，连同它们派的，最深的在前；`recorded` 是它的日志里记下了 `job.started` 的
-/// 子会话，不算。会话列不出来的，当没有。
+/// 子会话，不算；导进来的也不算。会话列不出来的，当没有。
 fn orphans(root: &DataRoot, parent: &SessionId, recorded: &BTreeSet<SessionId>) -> Vec<SessionId> {
     let Ok(ids) = root.sessions() else {
         return Vec::new();
     };
     let mut found = Vec::new();
     for id in ids.into_iter().filter(|id| !recorded.contains(id)) {
-        let child_of_parent = first_event(&root.session_dir(&id)).is_ok_and(|event| {
+        let dir = root.session_dir(&id);
+        let child_of_parent = first_event(&dir).is_ok_and(|event| {
             // 顾问会话（施工 ADV-1）不是任务，本来就没有 `job.started`，不收。
             matches!(&event.body, Body::SessionCreated(created)
                 if created.parent.as_ref() == Some(parent) && !miyu_session::advising(created.origin.as_deref()))
         });
-        if child_of_parent {
+        if child_of_parent && !bundle::imported(&dir) {
             let below = descendants(root, &id, false).unwrap_or_default();
             found.extend(below.into_iter().rev());
             found.push(id);

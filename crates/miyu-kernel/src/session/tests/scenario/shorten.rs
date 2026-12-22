@@ -5,7 +5,9 @@
 //! 交压缩线 100，一开头就过线，替代到第一轮的最后一条。
 
 use super::*;
+use crate::assemble::Assembler;
 use crate::event::CallResult;
+use crate::history::History;
 use crate::session::{Compaction, Notes, Shorten};
 use crate::template::Template;
 
@@ -348,4 +350,65 @@ fn an_earlier_checkpoint_stays_and_the_uncovered_part_starts_after_it() {
         "摘要没看到的从上一个检查点后面第一条算起：{}",
         second.notes
     );
+}
+
+/// 第一轮说一句，调 `reads` 次工具再答，报的用量是 `used`；之后交 120 的窗口（线是 100），第二轮一开头就压。
+fn used(stage: &mut Stage, reads: usize, used: u64) {
+    let mut lines: Vec<Line> = (0..reads)
+        .map(|_| Line::calls("", &[("read", "{}")]))
+        .collect();
+    lines.push(Line::says("好。").reports(used));
+    stage.model(lines);
+    stage.tools((0..reads).map(|k| Play::Done(format!("{k}.rs"))));
+    stage.say("看看");
+    stage.limits(Some(120), None);
+}
+
+/// 替代到第 188 条、截到第 `cut` 条的摘要请求，照本地估算有多大。
+fn summary_size(stage: &Stage, cut: Option<u64>) -> u64 {
+    let mut history = History::default();
+    for event in &stage.log()[..188] {
+        history.append(event.clone());
+    }
+    let seq = |n| Seq::new(n).unwrap();
+    let request = Listing.summarize(&history, seq(188), cut.map(seq), None);
+    let price = crate::estimate::Flat {
+        image: 50,
+        file: 50,
+    };
+    crate::estimate::whole(&request, &price)
+}
+
+/// 供应商数的有窗口的五倍（施工 ARC-1）：一次去掉两成，截 3 次还有两倍半。第一次就照比例截到压缩线，说没说超多少一样。
+#[test]
+fn far_over_the_window_the_first_cut_goes_down_to_the_line() {
+    for excess in [None, Some(480)] {
+        let mut stage = shortening(Some(SHORTEN));
+        used(&mut stage, 60, 600);
+        let over = match excess {
+            None => too_long(),
+            Some(excess) => too_long().exceeds(excess),
+        };
+        stage.model([over, Line::says("S"), Line::says("嗯。")]);
+        stage.say("再说");
+        let asked = summaries(&stage);
+        let [(188, None), (188, Some(cut))] = asked[..] else {
+            panic!("只截一次：{asked:?}");
+        };
+        // 供应商数的 600 照本地估算的比例折算：留下的不超过线，少去掉一组（三条）就超过。
+        let real = |cut: Option<u64>| 600 * summary_size(&stage, cut) / summary_size(&stage, None);
+        let (kept, more) = (real(Some(cut)), real(Some(cut - 3)));
+        assert!(kept <= 100 && more > 100, "{excess:?}：{kept}、{more}");
+        assert_eq!(last_compaction(&stage).unwrap().summary, "S");
+    }
+}
+
+/// 截满几次放得下的照旧：供应商数的是窗口的一倍半，没说超多少，只去掉两成的组。
+#[test]
+fn a_little_over_the_window_it_still_drops_a_fifth() {
+    let mut stage = shortening(Some(SHORTEN));
+    used(&mut stage, 4, 180);
+    stage.model([too_long(), Line::says("S"), Line::says("嗯。")]);
+    stage.say("再说");
+    assert_eq!(summaries(&stage), [(20, None), (20, Some(8))]);
 }

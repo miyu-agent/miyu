@@ -351,13 +351,7 @@ impl Session {
         let (cut, groups, tries, isolated) = again.map_or((None, 0, 0, false), |again| {
             (again.cut, again.groups, again.tries, again.isolated)
         });
-        let (assembler, asked) = (&self.policy.assembler, instructions.as_deref());
-        let request = match isolated {
-            true => assembler.summarize_isolated(&self.history, upto, cut, asked),
-            false => assembler.summarize(&self.history, upto, cut, asked),
-        };
-        // 看不了图的，转述过的图照样换成字（施工 8-17，`sight.rs`）。
-        let request = self.with_descriptions(request);
+        let request = self.summary_request(upto, cut, isolated, instructions.as_deref());
         let fingerprint = request.fingerprint();
         let difference = self
             .last_request

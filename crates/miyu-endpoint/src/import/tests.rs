@@ -117,8 +117,7 @@ fn mark_archived(core: &Core, session: &SessionId) {
     let dir = core.root.session_dir(session);
     let marker = Marker {
         archive: true,
-        miyu: String::new(),
-        exported: String::new(),
+        ..Marker::default()
     };
     let bytes = serde_json::to_vec(&marker).expect("写得出");
     std::fs::write(dir.join("imported.json"), bytes).expect("落得了盘");

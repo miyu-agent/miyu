@@ -2,18 +2,23 @@
 //! 几组再发，最多截几次；截不动、截够了的，照一次压缩失败算。隔离式回退（第三条第 7 条、第四条，施工 6-6 下）：fork 式的
 //! 摘要回复里调了工具，改发一次不带工具面的。两样都是同一次压缩换个样子再发一次摘要请求（[`Again`]）。
 //!
+//! 比窗口大得多、照上面截满几次也放不下的（施工 ARC-1：很长的存档转成能接着聊的、换了窗口小得多的模型），第一次就照本地估算
+//! 和真值的比例截到压缩线。
+//!
 //! 组和切法同留尾巴（`tail.rs` 的 `cuts`）：一组从一条人的消息或者一条回复开始，只切在切得开的地方。按组不按轮：
 //! 一轮任务里可以有几十组工具调用，按轮截，一轮的会话一组都截不掉。
 //!
 //! 出了事那一刻不当场重发：怎么再发记在回合上，回到准备好，这一批落了盘照常走发请求那一步（先落盘，后请求），发摘要
 //! 请求时照它发（`compaction.rs` 的 `start_compaction`）。
 
-use super::Session;
 use super::compaction::{Compacting, Due, cuts};
 use super::overflow::Passive;
 use super::turn::Stage;
+use super::{Session, Shorten};
+use crate::estimate;
 use crate::event::{Body, CompactTrigger};
 use crate::id::Seq;
+use crate::request::Request;
 
 /// 等着再发的那一次摘要请求：替代到哪、截到第几条（没截过的没有）、一共截掉了几组（施工 UP-2）、截着再试了几次、
 /// 是不是隔离式。
@@ -38,12 +43,11 @@ impl Session {
         else {
             return false;
         };
-        let (cut, tries) = compacting.shortened();
+        let (_, tries) = compacting.shortened();
         if tries >= shorten.tries {
             return false;
         }
-        let Some((next, dropped)) = self.next_cut(compacting.upto(), cut, excess, shorten.percent)
-        else {
+        let Some((next, dropped)) = self.next_cut(compacting, excess, shorten) else {
             return false;
         };
         self.again(
@@ -98,18 +102,36 @@ impl Session {
         true
     }
 
-    /// 再截到第几条，这一次去掉了几组：有效历史到第 `upto` 条的投影里，检查点后面、上一次截到的 `cut` 以后还剩的组，从最老
-    /// 的起去掉。有 `excess` 的，去掉的估算加起来刚好盖过它（盖不过的，去到只剩一组）；没有的，去掉剩下的 `percent`%，
-    /// 向上取整、至少一组。至少留一组：只剩一组的截不动，没有。
-    fn next_cut(
+    /// 摘要请求：有效历史到第 `upto` 条的投影，截到 `cut`（没截的没有）为止的不带，接上摘要指令和人附的要求 `asked`；看不了图
+    /// 的，转述过的图照样换成字（施工 8-17，`sight.rs`）。
+    pub(super) fn summary_request(
         &self,
         upto: Seq,
         cut: Option<Seq>,
+        isolated: bool,
+        asked: Option<&str>,
+    ) -> Request {
+        let assembler = &self.policy.assembler;
+        self.with_descriptions(match isolated {
+            true => assembler.summarize_isolated(&self.history, upto, cut, asked),
+            false => assembler.summarize(&self.history, upto, cut, asked),
+        })
+    }
+
+    /// 再截到第几条，这一次去掉了几组：有效历史到第 `upto` 条的投影里，检查点后面、上一次截到的 `cut` 以后还剩的组，从最老
+    /// 的起去掉。有 `excess` 的，去掉的估算加起来刚好盖过它（盖不过的，去到只剩一组）；没有的，去掉剩下的 `percent`%，
+    /// 向上取整、至少一组。至少留一组：只剩一组的截不动，没有。
+    ///
+    /// 照这样截满几次也放不下的（施工 ARC-1，[`Session::far_over`]），第一次就截到压缩线。
+    fn next_cut(
+        &self,
+        compacting: &Compacting,
         excess: Option<u64>,
-        percent: u32,
+        shorten: Shorten,
     ) -> Option<(Seq, u32)> {
+        let (cut, tries) = compacting.shortened();
         let price = self.price()?;
-        let history = self.history.until(upto);
+        let history = self.history.until(compacting.upto());
         let weigh = self.weigh(&history, &price);
         let ordered = history.ordered();
         let cuts = cuts(&ordered);
@@ -133,8 +155,18 @@ impl Session {
         if groups <= 1 {
             return None;
         }
-        let drop = match excess {
-            Some(excess) => (1..groups)
+        // 只有第一次照整份折算；折算得不准、还差一点的，之后几次照老办法补。
+        let far = (tries == 0)
+            .then(|| self.far_over(compacting, excess, shorten))
+            .flatten();
+        let drop = match (far, excess) {
+            // 去掉的越多越小：折半找第一处放得下的，一处都没有的去到只剩一组。
+            (Some(most), _) => {
+                let over = |cut| self.summary_size(compacting, Some(cut), &price) > most;
+                let drop = 1 + starts[1..].partition_point(|(_, seq)| over(*seq));
+                drop.min(groups - 1)
+            }
+            (None, Some(excess)) => (1..groups)
                 .find(|&k| {
                     let dropped: u64 = ordered[from..starts[k].0]
                         .iter()
@@ -144,13 +176,64 @@ impl Session {
                     self.scale().apply(dropped) >= excess
                 })
                 .unwrap_or(groups - 1),
-            None => {
-                let share = (groups * usize::try_from(percent).ok()?).div_ceil(100);
+            (None, None) => {
+                let share = (groups * usize::try_from(shorten.percent).ok()?).div_ceil(100);
                 share.clamp(1, groups - 1)
             }
         };
         Some((starts[drop].1, u32::try_from(drop).ok()?))
     }
+
+    /// 比窗口大得多的摘要请求（施工 ARC-1：很长的会话换了窗口小得多的模型，第一次压缩就有窗口的好几倍）：照老办法一次去掉
+    /// `percent`%、截满 `tries` 次也放不下的，截到压缩线时照本地估算至多多大；给摘要留出写的地方，窗口小到没有线的截到窗口。
+    /// 照老办法放得下的、不知道窗口的没有。
+    ///
+    /// 整份请求照供应商的口径有多少：说了超多少的是窗口加上它；没说的照压之前的用量（锚是供应商报的真值，没有锚的是整份估算
+    /// 乘上倍数），照估算的比例除开不进摘要的尾巴。真值和本地估算照这两个数折算。
+    // 单拎成不内联的函数：摘要请求也超长的才走到，几乎从来没有（`perf.md`「排函数」）。
+    #[inline(never)]
+    fn far_over(
+        &self,
+        compacting: &Compacting,
+        excess: Option<u64>,
+        shorten: Shorten,
+    ) -> Option<u64> {
+        let window = self.limits.as_ref()?.window?;
+        let price = self.price()?;
+        let estimate = self.summary_size(compacting, None, &price);
+        let real = match excess {
+            Some(excess) => window.saturating_add(excess),
+            None => {
+                let all = estimate::whole(&self.policy.assembler.assemble(&self.history), &price);
+                portion(compacting.before(), estimate, all.max(estimate))
+            }
+        };
+        let kept = u64::from(100u32.saturating_sub(shorten.percent));
+        let left = (0..shorten.tries).fold(real, |left, _| portion(left, kept, 100));
+        (left > window).then(|| portion(self.line().unwrap_or(window), estimate, real))
+    }
+
+    /// 这一次的摘要请求截到 `cut`（没有的不截），照本地估算有多大。
+    fn summary_size(
+        &self,
+        compacting: &Compacting,
+        cut: Option<Seq>,
+        price: &dyn estimate::Price,
+    ) -> u64 {
+        let request = self.summary_request(
+            compacting.upto(),
+            cut,
+            compacting.isolated(),
+            compacting.instructions().as_deref(),
+        );
+        estimate::whole(&request, price)
+    }
+}
+
+/// `whole` 的 `part / of`：乘的时候不溢出。
+fn portion(whole: u64, part: u64, of: u64) -> u64 {
+    let portion = u128::from(whole) * u128::from(part) / u128::from(of.max(1));
+    u64::try_from(portion).unwrap_or(u64::MAX)
 }
 
 /// 出错再来的（施工 6-6 补）：照这一次截到哪、截了几次、是不是隔离式再发。

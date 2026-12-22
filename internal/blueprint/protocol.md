@@ -28,7 +28,7 @@
 | `crates/miyu-endpoint/src/sessions/stopping.rs`（施工 CS-9） | 核心要停了：造会话读的那几步当场不读、交给 `miyu_session` 的那一段另起任务不等，停的时候还在写的等完、停下（「会话表」第 11 条） |
 | `crates/miyu-endpoint/src/sessions/found.rs` | 找会话、载入（施工 7-8 从 `sessions.rs` 挪出来：表的锁在调的一方手里）：在跑的直接交回，没在跑的照 `DataRoot::session_dir` 从磁盘载入；载入交回要认的（施工 V-37 上），在后台收掉派到一半的空子会话 |
 | `crates/miyu-endpoint/src/sessions/opening.rs` | 造会话时定下的几样（施工 P-9 从 `sessions.rs` 挪出来）：`Opening`，带不带「关于你」（施工 P-9）；开局的级别一律是完全放开（施工 LV-1），写在 `sessions/setup.rs` |
-| `crates/miyu-endpoint/src/sessions/orphans.rs` | 载入时收掉派到一半的空子会话（施工 7-8，「会话表」第 8 条） |
+| `crates/miyu-endpoint/src/sessions/orphans.rs` | 载入时收掉派到一半的空子会话，导进来的不算（施工 7-8、ARC-1，「会话表」第 8 条） |
 | `crates/miyu-endpoint/src/sessions/idle.rs` | 闲够了的会话退下：看空闲的任务、问退不退、从表里拿掉（施工 V-2 再补，「会话表」第 9 条；`retire_all` 内存紧时照 `Retiring::Tight` 问、没退的照原因计数，施工 MEM-2、MEM-3；一批至多 `BATCH` 个一起问、问完一批放一次锁，施工 MEM-5）；封存了的报了退得下，任务当场醒来只问报了的那几个（`retirable`、`retire_due`，施工 V-51）；`Core::with_session_idle`（测试里设短的）、`Core::loaded`（这时载入着几个会话） |
 | `crates/miyu-endpoint/src/sessions/delete.rs` | 会话表删会话：认出它派的子会话、停下、挪进回收处（施工 3-8 三补）；删子会话照人停掉它、父会话记回报，都在表的锁里（施工 7-8） |
 | `crates/miyu-endpoint/src/sessions/restore.rs`（施工 TRI-2） | 会话表恢复删了的会话：拿着表的锁挪回去，揭墓碑、报会话列表的变化、接回回合库（「`trash.restore`」） |
@@ -38,6 +38,7 @@
 | `crates/miyu-endpoint/src/spawn.rs` | 会话表交给会话的端口：造子会话、给会话发命令（施工 7-5，`session/tools.md`「派子代理」）；停下子会话、照日志看它（施工 7-4）；列主会话（施工 C-3） |
 | `crates/miyu-endpoint/src/list.rs` | `session.list`：标题、置顶照日志算（施工 3-8 三补）；工作目录、最近一次动静、忙不忙（施工 C-3）；读会话列表的索引、照日志补，起来时打开它，删会话删行（施工 3-8 七补，`store/index.md`）。她用 `sessions` 列会话也是这一个 `scan`（`tools/sessions.md`） |
 | `crates/miyu-endpoint/src/import.rs`（施工 SE-1 下） | `session.import`：导入原始包，导完在后台接进回合库；改只读存档的方法照它拒 `archived`（「`session.import`」） |
+| `crates/miyu-endpoint/src/sessions/unarchive.rs`（施工 ARC-1） | `session.unarchive`：把只读存档连它派出去的子会话转成能接着聊的（「`session.unarchive`」） |
 | `crates/miyu-endpoint/src/trash.rs`、`list/trashed.rs`（施工 TRI-2） | `trash.list`、`trash.restore`、`trash.purge`、`trash.clear`：认组、判人的头碰不碰得到（`trash.rs`），回收处里的会话写成会话列表的一项（`list/trashed.rs`） |
 | `crates/miyu-endpoint/src/export.rs`（施工 SE-1 上） | `session.export`：一个会话连着后代、分叉来源打成原始包，写到人给的路径（「`session.export`」）；包里放一份 `read` 预设的 `transcript.md`（施工 SE-1 中下中） |
 | `crates/miyu-endpoint/src/export/markdown.rs`、`export/params.rs`、`export/assets.rs`（施工 SE-1 中下上、中下中、中下下） | `session.export {format: "markdown"}`：参数照预设和开关读（`params.rs`），整份喂投影、记原文、要的算有效历史、取 blob，渲染、写文件或放进回应；`children: append` 照任务编号一个个渲染子会话、接在后面；`assets: files` 查 blob、拷进旁边的文件夹（`assets.rs`）；原始包的 `transcript.md` 也照它 |
@@ -296,6 +297,7 @@
 | `session.prompts` | 一个会话里主人问过的所有话：序号、回合、时刻、第一行（照有效历史；施工 SP-2，网页的「问话跳转」用） |
 | `session.export` | 一个会话打成原始包写到人给的路径（施工 SE-1 上，设计 58）；只给人的头 |
 | `session.import` | 导入原始包，可以导成只读存档（施工 SE-1 下，设计 58）；只给人的头 |
+| `session.unarchive` | 把只读存档转成能接着聊的会话（施工 ARC-1，设计 58 第三节第 5 条）；只给人的头 |
 | `view.page` | 历史按页读：从末尾一页页往前，页的边界落在回合之间（施工 9-6 下）；写了 `view: true` 的交视图投影的条目（施工 9-8 中） |
 | `view.detail` | 一次调用的完整差异和结果原文（施工 9-6 三补、9-8 中）；一次压缩的摘要原文（施工 9-8 中） |
 
@@ -1350,9 +1352,27 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 1. 导入照 `miyu_store::bundle::import`（`store.md`「导入原始包」）：先核对再落盘，坏了什么都不留；同编号内容一样的跳过、不一样的拒。
 2. 导完：新落盘的每个会话推一条会话列表的变化（`Listing::changed`）；先揭掉它们在各个人格的回合库里的墓碑（删会话时埋的，施工 TRI-2：原来不揭，删了又导回来的一直搜不到，`memory.md` 第一条第 7 款），再交给记忆在后台接进回合库（`Memory::index_placed`，照每个会话快照里的人格进那一间，不载入、不抽取），导完就搜得到。
    删了的会话导回来（施工 TRI-1，`store.md`「导入原始包」第 6、7 条）：回收处里的旧条目比包新的拒 `session_exists`；落盘以后，包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（`trash::forget_superseded`），收不掉的记一行 `WARN trashed copy not cleared after import`，导入照常成功。
-3. 只读存档（会话目录的 `imported.json` 写了 `archive`）：`session.list` 那一项写 `archived: true`；改会话的方法照它拒 `archived`（`import.rs` 的 `refused`，施工 SE-1 补收进连接层 `connection/checks.rs`，在所有业务分派之前对已握手的连接统一查一次，顺序、后台两条路都过这一道）：`session.send`、`interrupt`、`withdraw`、`revert`、`unrevert`、`redo`、`compact`、`clear`、`configure`、`fork`、`respond`、`answer`、`set_permission_level`、`set_workspace`、`set_state`、`command.run`、`job.stop`，`schedule.add` 的 `target.session` 指到存档的也拒。读的（`view.page`、`session.prompts`、导出……）、删、改标题照常。记忆照它不交工具端口：存档载入了也不抽取、不记用到几次。
+3. 只读存档（会话目录的 `imported.json` 写了 `archive`）：`session.list` 那一项写 `archived: true`；改会话的方法照它拒 `archived`（`import.rs` 的 `refused`，施工 SE-1 补收进连接层 `connection/checks.rs`，在所有业务分派之前对已握手的连接统一查一次，顺序、后台两条路都过这一道）：`session.send`、`interrupt`、`withdraw`、`revert`、`unrevert`、`redo`、`compact`、`clear`、`configure`、`fork`、`respond`、`answer`、`set_permission_level`、`set_workspace`、`set_state`、`command.run`、`job.stop`，`schedule.add` 的 `target.session` 指到存档的也拒。读的（`view.page`、`session.prompts`、导出……）、删、改标题照常。记忆照它不交工具端口：存档载入了也不抽取、不记用到几次。转成能接着聊的用下面的 `session.unarchive`；转过的再导同一个包，还是转过的样子。
 4. 运行日志记一行 `INFO sessions imported`（主会话、新的几个、早就在的几个、是不是存档）；读不成的、对不上的各记一行 `WARN bundle not read` / `WARN bundle mismatch`，原因照它说。
 5. 出错：两样都写或都没写、`path` 不是绝对路径、`blob` 不合写法、写了别的格：`bad_params`。`blob` 不在：`unknown_attachment`。不是认得的包：`bad_bundle`。对不上：`bundle_mismatch`。清单的格式比核心新：`bundle_too_new`。同编号内容不一样：`session_exists`（`data.session`）。只给人的头（`People`）。
+
+**`session.unarchive`**（施工 ARC-1，设计 `58-会话导出和导入.md` 第三节第 5 条，2026-12-22 项目主人改定）
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `session` | 字符串，必写 | 哪个会话 |
+
+回应：`{}`，标记都改好、落了盘才回。只给人的头（`connection/rights.rs` 的 `People`）。对任何只读存档都一样，不看它从哪来。
+
+1. 会话表拿着锁办完一整件（同 `session.delete` 第 1 条）：这期间别的连接载入不了会话、给会话发不了命令。
+2. 不是存档的（平常的会话、已经转过的）：什么都不做，照样回 `{}`，在跑的也不停。重发是空操作。
+3. `session.created` 的场所不是 `local` 的（群聊、通讯平台的私聊）：拒 `archived`。它的快照是照本机会话借的，工具、权限、记忆范围都不是场所该有的；转了会被 `venue.session` 当成这个场所最新的会话找回去、在群里用。
+4. 它派出去的子会话照 `parent` 一层层往下认（同 `session.delete` 第 2 条），是存档的一起转。只转一个子会话的不碰它的父会话：人在子会话里自己开的回合不向上回报（`agents.md` 第二条第 1 条），父会话还是存档的不会因此被写。父会话接着说时，导进来的子会话不会被当成派到一半的收走（「会话表」第 8 条）。
+5. 正载入着的（有头开着看）先有计划地停下（`Handle::stop`）、从表里拿掉：存档载入时没有交记忆的工具端口（`miyu-session` 的 `memory::connect`），不重新载入就一直没有。订阅着的头照现有的规矩收到 `resync`，重新订阅时照新的标记再载入；不重新订阅、直接 `session.send` 的，会话表也会先载入它，马上能说话。
+6. 改标记（`miyu_store::bundle::unarchive`，`store.md`「导入原始包」第 8 条）从最深的子会话起，它自己最后：半路崩了它还是存档，再调一次接着转完。
+7. 转了的每一个报一次会话列表的变化（`Listing::changed`）：`session.list` 那一项不再带 `archived`；再导出时清单里也不再写。运行日志记一行 `INFO archive converted`（会话、一共转了几个）。
+8. 记忆只从转的那一刻以后抽取，回合库照旧接全部（`memory.md`「从只读存档转过来的会话」）。日志很长的，转了以后的第一句先压缩（`compaction.md` 第三条第 10 条）。
+9. 出错：没写 `session`、不合写法：`bad_params`。没有这个会话：`session_not_found`。读不了它日志的第一条：`session_broken`、`session_unavailable`（同 `view.page`）。标记写不成：`internal_error`，记一行 `WARN archive not converted`，它还是存档。
 
 **`trash.list`**（施工 TRI-2，`store.md` 第 12 条第 5 款）
 
@@ -1631,7 +1651,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 5. 载入时没有报来的 `cwd`（`session.interrupt`、`session.revert`、`session.unrevert`、`session.redo`、`session.compact`、`session.set_permission_level`、`session.clear`、`session.recap`、`session.set_meta`、`subscribe` 载入的）：照日志里最后一条带 `cwd` 的 `turn.started`（加进来的目录照最后一条 `turn.started` 的 `dirs`，没有就是没有（施工 5-10 上）），没有就照 `session.created` 的，都没有（之前的日志）才当报来的是 `~`，退回默认工作区（施工 4-9 再补三上）。施工 V-2 三补起由载入读日志时顺手认（`Workplace::Remembered`，`session/actor.md` 第 2 条），会话表只交挑法，不另读一遍日志。核心重启以后撤销，路径照会话真正的目录写短。
 6. 会话留在表里，直到核心退出、停下全部会话、删了它（`session.delete`）、用到时发现它停了，或者闲够了退下（第 9 条）、内存紧时闲着退下（第 10 条）。
 7. 造会话、载入时，交给会话一份造子会话的端口（施工 7-5，`session/tools.md`「派子代理」）：会话里派出去的子会话由会话表造，放进表里，和头造的一样照编号找得到、只起一个；子会话也算进「有没有会话忙着」，停下全部会话时一起停。父会话已经不在表里的（删了、停了）不再造，派不了（施工 3-8 三补：不留下没有父会话的子会话）。
-8. 载入一个会话、放进表以后，在后台收掉它派到一半的空子会话（施工 7-8，`agents.md` 第一条第 8 条；施工 V-2 三补起不挡着载入：认在阻塞线程里、不拿表的锁，认出来有的才拿锁收）：它的日志里有没派成的 `subagent` 调用（以前造的会话里叫 `agent`，也算；结果里没有 `job.started`，或者还没有结果）才去认，认的是放会话的目录里 `session.created` 的 `parent` 是它、它的日志里又没有这个子会话的 `job.started` 的，连同它们派的。有没有没派成的、记下了哪些，是载入读日志时顺手记下交回的（施工 V-37 上），认的时候不另读它的日志；照的是载入读完日志的那一刻，比原来后台读完日志的那一刻早，不晚：载入以后才记下的 `job.started` 不在里面（原来后台那一读以前记下的在里面）。这只在要认的时候有差别：载入以后才派出去的子会话正赶上这一趟认，会被当成空子会话收掉；原来是还没记下 `job.started` 就赶上的才会。这条缝原来就有，一样窄（要恢复的那一轮在认完以前就派了子代理），另记（施工 V-37 上施工单「不做什么」）。在跑的停下（`Handle::discard`），目录挪进回收处，最深的在前，照 `session.delete` 第 7 条。一个记一行 `INFO orphan subagent removed`；挪不走的记一行 `WARN`，不耽误载入。
+8. 载入一个会话、放进表以后，在后台收掉它派到一半的空子会话（施工 7-8，`agents.md` 第一条第 8 条；施工 V-2 三补起不挡着载入：认在阻塞线程里、不拿表的锁，认出来有的才拿锁收）：它的日志里有没派成的 `subagent` 调用（以前造的会话里叫 `agent`，也算；结果里没有 `job.started`，或者还没有结果）才去认，认的是放会话的目录里 `session.created` 的 `parent` 是它、它的日志里又没有这个子会话的 `job.started` 的，连同它们派的；导进来的（会话目录里有 `imported.json`）连同它下面的不算（施工 ARC-1）。有没有没派成的、记下了哪些，是载入读日志时顺手记下交回的（施工 V-37 上），认的时候不另读它的日志；照的是载入读完日志的那一刻，比原来后台读完日志的那一刻早，不晚：载入以后才记下的 `job.started` 不在里面（原来后台那一读以前记下的在里面）。这只在要认的时候有差别：载入以后才派出去的子会话正赶上这一趟认，会被当成空子会话收掉；原来是还没记下 `job.started` 就赶上的才会。这条缝原来就有，一样窄（要恢复的那一轮在认完以前就派了子代理），另记（施工 V-37 上施工单「不做什么」）。在跑的停下（`Handle::discard`），目录挪进回收处，最深的在前，照 `session.delete` 第 7 条。一个记一行 `INFO orphan subagent removed`；挪不走的记一行 `WARN`，不耽误载入。
 9. 闲够了退下（施工 V-2 再补，`07-存储.md` 第七节第 3 条，`sessions/idle.rs`）：表里第一次放进会话时起一个任务，隔一阵拿着表的锁问一遍。没有回合在跑、没人订阅、除了表里那一个没有别的把手（正在办的请求、订阅着的头都拿着一个）的，问它闲够 3 分钟了没有（`Handle::retire`，会话照自己的账答，`session/actor.md` 第 9 条）；退下了的、已经停了的从表里拿掉，下次用到照第 1 条载入。拿着锁问：这时谁也拿不到新的把手，退下和再载入不会同时有两个写者。一批批问（施工 MEM-5）：拿着锁照编号往后挑出至多 64 个要问的（`BATCH`；有回合、有人订阅、有别的把手的照旧只计数，不占名额），一起问（`Handle::retire_each`：问话先都送进收件箱，再一个个收回答，整批共用 1 秒的时限），拿掉退下了的、放锁；下一批从上一批挑到的编号后面接着挑，挑不满一批的是到了表尾。每一批照旧拿着锁看、问、拿掉，握手不变；批与批之间别的请求（开会话、说话、列会话）拿得到锁（锁先来先得，卸的这一头排在它们后面），这一遍中途放进表里、编号排在后面的接着问，排在前面的等下一遍。原来问完整张表才放锁，机器被挤满时问一个要排两圈运行队列，一万个会话拿着锁 43 秒，测活请求等锁超时（2026-11-13 bm 复测，施工单 `MEM-5-卸会话不长拿锁.md`；不放锁问的理由也在那里）。下一次隔多久问：答了还差多久的，取最少的那个；都没得问的，过 3 分钟（两次之间至少 10 毫秒）。退下的会话 actor 放掉的内存还给系统（`heap.md`）。封存了的会话（支线）没事了自己报一声（施工 V-51，`SessionPort::retirable`，`session/actor.md` 第 9 条）：记下、叫醒这个任务，它当场拿着表的锁只问报了的那几个，问法同上（有回合、有人订阅、有别的把手的不问，问了照会话的账答）；没问成、答了还有事的不再记着，等会话下一次报；不在表里的不管。报可能是在表的锁里放下把手时来的，只记下、不拿表的锁。隔一阵问的那一遍照旧按原来的点。
 10. **内存紧时卸闲着的会话**（施工 MEM-2，`sessions/pressure.rs`；2026-11-12 项目主人定，取代施工 MEM-1 的「内存不够不开新会话」）：内存紧时，表里闲着的会话当场退下，不等闲够 3 分钟；退下就是第 9 条那个退下（一批批问、批间放锁，施工 MEM-5；同一个挑法：没有回合在跑、没人订阅、除了表里那一个没有别的把手的才问，会话照自己的账答，还有事的不退），日志都在盘上，下次用到照第 1 条载入。问法是 `Handle::retire(Retiring::Tight)`（施工 MEM-3）：不看闲多久；记忆抽取的闹钟上着、还没响的不算还有事（`memory.md` 第六条第 1 款：退下就和核心退出一样，这一段等它下次载入、闲下来再抽），在路上的、不等闲的那一次在等着的照旧算；别的还有事照第 9 条（`session/actor.md`「退下」）。有头订阅着的不卸（2026-11-12 项目主人定）。MEM-2 照 0 问、闹钟也算还有事，本机开着记忆的会话每一轮结束上一个 30 分钟的闹钟，闲着、断开了的会话一个都卸不动（2026-11-12 bm 复测：限 1.5 GB 时近两千个断开了的一个没卸，只卸得动刚造好、还没说话的；限 18 GB 时一次都没卸成）。不拒开会话、载入、分叉、造子会话：机器卡死的时候人也得开得了会话救场（MEM-1 低于 5% 一律拒，别的程序吃光内存、核心才几百 MB 时人也开不了；一下子涌进来的几百个会话读数留 1 秒全放行，开着的接着长照样撑爆，2026-11-12 复测）。
    - **紧不紧**（`judge`）：读 `miyu_heap::room`（`heap.md`「还剩多少内存」）。门槛（`threshold`，施工 MEM-4，2026-11-13 core1 定）：总量的 10%、最多 2 GiB，不低于总量的 5%，即 max(5%, min(10%, 2 GiB))，照整数往下取整（`FLOOR_PERCENT` 5、`SPARE_PERCENT` 10、`SPARE_CAP` 2 GiB，常量，不做配置项）：1.5 GiB 的是 153.6 MiB，18 GiB 的是 1843.2 MiB，20 到 40 GiB 的是 2 GiB，100 GiB 的是 5 GiB。核心所在的 cgroup 有上限、可用少于上限的门槛的紧；整台机器可用少于物理内存的门槛、而且核心自己的常驻（`miyu_heap::usage::resident`，只在整台机器近线时读）占整台机器已用（总量减可用）的一半以上（`MOSTLY_MINE`，50，正好一半的算）的紧。别的不紧：整台机器紧、核心占得少的（别的程序吃的，卸会话腾不出多少），正好等于门槛的，读不到的（平台不支持、读的那一下崩了，当作不知道）。MEM-2、MEM-3 的门槛是 5%：18 GiB 的上限只剩 921 MiB 才算紧，那时核心已经顶着上限、交换区满着，卸一万个会话卸了 43 秒（2026-11-13 bm 复测，施工单 `MEM-4-大容器提前判紧.md`）。可用少于门槛两倍（`NEAR_TIMES`）的是「近」：cgroup 那一路照可用算，整台机器那一路也要核心是大头才算。Windows 量不出核心自己占多少（`heap.md`「对外的样子」`usage`），又没有 cgroup，等于不卸，量法定了再接。

@@ -4,7 +4,7 @@
 //! - 包从哪来：头先 `blob.put` 传上来交 `blob`；本机的头（命令行）直接给 `path`（绝对路径）。两样只写一样。
 //! - 先核对再落盘（[`miyu_store::bundle::import`]）：坏了什么都不留；同编号、内容一样的当导过了跳过，不一样的拒。
 //! - `archive: true` 的是只读存档（迁移程序导旧版的会话都这样）；包里写了存档的照样是存档。存档能翻、能搜，不能接着说
-//!   （[`refused`]）。
+//!   （[`refused`]），用 `session.unarchive` 转成能接着聊的才能（施工 ARC-1，`sessions/unarchive.rs`）。
 //! - 回收处里有同编号的（删了以后导回来，施工 TRI-1）：旧条目的日志是包的开头才导，不是的拒 `session_exists`；落盘以后，
 //!   包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（[`trash::forget_superseded`]），
 //!   早就两处并存的也这样自愈；收不掉的留着、记一条警告。
@@ -61,8 +61,7 @@ pub(crate) async fn import(core: &Arc<Core>, params: ImportParams) -> Result<Val
     };
     let marker = Marker {
         archive: params.archive,
-        miyu: String::new(),
-        exported: String::new(),
+        ..Marker::default()
     };
     let recall = Arc::clone(&core.memory.turns);
     let done = tokio::task::spawn_blocking(move || {

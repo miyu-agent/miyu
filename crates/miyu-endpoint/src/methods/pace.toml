@@ -42,8 +42,8 @@ methods = [
     "session.create", "session.delete", "session.fork", "session.interrupt", "session.note",
     "session.redo", "session.respond", "session.retitle", "session.revert", "session.send",
     "session.set_meta", "session.set_permission_level", "session.set_state", "session.set_terminal",
-    "session.set_workspace", "session.unrevert", "session.viewing", "session.withdraw", "system.append",
-    "trash.restore", "venue.binding", "venue.delivered", "venue.recalled", "venue.session",
+    "session.set_workspace", "session.unarchive", "session.unrevert", "session.viewing", "session.withdraw",
+    "system.append", "trash.restore", "venue.binding", "venue.delivered", "venue.recalled", "venue.session",
 ]
 
 [[quick]]

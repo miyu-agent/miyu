@@ -245,7 +245,7 @@ miyu session import old-session.zip --archive
 | `--for <read\|agent\|chat>` | The use of the Markdown; it can only be written together with `--md` |
 | `--last <turns>` | Exports only the last few turns as Markdown; it can only be written together with `--md` |
 | `import <file>` | Imports a raw bundle and prints the id of the newly imported session; a session that already exists with the same content is not imported again |
-| `--archive` | Imports as a read-only archive: you can view and search it, but you cannot continue the conversation |
+| `--archive` | Imports as a read-only archive: you can view and search it, and you can continue the conversation after converting it to a regular session |
 
 An exported file cannot be written into the data root, and an existing file with the same name is not overwritten.
 
@@ -299,5 +299,5 @@ These are common problems when using sessions, and how to fix them:
 | `working directory … is too broad; using …` | You ran `miyu ask` inside the data root. Run it outside the data root, or give a directory with `-C` |
 | `Nothing to restore` | After the undo, a new message was already sent, or a redo was already done, so it cannot be restored |
 | `Can't redo` | The last turn was not started by your message, or this session has no turn yet |
-| `This is an archive and can't be continued` | A session imported with `--archive` can only be viewed. To continue the conversation, import the raw bundle again without `--archive` |
+| `This is an archive and can't be continued` | A session imported with `--archive` can only be viewed. To continue the conversation, first convert it to a regular session; importing the same bundle again without `--archive` changes nothing for a session that is already there |
 | `The context cap must be at least …` | The limit set with `/context` is too small; raise it according to the number in the hint |

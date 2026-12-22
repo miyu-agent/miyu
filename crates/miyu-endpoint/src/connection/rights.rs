@@ -124,6 +124,8 @@ pub(super) fn right(method: &str, params: &Value) -> Right {
         "session.export" => People,
         // 导入原始包（施工 SE-1 下）：外面来的包导进来就是这个人的会话，只给人的头。
         "session.import" => People,
+        // 把只读存档转成能接着聊的（施工 ARC-1）：存档是人导进来的，转不转由人定。
+        "session.unarchive" => People,
         // 回收处（施工 TRI-2）：看、恢复、真删删了的会话，只给人的头。
         "trash.list" | "trash.restore" | "trash.purge" | "trash.clear" => People,
         // 头开着哪个会话（施工 HV-1）：只有人的头开会话。

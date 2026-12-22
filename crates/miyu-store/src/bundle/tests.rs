@@ -206,3 +206,4 @@ fn a_blob_that_does_not_match_its_name_fails_the_whole_bundle() {
 
 mod import;
 mod transcript;
+mod unarchive;

@@ -48,7 +48,7 @@
 | `bundle_mismatch` | 导入的会话包已经损坏：哈希或者序号对不上 | |
 | `bundle_too_new` | 导入的会话包是由更新的版本打包的 | |
 | `session_exists` | 已经有一个编号相同、内容不同的会话 | `session` |
-| `archived` | 会话是只读的存档，不能接着对话 | |
+| `archived` | 会话是只读的存档，需要先用 `session.unarchive` 转换成普通会话，才能继续对话。通讯平台会话的存档不能转换，转换时也返回这个原因 | |
 | `session_stopped` | 会话已经停止；再发送一次会重新载入会话 | |
 | `session_sealed` | 会话已经封存，修改对话的命令不再接受 | |
 | `restoring` | 撤回还没有完成时收到了命令 | |

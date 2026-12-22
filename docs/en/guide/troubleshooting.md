@@ -299,7 +299,7 @@ When the core refuses to do something, it gives a reason code and one sentence. 
 | `unknown_secret` | Secret not found. | Run `miyu provider login <name>`. |
 | `session_not_found` | Session not found. | Write the full session id; a deleted session cannot be recovered. |
 | `turn_running` | A turn is in progress. | Wait for this turn to end, or interrupt it first, then undo, compact or delete. |
-| `archived` | This is an archive. It can't be continued. | Export it again without `--archive`. |
+| `archived` | This is an archive. Convert it to a regular session to continue it. Archives of chat platform sessions can't be converted. | Convert the archive to a regular session in the interface, then send the message again. |
 | `session_read_only` | The session log is broken; only the part before it can be viewed and the session can't continue. Start a new session to go on. | Start a new session. |
 | `session_unavailable` | Session can't be read right now. Try again later. | Try again in a while; this is common with disk errors or too many open files. |
 | `dir_too_wide` | Directory too broad. | Use a smaller directory. |

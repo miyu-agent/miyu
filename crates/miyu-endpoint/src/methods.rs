@@ -366,6 +366,7 @@ pub(crate) fn call<'a>(
             answer(move || async move { crate::terminal::set(core, params(request)?).await })
         }
         "session.delete" => answer(move || session::delete(core, request)),
+        "session.unarchive" => answer(move || session::unarchive(core, request)),
         // 恢复删了的会话（施工 TRI-2）：回收处另外三个方法在后台答（`methods/later.rs`）。
         "trash.restore" => answer(move || crate::trash::call(core, request)),
         other => answer(move || async move {

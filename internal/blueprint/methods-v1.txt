@@ -193,6 +193,7 @@ session.shown
 session.state
 session.terminal
 session.tools
+session.unarchive
 session.unrevert
 session.usage_parts
 session.viewing

@@ -30,7 +30,8 @@ pub(crate) struct Calls {
     session: SessionId,
     /// 这个会话的抽取（施工 R-6 上）：闹钟、在路上的那一次。
     extractor: Arc<Extractor>,
-    /// 中途换成了这一间的人格（施工 P-13）：换的那一条，抽取从它以后抽。
+    /// 中途换成了这一间的人格（施工 P-13）：换的那一条；从只读存档转过来的（施工 ARC-1）：转的那一刻日志末尾那一条；两样都有的
+    /// 取后面的。抽取从它以后抽。
     floor: Option<Seq>,
 }
 
@@ -51,14 +52,15 @@ impl Calls {
         }
     }
 
-    /// 同一个，中途换成了这一间的人格的从第 `floor` 条以后抽（施工 P-13）。
+    /// 同一个，中途换成了这一间的人格的（施工 P-13）、从只读存档转过来的（施工 ARC-1）从第 `floor` 条以后抽。
     #[must_use]
     pub(crate) fn since(mut self, floor: Option<Seq>) -> Calls {
         self.floor = floor;
         self
     }
 
-    /// 抽取最早从哪一条以后抽（施工 P-13）：中途换过来的是换的那一条，别的是第一条。
+    /// 抽取最早从哪一条以后抽（施工 P-13）：中途换过来的是换的那一条，从只读存档转过来的是转的那一刻末尾那一条（施工 ARC-1），
+    /// 别的是第一条。
     pub(crate) fn floor(&self) -> Seq {
         self.floor.unwrap_or(Seq::FIRST)
     }

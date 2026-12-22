@@ -19,5 +19,5 @@ Options:
                        another AI, chat to paste into a web chat
       --last <turns>   Markdown with only the latest turns
       --archive        Import as a read-only archive: viewable and searchable,
-                       can't be continued
+                       can be continued after it is converted
   -h, --help           Show help

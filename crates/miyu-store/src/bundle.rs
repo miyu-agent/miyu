@@ -12,6 +12,7 @@
 
 mod import;
 mod manifest;
+mod unarchive;
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -30,6 +31,7 @@ pub use import::{ImportError, Imported, MARKER, Marker, import};
 pub use manifest::{
     FORMAT, Manifest, ManifestBlob, ManifestFile, ManifestSegment, ManifestSession,
 };
+pub use unarchive::unarchive;
 
 /// 包里放清单的那一项。
 pub const MANIFEST: &str = "manifest.json";
@@ -273,13 +275,22 @@ fn whole_lines<'a>(
     (&bytes[..end], last, false)
 }
 
+/// 会话目录 `dir` 里的 [`MARKER`]：没有（不是导进来的）、读不了、读不懂的交回空的。
+pub fn marked(dir: &Path) -> Option<Marker> {
+    let bytes = fs::read(dir.join(MARKER)).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
 /// 会话目录 `dir` 里的 [`MARKER`] 写着它是只读存档（施工 SE-1 下）：读不了、读不懂的当不是。核心拒改存档的方法、记忆不给
-/// 存档抽取都照它。
+/// 存档抽取都照它。转成能接着聊的（[`unarchive()`]，施工 ARC-1）不再是。
 pub fn archived(dir: &Path) -> bool {
-    fs::read(dir.join(MARKER))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Marker>(&bytes).ok())
-        .is_some_and(|marker| marker.archive)
+    marked(dir).is_some_and(|marker| marker.archive)
+}
+
+/// 会话目录 `dir` 里的会话是不是导进来的（施工 ARC-1）：有 [`MARKER`]，是不是存档都算，转过的、写坏了的也算；看不了的当是。
+#[must_use]
+pub fn imported(dir: &Path) -> bool {
+    dir.join(MARKER).try_exists().unwrap_or(true)
 }
 
 /// 一个 JSON 值里写成内容哈希的字。

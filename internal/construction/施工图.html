@@ -1744,6 +1744,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sTRI1"><span class="n">TRI-1</span>删了的会话导回来不两处并存<span class="st">…</span></a></li>
         <li><a class="step review" href="#sTRI2"><span class="n">TRI-2</span>看、恢复、清掉删了的会话<span class="st">…</span></a></li>
         <li><a class="step review" href="#sTHS1"><span class="n">THS-1</span>思考标出是不是摘要<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sARC1"><span class="n">ARC-1</span>只读存档转成能接着聊的会话<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -70196,6 +70197,59 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/THS-1-思考标出是不是摘要.md</code>；蓝图 <code>view.md</code>、<code>kernel/</code> 五份、<code>drivers/openai-responses.md</code>、<code>protocol.md</code>、<code>extensions.md</code>；用户文档 <code>view.md</code>、<code>events.md</code>、<code>extensions.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sARC1" aria-labelledby="h-sARC1">
+  <div class="sheet-head"><h2 id="h-sARC1"><span class="no">ARC-1</span>只读存档转成能接着聊的会话</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">导入时标了存档的会话只能看。项目主人 2026-12-22 定要能接着聊：加一个通用的方法去掉只读，记忆只从转的那一刻以后抽取，很长的第一句也说得出去。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · sessions/unarchive.rs → miyu-store · bundle/unarchive.rs；miyu-kernel · session/shorten.rs</span><span class="dir-note">ARC-1</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li><code>session.unarchive</code>：拿着会话表的锁，正载入着的先停下，子会话从最深的转起，它自己最后；场所会话拒 <code>archived</code></li>
+              <li><code>imported.json</code> 去掉只读，记下 <code>continued_after</code>：记忆的抽取从它后面开始，回合库照旧接全部</li>
+              <li>摘要请求比窗口大得多的，第一次报超长就照估算和真值的比例截到压缩线</li>
+              <li>收派到一半的空子会话时，导进来的（有 <code>imported.json</code>）连同它下面的不算</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">session.unarchive</span><span class="rl">internal/blueprint/protocol.md、docs/zh/reference/sessions.md</span></div>
+          <div class="tile"><span class="nm">continued_after</span><span class="rl">internal/blueprint/store.md「导入原始包」第 8 条、internal/blueprint/memory.md</span></div>
+          <div class="tile"><span class="nm">导进来的子会话不算派到一半的</span><span class="rl">internal/blueprint/agents.md 第一条第 8 条</span></div>
+          <div class="tile"><span class="nm">一次截到压缩线</span><span class="rl">internal/blueprint/compaction.md 第三条第 10 条第 2 款</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">ARC-1</dd></div>
+        <div><dt>名称</dt><dd>只读存档转成能接着聊的会话</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-22</dd></div>
+        <div><dt>提交</dt><dd class="mono">ARC-1</dd></div>
+        <div><dt>验收</dt><dd>转了能说话、能再抽取；旧回合不进抽取请求；日志是窗口五倍的第一句照常答完</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>端点 <code>tests/session_unarchive.rs</code> 五条、<code>session_unarchive_children.rs</code> 两条、<code>session_unarchive_long.rs</code> 一条</span></li>
+        <li><span class="ok">✓</span><span>存储 <code>bundle/tests/unarchive.rs</code> 四条，会话 <code>tests/memory_archived.rs</code> 一条，内核 <code>scenario/shorten.rs</code> 两条</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/ARC-1-只读存档转成能接着聊的会话.md</code>；蓝图 <code>protocol.md</code>、<code>store.md</code>、<code>memory.md</code>、<code>agents.md</code>、<code>compaction.md</code>；设计 58 第三节、设计 27。</li>
       </ul>
     </div>
   </div>

@@ -284,7 +284,7 @@ miyu session import <file> [--archive]
 | `--for <read\|agent\|chat>` | Who the Markdown is for: `read` for yourself (the default), `agent` for another AI, `chat` for pasting into a web chat. Must be given together with `--md` |
 | `--last <turns>` | The Markdown contains only the latest turns, at least 1. Must be given together with `--md` |
 | `import <file>` | Imports a raw bundle, printing the id of each newly imported session on its own line; sessions this data root already has are not printed |
-| `--archive` | Imports as a read-only archive: it can be viewed and searched, but the conversation cannot be continued |
+| `--archive` | Imports as a read-only archive: it can be viewed and searched, and the conversation can be continued after it is converted to a regular session |
 
 For example:
 

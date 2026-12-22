@@ -343,6 +343,9 @@ mod session_quota;
 mod session_read_only;
 mod session_shown;
 mod session_tools;
+mod session_unarchive;
+mod session_unarchive_children;
+mod session_unarchive_long;
 #[cfg(unix)]
 mod session_unavailable;
 mod session_viewing;
