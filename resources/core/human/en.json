@@ -566,7 +566,7 @@
     "extensions/capabilities/events.write": "Write session records",
     "extensions/capabilities/events.write/summary": "Append its own records to sessions",
     "extensions/capabilities/sessions.drive": "Drive sessions",
-    "extensions/capabilities/sessions.drive/summary": "Send messages and start sessions",
+    "extensions/capabilities/sessions.drive/summary": "Send messages, start sessions and delete sessions",
     "extensions/capabilities/packages.call": "Call other packages",
     "extensions/capabilities/packages.call/summary": "Call the methods other packages offer",
     "extensions/capabilities/search": "Be a web provider",

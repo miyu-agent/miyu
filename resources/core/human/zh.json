@@ -562,7 +562,7 @@
     "extensions/capabilities/events.write": "写入会话记录",
     "extensions/capabilities/events.write/summary": "往会话里追加它自己的记录",
     "extensions/capabilities/sessions.drive": "操作会话",
-    "extensions/capabilities/sessions.drive/summary": "在会话里发消息、开新会话",
+    "extensions/capabilities/sessions.drive/summary": "在会话里发消息、开新会话、删除会话",
     "extensions/capabilities/packages.call": "调用其他软件包",
     "extensions/capabilities/packages.call/summary": "调用其他软件包提供的方法",
     "extensions/capabilities/search": "提供联网服务",

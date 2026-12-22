@@ -562,7 +562,7 @@
     "extensions/capabilities/events.write": "セッション記録を書き込み",
     "extensions/capabilities/events.write/summary": "セッションに自分の記録を追加する",
     "extensions/capabilities/sessions.drive": "セッションを操作",
-    "extensions/capabilities/sessions.drive/summary": "メッセージを送り、セッションを開始する",
+    "extensions/capabilities/sessions.drive/summary": "メッセージを送り、セッションを開始し、削除する",
     "extensions/capabilities/packages.call": "他のパッケージを呼ぶ",
     "extensions/capabilities/packages.call/summary": "他のパッケージが提供するメソッドを呼ぶ",
     "extensions/capabilities/search": "ウェブプロバイダーになる",

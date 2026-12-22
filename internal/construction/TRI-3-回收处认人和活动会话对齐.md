@@ -27,6 +27,7 @@
 5. **`trash.list` 的一项照旧不写 `operable`**：删了的操作不了，TRI-2 就是这样定的，用户文档也这样写着。
 6. 恢复仍然照顺序答：这种会话要在会话表的锁里先读一遍组长的日志，别的不变。
 7. 蓝图、用户文档里 `sessions.drive` 那一行照 `rights.rs` 的整串核对，漏的一起补上，不只补 `delete`。
+8. 批准能力时给人看的那一句（`resources/core/human/*.json` 的 `sessions.drive/summary`）写明能删除会话：人照这一句决定批不批，漏掉做不回来的事不行。`events.read` 能调的方法在扩展参考里也照 `rights.rs` 补齐。
 
 ## 不做什么
 

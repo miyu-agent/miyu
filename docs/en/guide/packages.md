@@ -131,7 +131,7 @@ A capability is a permission that an extension, the resident kind of program, ne
 | `Modify tool results` | `tool.rewrite` | Rewrites a tool's result after it runs. |
 | `Read sessions` | `events.read` | Reads everything recorded in sessions. |
 | `Write session records` | `events.write` | Appends its own records to sessions. |
-| `Drive sessions` | `sessions.drive` | Sends messages in sessions and starts new sessions. |
+| `Drive sessions` | `sessions.drive` | Sends messages in sessions, starts new sessions, and deletes sessions. |
 | `Call other packages` | `packages.call` | Calls the methods that other packages offer. |
 | `Be a web provider` | `search` | It appears in the list of web providers; if you choose it, your search terms are handed to it. |
 | `Provide a model driver` | `model.driver` | When its models are used, the whole conversation sent to the model goes through it. |
