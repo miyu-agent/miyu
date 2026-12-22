@@ -46,7 +46,7 @@
 ## 通用
 
 - **会话编号**是 UUIDv7 字符串，按创建的先后排序。
-- **谁能调用**：人可以调用下面所有的方法；对于关在沙盒里的场所会话（群聊、陌生人的私聊），人只能以只读的方式查看，读取类的几个方法仍然可用，其他方法返回 `session_not_found`（见[场所](venues.md)「主人看场所会话」）。扩展只能对它看得到的会话调用这些方法（平台桥只看得到它自己平台上的场所会话，其他扩展看得到本机的会话和你自己的私聊），并且还需要相应的能力：读取类的方法（`session.list`、`session.recap`、`session.tools`、`session.context`、`session.usage_parts`、`session.quota`、`session.prompts`、`view.page`、`view.detail`）需要 `events.read`；创建会话、发送消息、打断、撤回、恢复、重做、压缩、清空、更换配置、分叉、修改标题、重起标题需要 `sessions.drive`；`session.answer`、`session.set_permission_level`、`session.set_workspace`、`session.terminal`、`session.set_terminal`、`session.delete`、`session.export`、`session.import`、`session.unarchive` 和 `trash.*` 的四个方法只给人调用（`local_only`）。扩展发送消息时如果不带 `as`，这句话记成扩展自己说的（`harness`，名字是软件包的编号）；扩展不能填写 `from`。
+- **谁能调用**：人可以调用下面所有的方法；对于关在沙盒里的场所会话（群聊、陌生人的私聊），人只能以只读的方式查看，读取类的几个方法仍然可用，其他方法返回 `session_not_found`；带 `operable` 的场所会话除外，人可以像本机会话一样操作它（见[场所](venues.md)「主人看场所会话」）。扩展只能对它看得到的会话调用这些方法（平台桥只看得到它自己平台上的场所会话，其他扩展看得到本机的会话和你自己的私聊），并且还需要相应的能力：读取类的方法（`session.list`、`session.recap`、`session.tools`、`session.context`、`session.usage_parts`、`session.quota`、`session.prompts`、`view.page`、`view.detail`）需要 `events.read`；创建会话、发送消息、打断、退回排队的消息、撤回、恢复、重做、压缩、清空、更换配置、分叉、修改标题、重起标题、删除会话需要 `sessions.drive`；`session.answer`、`session.set_permission_level`、`session.set_workspace`、`session.terminal`、`session.set_terminal`、`session.viewing`、`session.export`、`session.import`、`session.unarchive` 和 `trash.*` 的四个方法只给人调用（`local_only`）。扩展发送消息时如果不带 `as`，这句话记成扩展自己说的（`harness`，名字是软件包的编号）；扩展不能填写 `from`。
 - **没有在运行的会话会先载入**：核心重启过，或者会话闲置太久已经退下，这样的会话在第一次用到时会自动载入，头不需要处理。
 - **变化通过推送告知**：多数方法只返回 `{}` 或者几条事件的序号，变化本身以事件的形式推送给订阅了这个会话的头（见 [推送](pushes.md)）。
 - **查找会话时的出错**：每个带 `session` 参数的方法都可能返回下面这些错误：
@@ -453,7 +453,7 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 
 ## `session.viewing`
 
-头告诉核心自己此刻正在显示哪个会话：切换会话、新开会话、刚启动时各发送一次。这个方法只给人使用的头调用，扩展调用时返回 `needs_approval`。
+头告诉核心自己此刻正在显示哪个会话：切换会话、新开会话、刚启动时各发送一次。这个方法只给人使用的头调用，扩展调用时返回 `local_only`。
 
 **参数**：`session`：正在显示的会话；`null` 或者不填写表示没有显示任何会话。
 
@@ -493,7 +493,11 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 
 ## `session.delete`
 
-把会话挪进回收处，保留 7 天。它派出去的子会话会一起删除。在这 7 天里，你可以用 [`trash.list`](#trashlist) 查看它，用 [`trash.restore`](#trashrestore) 恢复它。
+把会话挪进回收处，保留 7 天。它派出去的子会话会一起删除。在这 7 天里，人可以用 [`trash.list`](#trashlist) 查看它，用 [`trash.restore`](#trashrestore) 恢复它。
+
+- **人能删除哪些会话**：本机的会话，没有关进沙盒的场所会话，以及关在沙盒里、但是软件包声明了这个平台上的主人、并且沙盒开关此刻关着的场所会话（见 [`session.list`](#sessionlist) 的 `operable`）。
+- **扩展能删除哪些会话**：批准过 `sessions.drive` 的扩展可以删除它看得到的会话，例如平台桥可以删除它自己平台上的场所会话；没有批准时返回 `needs_approval`。扩展不能查看、恢复回收处里的会话。
+- 对其他会话调用时返回 `session_not_found`。
 
 **参数**：`session`。**回应**：`{}`，挪好以后才返回。订阅了这个会话的头会收到 `resync`。
 
@@ -611,7 +615,8 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 | `bytes` | 这一组在磁盘上一共占用多少字节，附件和后台命令的输出也计算在内；无法统计时不写 |
 | `children` | 这一项带着几个子会话；没有时是 0 |
 
-- 只列出你能操作的会话，即本机的会话和没有关进沙盒的场所会话。关在沙盒里的场所会话（例如群聊）不会列出来，下面三个方法也不会处理它们，保留的天数满了以后由核心清除。
+- **列出哪些会话**：能列出来的就是人能删除的那些会话，判断的方法和 [`session.delete`](#sessiondelete) 相同：本机的会话，没有关进沙盒的场所会话，以及关在沙盒里、但是软件包声明了这个平台上的主人、并且删除时沙盒开关关着的场所会话。其他关在沙盒里的场所会话（例如平台桥删除的群聊）不会列出来，下面三个方法也不会处理它们，保留的天数满了以后由核心清除。子会话按照它那一组最上面的会话判断。
+- 关在沙盒里的场所会话，如果日志无法读取到末尾，就无法确定沙盒开关最后是不是关着，因此也不会列出来。
 - 日志已经损坏、连第一条事件都读不出来的会话不会列出来，同样在天数满了以后由核心清除。
 
 下面的例子省略了一部分字段：
@@ -638,7 +643,7 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 - **只恢复子会话**：如果指定的是一个子会话，就只恢复它和它的子会话，它的父会话仍然留在回收处。从父会话分叉出来的会话要读取父会话的日志，在父会话恢复以前，对它的操作会返回 `session_not_found`；父会话被彻底删除以后，它就无法再打开了。
 - **中途出错**：返回 `internal_error` 时，可能已经有几个子会话恢复好了。你指定的那个会话还在回收处，再恢复一次，就会接着恢复剩下的部分。
 
-**出错**：`bad_params`；`session_not_found`（回收处里没有这个会话）；`session_exists`（原处已经有同样编号的会话，`data.session` 说明是哪一个）；`internal_error`（无法移动会话）。
+**出错**：`bad_params`；`session_not_found`（回收处里没有这个会话，或者它不在 `trash.list` 能列出的范围里）；`session_exists`（原处已经有同样编号的会话，`data.session` 说明是哪一个）；`internal_error`（无法移动会话）。
 
 ## `trash.purge`
 
@@ -651,7 +656,7 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 - 会话用掉的 token 和金额会先记下来，再删除会话，所以 [`usage.query`](config.md#usagequery) 的总数不会改变。
 - 如果有一个会话无法记下用量或者无法删除，就停在那里，返回 `internal_error`。你指定的那个会话仍然在回收处，可以再删除一次。
 
-**出错**：`bad_params`；`session_not_found`（回收处里没有这个会话）；`internal_error`。
+**出错**：`bad_params`；`session_not_found`（和 `trash.restore` 相同）；`internal_error`。
 
 ## `trash.clear`
 

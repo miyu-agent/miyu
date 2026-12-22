@@ -36,7 +36,7 @@ why = "搜：在本机的索引里查；照意思那一路算问句的向量最�
 methods = ["memory.search", "memory.turns"]
 
 [[quick]]
-why = "改会话：交给会话、落了盘就回（回合、压缩在会话里接着跑，不等它跑完；删、恢复是改名）；照顺序答是协议要的，后面的请求看得到它改完的样子"
+why = "改会话：交给会话、落了盘就回（回合、压缩在会话里接着跑，不等它跑完；删、恢复是改名，恢复关着的场所会话先读一遍它的日志）；照顺序答是协议要的，后面的请求看得到它改完的样子"
 methods = [
     "events.append", "session.answer", "session.clear", "session.compact", "session.configure",
     "session.create", "session.delete", "session.fork", "session.interrupt", "session.note",

@@ -125,7 +125,7 @@ A package with this table is an extension, and it also needs `[command]`.
 | `packages.call` | Calling methods that other packages export, over the bus (`bus.call`). |
 | `act_for_external` | Speaking for people on a chat platform; only for platform bridges. |
 | `login.page` | Getting sign-in tickets for pages opened on this computer (`login.ticket {"via": "page"}`); a ticket can only be turned into a device token over a connection from this machine. Packages that ship with Miyu also need the person's approval for it. Only ask for tickets for pages you have verified come from this machine; pages from other machines always sign in with the access password, see the "Signing in pages on this machine" section of [the extensions reference](../reference/extensions.md). |
-| `sessions.drive` | Driving sessions: creating sessions, sending messages, interrupting, reverting, compacting, forking and sending slash commands. |
+| `sessions.drive` | Driving sessions: creating sessions, sending messages, interrupting, reverting, compacting, forking, deleting sessions, sending slash commands, stopping background jobs and managing the schedules your extension added. |
 | `events.read` | Reading sessions: subscribing to events, reading history and reading background command output; receiving notices after tool calls (`[after]`). |
 | `events.write` | Recording your own events in a session. |
 | `memory.write` | Writing memories and knowledge bases. |

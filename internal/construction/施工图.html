@@ -1745,6 +1745,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sTRI2"><span class="n">TRI-2</span>看、恢复、清掉删了的会话<span class="st">…</span></a></li>
         <li><a class="step review" href="#sTHS1"><span class="n">THS-1</span>思考标出是不是摘要<span class="st">…</span></a></li>
         <li><a class="step review" href="#sARC1"><span class="n">ARC-1</span>只读存档转成能接着聊的会话<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sTRI3"><span class="n">TRI-3</span>回收处认人的判法和活动的会话对齐<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -70250,6 +70251,58 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/ARC-1-只读存档转成能接着聊的会话.md</code>；蓝图 <code>protocol.md</code>、<code>store.md</code>、<code>memory.md</code>、<code>agents.md</code>、<code>compaction.md</code>；设计 58 第三节、设计 27。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sTRI3" aria-labelledby="h-sTRI3">
+  <div class="sheet-head"><h2 id="h-sTRI3"><span class="no">TRI-3</span>回收处认人的判法和活动的会话对齐</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">关着的场所会话，沙盒开关关掉以后主人删得掉，删了却在回收处里看不到、恢复不了。改成人的头删得掉的，删了以后都碰得到。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · trash.rs → list/trashed.rs</span><span class="dir-note">TRI-3</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>先照组长日志的第一条：本机的、没关起来的场所会话碰得到，不多读</li>
+              <li>关着的，看平台有没有声明主人；没有的碰不到，也不多读</li>
+              <li>声明了的，把组长的日志读到末尾，只解换开关的那一种事件；开关最后关着的碰得到</li>
+              <li>读不到末尾的当开着：碰不到</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">touches、unsandboxed</span><span class="rl">internal/blueprint/protocol.md「trash.list」第 5 条</span></div>
+          <div class="tile"><span class="nm">主人的头在场所会话里</span><span class="rl">internal/blueprint/venues.md 第 3 条</span></div>
+          <div class="tile"><span class="nm">谁能删、谁碰得到回收处</span><span class="rl">docs/zh/reference/sessions.md、extensions.md</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">TRI-3</dd></div>
+        <div><dt>名称</dt><dd>回收处认人的判法和活动的会话对齐</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-22</dd></div>
+        <div><dt>提交</dt><dd class="mono">TRI-3</dd></div>
+        <div><dt>验收</dt><dd>开关最后关着的列得出、恢复得了、真删得了、清空会带上；开关开着的、没声明主人的照旧碰不到</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>端点 <code>tests/trash_venues.rs</code> 五条：三条修以前是红的，另外两条把判法改坏以后变红</span></li>
+        <li><span class="ok">✓</span><span>端点 <code>tests/trash_sessions.rs</code>、<code>tests/trash_purge.rs</code>、<code>tests/venue_operable.rs</code> 的断言一条没改</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/TRI-3-回收处认人和活动会话对齐.md</code>；蓝图 <code>protocol.md</code>、<code>store.md</code>、<code>venues.md</code>、<code>extensions.md</code>；用户文档 <code>sessions.md</code>、<code>extensions.md</code>、<code>manifest.md</code>。</li>
       </ul>
     </div>
   </div>

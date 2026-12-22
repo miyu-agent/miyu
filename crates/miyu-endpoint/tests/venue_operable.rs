@@ -15,24 +15,6 @@ use crate::support::extensions::*;
 use crate::support::served::{replies, served_core};
 use crate::support::*;
 
-/// 接 `platform` 的桥 `id`，程序是 `program`，照 `steps` 一步步做；清单另写 `sessions`，`owner` 不是空的再写主人。
-fn bridge_on(
-    home: &Home,
-    (id, program): (&str, &Program),
-    platform: &str,
-    owner: Option<&str>,
-    steps: &[String],
-) {
-    install_bridge_on(home, id, &program.name(), steps, "always", Some(platform));
-    let path = format!("opt/{id}/package.toml");
-    let mut manifest = std::fs::read_to_string(home.root.path().join(&path)).expect("写过清单");
-    manifest.push_str("sessions = { en = \"Rooms\" }\n");
-    if let Some(owner) = owner {
-        manifest.push_str(&format!("owner = \"{owner}\"\n"));
-    }
-    home.write(&path, &manifest);
-}
-
 /// 列表里会话 `session` 那一项；没有的是空的。
 fn item<'a>(listed: &'a Value, session: &str) -> Option<&'a Value> {
     listed["result"]["sessions"]
@@ -79,7 +61,7 @@ async fn the_head_operates_a_confined_venue_while_its_sandbox_is_off() {
         &configure(false),
         "serve",
     ]);
-    bridge_on(
+    install_listed_bridge(
         &home,
         ("live", &program),
         "live",
@@ -223,7 +205,7 @@ async fn without_a_declared_owner_the_head_still_only_reads() {
         r#"ask:venue.session:{"venue":"rooms:7","kind":"group","sandbox":false}"#,
         "serve",
     ]);
-    bridge_on(&home, ("rooms", &program), "rooms", None, &steps);
+    install_listed_bridge(&home, ("rooms", &program), "rooms", None, &steps);
     let core = served_core(&home, &Script::new([]));
     let got = replies(&path, 2).await;
     let session = got[1]["result"]["session"]
@@ -264,7 +246,7 @@ async fn a_sealed_fork_is_not_operable() {
         r#"ask:session.fork:{"session":"{session}","seal_after":1}"#,
         "serve",
     ]);
-    bridge_on(
+    install_listed_bridge(
         &home,
         ("live", &program),
         "live",

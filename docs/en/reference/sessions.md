@@ -46,7 +46,7 @@ Venue sessions (group chats and private chats on a chat platform) have a few mor
 ## Common
 
 - **Session ids** are UUIDv7 strings, ordered by when the sessions were created.
-- **Who can call**: people can call all of the methods below. On venue sessions confined to a sandbox (group chats, private chats with strangers), people can only look in read-only mode: the reading methods still work, and the others return `session_not_found` (see "The owner viewing venue sessions" in [Venues](venues.md)). An extension can call these methods only on the sessions it can see (a platform bridge sees only the venue sessions of its own platforms; other extensions see local sessions and your own private chats), and it also needs the matching capability: the reading methods (`session.list`, `session.recap`, `session.tools`, `session.context`, `session.usage_parts`, `session.quota`, `session.prompts`, `view.page`, `view.detail`) need `events.read`; creating sessions, sending, interrupting, reverting, unreverting, redoing, compacting, clearing, configuring, forking, renaming and retitling need `sessions.drive`; `session.answer`, `session.set_permission_level`, `session.set_workspace`, `session.terminal`, `session.set_terminal`, `session.delete`, `session.export`, `session.import`, `session.unarchive` and the four `trash.*` methods are for people only (`local_only`). When an extension sends a message without `as`, the message is recorded as said by the extension itself (`harness`, named after the package's id); an extension can't set `from`.
+- **Who can call**: people can call all of the methods below. On venue sessions confined to a sandbox (group chats, private chats with strangers), people can only look in read-only mode: the reading methods still work, and the others return `session_not_found`; venue sessions that carry `operable` are the exception, and people can operate them like local sessions (see "The owner viewing venue sessions" in [Venues](venues.md)). An extension can call these methods only on the sessions it can see (a platform bridge sees only the venue sessions of its own platforms; other extensions see local sessions and your own private chats), and it also needs the matching capability: the reading methods (`session.list`, `session.recap`, `session.tools`, `session.context`, `session.usage_parts`, `session.quota`, `session.prompts`, `view.page`, `view.detail`) need `events.read`; creating sessions, sending, interrupting, withdrawing queued messages, reverting, unreverting, redoing, compacting, clearing, configuring, forking, renaming, retitling and deleting need `sessions.drive`; `session.answer`, `session.set_permission_level`, `session.set_workspace`, `session.terminal`, `session.set_terminal`, `session.viewing`, `session.export`, `session.import`, `session.unarchive` and the four `trash.*` methods are for people only (`local_only`). When an extension sends a message without `as`, the message is recorded as said by the extension itself (`harness`, named after the package's id); an extension can't set `from`.
 - **Sessions that aren't running are loaded first**: if the core has restarted, or a session has idled long enough to retire, the session is loaded automatically the first time it is used, and the head doesn't need to handle this.
 - **Changes arrive as pushes**: most methods return only `{}` or a few event numbers; the change itself is pushed as events to the heads subscribed to the session (see [Pushes](pushes.md)).
 - **Errors when looking up the session**: every method that takes a `session` parameter can return these errors:
@@ -453,7 +453,7 @@ Has the model write a new title from the latest part of the conversation. It use
 
 ## `session.viewing`
 
-A head tells the core which session it is showing right now: send this on switching sessions, on opening a new session, and right after starting. It is for people's heads only; an extension that calls it gets `needs_approval`.
+A head tells the core which session it is showing right now: send this on switching sessions, on opening a new session, and right after starting. It is for people's heads only; an extension that calls it gets `local_only`.
 
 **Params**: `session`: the session being shown; `null` or omitted means no session is shown.
 
@@ -493,7 +493,11 @@ Forks a child session from a main session: the child carries on from the main se
 
 ## `session.delete`
 
-Moves the session to the trash, where it is kept for 7 days. The child sessions it spawned are deleted with it. During those 7 days you can see it with [`trash.list`](#trashlist) and bring it back with [`trash.restore`](#trashrestore).
+Moves the session to the trash, where it is kept for 7 days. The child sessions it spawned are deleted with it. During those 7 days people can see it with [`trash.list`](#trashlist) and bring it back with [`trash.restore`](#trashrestore).
+
+- **What people can delete**: local sessions, venue sessions that aren't confined to a sandbox, and venue sessions that are confined but whose package declares an owner on that platform and whose sandbox switch is off at that moment (see `operable` in [`session.list`](#sessionlist)).
+- **What extensions can delete**: an extension with an approved `sessions.drive` can delete the sessions it can see; for example, a platform bridge can delete the venue sessions of its own platforms. Without the approval it gets `needs_approval`. Extensions can't see or restore the sessions in the trash.
+- Any other session gets `session_not_found`.
 
 **Params**: `session`. **Response**: `{}`, returned only once the session has been moved. Heads subscribed to it get `resync`.
 
@@ -611,7 +615,8 @@ Lists the deleted sessions in the trash. This method and the three below, `trash
 | `bytes` | How many bytes the whole group takes on disk, including attachments and the output of background commands; left out when it can't be measured |
 | `children` | How many child sessions the entry carries; 0 when there are none |
 
-- Only sessions you can operate are listed: local sessions, and venue sessions that aren't confined to a sandbox. Venue sessions confined to a sandbox (such as group chats) aren't listed, and the three methods below don't touch them; the core clears them once the days are up.
+- **Which sessions are listed**: the ones people can delete, judged in the same way as for [`session.delete`](#sessiondelete): local sessions, venue sessions that aren't confined to a sandbox, and venue sessions that are confined but whose package declares an owner on that platform and whose sandbox switch was off when they were deleted. Other venue sessions confined to a sandbox (such as a group chat deleted by its platform bridge) aren't listed, and the three methods below don't touch them; the core clears them once the days are up. A child session is judged by the topmost session of its group.
+- If the log of a venue session confined to a sandbox can't be read to its end, there is no telling whether the sandbox switch was off in the end, so the session isn't listed either.
 - A session whose log is so damaged that even its first event can't be read isn't listed either, and is also cleared by the core once the days are up.
 
 The example below leaves out some of the fields:
@@ -638,7 +643,7 @@ Moves a deleted session from the trash back to where it was, together with its c
 - **Restoring only a child session**: if you name a child session, only it and its own child sessions are restored, and its parent stays in the trash. A session forked from its parent needs the parent's log: until the parent is restored, operations on it return `session_not_found`, and once the parent has been permanently deleted, it can no longer be opened.
 - **Failing halfway**: when `internal_error` is returned, some child sessions may already have been restored. The session you named is still in the trash; restoring it again continues with the rest.
 
-**Errors**: `bad_params`; `session_not_found` (the trash doesn't have this session); `session_exists` (a session with the same id is already in place; `data.session` says which one); `internal_error` (the session couldn't be moved).
+**Errors**: `bad_params`; `session_not_found` (the trash doesn't have this session, or `trash.list` wouldn't list it); `session_exists` (a session with the same id is already in place; `data.session` says which one); `internal_error` (the session couldn't be moved).
 
 ## `trash.purge`
 
@@ -651,7 +656,7 @@ Permanently deletes one session in the trash right away, without waiting for the
 - The tokens and cost a session used are recorded before the session is deleted, so the totals of [`usage.query`](config.md#usagequery) don't change.
 - If the usage of a session can't be recorded, or a session can't be deleted, the method stops there and returns `internal_error`. The session you named is still in the trash and can be purged again.
 
-**Errors**: `bad_params`; `session_not_found` (the trash doesn't have this session); `internal_error`.
+**Errors**: `bad_params`; `session_not_found` (same as `trash.restore`); `internal_error`.
 
 ## `trash.clear`
 

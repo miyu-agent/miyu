@@ -1,9 +1,9 @@
 //! 回收处的四个方法（施工 TRI-2，`internal/blueprint/protocol.md`「`trash.list`」起四节，`store.md` 第 12 条）：列出、恢复、
 //! 真删一组、清空。一个会话连同回收处里它的子孙是一组（[`Contents`]）。
 //!
-//! - 只给人的头（`connection/rights.rs`）。碰得到的和活动会话一样判（[`reaches`]，施工 Y-2 上）：本机的、没关起来的场所会话，照组长
-//!   那份日志的第一条。碰不到的当没有：不列，恢复、真删回 `session_not_found`，清空不动。日志第一条读不出来的认不出是谁的，
-//!   同样不动，到了时限由核心起来时的过期清理收掉。
+//! - 只给人的头（`connection/rights.rs`）。碰得到的和活动会话一样判（[`touches`]，施工 Y-2 上、VL-4）：本机的、没关起来的场所会话，
+//!   关着、平台声明了主人、沙盒开关最后是关着的场所会话（施工 TRI-3），都照组长那份日志。碰不到的当没有：不列，恢复、真删回
+//!   `session_not_found`，清空不动。日志第一条读不出来的认不出是谁的，同样不动，到了时限由核心起来时的过期清理收掉。
 //! - 恢复要和删、载入互斥，在会话表里办（`sessions/restore.rs`）。
 //! - 读磁盘、删目录都在阻塞线程里：组大的要读、删很多文件，列出、真删、清空在后台答（`methods/later.rs`）。
 
@@ -17,7 +17,7 @@ use miyu_store::recall::RecallIndexes;
 use miyu_store::trash::{Contents, KEEP_DAYS, Stuck, Trashed, remove_group};
 
 use crate::Core;
-use crate::list::shown::Shown;
+use crate::list::shown::{Shown, opened};
 use crate::list::trashed;
 use crate::methods::params;
 use crate::refusal::Refusal;
@@ -71,7 +71,7 @@ async fn list(core: &Arc<Core>, params: ListParams) -> Result<Value, Refusal> {
     let (shown, window) = (Shown::of(core), crate::list::windows(core));
     let sessions = blocking(core, move |core| {
         let contents = look(core)?;
-        let leaders = reachable(core, &contents).take(params.limit.unwrap_or(usize::MAX));
+        let leaders = reachable(core, &shown, &contents).take(params.limit.unwrap_or(usize::MAX));
         Ok(trashed::list(core, &contents, leaders, &shown, &window))
     })
     .await?;
@@ -111,9 +111,9 @@ async fn purge(core: &Arc<Core>, params: OneParams) -> Result<Value, Refusal> {
 /// `trash.clear`：碰得到的一组一组真删，删的时刻读不出来的也删。`removed`、`failed` 都数会话：真删了几个，还留着几个。
 async fn clear(core: &Arc<Core>) -> Result<Value, Refusal> {
     let (removed, failed) = blocking(core, |core| {
-        let contents = look(core)?;
+        let (shown, contents) = (Shown::of(core), look(core)?);
         let (mut removed, mut failed) = (0, 0);
-        for leader in reachable(core, &contents) {
+        for leader in reachable(core, &shown, &contents) {
             match remove_group(&core.root, &contents.group(&leader.session), now()) {
                 Ok(gone) => removed += gone,
                 Err(stuck) => {
@@ -142,10 +142,14 @@ pub(crate) fn look(core: &Core) -> Result<Contents, Refusal> {
     Ok(contents)
 }
 
-/// 人的头碰得到的各组的组长，先后同 [`Contents::leaders`]。
-fn reachable<'a>(core: &'a Core, contents: &'a Contents) -> impl Iterator<Item = &'a Trashed> + 'a {
+/// 人的头碰得到的各组的组长，先后同 [`Contents::leaders`]。要一个判一个：带 `limit` 的列出，够数了后面的不判。
+fn reachable<'a>(
+    core: &'a Core,
+    shown: &'a Shown,
+    contents: &'a Contents,
+) -> impl Iterator<Item = &'a Trashed> + 'a {
     let leaders = contents.leaders().into_iter();
-    leaders.filter(|leader| touches(core, leader))
+    leaders.filter(|leader| touches(core, shown, leader))
 }
 
 /// 会话 `session` 和回收处里它的子孙，它自己在最前。没有它的、它那一组的组长人的头碰不到的，回 `session_not_found`。
@@ -155,14 +159,18 @@ pub(crate) fn group(
     session: &SessionId,
 ) -> Result<Vec<SessionId>, Refusal> {
     match contents.leader_of(session) {
-        Some(leader) if touches(core, leader) => Ok(contents.group(session)),
+        Some(leader) if touches(core, &Shown::of(core), leader) => Ok(contents.group(session)),
         _ => Err(Refusal::NOT_FOUND),
     }
 }
 
-/// 人的头碰不碰得到这一组：照组长判。
-fn touches(core: &Core, leader: &Trashed) -> bool {
-    reaches(core, None, leader.venue.as_str(), leader.confined)
+/// 人的头碰不碰得到这一组：照组长判，和活动的会话同一个判法（`sessions/confined.rs` 的 `reachable`），人删得掉的，删了以后也看得到、
+/// 恢复得了（施工 TRI-3）。沙盒开关要读组长的整份日志，只在关着、平台声明了主人时读：本机的、没关起来的不多读。
+fn touches(core: &Core, shown: &Shown, leader: &Trashed) -> bool {
+    let venue = leader.venue.as_str();
+    reaches(core, None, venue, leader.confined)
+        || (shown.operator(venue).is_some()
+            && opened(leader.confined, trashed::unsandboxed(core, &leader.session)))
 }
 
 /// 揭掉会话 `session` 在各个人格的回合库里的墓碑（[`RecallIndexes::unbury_session`]）：恢复、导入都在别人载入得了它之前做。回合库是

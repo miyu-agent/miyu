@@ -289,6 +289,25 @@ pub fn install_bridge_on(
     approve(home, id, &BRIDGE);
 }
 
+/// 同 [`install_bridge_on`]，一直开着、接 `platform` 的桥 `id`，程序是 `program`，照 `steps` 一步步做；清单另写 `[connection]` 的
+/// `sessions`（施工 VL-1：场所会话列进会话列表），`owner` 不是空的再写主人（施工 VL-1 补）。
+pub fn install_listed_bridge(
+    home: &Home,
+    (id, program): (&str, &Program),
+    platform: &str,
+    owner: Option<&str>,
+    steps: &[String],
+) {
+    install_bridge_on(home, id, &program.name(), steps, "always", Some(platform));
+    let path = format!("opt/{id}/package.toml");
+    let mut manifest = std::fs::read_to_string(home.root.path().join(&path)).expect("写过清单");
+    manifest.push_str("sessions = { en = \"Rooms\" }\n");
+    if let Some(owner) = owner {
+        manifest.push_str(&format!("owner = \"{owner}\"\n"));
+    }
+    home.write(&path, &manifest);
+}
+
 /// 会话 `session` 的目录。
 pub fn dir(home: &Home, session: &str) -> std::path::PathBuf {
     home.root

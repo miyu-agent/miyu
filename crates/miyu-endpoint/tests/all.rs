@@ -44,6 +44,7 @@ mod system_append;
 mod ticket_extension;
 mod trash_purge;
 mod trash_sessions;
+mod trash_venues;
 mod turn_inject;
 
 mod advisor;

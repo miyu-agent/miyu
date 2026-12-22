@@ -24,7 +24,7 @@ pub struct Trashed {
     pub parent: Option<SessionId>,
     /// 场所。
     pub venue: VenueId,
-    /// 关没关在沙盒里：人的头碰不碰得到它照这个判。
+    /// 关没关在沙盒里：人的头碰不碰得到它先照这个判，关着的端点另看它的沙盒开关（施工 TRI-3）。
     pub confined: bool,
     /// 删的时刻；读不出来的是空的。
     pub deleted_at: Option<Timestamp>,

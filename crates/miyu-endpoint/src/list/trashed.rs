@@ -4,7 +4,9 @@
 //! 每次都整份读：删了的不写进会话列表的索引，写了 `session.list` 认父子、加 token 时会把它们算进去。`tokens` 同 `session.list`，连同
 //! 子孙的，所以一组的每一份日志都要读。
 
-use miyu_store::index::Link;
+use miyu_kernel::id::{Seq, SessionId};
+use miyu_store::index::{Link, Row};
+use miyu_store::log::{Flow, OpenError, first_event, read_range_only};
 use miyu_store::trash::{Contents, Trashed, bytes};
 
 use serde_json::{Value, json};
@@ -12,6 +14,31 @@ use serde_json::{Value, json};
 use super::shown::Shown;
 use super::{Listed, context, defaults, tokens, whole};
 use crate::Core;
+
+/// 沙盒开关后来换了的那一种事件（[`Row::see`] 照它换 `unsandboxed`）。
+const SWITCHED: &[&str] = &["session.policy_changed"];
+
+/// 回收处里的会话 `session` 的沙盒开关最后是不是关着的（施工 TRI-3）：和活动的会话同一个算法（[`Row::see`]）。删了的不在会话列表的
+/// 索引里，要把它的日志从头读到末尾，只解换开关的那一种事件。读不到末尾的（日志坏了，读的这一会儿恢复走了）说不清后来有没有
+/// 开回来，当开着，记一行 `DEBUG`。
+#[inline(never)]
+pub(crate) fn unsandboxed(core: &Core, session: &SessionId) -> bool {
+    let dir = core.root.trashed_sessions().join(session.as_str());
+    let last = || -> Result<bool, OpenError> {
+        let Some(mut row) = Row::new(session.clone(), &first_event(&dir)?) else {
+            return Ok(false);
+        };
+        read_range_only(&dir, Seq::FIRST, None, SWITCHED, |events| {
+            events.iter().for_each(|event| row.see(event));
+            Flow::Go
+        })?;
+        Ok(row.unsandboxed)
+    };
+    last().unwrap_or_else(|error| {
+        tracing::debug!(target: "miyu::endpoint", session = session.as_str(), error = %error, "trashed session sandbox switch not read");
+        false
+    })
+}
 
 /// 各组写成一项，照 `leaders` 的先后。读的这一会儿里没了的（恢复走了、清掉了）不写。`shown`、`window` 同 `session.list`。
 #[inline(never)]
