@@ -3,8 +3,8 @@
 //!
 //! - 包从哪来：头先 `blob.put` 传上来交 `blob`；本机的头（命令行）直接给 `path`（绝对路径）。两样只写一样。
 //! - 先核对再落盘（[`miyu_store::bundle::import`]）：坏了什么都不留；同编号、内容一样的当导过了跳过，不一样的拒。
-//! - `archive: true` 的是只读存档（迁移程序导旧版的会话都这样）；包里写了存档的照样是存档。存档能翻、能搜，不能接着说
-//!   （[`refused`]），用 `session.unarchive` 转成能接着聊的才能（施工 ARC-1，`sessions/unarchive.rs`）。
+//! - `archive: true` 的是只读存档（迁移程序导旧版的会话都这样）；包里写了存档的照样是存档。存档能翻、能搜；人对它说话
+//!   就先转成普通会话再办（[`refused`]，施工 ARC-2），也可以用 `session.unarchive` 光转（施工 ARC-1，`sessions/unarchive.rs`）。
 //! - 回收处里有同编号的（删了以后导回来，施工 TRI-1）：旧条目的日志是包的开头才导，不是的拒 `session_exists`；落盘以后，
 //!   包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（[`trash::forget_superseded`]），
 //!   早就两处并存的也这样自愈；收不掉的留着、记一条警告。
@@ -24,7 +24,10 @@ use miyu_store::root::DataRoot;
 use miyu_store::trash::{self, Superseded};
 
 use crate::Core;
+use crate::hello::Caller;
+use crate::methods;
 use crate::refusal::Refusal;
+use crate::wire::Request;
 
 /// 运行日志的来源。
 const TARGET: &str = "miyu::endpoint";
@@ -163,7 +166,7 @@ pub(crate) fn archived(root: &DataRoot, session: &SessionId) -> bool {
     bundle::archived(&root.session_dir(session))
 }
 
-/// 改会话、对只读存档一律拒 `archived` 的方法清单（设计 58 第三节第 3 条，`schedule.add` 另看 `target.session`）。
+/// 改会话、对只读存档要过 [`refused`] 的方法清单（设计 58 第三节第 3 条，`schedule.add` 另看 `target.session`）。
 pub(crate) const CHANGING: &[&str] = &[
     "session.send",
     "session.interrupt",
@@ -184,22 +187,46 @@ pub(crate) const CHANGING: &[&str] = &[
     "job.stop",
 ];
 
-/// 改会话的方法照到的是只读存档的，拒 `archived`（设计 58 第三节第 3 条）：说话、`!` 跑命令、打断、撤销、恢复、重做、压缩、
-/// 清空、换配置、分叉、换权限级别和工作目录、回答、跑斜杠命令、停任务、包在会话里的状态、定时任务指到它。读的、删的、改标题
-/// 的照常。没写会话、会话编号不合写法的交给方法自己报。
-pub(crate) fn refused(core: &Core, method: &str, params: Option<&Value>) -> Option<Refusal> {
-    let params = params?;
+/// 改会话的方法照到的是只读存档的（设计 58 第三节第 3 条，施工 ARC-2 改）：人的头接着聊的（说话、`!` 跑命令、撤销、恢复、重做、
+/// 压缩、清空、分叉、换配置、换权限级别和工作目录、跑斜杠命令、定时任务指到它），先转成普通会话再放行，转不成的照
+/// `session.unarchive` 拒；参数读不成的不转，放过去由方法自己报。别的都拒 `archived`：打断、退回、回答、停任务这些，存档里
+/// 没有正在进行的；扩展（连平台桥）调的。读的、删的、改标题的不在清单里，照常。没写会话、会话编号不合写法的交给方法自己报。
+///
+/// `schedule.add` 的会话不经第 4 道，碰不碰得到要到方法里才判。人的头碰不到的一定是场所会话，场所会话的存档
+/// `Sessions::unarchive` 一律不转，所以碰不到的也不会在这里先被转掉。
+pub(crate) async fn refused(
+    core: &Arc<Core>,
+    caller: &Caller,
+    request: &Request,
+) -> Option<Refusal> {
+    let session = changed(request)?;
+    if !archived(&core.root, &session) {
+        return None;
+    }
+    if caller.package.is_some() {
+        return Some(Refusal::ARCHIVED);
+    }
+    match methods::continuing(request) {
+        None => Some(Refusal::ARCHIVED),
+        Some(false) => None,
+        // 一个存档只走一次，单拎出去（施工 LW-8，`miyu_kernel::apart`）。
+        Some(true) => miyu_kernel::apart::future(core.sessions.unarchive(core, &session))
+            .await
+            .err(),
+    }
+}
+
+/// 这个请求要改哪个会话；不是改会话的、没写会话、不合写法的没有。
+fn changed(request: &Request) -> Option<SessionId> {
+    let method = request.method.as_str();
     let session = if CHANGING.contains(&method) {
-        params.get("session")
+        request.params.get("session")
     } else if method == "schedule.add" {
-        params
-            .get("target")
-            .and_then(|target| target.get("session"))
+        request.params.get("target")?.get("session")
     } else {
         None
     }?;
-    let session = SessionId::parse(session.as_str()?).ok()?;
-    archived(&core.root, &session).then_some(Refusal::ARCHIVED)
+    SessionId::parse(session.as_str()?).ok()
 }
 
 #[cfg(test)]

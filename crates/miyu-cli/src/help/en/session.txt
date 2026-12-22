@@ -18,6 +18,6 @@ Options:
       --for <use>      Who the Markdown is for: read (default), agent for
                        another AI, chat to paste into a web chat
       --last <turns>   Markdown with only the latest turns
-      --archive        Import as a read-only archive: viewable and searchable,
-                       can be continued after it is converted
+      --archive        Import as a read-only archive: viewable and searchable;
+                       send it a message to continue it
   -h, --help           Show help

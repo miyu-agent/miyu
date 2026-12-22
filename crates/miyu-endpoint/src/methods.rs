@@ -53,10 +53,12 @@ use crate::uploads::{self, Uploads};
 use crate::venues;
 use crate::wire::Request;
 
+mod continuing;
 mod later;
 mod params;
 mod session;
 
+pub(crate) use continuing::continuing;
 pub(crate) use later::{answered_later, call_later, hand_off, outlives_connection};
 use params::*;
 

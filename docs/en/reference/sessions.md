@@ -33,7 +33,7 @@ A session is one conversation: it is an append-only event log, and the core work
 | [`session.prompts`](#sessionprompts) | Lists what was asked in a session |
 | [`session.export`](#sessionexport) | Exports a session as a raw bundle or Markdown |
 | [`session.import`](#sessionimport) | Imports a raw bundle |
-| [`session.unarchive`](#sessionunarchive) | Converts a read-only archive into a session that can be continued |
+| [`session.unarchive`](#sessionunarchive) | Converts a read-only archive into a regular session |
 | [`trash.list`](#trashlist) | Lists the deleted sessions in the trash |
 | [`trash.restore`](#trashrestore) | Restores a deleted session |
 | [`trash.purge`](#trashpurge) | Permanently deletes one session in the trash |
@@ -135,7 +135,7 @@ If you send the same `id` again, the core returns the session it created the fir
 | `kind`, `dream` | Only on consolidation sessions (the sessions memory consolidation runs in): `kind` is `"dream"`, and `dream` is `{"persona"?, "session"?, "manual"?, "from"?}`, which says whose memory is consolidated (the persona's; `session` only appears on older sessions); `manual: true` is set when a person asked for the run, and `from` is the session it was asked from. A finished run adds `result`: `{"given", "revised", "retired", "summary", "stopped"?}`, which says how many memories it added, revised and retired, whether it wrote the summary, and `stopped: true` when it was stopped; a run that did not finish has no `result`. A main session list usually leaves these sessions out (pass `dream: false`), and a memory page lists the ones for its memory by `dream` |
 | `origin` | Where the session was opened: `"terminal"` on sessions the shell integration opened (with `session.terminal`), which heads show as "shell" in the session list; `"advisor"` on advisor sessions the AI opened by asking the advisor (child sessions, with `parent`). Other sessions and older ones don't have this field |
 | `forked` | Only on forked subagent sessions, where it is `true`: heads use it to show a different icon. Ordinary subagents and main sessions don't have this field |
-| `archived` | Only on imported read-only archives, where it is `true`: heads list these in their own section and replace the input box with a line saying it is an archive. The field is gone once the archive is converted with [`session.unarchive`](#sessionunarchive) |
+| `archived` | Only on imported read-only archives, where it is `true`: heads list these in their own section. When a person sends it a message, or calls [`session.unarchive`](#sessionunarchive), it is converted into a regular session, and the field is gone |
 | `default_workspace` | The session's default workspace, an absolute path: a main session uses its own `…/workspace/<session id>/`, and child sessions and forks use their main session's. When `cwd` equals it, the interface can show it as "default workspace" |
 | `listed_by` | Only on listed venue sessions: the id of the package that declared the listing (see below). Heads group these sessions by it, and the group name is this package's `connection.sessions` in [`package.list`](packages.md#packagelist). Local sessions don't have this field |
 | `operable` | Only on venue sessions that a person's head can operate directly, where it is `true` (see below). Heads use it to decide whether the input box is read-only. Venue sessions listed read-only and local sessions don't have this field |
@@ -577,14 +577,21 @@ Imports a raw bundle made by `session.export`: use it to move sessions to anothe
 - **Checked before anything is written**: every item's hash and the log's sequence numbers must match before anything is written; if anything doesn't match, the whole bundle is refused, and the data root gains nothing.
 - **Ids are kept as they are**: if a session with the same id and the same content already exists, it counts as already imported and is skipped; if the content is different, the import is refused. Importing the same bundle again changes nothing.
 - **Importing a deleted session back**: when the copy in the trash is the same as the bundle, or is the start of it, the import clears that copy from the trash and moves its attachments back into the session folder; when the copy in the trash is newer than the bundle, the import is refused with `session_exists`.
-- **Archives** can be read, searched and exported, and the AI finds them when it searches past conversations; but they can't be continued: sending, reverting, compacting, running slash commands, stopping jobs and other changes to the session (whether sequential or background) are uniformly refused at entry with `archived`. To continue an archive, convert it to a regular session with [`session.unarchive`](#sessionunarchive). A session marked as an archive in the bundle is still an archive after import; a session that has already been converted doesn't turn back into an archive when the same bundle is imported again. A session that isn't an archive can be continued right after import.
+- **Archives** can be read, searched and exported, and the AI finds them when it searches past conversations. A session marked as an archive in the bundle is still an archive after import; a session that has already been converted doesn't turn back into an archive when the same bundle is imported again. A session that isn't an archive can be continued right after import.
+- **Sending a message to an archive converts it first**: when a person's head calls one of these methods on an archive, the core first converts it into a regular session and then handles the request as usual: `session.send`, `session.redo`, `session.revert`, `session.unrevert`, `session.compact`, `session.clear`, `session.fork`, `session.configure`, `session.set_permission_level`, `session.set_workspace`, `command.run`, and `schedule.add` whose `target.session` is the archive. The conversion is the same as [`session.unarchive`](#sessionunarchive); if it fails, the request returns the error of `session.unarchive` and the session is still an archive. A request whose params can't be read returns `bad_params` and converts nothing.
+- **What still returns `archived`**:
+  - Nothing is in progress in an archive, so `session.interrupt`, `session.withdraw`, `session.answer`, `session.respond`, `session.set_state` and `job.stop` return `archived` and convert nothing.
+  - An extension (including a platform bridge) that calls any of the methods above on an archive gets `archived`, and nothing is converted.
+  - Archives of chat platform sessions can't be converted.
 - Imported sessions can be searched right away, without opening them first. The session list gets a change pushed.
 
 **Errors**: `bad_params`; `unknown_attachment` (the `blob` doesn't exist); `bad_bundle` (it isn't a session bundle); `bundle_mismatch` (the bundle is damaged); `bundle_too_new` (the bundle was made by a newer version); `session_exists` (a session with this id and different content already exists; `data.session` says which one).
 
 ## `session.unarchive`
 
-Converts a read-only archive into a session that can be continued. It works on any archive, wherever the archive came from. This method is for people's heads only.
+Converts a read-only archive into a regular session without sending a message. It works on any archive, wherever the archive came from. This method is for people's heads only.
+
+If the person is about to send a message, you don't need to call it first: when `session.send` and similar methods are called on an archive, the core converts it by itself, see [`session.import`](#sessionimport).
 
 **Params**: `session`. **Result**: `{}`, returned after the conversion is finished and written to disk.
 

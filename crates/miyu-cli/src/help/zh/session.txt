@@ -15,5 +15,6 @@
       --for <用途>     Markdown 给谁看：read 自己看（默认）、agent 给其他
                        AI、chat 贴进网页版聊天
       --last <轮数>    Markdown 只要最近几轮
-      --archive        导入为只读存档：能查看、能搜索，转换后才能继续对话
+      --archive        导入为只读存档：能查看、能搜索，直接发送消息就能
+                       接着聊
   -h, --help           显示帮助

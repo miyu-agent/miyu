@@ -245,7 +245,7 @@ miyu session import old-session.zip --archive
 | `--for <read\|agent\|chat>` | The use of the Markdown; it can only be written together with `--md` |
 | `--last <turns>` | Exports only the last few turns as Markdown; it can only be written together with `--md` |
 | `import <file>` | Imports a raw bundle and prints the id of the newly imported session; a session that already exists with the same content is not imported again |
-| `--archive` | Imports as a read-only archive: you can view and search it, and you can continue the conversation after converting it to a regular session |
+| `--archive` | Imports as a read-only archive: it goes into the `Archived` group of the session list first, where you can view and search it, and you can continue the conversation by sending it a message |
 
 An exported file cannot be written into the data root, and an existing file with the same name is not overwritten.
 
@@ -253,7 +253,7 @@ Terminal interface: type `/export`, first choose the use (`Full archive` or one 
 
 Web interface: choose `Export…` in the `⋮` menu on the right of the session. When exporting Markdown you can choose the range (All, Current context, Last turns), whether to include thinking, and how tools are written, and then choose `Copy` or `Download`; `Full archive` can only be downloaded. Import is `Import session…` at the top of the `All sessions` page; choose a `.zip` file and you are done.
 
-Archives form their own group in the session list, called `Archived`.
+Archives form their own group in the session list, called `Archived`, where you can read and search the conversations in them. To continue one, send it a message: the archive becomes a regular session, and the earlier conversation is all in context. What was said before it became a regular session is not turned into memories, but it can still be searched. Archives of chat platform sessions can only be viewed and cannot be continued.
 
 ## Giving the AI files and images
 
@@ -287,7 +287,7 @@ You can delete sessions in the terminal interface and in the web interface:
 - Terminal interface: `/delete` deletes the current session and switches to a new one. You cannot delete while the AI is answering, so interrupt it first. In the `/sessions` list, press `Ctrl+D` twice to delete the selected session, and tick several sessions with the space bar to delete them together.
 - Web interface: choose `Delete` in the `⋮` menu on the right of the session; you can also click `Select` in the left column and tick several sessions to delete them together.
 
-When you delete a session, the sessions of the subagents it sent out are deleted with it, and any subagents that are still running are stopped first. A deleted session is moved to `~/.miyu/root/trash/sessions/<session id>/` and kept for 7 days, and the next time the core starts, it clears the sessions that have been there for 7 days. Miyu has no command that brings a deleted session back into the session list.
+When you delete a session, the sessions of the subagents it sent out are deleted with it, and any subagents that are still running are stopped first. A deleted session is moved to `~/.miyu/root/trash/sessions/<session id>/` and kept for 7 days, and the next time the core starts, it clears the sessions that have been there for 7 days. The terminal interface and the web interface have no place to view or restore these sessions. The protocol has four methods, `trash.list`, `trash.restore`, `trash.purge` and `trash.clear`, for web plugins and third-party interfaces to view them, restore them, or delete them for good before the 7 days are over; see [Protocol reference: sessions](../reference/sessions.md#trashlist).
 
 ## Troubleshooting
 
@@ -299,5 +299,5 @@ These are common problems when using sessions, and how to fix them:
 | `working directory … is too broad; using …` | You ran `miyu ask` inside the data root. Run it outside the data root, or give a directory with `-C` |
 | `Nothing to restore` | After the undo, a new message was already sent, or a redo was already done, so it cannot be restored |
 | `Can't redo` | The last turn was not started by your message, or this session has no turn yet |
-| `This is an archive and can't be continued` | A session imported with `--archive` can only be viewed. To continue the conversation, first convert it to a regular session; importing the same bundle again without `--archive` changes nothing for a session that is already there. If a session migrated from the old 0.7 version shows this, see [Migrating from the old 0.7 version](migrate.md#continuing-your-old-sessions) |
+| `This is an archive and can't be continued` | This is an archive of a chat platform session: it can only be viewed, searched and exported, and it cannot be continued. Any other archive can be continued by sending it a message. For sessions migrated from the old 0.7 version, see [Migrating from the old 0.7 version](migrate.md#continuing-your-old-sessions) |
 | `The context cap must be at least …` | The limit set with `/context` is too small; raise it according to the number in the hint |

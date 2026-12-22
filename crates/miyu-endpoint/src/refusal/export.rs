@@ -45,8 +45,8 @@ impl Refusal {
         reason: "bundle_too_new",
         data: None,
     };
-    /// 会话是只读存档：能翻、能搜，不能接着说；用 `session.unarchive` 转成能接着聊的（施工 ARC-1），场所会话的存档转不了，
-    /// 也是这个原因。
+    /// 会话是只读存档，这个请求不能把它转成普通会话（施工 ARC-2）：扩展调的、打断这些只对正在进行的东西有用的、场所会话的
+    /// 存档。人的头对本机的存档说话不会到这里，核心先转了。
     pub(crate) const ARCHIVED: Refusal = Refusal {
         code: REFUSED,
         reason: "archived",

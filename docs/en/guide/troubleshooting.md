@@ -297,9 +297,9 @@ When the core refuses to do something, it gives a reason code and one sentence. 
 | `unknown_model` | Model or pool not found. | Write it as `provider/model` or `@pool`, and make sure the provider is configured. |
 | `unknown_provider` | Provider not found. | Configure that provider first, see [Models](models.md). |
 | `unknown_secret` | Secret not found. | Run `miyu provider login <name>`. |
-| `session_not_found` | Session not found. | Write the full session id; a deleted session cannot be recovered. |
+| `session_not_found` | Session not found. | Write the full session id. A deleted session cannot be recovered in the terminal interface or the web interface. |
 | `turn_running` | A turn is in progress. | Wait for this turn to end, or interrupt it first, then undo, compact or delete. |
-| `archived` | This is an archive. Convert it to a regular session to continue it. Archives of chat platform sessions can't be converted. | Convert the archive to a regular session in the interface, then send the message again. |
+| `archived` | An archive is read-only. Send a message in the interface and it becomes a regular session. Archives of chat platform sessions can't be converted. | For an archive of a local session, send a message in the interface to continue the conversation. An archive of a chat platform session can only be viewed, searched and exported. |
 | `session_read_only` | The session log is broken; only the part before it can be viewed and the session can't continue. Start a new session to go on. | Start a new session. |
 | `session_unavailable` | Session can't be read right now. Try again later. | Try again in a while; this is common with disk errors or too many open files. |
 | `dir_too_wide` | Directory too broad. | Use a smaller directory. |

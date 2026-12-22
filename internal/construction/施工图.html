@@ -1746,6 +1746,7 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step review" href="#sTHS1"><span class="n">THS-1</span>思考标出是不是摘要<span class="st">…</span></a></li>
         <li><a class="step review" href="#sARC1"><span class="n">ARC-1</span>只读存档转成能接着聊的会话<span class="st">…</span></a></li>
         <li><a class="step review" href="#sTRI3"><span class="n">TRI-3</span>回收处认人的判法和活动的会话对齐<span class="st">…</span></a></li>
+        <li><a class="step review" href="#sARC2"><span class="n">ARC-2</span>对存档说话，自动转成普通会话<span class="st">…</span></a></li>
       </ol>
     </li>
   </ol>
@@ -70303,6 +70304,58 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       <h3>图纸</h3>
       <ul>
         <li>施工单 <code>internal/construction/TRI-3-回收处认人和活动会话对齐.md</code>；蓝图 <code>protocol.md</code>、<code>store.md</code>、<code>venues.md</code>、<code>extensions.md</code>；用户文档 <code>sessions.md</code>、<code>extensions.md</code>、<code>manifest.md</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="sARC2" aria-labelledby="h-sARC2">
+  <div class="sheet-head"><h2 id="h-sARC2"><span class="no">ARC-2</span>对存档说话，自动转成普通会话</h2><span class="pill review">待验收</span></div>
+  <p class="purpose">ARC-1 要头放一个按钮先调 <code>session.unarchive</code>。项目主人 2026-12-22 问「为什么不是自动变成可以聊的」：人对存档接着聊，核心先转好再照常办，不需要按钮。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="d01">
+        <div class="d01-left">
+          <div class="dir">
+            <div class="dir-label"><span class="path">miyu-endpoint · connection/checks.rs → import.rs → methods/continuing.rs、sessions/unarchive.rs</span><span class="dir-note">ARC-2</span></div>
+            <ol class="pipe" aria-label="做了什么">
+              <li>第 5 道看一眼 <code>imported.json</code>：不是存档的照常往下走</li>
+              <li>人的头调接着聊的十二个方法：参数读得成的先转，再往下走；读不成的不转，方法自己回 <code>bad_params</code>；转不成的交回为什么</li>
+              <li>人调的打断、退回、回答、停任务这六样，扩展和平台桥调的：拒 <code>archived</code>，不转</li>
+              <li>转在这个连接读下一行之前办完；几个连接同时来的，会话表的锁里只有第一个真的转</li>
+            </ol>
+          </div>
+        </div>
+        <div class="rules">
+          <p class="rules-title">这一步定下的</p>
+          <div class="tile new"><span class="nm">人说话就转</span><span class="rl">internal/blueprint/protocol.md「办之前过的几道」第 5 条</span></div>
+          <div class="tile"><span class="nm">接着聊的方法表，默认不转</span><span class="rl">crates/miyu-endpoint/src/methods/continuing.rs</span></div>
+          <div class="tile"><span class="nm">头不需要转换的按钮</span><span class="rl">internal/designs/58-会话导出和导入.md 第三节、docs/zh/dev/head.md</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="titleblock">
+      <dl>
+        <div><dt>图号</dt><dd class="mono">ARC-2</dd></div>
+        <div><dt>名称</dt><dd>对存档说话，自动转成普通会话</dd></div>
+        <div><dt>日期</dt><dd class="mono">2026-12-22</dd></div>
+        <div><dt>提交</dt><dd class="mono">ARC-2</dd></div>
+        <div><dt>验收</dt><dd>不调 <code>session.unarchive</code> 直接说话，开着看的一条不少、不重；照旧拒的标记和日志一个字节不动</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+  <div class="notes">
+    <div>
+      <h3>验收</h3>
+      <ul class="checks">
+        <li><span class="ok">✓</span><span>端点 <code>tests/session_archive_speaks.rs</code> 六条、<code>session_archive_refused.rs</code> 五条、<code>src/import/tests.rs</code> 两条</span></li>
+        <li><span class="ok">✓</span><span>真的 <code>miyu</code> 核心在隔离的数据根里走一遍：导出、删掉、当存档导回来、直接说话</span></li>
+        <li><span class="ok">✓</span><span>门禁全过</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>图纸</h3>
+      <ul>
+        <li>施工单 <code>internal/construction/ARC-2-对存档说话自动转成普通会话.md</code>；蓝图 <code>protocol.md</code>；设计 58 第三节、设计 27；用户文档 <code>sessions.md</code>、<code>errors.md</code>、<code>head.md</code>、<code>cli.md</code>、<code>troubleshooting.md</code>、<code>migrate.md</code>。</li>
       </ul>
     </div>
   </div>

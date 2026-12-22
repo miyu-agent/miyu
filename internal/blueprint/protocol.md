@@ -37,7 +37,8 @@
 | `crates/miyu-endpoint/src/from.rs` | `session.send` 的 `from`：去掉控制字符、截到 128 字节，记成 `harness`（施工 7-10） |
 | `crates/miyu-endpoint/src/spawn.rs` | 会话表交给会话的端口：造子会话、给会话发命令（施工 7-5，`session/tools.md`「派子代理」）；停下子会话、照日志看它（施工 7-4）；列主会话（施工 C-3） |
 | `crates/miyu-endpoint/src/list.rs` | `session.list`：标题、置顶照日志算（施工 3-8 三补）；工作目录、最近一次动静、忙不忙（施工 C-3）；读会话列表的索引、照日志补，起来时打开它，删会话删行（施工 3-8 七补，`store/index.md`）。她用 `sessions` 列会话也是这一个 `scan`（`tools/sessions.md`） |
-| `crates/miyu-endpoint/src/import.rs`（施工 SE-1 下） | `session.import`：导入原始包，导完在后台接进回合库；改只读存档的方法照它拒 `archived`（「`session.import`」） |
+| `crates/miyu-endpoint/src/import.rs`（施工 SE-1 下） | `session.import`：导入原始包，导完在后台接进回合库；对只读存档改会话的方法，人接着聊的先转成普通会话，别的照它拒 `archived`（`refused`，施工 ARC-2，「办之前过的几道」第 5 条） |
+| `crates/miyu-endpoint/src/methods/continuing.rs`（施工 ARC-2） | 人对只读存档调了就先转的方法表，每个方法配一个「参数读不读得成」 |
 | `crates/miyu-endpoint/src/sessions/unarchive.rs`（施工 ARC-1） | `session.unarchive`：把只读存档连它派出去的子会话转成能接着聊的（「`session.unarchive`」） |
 | `crates/miyu-endpoint/src/trash.rs`、`list/trashed.rs`（施工 TRI-2） | `trash.list`、`trash.restore`、`trash.purge`、`trash.clear`：认组、判人的头碰不碰得到（`trash.rs`），回收处里的会话写成会话列表的一项、读它的沙盒开关最后是不是关着的（`list/trashed.rs`，后一样施工 TRI-3） |
 | `crates/miyu-endpoint/src/export.rs`（施工 SE-1 上） | `session.export`：一个会话连着后代、分叉来源打成原始包，写到人给的路径（「`session.export`」）；包里放一份 `read` 预设的 `transcript.md`（施工 SE-1 中下中） |
@@ -1352,7 +1353,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 1. 导入照 `miyu_store::bundle::import`（`store.md`「导入原始包」）：先核对再落盘，坏了什么都不留；同编号内容一样的跳过、不一样的拒。
 2. 导完：新落盘的每个会话推一条会话列表的变化（`Listing::changed`）；先揭掉它们在各个人格的回合库里的墓碑（删会话时埋的，施工 TRI-2：原来不揭，删了又导回来的一直搜不到，`memory.md` 第一条第 7 款），再交给记忆在后台接进回合库（`Memory::index_placed`，照每个会话快照里的人格进那一间，不载入、不抽取），导完就搜得到。
    删了的会话导回来（施工 TRI-1，`store.md`「导入原始包」第 6、7 条）：回收处里的旧条目比包新的拒 `session_exists`；落盘以后，包里每个会话在回收处的旧条目是活动会话日志开头的，附件挪回活动会话、旧条目删掉（`trash::forget_superseded`），收不掉的记一行 `WARN trashed copy not cleared after import`，导入照常成功。
-3. 只读存档（会话目录的 `imported.json` 写了 `archive`）：`session.list` 那一项写 `archived: true`；改会话的方法照它拒 `archived`（`import.rs` 的 `refused`，施工 SE-1 补收进连接层 `connection/checks.rs`，在所有业务分派之前对已握手的连接统一查一次，顺序、后台两条路都过这一道）：`session.send`、`interrupt`、`withdraw`、`revert`、`unrevert`、`redo`、`compact`、`clear`、`configure`、`fork`、`respond`、`answer`、`set_permission_level`、`set_workspace`、`set_state`、`command.run`、`job.stop`，`schedule.add` 的 `target.session` 指到存档的也拒。读的（`view.page`、`session.prompts`、导出……）、删、改标题照常。记忆照它不交工具端口：存档载入了也不抽取、不记用到几次。转成能接着聊的用下面的 `session.unarchive`；转过的再导同一个包，还是转过的样子。
+3. 只读存档（会话目录的 `imported.json` 写了 `archive`）：`session.list` 那一项写 `archived: true`；改会话的方法照它过一道（`import.rs` 的 `refused`，施工 SE-1 补收进连接层 `connection/checks.rs`，在所有业务分派之前对已握手的连接统一查一次，顺序、后台两条路都过这一道），人的头接着聊的先转成普通会话再照常办，别的拒 `archived`（施工 ARC-2，「办之前过的几道」第 5 条）。这些方法是：`session.send`、`interrupt`、`withdraw`、`revert`、`unrevert`、`redo`、`compact`、`clear`、`configure`、`fork`、`respond`、`answer`、`set_permission_level`、`set_workspace`、`set_state`、`command.run`、`job.stop`，`schedule.add` 的 `target.session` 指到存档的也算。读的（`view.page`、`session.prompts`、导出……）、删、改标题照常。记忆照它不交工具端口：存档载入了也不抽取、不记用到几次。光转、不说话的用下面的 `session.unarchive`；转过的再导同一个包，还是转过的样子。
 4. 运行日志记一行 `INFO sessions imported`（主会话、新的几个、早就在的几个、是不是存档）；读不成的、对不上的各记一行 `WARN bundle not read` / `WARN bundle mismatch`，原因照它说。
 5. 出错：两样都写或都没写、`path` 不是绝对路径、`blob` 不合写法、写了别的格：`bad_params`。`blob` 不在：`unknown_attachment`。不是认得的包：`bad_bundle`。对不上：`bundle_mismatch`。清单的格式比核心新：`bundle_too_new`。同编号内容不一样：`session_exists`（`data.session`）。只给人的头（`People`）。
 
@@ -1362,7 +1363,7 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 |---|---|---|
 | `session` | 字符串，必写 | 哪个会话 |
 
-回应：`{}`，标记都改好、落了盘才回。只给人的头（`connection/rights.rs` 的 `People`）。对任何只读存档都一样，不看它从哪来。
+回应：`{}`，标记都改好、落了盘才回。只给人的头（`connection/rights.rs` 的 `People`）。对任何只读存档都一样，不看它从哪来。人直接对存档说话时，核心在办之前自己转，走的是同一个 `Sessions::unarchive`（「办之前过的几道」第 5 条，施工 ARC-2，2026-12-22 项目主人改定：原来要头放一个按钮先调这个方法），头不需要先调它。
 
 1. 会话表拿着锁办完一整件（同 `session.delete` 第 1 条）：这期间别的连接载入不了会话、给会话发不了命令。
 2. 不是存档的（平常的会话、已经转过的）：什么都不做，照样回 `{}`，在跑的也不停。重发是空操作。
@@ -1620,7 +1621,13 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 2. 本机才能用的（施工 Y-1 下）：远程连上的当场拒。
 3. 扩展照它声明的能力挡（施工 X-30，`extensions.md`「谁能调」）。
 4. **关着的场所会话只给桥**（施工 Y-2 上，SU-4 中改）：参数里写了 `session` 的，那个会话关在沙盒里（群、陌生人的私聊）、这个连接又不是接这个平台的桥的，一律 `session_not_found`，参数都不看（看不到的不露，不回「没有权限」）；没写、写法不对、没有这个会话的照方法自己的说法。参数里别处写着会话的照同一套判（`sessions::reachable`）：`schedule.add` 的 `target.session` 碰不到的回 `bad_params`、`data.problem` 是 `session`，和没有这个会话一个说法（施工 AS-3）。人的头（没有包的连接）对它们只读（施工 VW-1；2026-10-23 项目主人定场所会话只读、不从头上交互，2026-11-12 定「查看会话只看不发」）：只读的方法放行，表在 `sessions/peek.rs` 的 `READS`，默认拒——`subscribe`、`unsubscribe`、`view.page`、`view.detail`、`session.prompts`、`session.tools`、`session.context`、`session.usage_parts`、`job.output`、`shell.output`（施工 BG-1），再加不走这一道的 `blob.get`、`session.shown`；表外的（发话、重做、换配置、`set_*`、打断、撤销、压缩、删这些）照旧 `session_not_found`。三处共用一个判法（`sessions::peeks`），`sessions::reaches`（HK-2 挑 `tool.after` 收件人）不变。平台桥、扩展照旧。主人本人的私聊不关（`venues.md`「不在本机的头上」）。平台声明了主人、沙盒开关这一刻关着的那几个，人的头读写都碰得到（施工 VL-4，`sessions::reachable` 照 `venues::operator` 判，`schedule.add` 的 `target.session` 跟着），开关开回来照旧只读（`venues.md`「主人的头在场所会话里」）。`blob.get` 不走这一道，它照会话找 blob 另有规矩、拒的一律 `unknown_blob`；`session.shown` 同样不走（施工 SW-1），拒的一律 `unknown_shown`。
-5. **只读存档**（施工 SE-1 补，`import::refused`）：已握手的连接调改会话的方法（`session.import` 第 3 条所列），不论顺序还是后台分派，统一在入口拒 `archived`；回复照订阅转发保持先后，没握手（`hello_first`）和不可见会话（`session_not_found`）的优先级不变。
+5. **只读存档**（施工 SE-1 补，`import::refused`；2026-12-22 项目主人改定人说话就自动转，施工 ARC-2）：已握手的连接调改会话的方法（`session.import` 第 3 条所列），不论顺序还是后台分派，都在入口看一眼 `imported.json`。不是存档的（平常的会话、转过的）只看这一眼，照常往下走。是存档的：
+   - 人的头（没有包的连接）调接着聊的方法，先转成普通会话（同 `session.unarchive`），转好了请求照常往下走。方法是 `session.send`、`redo`、`revert`、`unrevert`、`compact`、`clear`、`fork`、`configure`、`set_permission_level`、`set_workspace`，`command.run`，`schedule.add` 的 `target.session`，表在 `methods/continuing.rs`，默认不转。转不成的交回 `session.unarchive` 自己的拒绝：通讯平台的存档还是 `archived`，标记写不成的 `internal_error`，会话还是存档。
+   - 参数读不成的不转，照常往下走，方法自己回 `bad_params`：表里每个方法配着它自己读参数的那个类型。读得成、办的时候才拒的（附件不在、没有这个命令、没有可撤回的轮）已经转了，再说一次就办得成。
+   - 人调的 `session.interrupt`、`withdraw`、`answer`、`respond`、`set_state`、`job.stop` 拒 `archived`：存档里没有正在进行的东西，翻看的时候按一下打断不该把它转掉。
+   - 扩展（连平台桥）调的一律拒 `archived`，不转。
+   - 没握手（`hello_first`）和不可见会话（`session_not_found`）的优先级不变，所以碰不到的不会先被转掉。`schedule.add` 的会话不经第 4 条，在方法里才判碰不碰得到；人的头碰不到的一定是场所会话，场所会话的存档一律转不成，也不会先被转掉。
+   - 转在这个连接读下一行之前办完，同一个连接上紧接着的请求看到的已经是普通会话；几个连接同时对它说话，会话表的锁里只有第一个真的转，后面的不再停它。拒绝和回应照订阅转发保持先后：订阅着的先收到 `resync`，再收到回应，重新订阅以后从日志补上新的一轮。
 6. 连接从接上起就算连着，握没握手都算，断开才不算；没握手的最多连 10 秒（握手第 7 条）。
 
 **先见结果，后见回应**
@@ -2126,6 +2133,8 @@ JSON-RPC 自己的几种照它的标准码；Miyu 的一律 `-32010`，原因写
 | `crates/miyu-endpoint/tests/slow_first.rs`、`src/methods/later/tests.rs` 的 `slow_knowledge_and_network_methods_are_answered_in_the_background`、`xtask/src/pace/tests.rs`（施工 CB-1） | 同一条连接上先发带 `wait` 的 `kb.list`（1500 篇没建过索引）、`kb.reindex`，紧跟着的 `secret.list` 先回、慢的补完再回；要等补索引、会连网、碰大量磁盘的在后台答，`kb.list`、`kb.documents`、`kb.search` 只有带 `wait: true` 的；代码里分发的方法两边都没登记的、登记了两遍的、没写理由的门禁报 |
 | `crates/miyu-endpoint/tests/memory_dream.rs`、`src/commands/tests.rs` 的 `only_dream_is_answered_later`、`src/subscriptions/later/tests.rs`（施工 R-7 补） | `memory.dream` 的回应、再叫一次是零、`memory_busy`、`memory_not_installed`、在后台答（同一个连接后面的请求先回）；`/dream` 的回执、命令表里列、在后台答，订阅着的 `command.ran` 先到；在后台答的命令只有 `/dream`；在后台答的回应照办完那一刻的订阅走：订阅着的交给转发任务，没订阅的、不是给会话的、放下了的直接写，换了的交给新的，只拿弱的一头、转发任务退得了，放下了的下一次开通道时清掉（细节见 `memory.md`「守着它的」） |
 | `crates/miyu-endpoint/tests/memory_dream.rs` 的 `slash_stop_stops_the_sessions_dream`、`slash_dream_stop_stops_only_the_dream`（施工 R-22） | `/stop`、`/dream stop` 叫停这个会话的整理：`/dream` 照样回应、回执说中断了，记忆流推 `merge_failed`（`stopped`）；`/dream stop` 的回执，没在整理的 `not_dreaming`，跟别的字的 `bad_params` |
+| `crates/miyu-endpoint/tests/session_archive_speaks.rs`（施工 ARC-2） | 「办之前过的几道」第 5 条：对存档直接说话。开着看的先收到 `resync`，重新订阅补到的和日志里新的那一截逐条相等；没载入过的也说得了；同一个连接连着发的两句都成、先后不变；八个连接同时说只转一次、句句都进去；子会话一起转，只对子会话说的不碰父会话；转了以后抽取记忆的请求里只有新说的 |
+| `crates/miyu-endpoint/tests/session_archive_refused.rs`、`src/import/tests.rs`（施工 ARC-2） | 同一条：接着聊的方法一个个都转，参数读不成的 `bad_params`、不转；打断这六样、扩展和平台桥调的、通讯平台的存档照旧 `archived`，标记和日志一个字节不动；转不成的交回为什么，还是存档 |
 | `crates/miyu-endpoint/tests/memory_dream_stop.rs`（施工 R-23） | `memory.dream_stop`：照人格叫停同一条连接上在后台答的 `memory.dream`，两条回应都带 `stopped`，记忆流推 `stopped`；叫之前、整理回了以后都是 `not_dreaming`；下次接着合 |
 | `crates/miyu-endpoint/tests/model_call.rs`、`model_call_log.rs`（施工 8-20） | `model.call` 的回应形状、参数校验、blob 不在存处里的、几种出错的 `data`、不进会话日志、运行日志那两行（`models.md`「守着它的」） |
 | `crates/miyu-endpoint/tests/secrets.rs`、`secrets_log.rs`（施工 8-5） | `secret.*` 的回应、拒绝、日志；值不进回应、拒绝、系统日志、运行日志（`config.md`「守着它的」） |

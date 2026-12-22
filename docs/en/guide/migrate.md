@@ -117,7 +117,9 @@ After the migration is done, open an old session in the session list and send a 
 - Memories: the conversation from before the migration is not turned into memories again, because the old version's memories are migrated separately.
 - Working directory: the AI works in the directory you last used in the old version. If that directory no longer exists, or is inside Miyu's data folder, the session's own default workspace is used. To use another directory, type `/workspace <path>` in the session; see [Sessions](sessions.md#setting-a-sessions-working-directory).
 
-If you migrated with version 0.1.4 or earlier of `migrate`, the sessions imported at that time can only be viewed and cannot be continued. First upgrade Miyu (see [Installing, upgrading and uninstalling](install.md#upgrading)), then upgrade this package and run the migration once more:
+If you migrated with version 0.1.4 or earlier of `migrate`, the sessions imported at that time are read-only archives. After you upgrade Miyu (see [Installing, upgrading and uninstalling](install.md#upgrading)), you can continue these sessions by sending a message in them; QQ sessions are still the exception. If you have not upgraded Miyu, these sessions can only be viewed and cannot be continued.
+
+Version 0.1.4 and earlier did not record the working directory of a session, so when you continue these sessions, the AI works in your home directory. If you want the AI to work in the directory you last used, upgrade this package and run the migration once more:
 
 ```bash
 miyu pkg upgrade
@@ -129,7 +131,14 @@ miyu pkg upgrade
 miyu migrate $HOME\.miyu-0.7
 ```
 
-These sessions are converted so that you can continue them; the earlier conversation stays as it is, and nothing is imported twice. If you have uninstalled `migrate`, run `miyu pkg install migrate` to install it again. If you have already deleted the old folder, unpack the archive `miyu-0.7.tar.zst` that the earlier migration kept into an empty folder, and run the migration on that folder.
+After you run it again, the working directory of these sessions is changed to the directory you last used in the old version. The earlier conversation stays as it is, and nothing is imported twice. The working directory is changed as follows:
+
+- For sessions you had already continued before running the migration again, the working directory is changed as well.
+- For sessions whose working directory you have changed yourself, migration leaves it as it is.
+- If the directory you last used in the old version no longer exists, or is inside Miyu's data folder, the session's own default workspace is used instead.
+- Sessions whose working directory could not be changed are listed in the report. You can type `/workspace <path>` in the session to change it.
+
+If you have uninstalled `migrate`, run `miyu pkg install migrate` to install it again. If you have already deleted the old folder, unpack the archive `miyu-0.7.tar.zst` that the earlier migration kept into an empty folder, and run the migration on that folder.
 
 ## What is not migrated
 
@@ -205,7 +214,7 @@ After the migration is done, you can confirm that things came over in these plac
 
 Running `miyu migrate ~/.miyu-0.7` again is safe, and is useful for migrating the rest after you install a package you missed:
 
-- Sessions: the ids of the new sessions are derived from the old ids, so sessions already imported are not imported again. Sessions imported with version 0.1.4 or earlier of `migrate` are converted so that you can continue them; see "Continuing your old sessions" above.
+- Sessions: the ids of the new sessions are derived from the old ids, so sessions already imported are not imported again. For sessions imported with version 0.1.4 or earlier of `migrate`, the working directory is changed to the directory you last used in the old version; see "Continuing your old sessions" above.
 - Memories: each memory records which old entry it came from; ones already imported, and ones you deleted afterwards, are not imported again.
 - Configuration: only settings that are still missing are added.
 - Personas: if a persona with the same name exists, it is reused and not created again.
@@ -241,8 +250,8 @@ After the migration is done, a few things are left to take care of:
 | `not enough disk space for the archive and its check under <folder>: need <N> MiB, have <M> MiB` | There is not enough disk space: the place where the archive goes needs twice the old folder's size. Free up space and run again |
 | `cannot reach the core: …` | Migration cannot connect to this version's core. See [Troubleshooting](troubleshooting.md) |
 | ``MIYU_STATE_DIR is not set; run this as `miyu migrate <old-folder>` `` | You ran the program inside the package directly. Use `miyu migrate` instead |
-| The report says `N local session(s) can only be viewed and searched for now: your Miyu is too old to convert them …` | Upgrade Miyu and run the migration again; you can then continue these sessions |
-| The report says `N local session(s) could not be converted (…) …` | Run the migration again; it converts these sessions once more |
+| The report says `N local session(s) can only be viewed and searched for now: your Miyu is too old to convert them …` | Upgrade Miyu; you can then continue these sessions by sending a message in them. If they were imported with version 0.1.4 or earlier of `migrate`, run the migration again to change their working directory to the directory you last used in the old version |
+| The report says `N local session(s) could not be converted (…) …` | Send a message in these sessions, and Miyu tries to convert them again. Running the migration again also converts them once more |
 | The report says `N session(s), subagent sessions included, could not be moved to the working directory used before (…) …` | When you continue such a session, type `/workspace <path>` in it to change the working directory |
 | The report says `consolidation failed (…)` | There was no usable model when memories were migrated. After setting up a model, run `miyu memory dream --persona <id>` |
 | In the report, some category is `Not migrated, kept in the archive`, and the note says a package is not installed | Install that package, then run the line given in the note, or run the migration again |

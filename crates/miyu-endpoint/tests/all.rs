@@ -331,6 +331,8 @@ mod script_settings;
 mod scripts;
 mod search_extension;
 mod secrets;
+mod session_archive_refused;
+mod session_archive_speaks;
 mod session_balance;
 mod session_context;
 mod session_export;

@@ -1,6 +1,6 @@
-//! 只读存档入口统一判（施工 SE-1 补）：直接照 `import::CHANGING` 和 `schedule.add` 逐个走完整连接层，
-//! 顺序、后台两条路都用带计数的假斜杠命令和未载入断言守着：存档一律回 `archived` 且处理器一次都没被调到，
-//! 普通会话照常走到处理器。
+//! 只读存档入口统一判（施工 SE-1 补，施工 ARC-2 改）：直接照 `import::CHANGING` 和 `schedule.add` 逐个走，顺序、后台两条路都用
+//! 带计数的假斜杠命令和未载入断言守着。人接着聊的先转成普通会话再走到处理器；人调别的、扩展调的一律回 `archived`，处理器一次都没
+//! 被调到，会话还是存档；普通会话照常走到处理器。
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -8,16 +8,19 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-use miyu_kernel::id::SessionId;
+use miyu_kernel::id::{CommandId, SessionId};
 use miyu_session::testkit::{Play, Script};
-use miyu_store::bundle::Marker;
+use miyu_store::bundle::{self, Marker};
 use miyu_store::resources::ResourceRoot;
 use miyu_tool::Catalog;
 
-use super::CHANGING;
+use super::{CHANGING, refused};
 use crate::Core;
 use crate::commands::{Call, Ran, Running, Said, Slash};
+use crate::hello::Caller;
+use crate::reverse::Peer;
 use crate::test_support::{resources, temp_root};
+use crate::wire::Request;
 
 const TOKEN: &str = "token-import-tests";
 
@@ -123,14 +126,20 @@ fn mark_archived(core: &Core, session: &SessionId) {
     std::fs::write(dir.join("imported.json"), bytes).expect("落得了盘");
 }
 
-/// 拒绝清单里的每个方法，不管走顺序还是后台，对只读存档都回 `archived` 且处理器一次都没被调到；
-/// 普通会话照常走到处理器一次。
-#[tokio::test]
-async fn every_method_in_changing_list_is_refused_before_dispatch() {
-    let (root, _dir) = temp_root("import-changing");
+/// 人的头调了照旧拒的：存档里没有正在进行的东西。`CHANGING` 里别的都先转。
+const REFUSED_TO_PEOPLE: [&str; 6] = [
+    "session.interrupt",
+    "session.withdraw",
+    "session.respond",
+    "session.answer",
+    "session.set_state",
+    "job.stop",
+];
+
+/// 登记了两条带计数的假命令的核心：`/probe-sync` 按顺序答、`/probe-later` 在后台答。
+fn probed(root: miyu_store::root::DataRoot) -> (Arc<Core>, [Arc<AtomicUsize>; 2]) {
     miyu_session::testkit::install_sample_persona(&root);
-    let sync_hits = Arc::new(AtomicUsize::new(0));
-    let later_hits = Arc::new(AtomicUsize::new(0));
+    let hits = [Arc::default(), Arc::default()];
     let mut core = Core::new(
         root,
         ResourceRoot::at(resources()),
@@ -139,123 +148,154 @@ async fn every_method_in_changing_list_is_refused_before_dispatch() {
         None,
         TOKEN.to_string(),
     );
-    core.commands.register(Arc::new(ProbeCommand {
-        name: "probe-sync",
-        later: false,
-        hits: Arc::clone(&sync_hits),
-    }));
-    core.commands.register(Arc::new(ProbeCommand {
-        name: "probe-later",
-        later: true,
-        hits: Arc::clone(&later_hits),
-    }));
-    let core = Arc::new(core);
-    let mut client = Pipe::connect(Arc::clone(&core));
-    client.hello().await;
-
-    // 造两个会话：一个标成只读存档并从内存会话表移出，一个留作普通会话。
-    let archived_str = client
-        .call("c1", "session.create", json!({"cwd": "~"}))
-        .await["result"]["session"]
-        .as_str()
-        .expect("造得出")
-        .to_string();
-    let archived_id = SessionId::parse(&archived_str).expect("合写法");
-    let live_str = client
-        .call("c2", "session.create", json!({"cwd": "~"}))
-        .await["result"]["session"]
-        .as_str()
-        .expect("造得出")
-        .to_string();
-    core.sessions.forget(&archived_id).await;
-    mark_archived(&core, &archived_id);
-    assert!(core.sessions.loaded(&archived_id).await.is_none());
-
-    // 逐个照 `CHANGING` 清单走完整连接层（`command.run` 顺序、后台各走一遍）。
-    let mut cases: Vec<(&str, Value)> = Vec::new();
-    for &method in CHANGING {
-        match method {
-            "command.run" => {
-                cases.push((
-                    method,
-                    json!({"session": archived_str, "text": "/probe-sync"}),
-                ));
-                cases.push((
-                    method,
-                    json!({"session": archived_str, "text": "/probe-later"}),
-                ));
-            }
-            "job.stop" => {
-                cases.push((method, json!({"session": archived_str, "job": "j1"})));
-            }
-            _ => {
-                cases.push((method, json!({"session": archived_str})));
-            }
-        }
+    for (name, later, hits) in [
+        ("probe-sync", false, &hits[0]),
+        ("probe-later", true, &hits[1]),
+    ] {
+        core.commands.register(Arc::new(ProbeCommand {
+            name,
+            later,
+            hits: Arc::clone(hits),
+        }));
     }
+    (Arc::new(core), hits)
+}
+
+/// 造一个会话；要存档的标上，并从内存会话表移出。
+async fn made(core: &Core, client: &mut Pipe, id: &str, archive: bool) -> SessionId {
+    let reply = client.call(id, "session.create", json!({"cwd": "~"})).await;
+    let session = reply["result"]["session"].as_str().expect("造得出");
+    let session = SessionId::parse(session).expect("合写法");
+    if archive {
+        core.sessions.forget(&session).await;
+        mark_archived(core, &session);
+        assert!(core.sessions.loaded(&session).await.is_none());
+    }
+    session
+}
+
+fn is_archived(core: &Core, session: &SessionId) -> bool {
+    bundle::archived(&core.root.session_dir(session))
+}
+
+/// 清单里的每个方法加 `schedule.add`，参数都是读得成的。
+fn cases(session: &SessionId) -> Vec<(&'static str, Value)> {
+    let mut cases: Vec<(&str, Value)> = CHANGING
+        .iter()
+        .map(|&method| {
+            let mut params = match method {
+                "session.send" => json!({"text": "接着说"}),
+                "session.set_permission_level" => json!({"read_only": true}),
+                "session.set_workspace" => json!({"dirs": []}),
+                "session.configure" => json!({"model": null}),
+                "command.run" => json!({"text": "/probe-sync"}),
+                "job.stop" => json!({"job": "j1"}),
+                _ => json!({}),
+            };
+            params["session"] = json!(session);
+            (method, params)
+        })
+        .collect();
+    cases.push((
+        "command.run",
+        json!({"session": session, "text": "/probe-later"}),
+    ));
     cases.push((
         "schedule.add",
-        json!({
-            "target": {"session": archived_str},
-            "when": {"every_seconds": 60},
-            "prompt": "ping",
-        }),
+        json!({"target": {"session": session}, "when": {"every": 3600}, "prompt": "ping"}),
     ));
+    cases
+}
 
-    for (n, (method, params)) in cases.into_iter().enumerate() {
-        let reply = client.call(&format!("r{n}"), method, params).await;
+/// 核心拉起的扩展（`package` 有）、人的头（没有）调的一条。
+async fn gate(core: &Arc<Core>, package: Option<&str>, method: &str, params: Value) -> Verdict {
+    let caller = Caller {
+        package: package.map(str::to_string),
+        prefix: package.map(str::to_string),
+        head: None,
+        reverse: Peer::new(tokio::sync::mpsc::channel(1).0),
+    };
+    let request = Request {
+        id: CommandId::parse("r1").expect("合写法"),
+        method: method.to_string(),
+        params,
+    };
+    refused(core, &caller, &request)
+        .await
+        .map(|refusal| refusal.reason)
+}
+
+/// 放行的没有，拒的是哪个原因。
+type Verdict = Option<&'static str>;
+
+/// 扩展调的一律拒、一个都不转；人调的，除了那六个都转了再放行。`CHANGING` 多了一个方法要在这里定是哪一边。
+#[tokio::test]
+async fn people_convert_by_going_on_and_extensions_never_do() {
+    let (root, _dir) = temp_root("import-people");
+    let (core, _) = probed(root);
+    let mut client = Pipe::connect(Arc::clone(&core));
+    client.hello().await;
+    let session = made(&core, &mut client, "c1", true).await;
+    for (method, params) in cases(&session) {
         assert_eq!(
-            reply["error"]["data"]["reason"],
-            json!("archived"),
-            "{method} 应回 archived，实际：{reply}"
+            gate(&core, Some("bridge"), method, params.clone()).await,
+            Some("archived"),
+            "扩展：{method}"
+        );
+        assert!(is_archived(&core, &session), "扩展不转：{method}");
+
+        let refused = REFUSED_TO_PEOPLE.contains(&method);
+        assert_eq!(
+            gate(&core, None, method, params.clone()).await,
+            refused.then_some("archived"),
+            "人：{method}"
+        );
+        assert_eq!(is_archived(&core, &session), refused, "人：{method}");
+        // 转好了的是普通会话：谁调都不归这一道管。
+        if !refused {
+            assert_eq!(gate(&core, Some("bridge"), method, params).await, None);
+            mark_archived(&core, &session);
+        }
+        assert!(core.sessions.loaded(&session).await.is_none(), "都没载入");
+    }
+}
+
+/// 完整连接层走一遍：照旧拒的顺序、后台都没走到处理器；接着聊的命令顺序、后台都转了再走到处理器一次；普通会话照常。
+#[tokio::test]
+async fn the_connection_converts_before_dispatch_on_both_paths() {
+    let (root, _dir) = temp_root("import-changing");
+    let (core, hits) = probed(root);
+    let mut client = Pipe::connect(Arc::clone(&core));
+    client.hello().await;
+    let archived = made(&core, &mut client, "c1", true).await;
+    for (method, params) in cases(&archived) {
+        if !REFUSED_TO_PEOPLE.contains(&method) {
+            continue;
+        }
+        let reply = client.call(&format!("r-{method}"), method, params).await;
+        let why = &reply["error"]["data"]["reason"];
+        assert_eq!(why, &json!("archived"), "{method}：{reply}");
+    }
+    assert!(core.sessions.loaded(&archived).await.is_none(), "没被载入");
+    assert!(is_archived(&core, &archived));
+
+    for (name, hits) in ["probe-sync", "probe-later"].into_iter().zip(&hits) {
+        let archived = made(&core, &mut client, &format!("a-{name}"), true).await;
+        let live = made(&core, &mut client, &format!("l-{name}"), false).await;
+        for (n, session) in [&archived, &live].into_iter().enumerate() {
+            let params = json!({"session": session, "text": format!("/{name}")});
+            let id = format!("{name}-{n}");
+            let reply = client.call(&id, "command.run", params).await;
+            assert!(reply.get("error").is_none(), "{reply}");
+            assert_eq!(hits.load(Ordering::SeqCst), n + 1, "{name}");
+            assert!(!is_archived(&core, session), "{name}");
+        }
+        let params = json!({"session": live, "job": "j1"});
+        let stopped = client.call(&format!("s-{name}"), "job.stop", params).await;
+        assert_eq!(
+            stopped["error"]["data"]["reason"],
+            json!("unknown_job"),
+            "普通会话照常进 job.stop 处理器：{stopped}"
         );
     }
-    assert_eq!(
-        sync_hits.load(Ordering::SeqCst),
-        0,
-        "顺序命令处理器不应被调到"
-    );
-    assert_eq!(
-        later_hits.load(Ordering::SeqCst),
-        0,
-        "后台命令处理器不应被调到"
-    );
-    assert!(
-        core.sessions.loaded(&archived_id).await.is_none(),
-        "存档会话不应被任何处理器载入"
-    );
-
-    // 普通会话照常走到处理器一次。
-    let ok_sync = client
-        .call(
-            "live-sync",
-            "command.run",
-            json!({"session": live_str, "text": "/probe-sync"}),
-        )
-        .await;
-    assert!(ok_sync.get("error").is_none(), "{ok_sync}");
-    assert_eq!(sync_hits.load(Ordering::SeqCst), 1);
-
-    let ok_later = client
-        .call(
-            "live-later",
-            "command.run",
-            json!({"session": live_str, "text": "/probe-later"}),
-        )
-        .await;
-    assert!(ok_later.get("error").is_none(), "{ok_later}");
-    assert_eq!(later_hits.load(Ordering::SeqCst), 1);
-
-    let ok_stop = client
-        .call(
-            "live-stop",
-            "job.stop",
-            json!({"session": live_str, "job": "j1"}),
-        )
-        .await;
-    assert_eq!(
-        ok_stop["error"]["data"]["reason"],
-        json!("unknown_job"),
-        "普通会话照常进 job.stop 处理器：{ok_stop}"
-    );
 }

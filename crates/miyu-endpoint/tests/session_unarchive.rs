@@ -16,12 +16,12 @@ use miyu_store::bundle::{MARKER, Marker, archived, marked};
 use crate::support::deleting::{Router, agent, base_tools, started_child};
 use crate::support::*;
 
-fn place(home: &Home, session: &str) -> PathBuf {
+pub(crate) fn place(home: &Home, session: &str) -> PathBuf {
     home.root
         .session_dir(&SessionId::parse(session).expect("合写法"))
 }
 
-fn segment(home: &Home, session: &str) -> Vec<u8> {
+pub(crate) fn segment(home: &Home, session: &str) -> Vec<u8> {
     std::fs::read(place(home, session).join("000000000001.jsonl")).expect("读得出")
 }
 
@@ -40,7 +40,7 @@ async fn export(client: &mut Client, home: &Home, session: &str, name: &str) -> 
 }
 
 /// 在 `home` 里跑一轮，导出，交回会话编号和包的位置。
-async fn exported(home: &Home) -> (String, PathBuf) {
+pub(crate) async fn exported(home: &Home) -> (String, PathBuf) {
     let script = Script::new([Play::Says("好。")]);
     let mut client = Client::connect(home.core(&script));
     client.hello().await;
@@ -51,7 +51,7 @@ async fn exported(home: &Home) -> (String, PathBuf) {
     (session, bundle)
 }
 
-async fn import_archive(client: &mut Client, id: &str, bundle: &Path) -> Value {
+pub(crate) async fn import_archive(client: &mut Client, id: &str, bundle: &Path) -> Value {
     let reply = client
         .call(
             id,
@@ -63,6 +63,18 @@ async fn import_archive(client: &mut Client, id: &str, bundle: &Path) -> Value {
     reply
 }
 
+/// 把会话 `session` 标成只读存档，像导进来的那样。
+pub(crate) fn mark(home: &Home, session: &str) {
+    let marker = Marker {
+        archive: true,
+        miyu: "test".to_string(),
+        exported: "2026-12-22T00:00:00Z".to_string(),
+        ..Marker::default()
+    };
+    let text = serde_json::to_vec(&marker).expect("写得成");
+    std::fs::write(place(home, session).join(MARKER), text).expect("写得进");
+}
+
 async fn unarchive(client: &mut Client, id: &str, session: &str) -> (Vec<Value>, Value) {
     let request = json!({"jsonrpc": "2.0", "id": id, "method": "session.unarchive", "params": {"session": session}});
     client.line(&request.to_string()).await;
@@ -70,7 +82,7 @@ async fn unarchive(client: &mut Client, id: &str, session: &str) -> (Vec<Value>,
 }
 
 /// `session.list` 里会话 `session` 的那一项。
-async fn listed(client: &mut Client, id: &str, session: &str) -> Value {
+pub(crate) async fn listed(client: &mut Client, id: &str, session: &str) -> Value {
     let reply = client.call(id, "session.list", json!({})).await;
     reply["result"]["sessions"]
         .as_array()
@@ -224,7 +236,7 @@ async fn sessions_that_are_not_archives_are_left_alone_and_unknown_ones_refused(
 }
 
 /// 派一个子代理的会话，跑完：交回主会话和子会话。
-async fn family(home: &Home) -> (Client, String, String) {
+pub(crate) async fn family(home: &Home) -> (Client, String, String) {
     let router = Router(Arc::new(vec![
         (
             "派一个去查",
@@ -266,16 +278,7 @@ async fn the_children_convert_with_it_and_a_half_done_conversion_finishes_when_a
     let home = Home::new();
     let (mut client, session, child) = family(&home).await;
     // 两个都改成存档，像导进来的那样。
-    let mark = |id: &str| {
-        let marker = Marker {
-            archive: true,
-            miyu: "test".to_string(),
-            exported: "2026-12-22T00:00:00Z".to_string(),
-            ..Marker::default()
-        };
-        let text = serde_json::to_vec(&marker).expect("写得成");
-        std::fs::write(place(&home, id).join(MARKER), text).expect("写得进");
-    };
+    let mark = |id: &str| mark(&home, id);
     mark(&session);
     mark(&child);
     let (_, reply) = unarchive(&mut client, "u1", &session).await;

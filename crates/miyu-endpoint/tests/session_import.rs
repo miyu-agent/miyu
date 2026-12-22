@@ -1,5 +1,6 @@
 //! 导入原始包（施工 SE-1 下，`internal/blueprint/protocol.md`「`session.import`」）：真核心走一遍。一个数据根导出、另一个导入，
-//! 日志一个字节不差；存档在会话列表里标出来、改它的方法回 `archived`、读的照常；重导是空操作；传上来的、本机路径两种都认；
+//! 日志一个字节不差；存档在会话列表里标出来、只翻看不会把它转成普通会话、打断和停任务回 `archived`、读的照常（人对它说话的在
+//! `session_archive_speaks.rs`）；重导是空操作；传上来的、本机路径两种都认；
 //! 坏包、参数不对的拒。
 
 use base64::Engine;
@@ -50,7 +51,7 @@ async fn listed(client: &mut Client, session: &str) -> Value {
 }
 
 #[tokio::test]
-async fn an_archive_reads_like_any_session_but_cannot_be_driven() {
+async fn an_archive_reads_like_any_session_and_reading_leaves_it_one() {
     let (source, target) = (Home::new(), Home::new());
     let (session, bundle) = exported(&source, "one.zip").await;
     let script = Script::new([Play::Says("不该开这一轮。")]);
@@ -71,23 +72,12 @@ async fn an_archive_reads_like_any_session_but_cannot_be_driven() {
         "一个字节不差"
     );
     assert_eq!(listed(&mut client, &session).await["archived"], json!(true));
-    // 命令编号别和原来那台机器上的撞：核心照命令编号去重，撞上的交回上一次的回应。
-    let said = client
-        .call(
-            "s1",
-            "session.send",
-            json!({"session": session, "text": "接着说"}),
-        )
-        .await;
-    assert_eq!(said["error"]["data"]["reason"], json!("archived"), "{said}");
-    let revert = client
-        .call("r1", "session.revert", json!({"session": session}))
-        .await;
-    assert_eq!(
-        revert["error"]["data"]["reason"],
-        json!("archived"),
-        "{revert}"
-    );
+    for method in ["session.interrupt", "session.withdraw"] {
+        let reply = client
+            .call(method, method, json!({"session": session}))
+            .await;
+        assert_eq!(reason(&reply), Some("archived"), "{method}：{reply}");
+    }
     let prompts = client
         .call("p1", "session.prompts", json!({"session": session}))
         .await;
@@ -105,6 +95,12 @@ async fn an_archive_reads_like_any_session_but_cannot_be_driven() {
         .await;
     assert_eq!(again["result"]["sessions"], json!([]), "{again}");
     assert_eq!(again["result"]["present"], json!([session]));
+    assert_eq!(listed(&mut client, &session).await["archived"], json!(true));
+    assert_eq!(
+        segment(&target, &session),
+        segment(&source, &session),
+        "翻看、打断都不动它"
+    );
 }
 
 #[tokio::test]
@@ -175,7 +171,7 @@ async fn bad_bundles_and_bad_params_are_refused() {
 }
 
 /// 在 `home` 里用带记忆的预设跑一轮并导出，交回会话编号和包的位置。
-async fn exported_with_memory(home: &Home, name: &str) -> (String, std::path::PathBuf) {
+pub(crate) async fn exported_with_memory(home: &Home, name: &str) -> (String, std::path::PathBuf) {
     let script = Script::new([Play::Says("好。")]);
     let mut client = Client::connect(home.core(&script));
     client.hello().await;
@@ -220,38 +216,15 @@ async fn archived_session_refuses_background_and_sequential_mutations_and_keeps_
     assert!(imported.get("error").is_none(), "{imported}");
     let before = segment(&target, &archived);
 
-    // 后台路（job.stop、/dream）和顺序路（/clear）对只读存档一律回 archived，日志不动、不调模型。
-    let stop = client
-        .call("j1", "job.stop", json!({"session": archived, "job": "j1"}))
-        .await;
-    assert_eq!(stop["error"]["data"]["reason"], json!("archived"), "{stop}");
-
-    let clear = client
-        .call(
-            "k-sync",
-            "command.run",
-            json!({"session": archived, "text": "/clear"}),
-        )
-        .await;
-    assert_eq!(
-        clear["error"]["data"]["reason"],
-        json!("archived"),
-        "{clear}"
-    );
-
-    let dream = client
-        .call(
-            "k-later",
-            "command.run",
-            json!({"session": archived, "text": "/dream"}),
-        )
-        .await;
-    assert_eq!(
-        dream["error"]["data"]["reason"],
-        json!("archived"),
-        "{dream}"
-    );
-    assert!(script.asked().is_empty(), "后台命令不应走到整理记忆");
+    // 后台路（job.stop）和顺序路（session.interrupt）对只读存档一律回 archived，日志不动、不调模型。
+    for (method, params) in [
+        ("job.stop", json!({"session": archived, "job": "j1"})),
+        ("session.interrupt", json!({"session": archived})),
+    ] {
+        let reply = client.call(method, method, params).await;
+        assert_eq!(reason(&reply), Some("archived"), "{method}：{reply}");
+    }
+    assert!(script.asked().is_empty(), "不应走到模型");
     assert_eq!(segment(&target, &archived), before, "存档日志不应有新事件");
 
     // 普通会话：照常走到处理器。

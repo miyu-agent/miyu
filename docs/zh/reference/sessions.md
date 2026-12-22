@@ -33,7 +33,7 @@
 | [`session.prompts`](#sessionprompts) | 列出会话里问过的话 |
 | [`session.export`](#sessionexport) | 把会话导出成原始包或者 Markdown |
 | [`session.import`](#sessionimport) | 导入原始包 |
-| [`session.unarchive`](#sessionunarchive) | 把只读存档转换成可以继续对话的会话 |
+| [`session.unarchive`](#sessionunarchive) | 把只读存档转换成普通会话 |
 | [`trash.list`](#trashlist) | 列出回收处里已经删除的会话 |
 | [`trash.restore`](#trashrestore) | 恢复一个已经删除的会话 |
 | [`trash.purge`](#trashpurge) | 彻底删除回收处里的一个会话 |
@@ -135,7 +135,7 @@
 | `kind`、`dream` | 只有整理会话（整理记忆时运行的会话）才有：`kind` 是 `"dream"`，`dream` 是 `{"persona"?, "session"?, "manual"?, "from"?}`，表示整理的是哪个人格的记忆（`session` 只出现在以前的会话里）；由人发起的整理写 `manual: true`，`from` 写在哪个会话里发起；这一次整理已经运行完时多一个 `result`：`{"given", "revised", "retired", "summary", "stopped"?}`，分别是新记、修改、作废了几条记忆，有没有写摘要，被叫停时写 `stopped: true`；没有运行完时没有 `result`。主列表一般不列出整理会话（传 `dream: false`），记忆页按 `dream` 列出那一份记忆的整理会话 |
 | `origin` | 会话是从哪里开启的：终端集成开启的会话（由 `session.terminal` 开启）是 `"terminal"`，头据此在会话列表里显示「终端集成」；AI 向顾问提问时开启的顾问会话（子会话，带 `parent`）是 `"advisor"`。其他会话和以前开启的会话没有这个字段 |
 | `forked` | 只有 fork 子代理的会话才有，值是 `true`：头据此换用另一个图标。普通子代理和主会话没有这个字段 |
-| `archived` | 只有导入的只读存档才有，值是 `true`：头把它排在单独的一段里，并且把输入框换成一行「这是存档」。用 [`session.unarchive`](#sessionunarchive) 转换以后就没有这个字段了 |
+| `archived` | 只有导入的只读存档才有，值是 `true`：头把它排在单独的一段里。人对它发送消息，或者调用 [`session.unarchive`](#sessionunarchive)，它就转换成普通会话，转换以后没有这个字段 |
 | `default_workspace` | 这个会话的默认工作区，是绝对路径：主会话使用它自己的 `…/workspace/<会话编号>/`，子会话和分叉出来的会话使用主会话的那一个。如果 `cwd` 和它相同，界面上可以显示为「默认工作区」 |
 | `listed_by` | 只有列进来的场所会话才有：声明列出它的软件包的编号（见下文）。头按照它把这些会话分成一组，组名是 [`package.list`](packages.md#packagelist) 里这个软件包的 `connection.sessions`。本机会话没有这个字段 |
 | `operable` | 只有人的头能直接操作的场所会话才有，值是 `true`（见下文）。头根据它决定输入框是不是只读。只读列出的场所会话和本机会话都没有这个字段 |
@@ -577,14 +577,21 @@ AI 做需要确认的事情时会停下来询问（推送 `tool.approval_request
 - **先核对，再写入磁盘**：包里每一项的哈希、日志的序号都对得上才会写入；有一项不对，整个包都不接受，数据目录里不会多出任何东西。
 - **编号保持原样**：如果已经有同样编号、内容也一样的会话，就当作已经导入过，跳过它；内容不一样时拒绝导入。同一个包再导入一次，什么都不会变化。
 - **导回删除了的会话**：回收处里的那一份与包里的内容相同，或者是包里内容的开头时，导入以后回收处里的那一份会被清掉，它的附件挪回会话目录；回收处里的那一份比包里的内容更新时，拒绝导入，返回 `session_exists`。
-- **存档**：可以翻看、搜索、导出，AI 搜索以前的对话时也能搜到；但是不能接着对话，发送消息、撤回、压缩、执行斜杠命令、停止任务这些修改会话的操作（不论顺序还是后台处理）都会在入口统一返回 `archived`。如果要继续对话，用 [`session.unarchive`](#sessionunarchive) 把它转换成普通会话。包里标明是存档的会话，导入以后仍然是存档；已经转换过的会话，再导入一次同一个包也不会变回存档。不是存档的会话导入以后就能接着对话。
+- **存档**：可以翻看、搜索、导出，AI 搜索以前的对话时也能搜到。包里标明是存档的会话，导入以后仍然是存档；已经转换过的会话，再导入一次同一个包也不会变回存档。不是存档的会话导入以后就能接着对话。
+- **对存档发送消息会先转换**：人使用的头对存档调用下面这些方法时，核心先把它转换成普通会话，然后照常处理这个请求：`session.send`、`session.redo`、`session.revert`、`session.unrevert`、`session.compact`、`session.clear`、`session.fork`、`session.configure`、`session.set_permission_level`、`session.set_workspace`、`command.run`，以及 `target.session` 是这个存档的 `schedule.add`。转换的过程和 [`session.unarchive`](#sessionunarchive) 相同；转换失败时返回 `session.unarchive` 的错误，会话仍然是存档。参数无法读取的请求返回 `bad_params`，不会转换。
+- **仍然返回 `archived` 的情况**：
+  - 存档里没有正在进行的内容，因此 `session.interrupt`、`session.withdraw`、`session.answer`、`session.respond`、`session.set_state`、`job.stop` 返回 `archived`，不会转换。
+  - 扩展（包括平台桥）对存档调用上面所有的方法都返回 `archived`，不会转换。
+  - 通讯平台会话的存档不能转换。
 - 导入完马上就能搜索到，不需要先打开一次。会话列表会推送一条变化。
 
 **出错**：`bad_params`；`unknown_attachment`（`blob` 不存在）；`bad_bundle`（不是会话包）；`bundle_mismatch`（包已损坏）；`bundle_too_new`（包是更新的版本导出的）；`session_exists`（已经有同样编号、内容不一样的会话，`data.session` 说明是哪一个）。
 
 ## `session.unarchive`
 
-把只读存档转换成可以继续对话的会话。它对任何存档都有效，与存档的来源无关。这个方法只给人使用的头调用。
+把只读存档转换成普通会话，不发送消息。它对任何存档都有效，与存档的来源无关。这个方法只给人使用的头调用。
+
+如果人接下来就要发送消息，不需要先调用它：对存档调用 `session.send` 等方法时，核心会自动转换，见 [`session.import`](#sessionimport)。
 
 **参数**：`session`。**回应**：`{}`，转换完成并且写入磁盘以后才返回。
 

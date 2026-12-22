@@ -48,7 +48,7 @@ The errors of this kind are `protocol_mismatch`, `bad_token`, `bad_code`, `bad_l
 | `bundle_mismatch` | The imported session bundle is damaged: hashes or sequence numbers don't match | |
 | `bundle_too_new` | The imported bundle was made by a newer version | |
 | `session_exists` | A session with this id and different content already exists | `session` |
-| `archived` | The session is a read-only archive: convert it to a regular session with `session.unarchive` before continuing it. Archives of chat platform sessions can't be converted, and converting one returns this reason too | |
+| `archived` | The session is a read-only archive, and this request can't convert it into a regular session: the request comes from an extension, or it is a method that only works on something in progress (interrupting, withdrawing a queued message, answering a question, stopping a job), or the archive belongs to a chat platform session. When a person sends a message in a head, the core converts the archive by itself, see [`session.import`](sessions.md#sessionimport) | |
 | `session_stopped` | The session has stopped; sending again reloads the session | |
 | `session_sealed` | The session is sealed, and commands that change the conversation are no longer accepted | |
 | `restoring` | A command arrived while an undo was still finishing | |
