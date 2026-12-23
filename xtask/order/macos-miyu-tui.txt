@@ -2578,3 +2578,11 @@ OUTLINED_FUNCTION_6
 <std::thread::lifecycle::spawn_unchecked<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
 std::sys::backtrace::__rust_begin_short_backtrace::<miyu_tui::quit_signals::unix::install::{closure#0}::{closure#1}, ()>
 miyu_tui::ui::agents::lines::{closure#5}
+miyu_tui::from_json::take::<miyu_tui::config::files::FilesTexts>
+OUTLINED_FUNCTION_9
+miyu_tui::ui::status::toast
+<miyu_tui::app::seen::Seen>::trashed
+<alloc::vec::drain::Drain<[alloc::string::String; 2]>>::fill::<core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<[alloc::string::String; 2]>>>
+<alloc::vec::Vec<[alloc::string::String; 2]> as alloc::vec::spec_extend::SpecExtend<[alloc::string::String; 2], &mut core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<[alloc::string::String; 2]>>>>::spec_extend
+core::iter::adapters::map::map_try_fold::<usize, ratatui_core::text::line::Line, (), core::ops::control_flow::ControlFlow<ratatui_core::text::line::Line>, miyu_tui::ui::floating::hint_line_keeping_last::{closure#0}::{closure#0}, core::iter::traits::iterator::Iterator::find::check<ratatui_core::text::line::Line, miyu_tui::ui::floating::hint_line_keeping_last::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}
+miyu_tui::ui::agents::lines::{closure#4}
