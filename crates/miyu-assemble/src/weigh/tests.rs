@@ -104,3 +104,39 @@ fn a_terminal_message_stays_as_it_is_and_other_events_are_left_to_the_kernel() {
     assert_eq!(words(&log, said, &texts()), Some(vec!["你好".to_string()]));
     assert_eq!(words(&log, reply, &texts()), None);
 }
+
+/// 旁听的一句带着图、开了一轮的，图真的进请求（直播间的画面，施工 CT-4）：图要算上。没开过轮的只是近况里的一行，不带图。
+#[test]
+fn a_picture_that_opened_a_turn_is_weighed_and_one_that_did_not_is_not() {
+    let picture = |log: &mut Log, msg: &str| {
+        log.detached(
+            MEMBER,
+            "message.user",
+            &format!(
+                r#"{{"blocks":[{},{{"type":"image","blob":"sha256:{}","media_type":"image/jpeg","width":1280,"height":720}}],"venue":{{"msg":"{msg}","name":"screen","ambient":true}}}}"#,
+                text_json("(picture)"),
+                "0".repeat(64)
+            ),
+        )
+    };
+    let images = |log: &Log, seq: u64| {
+        let blocks = rendered(log.history(), event(log, seq), &group_texts(480)).expect("有块");
+        blocks
+            .iter()
+            .filter(|block| matches!(block, Block::Image(_)))
+            .count()
+    };
+    let mut log = Log::new();
+    let opened = picture(&mut log, "8801");
+    let passed = picture(&mut log, "8802");
+    log.start_on(&[opened]);
+    let joined = picture(&mut log, "8803");
+    log.push(
+        KERNEL,
+        "turn.joined",
+        &format!(r#"{{"triggers":[{joined}]}}"#),
+    );
+    assert_eq!(images(&log, opened), 1, "开了一轮的");
+    assert_eq!(images(&log, joined), 1, "并进一轮的");
+    assert_eq!(images(&log, passed), 0, "只在近况里的");
+}

@@ -195,8 +195,10 @@ impl Session {
             .is_some_and(|(used, window, least)| used.saturating_add(least) <= window)
     }
 
-    /// 这份请求明知放不下：用量加回答的下限超过窗口。没交限额、没有窗口的，不知道，照发。
+    /// 这份请求明知放不下：用量加回答的下限超过窗口。没交限额、没有窗口的，不知道，照发。压缩以后还没有一次说完了的请求的，
+    /// 用量整份是估的，也不算明知（施工 CT-4）：照发，供应商报回真数；不发就一直拿不到真数，一直答不了。
     fn cannot_fit(&self, request: &Request) -> Option<CallError> {
+        estimate::anchor(&self.history)?;
         let (used, window, least) = self.measure(request)?;
         (used.saturating_add(least) > window).then(|| CallError {
             class: ErrorClass::CompactionPaused,
@@ -209,14 +211,15 @@ impl Session {
     }
 
     /// 这一次回答至多多少（施工 6-11 三补，[`Request::output_cap`]）：用量加输出预留超过窗口的，是窗口减用量；放得下整份输出
-    /// 预留的、算不了的没有，照模型的。
+    /// 预留的、算不了的没有，照模型的。至少是回答的下限（[`LEAST_OUTPUT`]，施工 CT-4）：用量估得比窗口还大时，剩下的是 0，供应商不收。
     pub(super) fn output_cap(&self, request: &Request) -> Option<u64> {
         let compaction = self.policy.compaction.as_ref()?;
         let limits = self.limits.as_ref()?;
         let window = limits.window?;
         let reserve = estimate::reserve(limits.max_output, compaction.reserve_cap);
         let used = self.used_in(&self.history, request)?;
-        (used.saturating_add(reserve) > window).then(|| window.saturating_sub(used))
+        (used.saturating_add(reserve) > window)
+            .then(|| window.saturating_sub(used).max(reserve.min(LEAST_OUTPUT)))
     }
 
     /// 这一次压缩是不是压完很快又到线（第十条第 5 条）：上一个检查点所在的那一轮算第 1 个回合，这一轮在策略的

@@ -64,3 +64,51 @@ fn a_compaction_that_made_room_after_two_that_did_not_still_goes_on() {
     assert_eq!(refills(&stage), [None, Some(1), Some(2), Some(3)]);
     assert!(pauses(&stage).is_empty());
 }
+
+/// `count` 张图：替身的组装原样放进请求，一张估 50。
+fn pictures(count: usize) -> Vec<Block> {
+    let hash = "0".repeat(64);
+    let picture = format!(
+        r#"{{"type":"image","blob":"sha256:{hash}","media_type":"image/jpeg","width":1280,"height":720}}"#
+    );
+    (0..count)
+        .map(|_| serde_json::from_str(&picture).unwrap())
+        .collect()
+}
+
+/// 压完整份只有估算、估得比窗口还大（施工 CT-4，2026-12-26 主人的直播会话）：照发的那一次，输出上限至少是回答的下限，不写 0
+/// （供应商回 `max_tokens is invalid`，这一轮白白出错）。
+#[test]
+fn an_estimate_over_the_window_never_asks_for_no_output() {
+    let mut stage = breaking(Some(PAUSE));
+    one_turn_then_line(&mut stage);
+    stage.model([Line::says("S"), Line::says("好。")]);
+    stage.send(pictures(10));
+    let (_, sent) = stage.requests().last().unwrap();
+    assert_eq!(sent.output_cap, Some(10));
+}
+
+/// 暂停着、压完还没有一次说完了的请求（施工 CT-4）：用量整份是估的，不算明知放不下，照发，供应商报回真数。以前一直不发，就一直
+/// 拿不到真数，直播里 18 分钟没回话。
+#[test]
+fn while_paused_a_guess_alone_does_not_hold_the_request_back() {
+    let mut stage = breaking(Some(PAUSE));
+    one_turn_then_line(&mut stage);
+    // 每一轮压完，主请求都出错：一直没有真数，压到暂停。
+    for _ in 0..3 {
+        stage.model([Line::says("S"), Line::fails(ErrorClass::Auth, "denied")]);
+        stage.send(pictures(10));
+    }
+    stage.model([Line::fails(ErrorClass::Auth, "denied")]);
+    stage.send(pictures(10));
+    assert_eq!(pauses(&stage).len(), 1);
+    let asked = stage.requests().len();
+    stage.model([Line::says("好。").reports(120)]);
+    stage.say("在吗");
+    assert_eq!(stage.requests().len(), asked + 1, "照发");
+    assert_eq!(
+        stage.model_calls().last().unwrap().result,
+        CallResult::Ok,
+        "答上了"
+    );
+}

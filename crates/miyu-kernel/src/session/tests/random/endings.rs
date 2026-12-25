@@ -2,6 +2,7 @@
 //! （`compacting.rs` 的 `some_overflow`）。
 
 use super::*;
+use crate::event::Usage;
 
 /// 说完了的结局：四回里有一回出错，出错的带着供应商说的要等多久（施工 3-5 下）、端口说换没换端点（施工 8-9）。多半是可以
 /// 重试的 503；也有限速的（等 3 秒，或者 10 分钟：太久不等）、认证失败的（不重试）；端口换了端点的（认证失败当场换，限速的
@@ -37,4 +38,17 @@ pub(super) fn some_ending(rng: &mut Rng) -> (Option<CallError>, Option<u64>, boo
         retry_after_ms: None,
     };
     (Some(error), wait, failover)
+}
+
+/// 说完了的报多少用量：照序号造，不多取随机数（原来那串输入不跟着错开）。两回里有一回报，和替身的组装差不多大（一条事件约
+/// 五个 token）；别的不报，有的供应商就是这样。报过的才知道明知放不下（施工 CT-4）。
+pub(super) fn reported(seen: Seq, ok: bool) -> Option<Usage> {
+    (ok && seen.get().is_multiple_of(2)).then(|| Usage {
+        uncached: seen.get() * 5,
+        cache_read: 0,
+        cache_write: 0,
+        output: 5,
+        reasoning: None,
+        context: None,
+    })
 }

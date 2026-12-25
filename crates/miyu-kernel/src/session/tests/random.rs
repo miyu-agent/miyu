@@ -227,7 +227,7 @@ fn some_input(rng: &mut Rng, watch: &mut Watch, next_id: &mut u64) -> Input {
                 bound: None,
                 at: at(45),
                 seen,
-                usage: None,
+                usage: endings::reported(seen, error.is_none()),
                 cost: error.is_none().then(|| watch::model::priced(seen)),
                 error,
                 wait_ms,
