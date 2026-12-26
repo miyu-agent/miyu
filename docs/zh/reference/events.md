@@ -67,7 +67,7 @@
 
 | `kind` | 是什么 |
 |---|---|
-| `model.delta` | 模型输出的一段增量：带 `seen`、`index`（第几块），再加上 `start`（块的种类：`text`、`reasoning`、`tool_call`、`hosted_tool`，后两种带 `name`）、`summary`（值为 `true`，表示这一块思考是供应商给出的摘要，在这一块的第一段 `text` 之前推送一次；供应商的回应没有说明这是摘要时不推送）、`text`、`outcome`（供应商侧工具的结果 `{"text", "failed"?, "cut"?}`，和写进 `message.assistant` 的是同一份）、`end` 中的一个。正文块要等出现第一个不是空白的字时，才推送它的 `start`，攒下的空白和这个字合成一段 `text` 一起推送；从头到尾只有空白的正文块不会推送，也不会写进 `message.assistant`，因此 `index` 可能不连续。 |
+| `model.delta` | 模型输出的一段增量：带 `seen`、`index`（第几块），再加上 `start`（块的种类：`text`、`reasoning`、`tool_call`、`hosted_tool`，后两种带 `name`）、`summary`（值为 `true`，表示这一块思考是供应商给出的摘要，在这一块的第一段 `text` 之前推送一次；供应商的回应没有说明这是摘要时不推送）、`text`、`outcome`（供应商侧工具的结果 `{"text", "failed"?, "cut"?}`，和写进 `message.assistant` 的是同一份）、`rethink`、`end` 中的一个。`rethink` 表示这一块正文其实是思考：有时供应商在模型还没想完时就结束了思考，后面的思考会混进正文，核心认出来以后推送一次；它的值是要从这一块已有文字的末尾去掉的字节数（可能是 `0`），去掉之后剩下的都算思考，后面的正文从新的一块开始。正文块要等出现第一个不是空白的字时，才推送它的 `start`，攒下的空白和这个字合成一段 `text` 一起推送；从头到尾只有空白的正文块不会推送，也不会写进 `message.assistant`，因此 `index` 可能不连续。 |
 | `tool.progress` | 工具执行过程中的一段输出：带 `call_id`、`text`。 |
 | `tool.nested_started` | 脚本里的一次 `miyu call` 通过了检查，已经派出去运行：带 `id`、`name`；它什么时候结束以 `tool.nested` 为准。 |
 | `status` | 请求正在重试，或者换了供应商。 |

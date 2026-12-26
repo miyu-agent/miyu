@@ -26,6 +26,7 @@ mod progress;
 mod queue;
 mod random;
 mod remembered;
+mod rethink;
 mod shapes;
 mod shell;
 mod speed;

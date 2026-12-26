@@ -1,7 +1,8 @@
 //! 回复的一块块（终端蓝图 `tui.md`「时间线」第 1、9、10 条）：正文另起一条、收起前面那一段；思考、调工具记进在进行的
 //! 那一段。正文、思考出了字才有条目（空块不进落了盘的回复，流式时也不画；只有空白的正文内核不推、不落盘，施工 BT-1 以前
 //! 落了盘的翻页时也不画，不然它把前后两段工具切开）；调工具开始就有，落了盘的回复里没有它的
-//! （打断时丢掉的半截）拿掉。一块什么时候算完：它的 `end`，或者同一次请求里下一块开始了，先到的算。回复记下的
+//! （打断时丢掉的半截）拿掉。一块什么时候算完：它的 `end`，或者同一次请求里下一块开始了，先到的算；没有 `end`、
+//! 后来又来了字的接着写，正文、思考重新打开（施工 THS-2，`rethink.rs`）。回复记下的
 //! 每一块的起止（`model.called` 的 `blocks`）定下每一块的开始时刻和思考、供应商侧工具用了多久，流式的、翻页的最后一样。
 //! 供应商侧工具（施工 HT-3）的那一步在 `hosted.rs`。
 
@@ -56,6 +57,7 @@ impl Projector {
                     self.hosted_outcome(&id, outcome);
                 }
             }
+            Piece::Rethink(cut) => self.rethink(delta.index, &id, *cut),
             Piece::End => self.close_block(delta.index),
         }
     }
@@ -75,16 +77,22 @@ impl Projector {
                 let entry = Some(id);
                 self.blocks.insert(index, Block::Thought { entry, summary });
             }
-            Some(Block::Text(Some(id))) => self.append(&id, text, |body| match body {
-                Body::Reply(reply) => Some(&mut reply.text),
-                _ => None,
-            }),
+            Some(Block::Text(Some(id))) => {
+                self.resume(&id);
+                self.append(&id, text, |body| match body {
+                    Body::Reply(reply) => Some(&mut reply.text),
+                    _ => None,
+                });
+            }
             Some(Block::Thought {
                 entry: Some(id), ..
-            }) => self.append(&id, text, |body| match body {
-                Body::Thought(thought) => Some(&mut thought.text),
-                _ => None,
-            }),
+            }) => {
+                self.resume(&id);
+                self.append(&id, text, |body| match body {
+                    Body::Thought(thought) => Some(&mut thought.text),
+                    _ => None,
+                });
+            }
             Some(Block::Tool(id) | Block::Hosted(id)) => {
                 self.append(&id, text, |body| match body {
                     Body::Tool(tool) => Some(&mut tool.args),
@@ -129,7 +137,8 @@ impl Projector {
                     _ => false,
                 });
                 if stopped {
-                    self.ended.insert(id, now);
+                    self.ended.insert(id.clone(), now);
+                    self.settle_group(&id);
                 }
             }
             Some(Block::Tool(id)) => self.ready(&id),
@@ -320,6 +329,7 @@ impl Projector {
 
     /// 正文另起一条：前面在进行的那一段先收起。
     fn reply_entry(&mut self, id: EntryId, text: String, open: bool, at: Timestamp) {
+        self.folded = self.group.clone().map(|group| (id.clone(), group));
         self.close_group();
         if let Some(running) = self.turn.as_mut() {
             running.spoke = true;
@@ -397,7 +407,7 @@ impl Projector {
     }
 
     /// 拿掉一步：它所在的那一段跟着少一步，空了的那一段也拿掉。
-    fn drop_step(&mut self, id: &EntryId) {
+    pub(super) fn drop_step(&mut self, id: &EntryId) {
         let group = match self.get(id).map(|e| &e.body) {
             Some(Body::Thought(t)) => Some(t.group.clone()),
             Some(Body::Tool(t)) => Some(t.group.clone()),

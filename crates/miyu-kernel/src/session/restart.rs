@@ -46,7 +46,7 @@ impl Session {
         let unfinished: Vec<CallId> = match stage {
             Stage::Asking(call) => {
                 stops.push(Action::CancelModel { seen: call.seen });
-                let (settled, calls) = self.cut_off(at, call, cause.clone());
+                let (settled, calls) = self.cut_off(at, *call, cause.clone());
                 events.extend(settled);
                 calls.into_iter().map(|call| call.call_id).collect()
             }

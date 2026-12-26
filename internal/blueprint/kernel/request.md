@@ -118,7 +118,7 @@
 
 **模板** `Template`：`parse(原文)`、`render(字段)`、`fill(字段, 清理)`、`fields()`；另有 `escape(值)`。字段用 `BTreeMap<&str, &str>` 交进来。
 
-**累积器** `Accumulator`：`apply(增量)`、`finish(回复的序号)`、`cut_off(回复的序号)`；`held(第几块)` 交回还没出过字的正文攒下的空白（施工 BT-1，会话照它扣着这一块不推给头），`blank(字)` 是「只有空白」的那一个判法。增量 `Delta` 七种，除了 `Truncated` 都带 `index`（第几块）：
+**累积器** `Accumulator`：`apply(增量)`、`finish(回复的序号)`、`cut_off(回复的序号)`；`held(第几块)` 交回还没出过字的正文攒下的空白（施工 BT-1，会话照它扣着这一块不推给头），`blank(字)` 是「只有空白」的那一个判法。增量 `Delta` 八种，除了 `Truncated` 都带 `index`（第几块）：
 
 | 增量 | 另外带着 |
 |---|---|
@@ -128,6 +128,7 @@
 | `Summary`（施工 THS-1） | 没有：这一块思考的字是供应商给的摘要，不是原样的思考。在 `Start` 以后、这一块的第一段字以前交，一块至多一次；不放进 `Start`，是因为有的接口开块时还没说给的是哪一种 |
 | `Outcome`（施工 HT-1） | `text`：供应商侧工具的结果的字，原样；`failed`：供应商说跑失败了 |
 | `End` | 没有 |
+| `Rethink`（施工 THS-2） | 这一块正文其实是思考，末尾先去掉 `cut` 个字节。会话认出来时交（`kernel/session.md`「漏进正文的思考」），驱动不交 |
 | `Truncated`（施工 3-10） | 不带 `index`：回复写到了输出上限，驱动在收块以后交，至多一次；累积器记下（`truncated()`），不推给头、不算块的起止 |
 
 ### 怎么走
@@ -362,7 +363,7 @@
 **累积器**
 
 1. 一次响应一个。块照开始的先后编号，从 0 数起，一块接一块地开始；几块的字可以交错着来。
-2. `apply`：`Start` 的编号必须是下一块；`Text`、`Private`、`Outcome`、`End` 要的块必须开始了、还没收全。`Text` 接在那一块后面；`Private` 每种块都能给（正文的是 Responses 接口的 `phase`，施工 ME-2，`drivers/openai-responses.md`「怎么走：解码」），一块最多一份；`Outcome` 只给供应商侧工具，一块最多一次（施工 HT-1）；`End` 标成收全了。对不上的报错（见「出错」），累积器不动。
+2. `apply`：`Start` 的编号必须是下一块；`Text`、`Private`、`Outcome`、`End` 要的块必须开始了、还没收全。`Text` 接在那一块后面；`Private` 每种块都能给（正文的是 Responses 接口的 `phase`，施工 ME-2，`drivers/openai-responses.md`「怎么走：解码」），一块最多一份；`Outcome` 只给供应商侧工具，一块最多一次（施工 HT-1）；`Rethink` 只给正文，改成思考、去掉末尾那几个字节，正文的私有数据不跟过来（施工 THS-2）；`End` 标成收全了。对不上的报错（见「出错」），累积器不动。
     `Outcome` 的字超过 64 KiB（`OUTCOME_BYTES`）的，收下时截在不超过它的最后一个字的边界上，`cut` 写真（`cut_outcome`）；留前面：搜到的条目、读到的正文都是前面要紧。推给头的 `model.delta` 用同一个函数截，推的就是会落进块里的那一份。
 3. 收尾，拼成内容块，照开始的先后：
 

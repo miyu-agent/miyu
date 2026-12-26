@@ -14,7 +14,7 @@ pub(super) struct Spans(Vec<(Timestamp, Timestamp)>);
 pub(super) enum Mark {
     /// 一块开始了。
     Opens,
-    /// 第几块来了字、摘要的标记、私有数据或者供应商侧工具的结果。
+    /// 第几块来了字、摘要的标记、私有数据、供应商侧工具的结果，或者改成了思考。
     Extends(usize),
     /// 收块的 `End`、写到上限的 `Truncated`（施工 3-10）：不算。驱动流完了才一起收块（`drivers/openai-chat.md`「收尾」第 2 条），算上它，每一块都收在
     /// 流的末尾，思考了多久就算不出来。
@@ -29,6 +29,7 @@ impl Mark {
             Delta::Text { index, .. }
             | Delta::Summary { index }
             | Delta::Private { index, .. }
+            | Delta::Rethink { index, .. }
             | Delta::Outcome { index, .. } => Mark::Extends(*index),
             Delta::End { .. } | Delta::Truncated => Mark::Closes,
         }

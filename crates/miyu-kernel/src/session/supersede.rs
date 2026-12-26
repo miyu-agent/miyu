@@ -28,7 +28,7 @@ impl Session {
         };
         turn.retrying = true;
         let seen = call.seen;
-        let mut events = self.superseded(at, call, Some(cause.clone()));
+        let mut events = self.superseded(at, *call, Some(cause.clone()));
         events.extend(self.refresh_facts(at));
         Some((events, Action::CancelModel { seen }))
     }

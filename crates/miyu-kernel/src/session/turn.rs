@@ -148,7 +148,7 @@ pub(super) enum Stage {
         message: Seq,
     },
     /// 请求在路上。
-    Asking(Call),
+    Asking(Box<Call>),
     /// 出了可以重试的错，等着再来（施工 3-5 下）：到点了回到「准备好」，照有效历史再组装一次。
     Waiting {
         /// 为哪一次请求等的：出错的那一次。「到点了」照它对上。
@@ -446,11 +446,10 @@ impl Session {
         turn.compacted = false;
         turn.interjected = None;
         turn.reports.clear();
-        turn.stage = Stage::Asking(
-            Call::new(seen, &request, difference)
-                .facing(shells)
-                .estimating(estimate),
-        );
+        let call = Call::new(seen, &request, difference)
+            .facing(shells)
+            .estimating(estimate);
+        turn.stage = Stage::Asking(Box::new(call));
         let mut actions = vec![Action::CallModel {
             seen,
             request,

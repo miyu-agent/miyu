@@ -190,6 +190,7 @@ fn a_search_opens_at_added_and_closes_at_done() {
             Delta::Start { index, .. }
             | Delta::Text { index, .. }
             | Delta::Summary { index }
+            | Delta::Rethink { index, .. }
             | Delta::Private { index, .. }
             | Delta::Outcome { index, .. }
             | Delta::End { index } => *index == 1,

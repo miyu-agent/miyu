@@ -56,7 +56,7 @@ impl Session {
         match stage {
             Stage::Asking(call) => {
                 let seen = call.seen;
-                let (settled, calls) = self.cut_off(at, call, turn_cause);
+                let (settled, calls) = self.cut_off(at, *call, turn_cause);
                 events.extend(settled);
                 let text = self.policy.tool_texts.cancelled_before();
                 for call in calls {

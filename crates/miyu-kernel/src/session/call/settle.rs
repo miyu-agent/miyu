@@ -101,6 +101,7 @@ impl Session {
             sent,
             first_token,
             accumulator,
+            rethinking: _,
             spans,
             compaction,
             shells,

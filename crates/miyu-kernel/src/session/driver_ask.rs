@@ -115,7 +115,7 @@ impl Session {
         };
         let hosted = usize::try_from(index)
             .ok()
-            .and_then(|index| call.accumulator.kind(index));
+            .and_then(|index| call.accumulator.kind(call.rethinking.at(index)));
         if call.seen != seen {
             return answer(DriverAnswer::Cancelled);
         }

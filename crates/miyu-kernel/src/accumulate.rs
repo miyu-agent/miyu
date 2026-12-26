@@ -82,6 +82,14 @@ pub enum Delta {
         /// 供应商说这一次跑失败了。
         failed: bool,
     },
+    /// 这一块正文其实是思考（施工 THS-2，`session/call/rethink.rs`）：供应商早早收了思考，模型还在想，接着想的那一截写进了
+    /// 正文。只给还没收全的正文块；会话认出来时交，驱动不交。
+    Rethink {
+        /// 第几块。
+        index: usize,
+        /// 末尾先去掉几个字节：收尾标签分几段来的，前半截已经收进这一块了。
+        cut: usize,
+    },
     /// 这一块收全了。
     End {
         /// 第几块。
@@ -164,13 +172,22 @@ impl Accumulator {
             .map(|block| block.text.as_str())
     }
 
+    /// 第 `index` 块是还没收全的正文：交回到现在的字和它的私有数据（施工 THS-2）；别的没有。
+    pub(crate) fn writing(&self, index: usize) -> Option<(&str, Option<&Private>)> {
+        self.blocks
+            .get(index)
+            .filter(|block| block.kind == Kind::Text && !block.ended)
+            .map(|block| (block.text.as_str(), block.private.as_ref()))
+    }
+
     /// 收下一段增量。
     ///
     /// # Errors
     ///
     /// 增量对不上，是驱动的错，返回 [`DeltaError`]，写明是哪一块、哪里对不上：跳过的编号、
     /// 又开始一次的块、还没开始的块、收全以后又来的、来了两次的私有数据、
-    /// 给供应商侧工具以外的块的结果、来了两次的结果、给思考以外的块的摘要标记、来了两次的和字来了以后才来的摘要标记。
+    /// 给供应商侧工具以外的块的结果、来了两次的结果、给思考以外的块的摘要标记、来了两次的和字来了以后才来的摘要标记、
+    /// 给正文以外的块的 [`Delta::Rethink`]。
     pub fn apply(&mut self, delta: Delta) -> Result<(), DeltaError> {
         match delta {
             Delta::Start { index, kind } => {
@@ -225,6 +242,20 @@ impl Accumulator {
                     return Err(DeltaError::new(index, "结果来了两次"));
                 }
                 block.outcome = Some(cut_outcome(text, failed));
+            }
+            Delta::Rethink { index, cut } => {
+                let block = self.open(index)?;
+                if block.kind != Kind::Text {
+                    return Err(DeltaError::new(index, "只有正文能改成思考"));
+                }
+                block.kind = Kind::Reasoning;
+                // 正文的私有数据（Responses 的 `phase`）不是思考的签名，不跟过来。
+                block.private = None;
+                let kept = block.text.len().saturating_sub(cut);
+                block.text.truncate(block.text.floor_char_boundary(kept));
+                if blank(&block.text) {
+                    block.text.clear();
+                }
             }
             Delta::End { index } => self.open(index)?.ended = true,
             Delta::Truncated => self.truncated = true,

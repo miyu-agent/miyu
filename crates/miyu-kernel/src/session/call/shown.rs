@@ -36,6 +36,11 @@ pub(super) fn shown(accumulator: &Accumulator, delta: &Delta) -> Vec<(usize, Pie
             text,
             failed,
         } => vec![(*index, Piece::Outcome(cut_outcome(text.clone(), *failed)))],
+        // 头还没见过的，从头就是思考。
+        Delta::Rethink { index, .. } if accumulator.held(*index).is_some() => {
+            vec![(*index, Piece::Start(Kind::Reasoning))]
+        }
+        Delta::Rethink { index, cut } => vec![(*index, Piece::Rethink(*cut))],
         Delta::End { index } if accumulator.held(*index).is_some() => Vec::new(),
         Delta::End { index } => vec![(*index, Piece::End)],
         Delta::Private { .. } | Delta::Truncated => Vec::new(),

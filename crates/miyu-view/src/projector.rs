@@ -13,6 +13,7 @@ mod notices;
 mod output;
 mod parts;
 mod progress;
+mod rethink;
 mod status;
 mod tools;
 mod turns;
@@ -57,6 +58,8 @@ pub struct Projector {
     sent: BTreeMap<EntryId, tools::Sent>,
     /// 在跑的这一轮。
     turn: Option<Running>,
+    /// 最近一条正文，和它收起的那一段（施工 THS-2）：正文改成思考时接着记进那一段。
+    folded: Option<(EntryId, EntryId)>,
     /// 这次请求的块：块号到条目（还没出字的正文、思考没有条目）。
     blocks: BTreeMap<usize, Block>,
     /// 这次请求的 `seen`。
@@ -132,6 +135,7 @@ impl Projector {
             ended: BTreeMap::new(),
             sent: BTreeMap::new(),
             turn: None,
+            folded: None,
             blocks: BTreeMap::new(),
             request: None,
             calls: BTreeMap::new(),

@@ -277,6 +277,8 @@ pub enum Piece {
     Text(String),
     /// 供应商侧工具的结果（施工 HT-1）：截过的，就是会落进块里的那一份。
     Outcome(Outcome),
+    /// 这一块正文其实是思考（施工 THS-2）：以前推的字都算思考，末尾先去掉这几个字节。
+    Rethink(usize),
     /// 这一块收全了。
     End,
 }
@@ -359,7 +361,8 @@ impl Serialize for TransientBody {
 }
 
 /// `model.delta` 的 `body` 写出去的样子：一块开始写 `start`（工具调用、供应商侧工具再带 `name`），思考的字是摘要写
-/// `"summary":true`，一段字写 `text`，供应商侧工具的结果写 `outcome`，收全了写 `"end":true`。
+/// `"summary":true`，一段字写 `text`，供应商侧工具的结果写 `outcome`，正文改成思考写 `rethink`（末尾去掉
+/// 几个字节），收全了写 `"end":true`。
 #[derive(Serialize)]
 struct DeltaOut<'a> {
     seen: Seq,
@@ -374,6 +377,8 @@ struct DeltaOut<'a> {
     text: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     outcome: Option<&'a Outcome>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rethink: Option<usize>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     end: bool,
 }
@@ -388,6 +393,7 @@ impl Serialize for ModelDelta {
             summary: false,
             text: None,
             outcome: None,
+            rethink: None,
             end: false,
         };
         match &self.piece {
@@ -404,6 +410,7 @@ impl Serialize for ModelDelta {
             Piece::Summary => out.summary = true,
             Piece::Text(text) => out.text = Some(text),
             Piece::Outcome(outcome) => out.outcome = Some(outcome),
+            Piece::Rethink(cut) => out.rethink = Some(*cut),
             Piece::End => out.end = true,
         }
         out.serialize(s)

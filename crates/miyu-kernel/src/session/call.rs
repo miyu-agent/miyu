@@ -6,6 +6,7 @@
 //! 怎么截在 [`forged`]（施工 FT-1）；推给头的那几段怎么算在 [`mod@shown`]（施工 BT-1：只有空白的正文不推）。
 
 mod forged;
+mod rethink;
 mod settle;
 mod shown;
 
@@ -29,6 +30,7 @@ use crate::id::{CommandId, ContentHash, DriverFamily, Seq};
 use crate::origin::{By, Model};
 use crate::request::{Difference, Message, Request};
 use crate::time::Timestamp;
+use rethink::Rethinking;
 use settle::Ending;
 pub(super) use settle::Truncation;
 use shown::shown;
@@ -50,6 +52,8 @@ pub(super) struct Call {
     first_token: Option<Timestamp>,
     /// 收到的增量。
     pub(super) accumulator: Accumulator,
+    /// 漏进正文的思考认到哪了（施工 THS-2）。
+    pub(super) rethinking: Rethinking,
     /// 每一块的起止，照流里的编号（施工 2-3 补）。
     spans: Spans,
     /// 这是压缩的摘要请求：替代到哪、进度（施工 6-2 上）。主请求没有。
@@ -84,6 +88,7 @@ impl Call {
             sent: None,
             first_token: None,
             accumulator: Accumulator::default(),
+            rethinking: Rethinking::default(),
             spans: Spans::default(),
             compaction: None,
             shells: Shells::default(),
@@ -115,26 +120,34 @@ impl Call {
         self
     }
 
-    /// 收一段增量，返回要推给头的：主请求的照 [`shown()`] 算，可以是零段到两段；摘要请求推进度，正文以外的不推。还没发出去就来了
+    /// 收一段增量，返回要推给头的：主请求的照 [`shown()`] 算，可以是零段到几段；摘要请求推进度，正文以外的不推。还没发出去就来了
     /// 增量、增量对不上，都是出错。
     fn take(&mut self, at: Timestamp, delta: Delta) -> Result<Option<Pushed>, CallError> {
         let Some(model) = self.sent.as_ref().map(|sent| sent.model.clone()) else {
             return Err(bad_stream("请求还没发出去就来了增量"));
         };
         self.first_token.get_or_insert(at);
-        let pushed = match self.compaction.as_mut() {
-            Some(compacting) => compacting.take(&delta).map(Pushed::Progress),
+        let mut pieces = Vec::new();
+        let mut progress = None;
+        // 漏进正文的思考认出来的，一段拆成几段（施工 THS-2，`rethink.rs`）。
+        for delta in self.rethinking.split(&self.accumulator, delta) {
+            match self.compaction.as_mut() {
+                Some(compacting) => progress = compacting.take(&delta).or(progress),
+                None => pieces.extend(shown(&self.accumulator, &delta)),
+            }
+            let mark = Mark::of(&delta);
+            self.accumulator
+                .apply(delta)
+                .map_err(|error| bad_stream(&error.to_string()))?;
+            self.spans.mark(at, mark);
+        }
+        Ok(match self.compaction {
+            Some(_) => progress.map(Pushed::Progress),
             None => Some(Pushed::Deltas {
                 by: By::Model(model),
-                pieces: shown(&self.accumulator, &delta),
+                pieces,
             }),
-        };
-        let mark = Mark::of(&delta);
-        self.accumulator
-            .apply(delta)
-            .map_err(|error| bad_stream(&error.to_string()))?;
-        self.spans.mark(at, mark);
-        Ok(pushed)
+        })
     }
 }
 
@@ -441,7 +454,7 @@ impl Session {
         self.call(seen)?;
         let turn = self.turn.as_mut()?;
         match std::mem::replace(&mut turn.stage, Stage::Settling) {
-            Stage::Asking(call) => Some((call, turn.cause.clone())),
+            Stage::Asking(call) => Some((*call, turn.cause.clone())),
             _ => None,
         }
     }

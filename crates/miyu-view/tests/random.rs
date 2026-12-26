@@ -44,7 +44,12 @@ fn some_call(rng: &mut Rng) -> (&'static str, &'static str) {
 /// 一次随机的回复：可能先想，可能说一句，零到两件工具。
 fn some_line(rng: &mut Rng) -> Line {
     let calls: Vec<(&str, &str)> = (0..rng.below(3)).map(|_| some_call(rng)).collect();
-    let text = if rng.chance(40) { "Let me see." } else { "" };
+    let text = match rng.below(10) {
+        0..4 => "Let me see.",
+        // 漏进正文的思考（施工 THS-2）。
+        4 => "Wait.\n</think>\nLet me see.",
+        _ => "",
+    };
     let mut line = Line::calls(text, &calls);
     if rng.chance(40) {
         line = line.thinking("thinking it over");

@@ -37,6 +37,14 @@ impl Stream {
                 self.told = true;
                 watch(Watched::Text(text));
             }
+            // 交过的正文其实是思考（施工 THS-2）：作废，后面的字接着交。
+            Piece::Rethink(_) => {
+                self.blocks.insert(delta.index, false);
+                if self.told {
+                    self.told = false;
+                    watch(Watched::Restart);
+                }
+            }
             Piece::Summary | Piece::Text(_) | Piece::Outcome(_) | Piece::End => {}
         }
     }
