@@ -25,6 +25,7 @@ fn isolating(isolate: bool, shorten: Option<Shorten>) -> Stage {
             rebuild: None,
             pause: None,
             shorten,
+            outline: None,
             isolate,
         });
         policy

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use miyu_kernel::id::ContentHash;
 
+use crate::outline::OUTLINE;
 use crate::pause::PAUSE;
 use crate::persona::Demo;
 use crate::preset::{PresetPin, ROLEPLAY};
@@ -50,6 +51,7 @@ const COMPACTION: CompactionNumbers = CompactionNumbers {
     rebuild: Some(REBUILD),
     pause: Some(PAUSE),
     shorten: Some(SHORTEN),
+    outline: Some(OUTLINE),
 };
 
 /// 读好的原文：随核心附带的字，和这个人格的字。执行器从资源目录读（`miyu-store` 的资源目录）。

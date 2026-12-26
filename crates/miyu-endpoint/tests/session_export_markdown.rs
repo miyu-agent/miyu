@@ -103,7 +103,7 @@ async fn a_session_reads_the_same_in_a_file_and_inline_with_secrets_redacted() {
         "文件里有个 token。",
         "读完了。",
         "> 上下文已压缩",
-        "<details>\n<summary>摘要</summary>\n\nThe user read a file.\n\n</details>",
+        " summary\nThe user read a file.\n\n#2 user\nxxx",
         "## User\n\n再见\n\n## Assistant\n\n再见。",
         "- token 合计：",
     ] {

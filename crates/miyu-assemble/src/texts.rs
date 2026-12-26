@@ -18,6 +18,8 @@ pub struct Texts {
     /// 包装的结尾，在代码写的几段、重读的文件后面（`core/checkpoint-end.txt`，施工 6-5 从 close 里拆出来）。以前造的
     /// 快照里没有，是空的：那时的 close 里本来就带着那一句。
     pub checkpoint_end: String,
+    /// 混合压缩的检查点的包装（`core/compaction/outline-*.txt`，施工 CT-5）。以前造的快照里没有，是没有：那些会话整份换成摘要。
+    pub outline: Option<OutlineWrap>,
     /// 重读的文件那一块的头尾（`core/compaction/restored-open.txt`、`restored-close.txt`，施工 6-5）；没有的不写重读的
     /// 文件。
     pub restored: Option<RestoredWrap>,
@@ -169,6 +171,19 @@ impl Texts {
         text.push_str(&self.summarize_end);
         text
     }
+}
+
+/// 混合压缩的检查点的包装（施工 CT-5）：和摘要的那一套同一个用法，字不一样。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OutlineWrap {
+    /// 开头，清单紧接在它后面（`outline-open.txt`）。
+    pub open: String,
+    /// 清单的收尾（`outline-close.txt`）。
+    pub close: String,
+    /// 包装的结尾（`outline-end.txt`）。
+    pub end: String,
+    /// 太长的一句只留头尾时，中间写的（`outline-omitted.txt`）。
+    pub omitted: String,
 }
 
 /// 重读的文件那一块的头尾（施工 6-5）：头上写路径，原文夹在中间不转义。

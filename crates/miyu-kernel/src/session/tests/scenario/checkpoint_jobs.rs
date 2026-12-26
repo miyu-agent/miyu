@@ -27,6 +27,7 @@ fn compacting() -> Stage {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         });
         let template = |source: &str| Template::parse(source).unwrap();
@@ -34,6 +35,7 @@ fn compacting() -> Stage {
             files: template("<files>\n"),
             files_more: template("<more {count}/>\n"),
             retrieve: template("<retrieve {upto}/>\n"),
+            retrieve_outline: None,
             too_large: template("<too-large {files}/>\n"),
             todos: None,
             uncovered: None,

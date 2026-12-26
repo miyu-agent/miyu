@@ -299,7 +299,7 @@ pub(crate) fn transcript(exchanges: &[Exchange], recap: &Recap, room: usize) -> 
 
 /// 一段截到至多 `limit` 字节：放得下的照原样；放不下的留头尾各一半，中间夹 `marker`；连 `marker` 都放不下的，只留开头。
 /// 只在一个字的边界上截。
-fn excerpt(text: &str, limit: usize, marker: &str) -> String {
+pub(crate) fn excerpt(text: &str, limit: usize, marker: &str) -> String {
     if text.len() <= limit {
         return text.to_string();
     }

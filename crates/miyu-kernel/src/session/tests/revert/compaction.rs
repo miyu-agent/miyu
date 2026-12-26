@@ -234,6 +234,7 @@ fn compact_rereading(log: &mut Vec<Event>, restored: Vec<RestoredFile>) {
             refills: None,
             prepared: false,
             truncated: None,
+            outline: None,
         })),
     ));
     log.push(event(

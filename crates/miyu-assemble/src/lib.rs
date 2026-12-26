@@ -19,6 +19,7 @@
 pub mod group;
 mod harness;
 mod jobs;
+mod outline;
 mod peers;
 mod poke;
 mod private;
@@ -38,11 +39,12 @@ mod weigh;
 mod test_support;
 
 pub use texts::{
-    ForwardTexts, GroupChat, GroupRecent, HarnessTexts, IdleTexts, JobTexts, PeerTexts,
-    PrivateMedia, Recap, RestoredWrap, ScheduleTexts, Texts, Title, TurnEndedTexts, Vision,
+    ForwardTexts, GroupChat, GroupRecent, HarnessTexts, IdleTexts, JobTexts, OutlineWrap,
+    PeerTexts, PrivateMedia, Recap, RestoredWrap, ScheduleTexts, Texts, Title, TurnEndedTexts,
+    Vision,
 };
 
-use miyu_kernel::assemble::{Assembler, Spoken};
+use miyu_kernel::assemble::{Assembler, Listed, Spoken};
 use miyu_kernel::block::{Block, Image};
 use miyu_kernel::event::Event;
 use miyu_kernel::history::History;
@@ -140,6 +142,12 @@ impl Assembler for DefaultAssembler {
 
     fn summary(&self, reply: &[Block]) -> Option<String> {
         summary::extract(reply)
+    }
+
+    /// 混合压缩的清单（`outline.rs`，施工 CT-5）。快照里没有它的包装的，没有：整份换成摘要。
+    fn outline(&self, history: &History, upto: Seq, said: u64) -> Option<Vec<Listed>> {
+        self.texts.outline.as_ref()?;
+        Some(outline::outline(history, upto, said, &self.texts))
     }
 
     /// 回顾的请求（施工 3-8 四补，`recap.rs`）：不接稳定区，一条 user，指令接对话记录。快照里没有回顾的字的，没有。

@@ -44,6 +44,7 @@ fn overflowing_limited(pause: Pause, step_limit: Option<u32>) -> Stage {
             rebuild: None,
             pause: Some(pause),
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy
@@ -399,6 +400,7 @@ fn a_window_too_small_for_a_line_still_bounds_the_overflow_tail() {
             rebuild: None,
             pause: Some(PAUSE),
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy

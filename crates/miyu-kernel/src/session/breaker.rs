@@ -154,6 +154,14 @@ impl Session {
         })
     }
 
+    /// 这一次再写不成摘要就要暂停自动压缩了（施工 CT-5）：不再赌它，能光换清单的就换。人要的不数。
+    pub(super) fn tired(&self, due: &Due) -> bool {
+        automatic(&due.trigger)
+            && self
+                .pause_numbers()
+                .is_some_and(|pause| self.failures().saturating_add(1) >= pause.failures)
+    }
+
     /// 暂停着：最近一次压缩以后、最近一次换模型以后写下了 `context.compaction_paused`，不认识的原因也算。换模型解除暂停
     /// （施工 8-10，第十条第 6 条）：只看写下的先后。
     pub(super) fn paused(&self) -> bool {

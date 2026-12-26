@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::outline::OutlineTexts;
 use crate::rebuild::RebuildTexts;
 use crate::shorten::ShortenTexts;
 
@@ -24,6 +25,9 @@ pub struct CompactionTexts {
     /// 截短重试的字（施工 6-6 中）。以前造的快照里没有，读成没有：不截短。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shorten: Option<ShortenTexts>,
+    /// 混合压缩的字（施工 CT-5）。以前造的快照里没有，读成没有：整份换成摘要。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<OutlineTexts>,
     /// 隔离式那一句 system（`summarize-system.txt`，施工 6-6 下）。以前造的快照里没有，读成没有：摘要回复里调了工具照
     /// 失败算。
     #[serde(default, skip_serializing_if = "Option::is_none")]

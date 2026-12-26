@@ -4,6 +4,9 @@
 //! （`Snapshot::with_line`），存成 blob，策略交给内核放着，交回新快照的哈希，内核记成换快照（`session.policy_changed` 的
 //! `policy`）。这个数不进请求，前缀一个字节不变。载入照日志里记的快照，以前造的快照没有这个数的读成出厂的 85。
 //!
+//! 载入时补过混合压缩的（施工 CT-5 以前造的会话，`open/load/outlined.rs`）在同一步把补好的那一份存下来、记成换快照：补的也不进
+//! 请求，只用在以后的检查点上。
+//!
 //! 冻住的（fork 子代理：快照一直是父会话那一份）不换；裸的（整理会话、顾问会话）本来没有压缩的数，也不换。人格那一步换过的
 //! 接着在它换上的那一份上换：内核只认最后交的一份，一个回合只记一条。
 
@@ -28,8 +31,11 @@ impl Actor {
         let Some(refresh) = self.persona.as_ref().filter(|refresh| !refresh.frozen) else {
             return swapped;
         };
-        let from = refresh.snapshot.line_percent();
-        if from.is_none_or(|from| from == wanted) {
+        let Some(from) = refresh.snapshot.line_percent() else {
+            return swapped;
+        };
+        let unsaved = refresh.unsaved;
+        if from == wanted && !unsaved {
             return swapped;
         }
         // 快照和策略都装在箱子里来回（施工 LW-21）：按值的话这一段的 future 和它在栈上的帧要装好几份近 4 KB 的快照，
@@ -47,10 +53,11 @@ impl Actor {
         .await;
         match built {
             Ok((new, policy, hash)) => {
-                tracing::info!(target: TARGET, from, to = wanted, "compaction line changed");
+                tracing::info!(target: TARGET, from, to = wanted, outline = unsaved, "compaction line changed");
                 self.session.stage_policy(*policy);
                 if let Some(refresh) = self.persona.as_mut() {
                     refresh.snapshot = new;
+                    refresh.unsaved = false;
                 }
                 Some(hash)
             }

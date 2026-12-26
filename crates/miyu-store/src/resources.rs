@@ -309,6 +309,7 @@ impl ResourceRoot {
                     restored_open: core(&["compaction", "restored-open.txt"])?,
                     restored_close: core(&["compaction", "restored-close.txt"])?,
                 }),
+                outline: Some(self.outline_texts()?),
                 summarize_system: Some(core(&["compaction", "summarize-system.txt"])?),
                 shorten: Some(ShortenTexts {
                     truncated: core(&["compaction", "truncated.txt"])?,
@@ -467,6 +468,7 @@ mod fork;
 mod hosted;
 mod mcp_tools;
 mod memory;
+mod outline;
 mod overlay;
 mod project_docs;
 mod schedules;

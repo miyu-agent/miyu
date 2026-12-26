@@ -27,6 +27,7 @@ fn compacting(pause: Option<Pause>) -> Stage {
             rebuild: None,
             pause,
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy

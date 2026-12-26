@@ -19,6 +19,7 @@ use crate::forward::ForwardTexts;
 use crate::group::GroupChat;
 use crate::harness::HarnessTexts;
 use crate::jobs::{JobNumbers, JobTexts};
+use crate::outline::{OutlineNumbers, OutlineTexts};
 use crate::pause::PauseNumbers;
 use crate::peers::{PeerNumbers, PeerTexts};
 use crate::persona::Demo;
@@ -289,6 +290,7 @@ impl Snapshot {
                 .map(|shorten| shorten.truncated.clone())
                 .unwrap_or_default(),
             summarize_system: self.summarize_system().unwrap_or_default().to_string(),
+            outline: self.outline_texts().map(OutlineTexts::wrap),
             summarize_instructions: core
                 .compaction
                 .as_ref()
@@ -363,6 +365,10 @@ impl Snapshot {
             .shorten_texts()
             .map(ShortenTexts::uncovered)
             .transpose()?;
+        notes.retrieve_outline = self
+            .outline_texts()
+            .map(OutlineTexts::retrieve)
+            .transpose()?;
         Ok(Some(notes))
     }
 
@@ -374,6 +380,11 @@ impl Snapshot {
     /// 截短重试的字：有的才截短（施工 6-6 中）。
     fn shorten_texts(&self) -> Option<&ShortenTexts> {
         self.core.compaction.as_ref()?.shorten.as_ref()
+    }
+
+    /// 混合压缩的字：有的才写清单（施工 CT-5）。
+    fn outline_texts(&self) -> Option<&OutlineTexts> {
+        self.core.compaction.as_ref()?.outline.as_ref()
     }
 
     /// 压后重建的字：有的才写那几段、重读（施工 6-5）。
@@ -405,6 +416,10 @@ impl Snapshot {
                 .shorten
                 .filter(|_| self.shorten_texts().is_some())
                 .map(ShortenNumbers::kernel),
+            outline: numbers
+                .outline
+                .filter(|_| self.outline_texts().is_some())
+                .map(OutlineNumbers::kernel),
             isolate: self.summarize_system().is_some(),
         })
     }

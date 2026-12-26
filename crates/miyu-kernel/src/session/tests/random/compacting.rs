@@ -48,6 +48,7 @@ pub(super) fn random_policy(attended: bool, isolate: bool) -> Policy {
             tries: 3,
             percent: 20,
         }),
+        outline: None,
         isolate,
     });
     let template = |source: &str| crate::template::Template::parse(source).unwrap();
@@ -55,6 +56,7 @@ pub(super) fn random_policy(attended: bool, isolate: bool) -> Policy {
         files: template("<files/>"),
         files_more: template("<more {count}/>"),
         retrieve: template("<retrieve {upto}/>"),
+        retrieve_outline: None,
         too_large: template("<too-large {files}/>"),
         todos: None,
         uncovered: Some(template("<uncovered {from}-{to}/>")),

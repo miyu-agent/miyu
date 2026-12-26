@@ -9,6 +9,7 @@ fn notes() -> Notes {
         files: template("<files>\n"),
         files_more: template("<more {count}/>\n"),
         retrieve: template("<retrieve {upto}/>\n"),
+        retrieve_outline: None,
         too_large: template("<too-large {files}/>\n"),
         todos: None,
         uncovered: None,
@@ -19,7 +20,7 @@ fn notes() -> Notes {
 fn the_list_stops_at_thirty_and_says_how_many_more() {
     let notes = notes();
     let listed: Vec<String> = (0..32).map(|n| format!("f{n}.rs")).collect();
-    let text = files_and_retrieve(&notes, &listed, Seq::new(9).unwrap());
+    let text = files_and_retrieve(&notes, &listed, Seq::new(9).unwrap(), false);
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], "<files>");
     assert_eq!(lines[1], "- f0.rs");
@@ -29,7 +30,7 @@ fn the_list_stops_at_thirty_and_says_how_many_more() {
     assert_eq!(lines.len(), 33);
     // 没读过文件的只有取回指路。
     assert_eq!(
-        files_and_retrieve(&notes, &[], Seq::new(3).unwrap()),
+        files_and_retrieve(&notes, &[], Seq::new(3).unwrap(), true),
         "<retrieve 3/>\n"
     );
 }

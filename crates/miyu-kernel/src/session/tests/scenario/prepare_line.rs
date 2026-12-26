@@ -25,6 +25,7 @@ pub(super) fn capped() -> Stage {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: true,
         });
         policy

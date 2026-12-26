@@ -177,6 +177,7 @@ fn after_a_compaction_the_level_is_told_plainly() {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy

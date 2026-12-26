@@ -57,6 +57,12 @@ pub(super) fn texts() -> Texts {
                 .to_string(),
         },
         summarize_task: compaction!("summarize-task.txt"),
+        outline: Some(miyu_assemble::OutlineWrap {
+            open: compaction!("outline-open.txt"),
+            close: compaction!("outline-close.txt"),
+            end: compaction!("outline-end.txt"),
+            omitted: compaction!("outline-omitted.txt"),
+        }),
         truncated: compaction!("truncated.txt"),
         summarize_system: compaction!("summarize-system.txt"),
         summarize_instructions: compaction!("summarize-instructions.txt"),

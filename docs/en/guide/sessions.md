@@ -146,7 +146,9 @@ Redo and edit also work on the last thing you said: if the last turn has a messa
 
 ## When the context is full
 
-Each time the AI sends a request to the model, it carries the session's context. When the context reaches a certain fraction of the model's window, Miyu automatically compacts the older part into a summary, keeps the most recent part as it is, and then carries on working.
+Each time the AI sends a request to the model, it carries the session's context. When the context reaches a certain fraction of the model's window, Miyu automatically compacts the older part, keeps the most recent part as it is, and then carries on working.
+
+After compaction, what you said and what the AI answered in finished turns are still word for word (only the beginning and end of a very long message are kept), each tool call becomes one line with a title, and tool output and the AI's thinking are no longer sent. This is done on your machine without asking the model. The model is asked to write a summary only when the turn in progress is very long, when the conversation has grown too long, when compacting this way would save little, or when you wrote a request after `/compact`. Compaction never deletes anything from the session, and the AI can look up details when it needs them.
 
 To see how much of the context is used:
 

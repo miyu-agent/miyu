@@ -142,6 +142,7 @@ pub fn policy() -> Policy {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         }),
         notes: None,

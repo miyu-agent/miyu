@@ -10,6 +10,8 @@ autotests = false
 
 [dependencies]
 miyu-kernel = { path = "../miyu-kernel" }
+# 混合压缩的清单从工具的参数里找标题（施工 CT-5）。
+serde_json = "1.0"
 
 [dev-dependencies]
 # 探针和随机日志由真会话跑出来：执行器替身在内核的 testkit 开关后面（施工 2-9 下）。

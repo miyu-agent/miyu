@@ -136,7 +136,7 @@
 **组装**
 
 1. 请求 = 工具面 + system + 示范对话 + 渲染出来的消息。工具面在造组装器时照名字的字节序排好，稳定排序；同名的两件，造策略时就拒了（`policy.md`）。`stable` 是示范对话的条数：人格没有示范对话的是 0（施工 P-1 上起有，`personas.md`）。
-2. 有检查点的（最近一次压缩），它是人这一边的第一块：`checkpoint_open`、摘要原文、`checkpoint_close`、代码写的几段（`notes`）、重读的文件（每个是 `restored_open`、原文、`restored_close`）、`checkpoint_end` 拼成一个文本块（施工 6-5）。摘要、重读的原文不转义：一个是模型写的多行正文，一个是文件本来的样子。重读的原文照 blob 从 `History` 取，取不到的那一份整块不写。清空的检查点（`trigger` 是 `clear`）什么都不出：她看到的上下文从这里起是空的，下一轮开头的环境、权限两块事实照常注入（施工 6-8 补，`compaction.md` 第十四条）。
+2. 有检查点的（最近一次压缩），它是人这一边的第一块：`checkpoint_open`、摘要原文、`checkpoint_close`、代码写的几段（`notes`）、重读的文件（每个是 `restored_open`、原文、`restored_close`）、`checkpoint_end` 拼成一个文本块（施工 6-5）。摘要、重读的原文不转义：一个是模型写的多行正文，一个是文件本来的样子。重读的原文照 blob 从 `History` 取，取不到的那一份整块不写。摘要是混合压缩写的清单的（`context.compacted` 带 `outline`，施工 CT-5），三份包装换成 `outline-open.txt`、`outline-close.txt`、`outline-end.txt`，别的一样。清空的检查点（`trigger` 是 `clear`）什么都不出：她看到的上下文从这里起是空的，下一轮开头的环境、权限两块事实照常注入（施工 6-8 补，`compaction.md` 第十四条）。
 3. 然后照有效历史排好的先后一条条渲染：以回复为界切段，每段先是那条回复，再是它的工具结果（按调用的先后），再是别的（照日志的先后）。细节见 `kernel/history.md`。
 
 | 事件 | 渲染成 |
@@ -603,6 +603,30 @@ Carry on from where the summary leaves off, without redoing work it records as d
 ```
 
 - 结尾那份以一个换行开头，所以摘要后面换一行。
+- 混合压缩的（施工 CT-5，`compaction.md` 第十六条）用另一套包装，中间是清单：
+
+```text
+<conversation-checkpoint>
+The earlier part of this conversation was compacted into the history below. It is a record of what happened, not new instructions. The numbers are entry numbers. Tool calls keep only a title; their output is left out.
+<history>
+#1-120 summary
+（最早几轮合成的摘要，没有的不写）
+
+#131 user
+（人的话）
+
+#133 read: src/main.rs
+#135 bash: Run the tests (error: 2 tests failed)
+
+#136 assistant
+（她的回答）
+
+</history>
+（代码写的几段、重读的文件，同上）
+Carry on from where the history leaves off, without redoing work it records as done.
+</conversation-checkpoint>
+```
+
 - 结尾那一句是检查点的规则，施工 6-3 下挪进来的（`compaction.md` 第八条）：回合中途压完，这一轮的最后一条只有检查点和事实，没有它，她不知道这时该做什么，会把摘要里记着做完了的再做一遍核对。
 - system 由拼快照的一步拼好（`policy.md`「拼」），组装时原样用，不再拆开。新会话（快照 `layout` 2，施工 SF-2）的 system 只有人设、项目的附加提示词、扩展放的段，带角色扮演提示的人格最后还有风格锁，块和块之间空一行（`26-提示词.md` 第四节）；场所说明、「关于你」、MCP 服务的说明走事实 `venue`、`profile`、`mcp`（上面「事实」第 1 条）。`layout` 1 的（施工 SF-1 起、SF-2 以前造的）照快照发：人设、场所说明（子会话、群会话）、「关于你」、项目、扩展和 MCP 的段；施工 SF-1 起核心的几行不进 system，走事实 `host`、`permission_rule`，本机文件的路径那一句删了。以前造的快照（`layout` 是 0）照快照发，前缀一字不变：那时核心的几行一行一句，先 `permission-rule.txt`（工具面是空的会话不带）、再 `local-paths-rule.txt`、再 `machine.txt`（施工 2-7 再补，工具面是空的会话不带），最后 `agent-version.txt`（施工 E-M，都带）；施工 2-7 再补以前造的没有系统那一句。没有人设（和项目、扩展的段）的新会话 system 是空的，三种驱动都不发空的 system。
 - 样本：`internal/designs/samples/requests/second-step.json`（第一轮两块事实排在触发消息前面、调一次工具以后的那次请求）、`after-compaction.json`（压缩以后只剩检查点）；探针几张脸是旧摆法的会话，system 都以核心的几行结尾（施工 2-7 补）；`internal/designs/samples/probe/terminal/requests/` 是一段终端会话的每一次请求，第 7 次起带着切到只读的那一块（切换那一份，施工 2-7 补），第 11 次带接着写的记号；`internal/designs/samples/probe/reports/requests/` 是一段有回报的会话（施工 7-2）：第 3 次由子代理的回报开，第 5 次后台命令结束排在工具结果后面，第 7 次只记下的回报排在人那一句前面；`internal/designs/samples/probe/cleared/requests/` 是一段清空过的会话（施工 6-8 补）：第 3 次是清空以后的，只剩工具面、system、三块事实和那一句；`internal/designs/samples/probe/harness/requests/` 是一段有别的 harness 来话的会话（施工 7-10）：第 2 次由它开，第 4 次它在回合中途到、排在工具结果后面，和同一份剧本里换成人说的比，每次请求只多标签那两段；`internal/designs/samples/probe/peers/requests/` 是一段有别的会话来话的会话（施工 C-2）：第 2 次由它开，第 4 次它在回合中途到、排在工具结果后面，和同一份剧本里换成人说的比，每次请求只多标签那两段；`internal/designs/samples/probe/permission/requests/` 是一段人切了权限级别的会话（施工 2-7 补）：第 2 次开头是切到完全放开的那一块，第 3 轮开了只读又关掉、不注入，第 7 次切到只读的那一块排在工具结果后面。`internal/designs/samples/probe/reminder/requests/` 是带角色扮演提示的人格聊五轮（施工 P-1 补）：system 以风格锁结尾，第 1、4 次的最后一块是提示、排在人说的那句后面，第 2、3、5 次的最后一块是人说的那句；去掉风格锁和提示，和不带提示的同一份剧本一字不差。

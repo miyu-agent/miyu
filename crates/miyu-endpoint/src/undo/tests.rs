@@ -45,6 +45,7 @@ fn compaction_of(seq: u64, turn: u64, trigger: Option<CompactTrigger>) -> Event 
             refills: None,
             prepared: false,
             truncated: None,
+            outline: None,
         })),
     }
 }

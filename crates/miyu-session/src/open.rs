@@ -433,6 +433,7 @@ async fn created(setup: Create<'_>, stop: Stop) -> Result<Handle, CreateError> {
         room: room.clone(),
         plugins,
         frozen: false,
+        unsaved: false,
         baseline: None,
     });
     let busy = actor.busy();

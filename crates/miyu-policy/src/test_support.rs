@@ -221,6 +221,19 @@ pub(crate) fn core() -> CoreTexts {
                 )
                 .to_string(),
             }),
+            outline: Some(crate::OutlineTexts {
+                open: include_str!("../../../resources/core/compaction/outline-open.txt")
+                    .to_string(),
+                close: include_str!("../../../resources/core/compaction/outline-close.txt")
+                    .to_string(),
+                end: include_str!("../../../resources/core/compaction/outline-end.txt").to_string(),
+                omitted: include_str!("../../../resources/core/compaction/outline-omitted.txt")
+                    .to_string(),
+                notes_retrieve: include_str!(
+                    "../../../resources/core/compaction/notes-retrieve-outline.txt"
+                )
+                .to_string(),
+            }),
             summarize_system: Some(
                 include_str!("../../../resources/core/compaction/summarize-system.txt").to_string(),
             ),

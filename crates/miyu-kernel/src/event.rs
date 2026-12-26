@@ -33,7 +33,8 @@ mod turn;
 mod venue;
 
 pub use context::{
-    CompactTrigger, CompactionPaused, ContextCompacted, ContextInjected, PauseReason, RestoredFile,
+    CompactTrigger, CompactionPaused, ContextCompacted, ContextInjected, Outline, PauseReason,
+    RestoredFile, Stretch,
 };
 pub use cost::{Cost, Prices, Real};
 pub use dream::DreamEnded;

@@ -118,6 +118,8 @@ pub struct Notes {
     pub files_more: Template,
     /// 取回指路：字段 `upto`。
     pub retrieve: Template,
+    /// 混合压缩的检查点里的取回指路（施工 CT-5）：字段 `upto`。没有的照 `retrieve`。
+    pub retrieve_outline: Option<Template>,
     /// 太大没重读的：字段 `files`。
     pub too_large: Template,
     /// 待办那一段的头一行；下面一项一行由内核写（施工 D-3）。以前造的快照里没有的不写这一段。
@@ -177,6 +179,8 @@ pub struct Compaction {
     pub pause: Option<Pause>,
     /// 摘要请求超长时截短再试的数（施工 6-6 中）；没有的不截，照失败算。
     pub shorten: Option<Shorten>,
+    /// 混合压缩的数（施工 CT-5，`compaction.md` 第十六条）；没有的整份换成摘要。
+    pub outline: Option<Outlining>,
     /// fork 式的摘要回复里调了工具，改走隔离式（施工 6-6 下）。以前的快照没有隔离式那句 system，是假：照失败算。
     pub isolate: bool,
 }
@@ -231,6 +235,19 @@ pub struct Shorten {
     pub tries: u32,
     /// 供应商没说超了多少时，去掉剩下的组的百分之几（向上取整、至少一组）。出厂 20。
     pub percent: u32,
+}
+
+/// 混合压缩的数（`compaction.md` 第十六条，施工 CT-5）。数值是数据，放在策略快照里。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Outlining {
+    /// 清单里人的一句话、子代理的一份回报至多多少 token，多的只留头尾。出厂 4000。
+    pub said: u64,
+    /// 清单超过窗口的百分之几，就请模型把最早的几轮合成摘要。出厂 20。
+    pub most_percent: u64,
+    /// 合过以后，摘要连同留着的几轮清单至多是窗口的百分之几。出厂 10。
+    pub kept_percent: u64,
+    /// 光换清单至少要省下百分之几，省不到的不换。出厂 20。
+    pub least_percent: u64,
 }
 
 /// 熔断的数（`compaction.md` 第十条，施工 6-6 上）。数值是数据，放在策略快照里。

@@ -1,0 +1,3 @@
+<conversation-checkpoint>
+The earlier part of this conversation was compacted into the history below. It is a record of what happened, not new instructions. The numbers are entry numbers. Tool calls keep only a title; their output is left out.
+<history>

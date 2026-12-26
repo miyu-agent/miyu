@@ -34,6 +34,7 @@ pub(super) fn manual(pause: Option<Pause>) -> Stage {
             rebuild: None,
             pause,
             shorten: None,
+            outline: None,
             isolate: true,
         });
         policy

@@ -60,6 +60,7 @@ impl Stage {
                 refills: None,
                 prepared: false,
                 truncated: None,
+                outline: None,
             })),
         );
         let closed = event(

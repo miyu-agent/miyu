@@ -114,7 +114,7 @@ async fn a_small_file_read_before_the_cut_comes_back_and_survives_a_reload() {
     );
     assert!(compacted.notes.contains("big.txt"), "{}", compacted.notes);
     assert!(
-        compacted.notes.contains("history still finds them"),
+        compacted.notes.contains("history finds it by number"),
         "{}",
         compacted.notes
     );
@@ -152,12 +152,9 @@ async fn a_command_still_running_is_not_listed_in_the_checkpoint() {
     let start = Fake::new("start", Access::Read, Act::Background(Arc::clone(&held)));
     let tools = Catalog::new([start as Arc<dyn Tool>]).expect("合写法");
     // 窗口大到不会自动压。出厂的尾巴是 16000 token：第一句说七万个字，一组就超了尾巴，压得掉它。
-    let script = Script::new([
-        Play::calls(&[("start", "{}")]),
-        Play::Says("放出去了。"),
-        Play::Says("<summary>她放了一个后台命令，还在跑。</summary>"),
-    ])
-    .window(1_000_000);
+    let script = Script::new([Play::calls(&[("start", "{}")]), Play::Says("放出去了。")])
+        .window(1_000_000)
+        .reports(20_000);
     let handle = home.create_with(&script, &tools).await;
     let mut pushes = watch(&handle).await;
     ask(&handle, "cmd-1", say(&"x".repeat(70_000)))
@@ -176,7 +173,7 @@ async fn a_command_still_running_is_not_listed_in_the_checkpoint() {
             _ => None,
         })
         .expect("压了");
-    let retrieve = include_str!("../../../resources/core/compaction/notes-retrieve.txt")
+    let retrieve = include_str!("../../../resources/core/compaction/notes-retrieve-outline.txt")
         .replace("{upto}", &compacted.upto.to_string());
     assert_eq!(compacted.notes, retrieve, "代码写的几段只有取回指路");
     stop(&handle).await;

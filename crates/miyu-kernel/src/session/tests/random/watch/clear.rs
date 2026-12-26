@@ -159,6 +159,7 @@ impl Watch {
                 refills: None,
                 prepared: false,
                 truncated: None,
+                outline: None,
             })),
             "种子 {seed}：清空写一个空的检查点，替代到那一轮前面那一条"
         );

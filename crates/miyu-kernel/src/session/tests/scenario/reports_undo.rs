@@ -364,6 +364,7 @@ fn a_manual_compaction_turn_also_clears_the_waiting_reports() {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: true,
         });
         policy

@@ -6,6 +6,7 @@
 mod support;
 
 mod forged;
+mod outline;
 mod probe;
 mod probe_harness;
 mod probe_nested;

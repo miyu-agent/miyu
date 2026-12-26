@@ -12,7 +12,7 @@ use crate::id::{CommandId, ContentHash, DriverFamily, Seq};
 use crate::origin::By;
 use crate::session::Session;
 use crate::session::aside::bad_stream;
-use crate::session::compaction::Compacting;
+use crate::session::compaction::{Compacting, Gist};
 use crate::session::spans::millis;
 use crate::session::summary::{Summarized, called_tool};
 use crate::time::Timestamp;
@@ -273,7 +273,7 @@ impl Session {
                     instructions: compacting.instructions(),
                     refills: compacting.refills(),
                     cut: compacting.shortened().0,
-                    summary,
+                    gist: Gist::Summary(summary),
                     before: compacting.before(),
                     usage: called.usage,
                     duration_ms: called.duration_ms,

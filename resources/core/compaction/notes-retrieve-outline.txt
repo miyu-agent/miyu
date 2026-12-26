@@ -1,0 +1,1 @@
+Entries 1-{upto} were compacted. When you need a detail that is not above, such as what a tool returned, history finds it by number, words or time.

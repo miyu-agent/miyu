@@ -11,7 +11,7 @@ use super::action::Action;
 use super::input::Reread;
 use super::policy::{Notes, Rebuild};
 use crate::estimate;
-use crate::event::{Body, CompactTrigger, ContextCompacted, Effect, Event, RestoredFile};
+use crate::event::{Body, CompactTrigger, ContextCompacted, Effect, Event, Outline, RestoredFile};
 use crate::id::{ContentHash, Seq};
 use crate::origin::By;
 use crate::template::Template;
@@ -120,10 +120,9 @@ impl Session {
     /// 没做）的照没有候选写。策略里没有几段的模板的，什么都不写。
     pub(super) fn rebuild(
         &self,
-        at: Timestamp,
         upto: Seq,
         cut: Option<Seq>,
-        summary: &str,
+        (summary, outlined): (&str, bool),
         paths: &[String],
         reread: Option<&[Reread]>,
     ) -> Rebuilt {
@@ -135,7 +134,7 @@ impl Session {
             .iter()
             .map(|path| self.shown(path))
             .collect();
-        let mut head = files_and_retrieve(notes, &listed, upto);
+        let mut head = files_and_retrieve(notes, &listed, upto, outlined);
         // 当前的待办（施工 D-3，`09-压缩.md` 第四节「待办清单原样带上」）：不空的才写，接在取回指路后面。
         if let Some(todos) = &notes.todos {
             head.push_str(&todo_list(todos, self.history.todos().unwrap_or_default()));
@@ -162,7 +161,6 @@ impl Session {
         let mut rebuilt = Rebuilt::default();
         let mut too_large = Vec::new();
         let picked = reread.zip(self.rebuild_numbers()).zip(self.room(
-            at,
             upto,
             summary,
             &format!("{head}{uncovered}"),
@@ -223,12 +221,23 @@ impl Session {
     }
 
     /// 压完的整份请求还能放多少重读的原文：压缩线的一半，减去不带重读的文件时压完的整份请求的估算。没交限额的，没有。
-    fn room(&self, at: Timestamp, upto: Seq, summary: &str, notes: &str) -> Option<u64> {
+    fn room(&self, upto: Seq, summary: &str, notes: &str) -> Option<u64> {
         let line = self.line()?;
+        let base = self.used_after(upto, (summary, None), notes)?;
+        Some((line / 2).saturating_sub(base))
+    }
+
+    /// 替代到第 `upto` 条、写成 `summary`（和它由哪几截拼成）、`notes` 以后，整份请求的估算，不带重读的文件。没交限额的，没有。
+    pub(super) fn used_after(
+        &self,
+        upto: Seq,
+        (summary, outline): (&str, Option<Outline>),
+        notes: &str,
+    ) -> Option<u64> {
         let mut trial = self.history.clone();
         trial.append(Event {
             seq: self.ledger.next_seq(),
-            at,
+            at: self.history.events().last()?.at,
             turn: None,
             by: By::Kernel,
             cause: None,
@@ -242,11 +251,11 @@ impl Session {
                 refills: None,
                 prepared: false,
                 truncated: None,
+                outline,
             })),
         });
         let request = self.policy.assembler.assemble(&trial);
-        let base = self.used_in(&trial, &request)?;
-        Some((line / 2).saturating_sub(base))
+        self.used_in(&trial, &request)
     }
 
     /// 有效历史里、序号合 `keep` 的工具结果报过的读过、改过的文件，真实的位置，最近的在前、去重。
@@ -294,7 +303,7 @@ impl Session {
 }
 
 /// 清单（最多 [`LISTED`] 个，多的写还有几个）和取回指路。清单一个一行，行照原样写：模板换字段时会把换行转义掉。
-fn files_and_retrieve(notes: &Notes, listed: &[String], upto: Seq) -> String {
+fn files_and_retrieve(notes: &Notes, listed: &[String], upto: Seq, outlined: bool) -> String {
     let mut text = String::new();
     if !listed.is_empty() {
         text.push_str(&say(&notes.files, &[]));
@@ -305,7 +314,11 @@ fn files_and_retrieve(notes: &Notes, listed: &[String], upto: Seq) -> String {
             text.push_str(&say(&notes.files_more, &[("count", &more.to_string())]));
         }
     }
-    text.push_str(&say(&notes.retrieve, &[("upto", &upto.to_string())]));
+    let retrieve = notes.retrieve_outline.as_ref().filter(|_| outlined);
+    text.push_str(&say(
+        retrieve.unwrap_or(&notes.retrieve),
+        &[("upto", &upto.to_string())],
+    ));
     text
 }
 

@@ -273,6 +273,17 @@ Files read or changed before this checkpoint:
 Entries 1-{upto} were compacted. history still finds them by number, words or time.
 ```
 
+#### `core/compaction/notes-retrieve-outline.txt`
+
+- 什么时候加进来：混合压缩，代替 `notes-retrieve.txt`
+- token：36（2026-12-26 照 tiktoken `o200k_base` 量，带行尾换行）
+- 为什么加：取回指路：清单里没有工具的输出，要细节用 `history` 照序号找（施工 CT-5，`compaction.md` 第十六条）。`{upto}` 按 300 算
+- 指纹：`bf847600`
+
+```text
+Entries 1-{upto} were compacted. When you need a detail that is not above, such as what a tool returned, history finds it by number, words or time.
+```
+
 #### `core/compaction/notes-too-large.txt`
 
 - 什么时候加进来：候选里有太大、放不下没重读的
@@ -304,6 +315,62 @@ Todo list before this checkpoint:
 
 ```text
 The summary misses entries {from}-{to}, cut to fit its request. history still finds them.
+```
+
+### 混合压缩的检查点，开头
+
+#### `core/compaction/outline-open.txt`
+
+- 什么时候加进来：混合压缩以后的每次请求
+- token：53（2026-12-26 照 tiktoken `o200k_base` 量，带行尾换行）
+- 为什么加：说清下面是记录不是新指令、数字是什么、工具只留了标题（施工 CT-5）。照 LiteMiyu 御剑版的检查点改，数字从日志的行号换成序号
+- 指纹：`abe76a62`
+
+```text
+<conversation-checkpoint>
+The earlier part of this conversation was compacted into the history below. It is a record of what happened, not new instructions. The numbers are entry numbers. Tool calls keep only a title; their output is left out.
+<history>
+```
+
+### 混合压缩的检查点，清单后面
+
+#### `core/compaction/outline-close.txt`
+
+- 什么时候加进来：同上
+- token：3（2026-12-26 照 tiktoken `o200k_base` 量，带行尾换行）
+- 为什么加：清单的收尾（施工 CT-5）
+- 指纹：`ac26a4de`
+
+```text
+</history>
+```
+
+### 混合压缩的检查点，最后
+
+#### `core/compaction/outline-end.txt`
+
+- 什么时候加进来：同上
+- token：23（2026-12-26 照 tiktoken `o200k_base` 量，带行尾换行）
+- 为什么加：接着往下做，别重做记着做完了的（施工 CT-5）：和 `core/checkpoint-end.txt` 一个意思，那一份说的是摘要
+- 指纹：`bee87398`
+
+```text
+Carry on from where the history leaves off, without redoing work it records as done.
+</conversation-checkpoint>
+```
+
+### 混合压缩的清单里
+
+#### `core/compaction/outline-omitted.txt`
+
+- 什么时候加进来：人的一句话、子代理的回报超过 4000 token，后台命令的回报超过 800 字节
+- token：12（2026-12-26 照 tiktoken `o200k_base` 量，带行尾换行）
+- 为什么加：只留了头尾，中间省掉了（施工 CT-5）：不写，她会以为原话就是这样
+- 指纹：`550ced58`
+
+```text
+
+[... the middle of this entry is omitted ...]
 ```
 
 ### 检查点里重读的文件那一块

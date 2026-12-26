@@ -41,14 +41,11 @@ fn source(more: &str) -> Arc<dyn ConfigSource> {
     ))))
 }
 
-/// 日志里压缩的摘要，照先后。
-fn summaries(log: &[Event]) -> Vec<String> {
+/// 日志里压了几次。第一句太长，光换清单就省下一大半，不请求模型（施工 CT-5）。
+fn compactions(log: &[Event]) -> usize {
     log.iter()
-        .filter_map(|event| match &event.body {
-            Body::ContextCompacted(compacted) => Some(compacted.summary.clone()),
-            _ => None,
-        })
-        .collect()
+        .filter(|event| matches!(&event.body, Body::ContextCompacted(it) if it.outline.is_some()))
+        .count()
 }
 
 /// 日志里换了快照的那几条有几条。
@@ -73,12 +70,7 @@ async fn a_changed_config_line_takes_the_next_turn() {
     let mut home = Home::new();
     let (config, configs) = watch::channel(source(""));
     home.configs = configs;
-    let script = script([
-        Play::Says("好。"),
-        Play::Says("嗯。"),
-        Play::Says("<summary>照 60 压的摘要</summary>"),
-        Play::Says("行。"),
-    ]);
+    let script = script([Play::Says("好。"), Play::Says("嗯。"), Play::Says("行。")]);
     let handle = home.create(&script).await;
     let mut pushes = watching(&handle).await;
     for (id, words) in [("cmd-1", LONG.as_str()), ("cmd-2", "再说一句")] {
@@ -86,7 +78,7 @@ async fn a_changed_config_line_takes_the_next_turn() {
         until_turn_ends(&mut pushes).await;
     }
     assert_eq!(handle.limits().compaction_line, Some(170_000));
-    assert!(summaries(&home.log(handle.id())).is_empty(), "照 85 不压");
+    assert_eq!(compactions(&home.log(handle.id())), 0, "照 85 不压");
     config.send_replace(source("line = 60\n"));
     ask(&handle, "cmd-3", say("第三句"))
         .await
@@ -95,7 +87,7 @@ async fn a_changed_config_line_takes_the_next_turn() {
     assert_eq!(handle.limits().compaction_line, Some(120_000), "下一轮换上");
     stop(&handle).await;
     let log = home.log(handle.id());
-    assert_eq!(summaries(&log), ["照 60 压的摘要"]);
+    assert_eq!(compactions(&log), 1, "照 60 压");
     assert_eq!(swaps(&log), 1, "只在换的那一轮记一条换快照");
 }
 
@@ -103,12 +95,7 @@ async fn a_changed_config_line_takes_the_next_turn() {
 async fn a_pinned_line_beats_the_config_and_null_follows_it_again() {
     let mut home = Home::new();
     home.configs = watch::channel(source("")).1;
-    let script = script([
-        Play::Says("好。"),
-        Play::Says("<summary>照 50 压的摘要</summary>"),
-        Play::Says("嗯。"),
-        Play::Says("行。"),
-    ]);
+    let script = script([Play::Says("好。"), Play::Says("嗯。"), Play::Says("行。")]);
     let handle = home.create(&script).await;
     let mut pushes = watching(&handle).await;
     ask(&handle, "cmd-1", say(&LONG)).await.expect("会话在跑");
@@ -144,6 +131,6 @@ async fn a_pinned_line_beats_the_config_and_null_follows_it_again() {
     );
     stop(&handle).await;
     let log = home.log(handle.id());
-    assert_eq!(summaries(&log), ["照 50 压的摘要"]);
+    assert_eq!(compactions(&log), 1, "照 50 压");
     assert_eq!(swaps(&log), 2, "钉上、去掉各换一次");
 }

@@ -41,7 +41,7 @@ pub(crate) fn rendered(history: &History, event: &Event, texts: &Texts) -> Optio
 }
 
 /// 第 `seq` 条当过触发：开了一轮，或者并进了一轮。那几条的编号都比它大，从它往后找。
-fn triggered(history: &History, seq: Seq) -> bool {
+pub(crate) fn triggered(history: &History, seq: Seq) -> bool {
     let events = history.events();
     let after = events.partition_point(|event| event.seq <= seq);
     events[after..].iter().any(|event| match &event.body {

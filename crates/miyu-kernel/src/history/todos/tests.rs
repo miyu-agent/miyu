@@ -105,6 +105,7 @@ fn compacted(n: u64, turn: u64, upto: u64, trigger: CompactTrigger) -> Event {
             refills: None,
             prepared: false,
             truncated: None,
+            outline: None,
         })),
     )
 }

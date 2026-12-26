@@ -10,6 +10,7 @@
 use std::collections::BTreeSet;
 
 use crate::support::kept::kept_matches;
+use crate::support::outlined::{became, outlined_policy};
 use crate::support::sight::{blind, described, picture};
 use crate::support::{anchored, check, lines, sent, stage, stage_with, summarizes};
 use miyu_kernel::block::{Block, Text};
@@ -292,9 +293,10 @@ fn random_session(seed: u64) -> Stage {
         read_only: false,
         sight: (seed % 5 == 3).then_some(Rng(seed ^ 0x5167_0817)),
     };
-    // 三个种子里有一个带角色扮演提示（施工 P-1 补）。
+    // 三个种子里有一个带角色扮演提示（施工 P-1 补），有一个做混合压缩（施工 CT-5）。
     let mut s = match seed % 3 {
         1 => stage_with(crate::support::reminder::policy),
+        2 => stage_with(outlined_policy),
         _ => stage(),
     };
     summarizes(&mut s);
@@ -317,6 +319,7 @@ fn random_session(seed: u64) -> Stage {
 fn paths(log: &[Event]) -> BTreeSet<&'static str> {
     let mut paths = BTreeSet::new();
     for (k, event) in log.iter().enumerate() {
+        paths.extend(became(event));
         let path = match &event.body {
             Body::TurnEnded(ended) => match ended.reason.as_str() {
                 "error" => Some("第一次请求就出错"),
@@ -477,6 +480,7 @@ const EXPECTED_PATHS: &[&str] = &[
     "查了带转述的前缀",
     "转述没成写占位",
     "查了排在触发后面的角色扮演提示",
+    "最早的几轮合成摘要",
 ];
 
 #[test]

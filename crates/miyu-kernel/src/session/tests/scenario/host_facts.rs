@@ -23,6 +23,7 @@ const COMPACTION: Compaction = Compaction {
     rebuild: None,
     pause: None,
     shorten: None,
+    outline: None,
     isolate: false,
 };
 

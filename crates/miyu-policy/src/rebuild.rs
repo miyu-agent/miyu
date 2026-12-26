@@ -97,6 +97,7 @@ impl RebuildTexts {
             files: template(&self.notes_files, &[])?,
             files_more: template(&self.notes_files_more, &["count"])?,
             retrieve: template(&self.notes_retrieve, &["upto"])?,
+            retrieve_outline: None,
             too_large: template(&self.notes_too_large, &["files"])?,
             todos: self
                 .notes_todos

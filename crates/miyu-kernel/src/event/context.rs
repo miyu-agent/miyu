@@ -41,7 +41,8 @@ pub struct ContextCompacted {
     /// 检查点替代到哪个序号为止，这一条也替代掉。之后的事件照常渲染在检查点后面
     /// （03 第七节）。
     pub upto: Seq,
-    /// 摘要的正文，模型写的，草稿已经剥掉。内核不解读。清空上下文的是空的，只有它能空（施工 6-8 补，账本查）。
+    /// 摘要的正文，模型写的，草稿已经剥掉；混合压缩的（施工 CT-5）是清单，连同里面夹着的摘要，哪一截是什么记在
+    /// `outline`。内核不解读。清空上下文的是空的，只有它能空（施工 6-8 补，账本查）。
     pub summary: String,
     /// 为什么压：到线了、人要的、供应商报超长、人要清空。以前的日志里没有这一格，当作到线了（`compaction.md`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,6 +69,33 @@ pub struct ContextCompacted {
     /// 一段没进摘要」。没截过的、以前的日志里没有的不写这一格，字节和以前一样。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truncated: Option<u32>,
+    /// `summary` 是混合压缩写的清单，由哪几截拼成（施工 CT-5，`compaction.md` 第十六条）：下一次压缩照它接着写、丢掉用不着的。
+    /// 整份都是摘要的、以前的日志里没有的不写这一格，字节和以前一样。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<Outline>,
+}
+
+/// 混合压缩的清单由哪几截拼成（施工 CT-5）：照这里的先后接起来就是整份 `summary`，一个字节不多、不少。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outline {
+    /// 最早的一截：模型合成的摘要。没有合过的没有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub early: Option<Stretch>,
+    /// 一轮一截的清单：人的话、她的回答原样，工具一行标题。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub turns: Vec<Stretch>,
+    /// 最后一截：没走完的那一轮，模型写的摘要。那一轮走完以后，下一次压缩不再带它。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<Stretch>,
+}
+
+/// 清单里的一截。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stretch {
+    /// 讲到第几条为止。
+    pub upto: Seq,
+    /// 几个字节。
+    pub bytes: u64,
 }
 
 /// `context.compaction_paused`：暂停了自动压缩（`compaction.md` 第十条，施工 6-6 上）。不进上下文；有效历史里、最近

@@ -32,6 +32,7 @@ fn compaction(pause: Option<Pause>) -> Compaction {
         rebuild: None,
         pause,
         shorten: None,
+        outline: None,
         isolate: false,
     }
 }

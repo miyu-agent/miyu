@@ -26,3 +26,26 @@ fn only_the_line_percent_changes() {
     assert_eq!(bare.clone().with_line(Some(50)), bare, "没有压缩的数的照旧");
     assert_eq!(bare.line_percent(), None);
 }
+
+#[test]
+fn an_old_snapshot_takes_the_outline_and_nothing_else_moves() {
+    let now = engineer();
+    assert!(!now.lacks_outline(), "新造的本来就有");
+    let mut old = now.clone();
+    let texts = old
+        .core
+        .compaction
+        .as_mut()
+        .and_then(|core| core.outline.take())
+        .expect("出厂的有");
+    old.compaction.as_mut().expect("出厂的有").outline = None;
+    let old = Snapshot::from_bytes(&old.to_bytes()).expect("旧快照读得回");
+    assert!(old.lacks_outline());
+    assert_eq!(old.policy().unwrap().compaction.unwrap().outline, None);
+    let new = old.with_outline(texts.clone());
+    assert_eq!(new, now, "补上就是新造的那一份");
+    assert_eq!(new.clone().with_outline(texts.clone()), new);
+    let mut bare = now;
+    bare.compaction = None;
+    assert_eq!(bare.clone().with_outline(texts), bare, "不压缩的照旧");
+}

@@ -35,6 +35,7 @@ fn shortening(shorten: Option<Shorten>) -> Stage {
             rebuild: None,
             pause: None,
             shorten,
+            outline: None,
             isolate: false,
         });
         let template = |source: &str| Template::parse(source).unwrap();
@@ -42,6 +43,7 @@ fn shortening(shorten: Option<Shorten>) -> Stage {
             files: template(""),
             files_more: template(""),
             retrieve: template("<retrieve {upto}/>"),
+            retrieve_outline: None,
             too_large: template(""),
             todos: None,
             uncovered: Some(template("<uncovered {from}-{to}/>")),

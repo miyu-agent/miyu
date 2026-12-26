@@ -40,6 +40,7 @@ use crate::tools::ToolKit;
 use super::{Load, LoadError, Placed, Workplace};
 use crate::default_workspace::DefaultWorkspace;
 
+mod outlined;
 mod skilled;
 pub(super) mod stream;
 use stream::millis;
@@ -113,7 +114,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         log,
         (loaded, base, scan),
         (created, command),
-        (snapshot, pools),
+        (snapshot, pools, unsaved),
         policy,
         texts,
         run,
@@ -134,6 +135,8 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
             primed,
             snapshotted,
         } = stream::read(&dir, &id_of, &store, &parents, forked)?;
+        let ((snapshot, policy), unsaved) =
+            outlined::outlined((snapshot, policy), &created, &place_resources)?;
         let read = began.elapsed().saturating_sub(snapshotted);
         // 之前人打的命令跑着时留下的输出（施工 BG-1，`jobs/shell.rs`）：载入的会话不再跑它们，整个清掉。
         if let Err(error) = miyu_store::shell::clear(&dir) {
@@ -172,7 +175,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
             log,
             (loaded, base, scan),
             (created, command),
-            (Box::new(snapshot), pools),
+            (Box::new(snapshot), pools, unsaved),
             policy,
             texts,
             run,
@@ -461,6 +464,7 @@ async fn open(setup: Load<'_>) -> Result<(Handle, Placed), LoadError> {
         room: room.clone(),
         plugins,
         frozen: fork_child,
+        unsaved,
         baseline: None,
     });
     span.in_scope(|| {

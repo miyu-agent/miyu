@@ -1,0 +1,2 @@
+Carry on from where the history leaves off, without redoing work it records as done.
+</conversation-checkpoint>

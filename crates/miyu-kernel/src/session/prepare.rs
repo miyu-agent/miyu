@@ -15,18 +15,20 @@
 //! 放不下了，那一次还在路上、还用得上的（施工 6-11 下），回合才进 [`Stage::Awaiting`] 等它：先推一条进度（写了的是已经收到
 //! 的字数），之后它每来一段正文推一次；回来了用得上的换上，用不上的当场压。等的时候打断、重启，它接着在后台跑。
 
+mod awaiting;
+
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::Session;
 use super::action::Action;
 use super::aside::{Aside, failed};
-use super::compaction::{Due, expected, settle};
+use super::compaction::{Due, Gist, Sheet, settle};
 use super::input::Reread;
 use super::summary::{Summarized, called_tool};
 use super::turn::Stage;
 use crate::event::{
-    Body, CallError, CompactionProgress, CompactionStarted, Cost, Purpose, Transient,
-    TransientBody, Usage,
+    Body, CallError, CompactTrigger, CompactionStarted, Cost, Purpose, Transient, TransientBody,
+    Usage,
 };
 use crate::id::Seq;
 use crate::origin::By;
@@ -158,7 +160,16 @@ impl Session {
             _ => self.prepare.state = None,
         }
         let price = self.price()?;
-        self.compaction_upto(tail, &price, false)
+        let upto = self.compaction_upto(tail, &price, false)?;
+        // 光换清单就够的（施工 CT-5），到线时当场换，不用先请模型写。
+        let due = Due {
+            upto,
+            used,
+            refills: None,
+            trigger: CompactTrigger::Auto,
+            instructions: None,
+        };
+        self.outline_enough(&due, false).is_none().then_some(upto)
     }
 
     /// 发提前压好的摘要请求：和当场压的一样（有效历史到 `upto` 的投影加摘要指令，看不了图的照样换成转述），`isolated` 的
@@ -266,6 +277,10 @@ impl Session {
     /// （施工 6-11 下）；不然当场压（[`Session::start_compaction`]）。压好了用不上的扔掉；在路上用不上的留着，晚到了照
     /// 「还用得上」再判。
     pub(super) fn begin_compaction(&mut self, at: Timestamp, due: Due) -> Vec<Action> {
+        // 光换清单就够的（施工 CT-5）不等、也不用压好的那一份摘要：原话比转述可靠。
+        if let Some((upto, sheet)) = self.outline_enough(&due, self.tired(&due)) {
+            return self.outline_now(at, Due { upto, ..due }, sheet);
+        }
         if let Some(prepared) = self.take_prepared(&due) {
             return self.swap(at, due, prepared);
         }
@@ -280,6 +295,10 @@ impl Session {
     /// 一次都没有（照发以后 [`Session::prepare_up`] 在后台起压）。
     pub(super) fn defer_compaction(&self, due: &Due, request: &Request) -> bool {
         if !self.prepare.on || self.restarting || due.instructions.is_some() {
+            return false;
+        }
+        // 光换清单就够的（施工 CT-5）当场就换好，不用往后推。
+        if self.outline_enough(due, self.tired(due)).is_some() {
             return false;
         }
         let Some(room) = self.tail_room() else {
@@ -308,70 +327,6 @@ impl Session {
         let room = self.tail_room()?;
         let wanted = self.prepare.on && due.instructions.is_none();
         (wanted && self.usable(aside.upto, *key, room)).then(|| (aside.upto, aside.written()))
-    }
-
-    /// 等在路上的那一次（施工 6-11 下）：回合进 [`Stage::Awaiting`]，推一条进度：`seen` 是它的名字，写了的是已经收到的。
-    fn await_prepared(
-        &mut self,
-        at: Timestamp,
-        due: Due,
-        (seen, written): (Seq, u64),
-    ) -> Vec<Action> {
-        let expected = expected(due.used);
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let trigger = due.trigger.clone();
-        turn.stage = Stage::Awaiting(Box::new(Awaiting { due, expected }));
-        let progress = CompactionProgress {
-            seen,
-            trigger,
-            written,
-            expected,
-        };
-        vec![Action::PushTransient(Session::progress(
-            at,
-            Some(turn.id),
-            turn.cause.clone(),
-            progress,
-        ))]
-    }
-
-    /// 回合在等的那一次来了一段正文（施工 6-11 下，`aside.rs` 的 `aside_delta` 调它）：推一次进度。没在等的什么都不推。
-    pub(super) fn awaited_progress(&mut self, at: Timestamp, upto: Seq) -> Vec<Action> {
-        let Some(written) = self.prepare.aside(upto).map(|aside| aside.written()) else {
-            return Vec::new();
-        };
-        let Some(turn) = self.turn.as_ref() else {
-            return Vec::new();
-        };
-        let Stage::Awaiting(awaiting) = &turn.stage else {
-            return Vec::new();
-        };
-        let progress = CompactionProgress {
-            seen: upto,
-            trigger: awaiting.due.trigger.clone(),
-            written,
-            expected: awaiting.expected,
-        };
-        vec![Action::PushTransient(Session::progress(
-            at,
-            Some(turn.id),
-            turn.cause.clone(),
-            progress,
-        ))]
-    }
-
-    /// 回合在等提前压的那一次的，取走等的那一格，回合先放在「收拾」上（接着换上或者当场压）。没在等的没有。
-    fn take_awaiting(&mut self) -> Option<Box<Awaiting>> {
-        let turn = self.turn.as_mut()?;
-        if !matches!(turn.stage, Stage::Awaiting(_)) {
-            return None;
-        }
-        match std::mem::replace(&mut turn.stage, Stage::Settling) {
-            Stage::Awaiting(awaiting) => Some(awaiting),
-            _ => None,
-        }
     }
 
     /// 取走压好了的那一份：这一轮开着、没附要求、还用得上的才交回。
@@ -428,30 +383,52 @@ impl Session {
         hasher.finish()
     }
 
+    /// 光换清单（施工 CT-5）：不请求模型，同换上压好的一份一样重读、写压缩。压好了的那一份摘要用不着了，扔掉。
+    pub(super) fn outline_now(&mut self, at: Timestamp, due: Due, sheet: Sheet) -> Vec<Action> {
+        if !self.prepare.asking() {
+            self.prepare.state = None;
+        }
+        self.replace(at, due, Gist::Outline(sheet), None)
+    }
+
     /// 换上压好的那一份：交执行器重读（和当场压一样，候选照 N 算），回来了再写（[`Session::swapped`]）；没有候选的当场写。
     /// `trigger`、`refills`、压之前的用量照这一次的。
     fn swap(&mut self, at: Timestamp, due: Due, prepared: Prepared) -> Vec<Action> {
-        let Prepared {
-            upto,
-            summary,
-            usage,
-            duration_ms,
-            ..
-        } = prepared;
+        let due = Due {
+            upto: prepared.upto,
+            instructions: None,
+            ..due
+        };
+        let spent = Some((prepared.usage, prepared.duration_ms));
+        self.replace(at, due, Gist::Summary(prepared.summary), spent)
+    }
+
+    /// 要写的已经在手里了（压好的摘要，或者清单）：交执行器重读，回来了写压缩；没有候选的当场写。`spent` 是压好的那一次的用量、
+    /// 用时。
+    fn replace(
+        &mut self,
+        at: Timestamp,
+        due: Due,
+        gist: Gist,
+        spent: Option<(Option<Usage>, Option<u64>)>,
+    ) -> Vec<Action> {
+        let upto = due.upto;
         let paths = self.reread_paths(upto);
+        let prepared = spent.is_some();
+        let (usage, duration_ms) = spent.unwrap_or_default();
         let summarized = Summarized {
             upto,
             trigger: due.trigger,
-            instructions: None,
+            instructions: due.instructions,
             refills: due.refills,
             cut: None,
-            summary,
+            gist,
             before: due.used,
             usage,
             duration_ms,
             paths: paths.clone(),
             reread: None,
-            prepared: true,
+            prepared,
             truncated: None,
         };
         if paths.is_empty() {

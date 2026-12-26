@@ -59,14 +59,21 @@ async fn three_presets_from_a_real_core() {
     has(
         &agent,
         &[
-            "- Earlier parts of the session were compacted; the summary below stands in for them.\n\n## Summary\n\nThe user read a file.\n\n## Assistant\n\n好。\n\n## User\n\n读一下 a.txt",
+            "- Earlier parts of the session were compacted; the summary below stands in for them.\n\n## Summary\n\n#1-",
+            " summary\nThe user read a file.\n\n#2 user\nxxx",
+            "\n\n## Assistant\n\n好。\n\n## User\n\n读一下 a.txt",
             "### Tool: read\n\n```json\n{\"file_path\":\"a.txt\"}\n```\n\n```text\n",
             "读完了。\n\n## User\n\n再见\n\n## Assistant\n\n再见。\n",
         ],
     );
     lacks(
         &agent,
-        &[&long, "<details>", "上下文已压缩", "文件里有个 token。"],
+        &[
+            &format!("## User\n\n{long}"),
+            "<details>",
+            "上下文已压缩",
+            "文件里有个 token。",
+        ],
     );
 
     let (all, _) = inline(
@@ -143,7 +150,7 @@ async fn context_and_last_turns_say_what_is_left_out() {
             "## User\n\n再见",
         ],
     );
-    lacks(&context, &["x".repeat(1000).as_str(), "省掉"]);
+    lacks(&context, &["## User\n\nxxx", "省掉"]);
     let (last, _) = inline(
         &mut client,
         "x2",

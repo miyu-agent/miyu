@@ -34,6 +34,7 @@ fn with_tail_and(
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy

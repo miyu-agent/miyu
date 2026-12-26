@@ -4,17 +4,17 @@
 //! 摘要请求也是一次在路上的请求（[`super::call::Call`]），多记一格 [`Compacting`]：发出去、收增量、打断、重启都走
 //! 同一条路，只有推给头的和说完了以后不一样。
 
+mod compacting;
 mod cut;
+mod outline;
 mod weigh;
 mod written;
 
 use super::Session;
 use super::action::Action;
 use super::call::Call;
-use super::input::Reread;
 use super::summary::Summarized;
 use super::turn::Stage;
-use crate::accumulate::Delta;
 use crate::estimate::{self, Price};
 use crate::event::{
     Body, CompactTrigger, CompactionDone, CompactionProgress, ContextCompacted, EndReason, Event,
@@ -25,8 +25,10 @@ use crate::id::{CommandId, Seq};
 use crate::origin::By;
 use crate::request::Request;
 use crate::time::Timestamp;
+pub(super) use compacting::Compacting;
 use cut::tail_upto;
 pub(super) use cut::{cuts, settle};
+pub(super) use outline::{Gist, Sheet};
 pub(super) use written::Written;
 
 /// 进度的 `expected` 夹在这两头之间：压缩前的用量折成字数，输出约是输入的四分之一、一个 token 约四个字符，两下
@@ -47,117 +49,6 @@ pub(super) struct Due {
     pub(super) refills: Option<u32>,
     pub(super) trigger: CompactTrigger,
     pub(super) instructions: Option<String>,
-}
-
-/// 在路上的摘要请求多记的。
-#[derive(Debug)]
-pub(super) struct Compacting {
-    /// 替代到哪一条，也是这次请求的 `seen`。
-    upto: Seq,
-    /// 哪一种压缩：记进这次请求的 `model.called`，失败照它数（施工 6-6 上）；手动的不数（施工 6-8）。
-    trigger: CompactTrigger,
-    /// 手动压缩时人附的要求：接进摘要指令，原样记进 `context.compacted`（施工 6-8）。
-    instructions: Option<String>,
-    /// 压完很快又到线连着的第几次，写进 `context.compacted`（施工 6-6 上）。
-    refills: Option<u32>,
-    /// 压之前的用量：过了线的那一次主请求算出的（施工 6-3 下，推 `compaction.done`）。
-    before: u64,
-    /// 估计要写多少字。
-    expected: u64,
-    /// 到这时收到的正文字数，只数正文块的。
-    written: Written,
-    /// 交给执行器重读的候选，真实的位置（施工 6-5）；没交的是空的。
-    paths: Vec<String>,
-    /// 执行器送回的重读结果，和 `paths` 一个对一个；没收到的没有。
-    reread: Option<Vec<Reread>>,
-    /// 截短重试截到第几条（施工 6-6 中，`shorten.rs`）；没截过的没有。
-    cut: Option<Seq>,
-    /// 一共截掉了几组（施工 UP-2）：写进 `context.compacted` 的 `truncated`。
-    groups: u32,
-    /// 截着再试了几次。
-    tries: u32,
-    /// 是隔离式（施工 6-6 下）：不带工具面，system 换成那一句。
-    isolated: bool,
-}
-
-impl Compacting {
-    /// 刚发出去、还没写字的进度（施工 6-3 下）。
-    pub(super) fn started(&self) -> CompactionProgress {
-        CompactionProgress {
-            seen: self.upto,
-            trigger: self.trigger.clone(),
-            written: 0,
-            expected: self.expected,
-        }
-    }
-
-    /// 压之前的用量。
-    pub(super) fn before(&self) -> u64 {
-        self.before
-    }
-
-    /// 哪一种压缩。
-    pub(super) fn trigger(&self) -> &CompactTrigger {
-        &self.trigger
-    }
-
-    /// 截到第几条、截着再试了几次（施工 6-6 中）。
-    pub(super) fn shortened(&self) -> (Option<Seq>, u32) {
-        (self.cut, self.tries)
-    }
-
-    /// 一共截掉了几组（施工 UP-2）。
-    pub(super) fn groups(&self) -> u32 {
-        self.groups
-    }
-
-    /// 是隔离式（施工 6-6 下）。
-    pub(super) fn isolated(&self) -> bool {
-        self.isolated
-    }
-
-    /// 这次压缩压什么（施工 6-7）：被动压缩再来、截短、改走隔离式时照它再压一次，不看压缩线。
-    pub(super) fn due(&self) -> Due {
-        Due {
-            upto: self.upto,
-            used: self.before,
-            refills: self.refills,
-            trigger: self.trigger.clone(),
-            instructions: self.instructions.clone(),
-        }
-    }
-
-    /// 压完很快又到线连着的第几次。
-    pub(super) fn refills(&self) -> Option<u32> {
-        self.refills
-    }
-
-    /// 人附的要求（施工 6-8）。
-    pub(super) fn instructions(&self) -> Option<String> {
-        self.instructions.clone()
-    }
-
-    /// 执行器送回了重读结果（施工 6-5）：一个对一个的才收。
-    pub(super) fn reread(&mut self, files: Vec<Reread>) {
-        if files.len() == self.paths.len() {
-            self.reread = Some(files);
-        }
-    }
-
-    /// 交给执行器的候选，和送回来的重读结果（施工 6-5）。
-    pub(super) fn rebuild_inputs(&self) -> (Vec<String>, Option<Vec<Reread>>) {
-        (self.paths.clone(), self.reread.clone())
-    }
-
-    /// 收到一段增量：正文块的字记上。是正文的一段字，交回要推给头的进度。
-    pub(super) fn take(&mut self, delta: &Delta) -> Option<CompactionProgress> {
-        self.written.take(delta).then(|| CompactionProgress {
-            seen: self.upto,
-            trigger: self.trigger.clone(),
-            written: self.written.chars(),
-            expected: self.expected,
-        })
-    }
 }
 
 impl Session {
@@ -431,7 +322,7 @@ impl Session {
             instructions,
             refills,
             cut,
-            summary,
+            gist,
             before,
             usage,
             duration_ms,
@@ -440,7 +331,14 @@ impl Session {
             prepared,
             truncated,
         } = summarized;
-        let rebuilt = self.rebuild(at, upto, cut, &summary, &paths, reread.as_deref());
+        let (summary, outline) = self.settle_gist(gist, upto, before, instructions.is_some());
+        let rebuilt = self.rebuild(
+            upto,
+            cut,
+            (&summary, outline.is_some()),
+            &paths,
+            reread.as_deref(),
+        );
         let body = Body::ContextCompacted(Box::new(ContextCompacted {
             upto,
             summary,
@@ -451,6 +349,7 @@ impl Session {
             refills,
             prepared,
             truncated,
+            outline,
         }));
         let mut events = vec![self.record(at, By::Kernel, cause.clone(), body)];
         self.history.recall(rebuilt.texts);

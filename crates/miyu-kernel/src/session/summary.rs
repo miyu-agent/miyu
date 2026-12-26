@@ -2,6 +2,7 @@
 //! 记。
 
 use super::Session;
+use super::compaction::Gist;
 use super::input::Reread;
 use crate::block::Block;
 use crate::event::{CallError, CompactTrigger, ErrorClass, Usage};
@@ -17,7 +18,8 @@ pub(super) struct Summarized {
     pub(super) refills: Option<u32>,
     /// 截短重试截到第几条（施工 6-6 中）：写压缩时照它写摘要没看到的那一段。
     pub(super) cut: Option<Seq>,
-    pub(super) summary: String,
+    /// 摘要，或者光换清单（施工 CT-5）。
+    pub(super) gist: Gist,
     pub(super) before: u64,
     pub(super) usage: Option<Usage>,
     pub(super) duration_ms: Option<u64>,

@@ -14,7 +14,7 @@
 | | [`undo`](#miyu-undo)（别名 `rewind`） | 撤回最后一轮 |
 | | [`restore`](#miyu-restore) | 恢复刚刚撤回的那一轮 |
 | | [`redo`](#miyu-redo) | 撤回最后一轮，用原来的话或者换一句话重新来一次 |
-| | [`compact`](#miyu-compact) | 把上下文压缩成摘要 |
+| | [`compact`](#miyu-compact) | 压缩上下文 |
 | | [`recap`](#miyu-recap) | 让 AI 写一段回顾 |
 | 会话 | [`rename`](#miyu-rename) | 修改会话的名字 |
 | | [`session`](#miyu-session) | 导出、导入会话 |
@@ -225,7 +225,7 @@ miyu redo 只改 README，别动代码
 miyu compact [-s <编号>] [<要求>]
 ```
 
-`miyu compact` 把会话的上下文压缩成摘要，最近的一段保留原文。命令后面写的话会交给生成摘要的过程，用来说明要保留什么。参数和 `miyu undo` 相同。
+`miyu compact` 压缩会话的上下文，最近的一段保留原文。命令后面写的话会交给模型写摘要，用来说明要保留什么；没有写要求的，只在需要时才请模型写摘要。参数和 `miyu undo` 相同。
 
 例如：
 

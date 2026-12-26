@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Snapshot;
+use crate::outline::{OUTLINE, OutlineNumbers, OutlineTexts};
 use crate::pause::PauseNumbers;
 use crate::rebuild::RebuildNumbers;
 use crate::shorten::ShortenNumbers;
@@ -40,6 +41,10 @@ pub struct CompactionNumbers {
     /// 截短重试的数（施工 6-6 中）。以前造的快照里没有，读成没有：摘要请求超长照失败算。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shorten: Option<ShortenNumbers>,
+    /// 混合压缩的数（施工 CT-5）。以前造的快照里没有，读成没有：整份换成摘要；会话那一层载入时
+    /// 补上（[`Snapshot::with_outline`]）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<OutlineNumbers>,
 }
 
 impl Snapshot {
@@ -54,6 +59,25 @@ impl Snapshot {
     pub fn with_line(mut self, percent: Option<u64>) -> Snapshot {
         if let (Some(numbers), Some(percent)) = (self.compaction.as_mut(), percent) {
             numbers.line_percent = percent;
+        }
+        self
+    }
+
+    /// 会压缩、还没有混合压缩的（施工 CT-5 以前造的）：会话那一层载入时给它补上。
+    pub fn lacks_outline(&self) -> bool {
+        self.core.compaction.is_some() && self.compaction.is_some_and(|it| it.outline.is_none())
+    }
+
+    /// 补上混合压缩的字和数（施工 CT-5）。没有压缩的、已经有的照旧。别的一个字节不动：这些只写进以后的检查点，以前的检查点照
+    /// 自己那一套包装，前缀不变。
+    #[must_use]
+    pub fn with_outline(mut self, texts: OutlineTexts) -> Snapshot {
+        if !self.lacks_outline() {
+            return self;
+        }
+        if let (Some(numbers), Some(core)) = (self.compaction.as_mut(), &mut self.core.compaction) {
+            numbers.outline = Some(OUTLINE);
+            core.outline = Some(texts);
         }
         self
     }

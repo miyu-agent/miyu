@@ -86,6 +86,7 @@ fn padded(system_bytes: usize, demos: usize) -> Policy {
         rebuild: None,
         pause: None,
         shorten: None,
+        outline: None,
         isolate: false,
     });
     policy

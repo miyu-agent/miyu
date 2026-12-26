@@ -70,6 +70,8 @@ pub(crate) struct Refresh {
     pub(crate) plugins: crate::VenuePlugins,
     /// 快照冻住了（fork 子代理，施工 A-F 中）：一直用父会话那一份，请求前缀才和父会话、兄弟的一样，回合开始不换。
     pub(crate) frozen: bool,
+    /// 载入时补过混合压缩（施工 CT-5，`open/load/outlined.rs`），还没记进日志：下一个回合开始记成换快照（`model/line.rs`）。
+    pub(crate) unsaved: bool,
     /// 换人格、换预设那一刻下一个回合要用的快照（施工 PX-1补，[`check::Baseline`]）：发送前干算照它比。回合开始换过就清掉。
     pub(crate) baseline: Option<check::Baseline>,
 }

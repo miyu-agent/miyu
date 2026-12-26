@@ -39,6 +39,7 @@ pub(crate) fn texts() -> Texts {
         summarize_task: "<summarize/>".to_string(),
         truncated: "<truncated/>".to_string(),
         summarize_system: "<isolated/>".to_string(),
+        outline: None,
         summarize_instructions: "<instructions>".to_string(),
         summarize_end: "<end/>".to_string(),
         jobs: Some(job_texts()),
@@ -73,6 +74,16 @@ pub(crate) fn texts() -> Texts {
 }
 
 /// 出厂的合并转发那几行的字（施工 O-34）：照资源文件的原文去掉行尾换行，测出来的就是她看到的样子。
+/// 混合压缩的包装（施工 CT-5）：短的几句。
+pub(crate) fn outline_texts() -> crate::texts::OutlineWrap {
+    crate::texts::OutlineWrap {
+        open: "<history>\n".to_string(),
+        close: "</history>\n".to_string(),
+        end: "<go-on/>\n".to_string(),
+        omitted: "<omitted/>".to_string(),
+    }
+}
+
 pub(crate) fn forward_texts() -> ForwardTexts {
     let read = |text: &str| text.trim_end().to_string();
     ForwardTexts {

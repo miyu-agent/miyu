@@ -74,7 +74,11 @@ impl Session {
             events.extend(self.finish_turn(at, By::Kernel, cause, EndReason::Error));
             return vec![Action::Append(events)];
         }
-        self.start_compaction(at, due)
+        // 光换清单就够的先换（施工 CT-5），马上重发，不用再请求一次。
+        match self.outline_enough(&due, self.tired(&due)) {
+            Some((upto, sheet)) => self.outline_now(at, Due { upto, ..due }, sheet),
+            None => self.start_compaction(at, due),
+        }
     }
 
     /// 被动压缩压什么（第六条第 3 条）：尾巴照第三条第 2 条留、至少留最后一组；替代到的前面没有能压的，没有。压之前的用量

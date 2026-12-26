@@ -59,7 +59,11 @@ async fn a_session_is_compacted_over_the_protocol() {
         .expect("压了");
     assert_eq!(compacted.trigger, Some(CompactTrigger::Manual));
     assert_eq!(compacted.instructions.as_deref(), Some("keep the plan"));
-    assert_eq!(compacted.summary, "The user said hi.");
+    // 混合压缩（施工 CT-5）：要求交给摘要，摘要写在最前面，后面是这一轮的原话。
+    let (summary, said) = compacted.summary.split_once("\n\n").expect("两截");
+    let head = format!("#1-{} summary\nThe user said hi.", compacted.upto);
+    assert_eq!(summary, head);
+    assert!(said.starts_with("#2 user\nxxx"), "{said}");
     // 摘要请求的最后一块：要求在「Additional Instructions:」那一行下面，最后一句还是不许调工具。
     let requests = script.requests();
     let Some(Message::User { blocks }) = requests[1].1.messages.last() else {

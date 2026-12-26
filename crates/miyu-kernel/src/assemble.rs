@@ -27,6 +27,15 @@ pub struct Spoken {
     pub text: String,
 }
 
+/// 混合压缩的清单里的一轮（施工 CT-5，`internal/blueprint/compaction.md` 第十六条）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// 讲到第几条为止。
+    pub upto: Seq,
+    /// 写好的字，不是空的，以换行结尾。
+    pub text: String,
+}
+
 /// 组装请求：给一段有效历史，出一份统一的请求。
 ///
 /// 必须是同步的纯函数：同一个组装器，同样的有效历史，出来的请求字节一定一样（内核不变量 3）。
@@ -61,6 +70,19 @@ pub trait Assembler {
     /// 从摘要请求的回复里取出摘要；取不出来的（空的）是 `None`（`compaction.md` 第三条第 6 条）。指令和取法是
     /// 一对，所以都归组装。
     fn summary(&self, reply: &[Block]) -> Option<String>;
+
+    /// 混合压缩的清单（施工 CT-5，`compaction.md` 第十六条）：检查点后面第 `upto` 条及以前的，一轮一份，照先后。人的话、她的
+    /// 回答原样，工具调用一次一行标题，思考、工具的输出、注入的事实不要。`said` 是人的一句话至多多少 token。同样是纯函数。
+    /// 什么都没说的一轮不出；默认的是 `None`：不做混合压缩的组装，整份换成摘要。
+    fn outline(&self, history: &History, upto: Seq, said: u64) -> Option<Vec<Listed>> {
+        let _ = (history, upto, said);
+        None
+    }
+
+    /// 摘要夹进清单里的写法（施工 CT-5）：`summary` 讲的是第 1 条到第 `upto` 条。
+    fn outlined(&self, upto: Seq, summary: &str) -> String {
+        format!("#1-{upto} summary\n{summary}\n\n")
+    }
 
     /// 回顾的请求（施工 3-8 四补，`internal/blueprint/kernel/request.md`「回顾的请求」）：单独的一次辅助请求，不接主对话的前缀，
     /// 只喂 `history` 里最近几轮人说的话和她的回答正文。交回请求，和它照到的那一条：喂进去的最新那一条消息的序号。

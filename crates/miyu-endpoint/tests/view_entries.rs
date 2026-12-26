@@ -145,11 +145,9 @@ async fn detail_brings_the_summary_of_a_compaction() {
             json!({"session": session, "compaction": upto}),
         )
         .await;
-    assert_eq!(
-        reply["result"],
-        json!({"summary": "The user said hi."}),
-        "{reply}"
-    );
+    let summary = reply["result"]["summary"].as_str().expect("有摘要");
+    let head = format!("#1-{upto} summary\nThe user said hi.\n\n#2 user\nxxx");
+    assert!(summary.starts_with(&head), "{reply}");
     let missing = client
         .call(
             "d2",

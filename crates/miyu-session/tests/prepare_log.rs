@@ -6,6 +6,8 @@
 
 mod support;
 
+use std::sync::LazyLock;
+
 use miyu_kernel::event::ErrorClass;
 use miyu_kernel::event::{Body, Purpose};
 use miyu_log::{LevelFilter, Memory};
@@ -22,6 +24,9 @@ fn prepared(log: &[miyu_kernel::event::Event]) -> usize {
         .count()
 }
 
+/// 第一轮的回答，约 7 万 token：她的话清单里留原文，光换清单省不下多少，要请模型写摘要（施工 CT-5）。
+static LONG: LazyLock<String> = LazyLock::new(|| "a".repeat(280_000));
+
 #[tokio::test]
 async fn a_prepared_summary_is_swapped_in_without_asking_again() {
     let memory = Memory::new();
@@ -31,10 +36,10 @@ async fn a_prepared_summary_is_swapped_in_without_asking_again() {
         None,
     ));
     let home = Home::new();
-    // 窗口 105263：压缩线 80000（减掉预留 20000、窗口的 5% 5263），尾巴的预算 16000，提前量 4000，过了 76000 起压。剧本每次报 77000：第一轮整份照本地估、
-    // 不到起压线；第二轮过了起压线，主请求、提前压各一次；第三轮说一大段（约 5000 token）过了线，换上。
+    // 窗口 105263：压缩线 80000（减掉预留 20000、窗口的 5% 5263），尾巴的预算 16000，提前量 4000，过了 76000 起压。剧本每次报 77000，和第一轮的回答差不多：
+    // 第一轮整份照本地估、不到起压线；第二轮过了起压线，主请求、提前压各一次；第三轮说一大段（约 5000 token）过了线，换上。
     let script = Script::new([
-        Play::Says("好。"),
+        Play::Says(LONG.as_str()),
         Play::Says("嗯。"),
         Play::Says("<summary>提前压好的摘要</summary>"),
         Play::Says("行。"),
@@ -43,9 +48,7 @@ async fn a_prepared_summary_is_swapped_in_without_asking_again() {
     .reports(77_000);
     let handle = home.create(&script).await;
     let mut pushes = watch(&handle).await;
-    ask(&handle, "cmd-1", say(&"a".repeat(70_000)))
-        .await
-        .expect("会话在跑");
+    ask(&handle, "cmd-1", say("讲讲")).await.expect("会话在跑");
     until_turn_ends(&mut pushes).await;
     ask(&handle, "cmd-2", say("hi")).await.expect("会话在跑");
     until_turn_ends(&mut pushes).await;
@@ -60,7 +63,10 @@ async fn a_prepared_summary_is_swapped_in_without_asking_again() {
     let summaries: Vec<&str> = log
         .iter()
         .filter_map(|event| match &event.body {
-            Body::ContextCompacted(compacted) => Some(compacted.summary.as_str()),
+            Body::ContextCompacted(compacted) => compacted
+                .summary
+                .split_once(" summary\n")
+                .map(|it| it.1.trim_end()),
             _ => None,
         })
         .collect();
@@ -80,7 +86,7 @@ async fn a_prepared_summary_is_swapped_in_without_asking_again() {
     );
     // 另一个会话：提前压那一次出错，记一行 WARN。
     let script = Script::new([
-        Play::Says("好。"),
+        Play::Says(LONG.as_str()),
         Play::Says("嗯。"),
         Play::Fails {
             class: ErrorClass::Retryable,
@@ -91,7 +97,7 @@ async fn a_prepared_summary_is_swapped_in_without_asking_again() {
     .reports(77_000);
     let handle = home.create(&script).await;
     let mut pushes = watch(&handle).await;
-    for (id, words) in [("cmd-1", "a".repeat(70_000)), ("cmd-2", "hi".to_string())] {
+    for (id, words) in [("cmd-1", "讲讲".to_string()), ("cmd-2", "hi".to_string())] {
         ask(&handle, id, say(&words)).await.expect("会话在跑");
         until_turn_ends(&mut pushes).await;
     }

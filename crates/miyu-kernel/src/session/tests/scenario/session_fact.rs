@@ -92,6 +92,7 @@ fn after_a_compaction_it_is_injected_once_more() {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy

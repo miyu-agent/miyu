@@ -75,6 +75,7 @@ fn a_clear_writes_an_empty_checkpoint_in_a_turn_of_its_own() {
             refills: None,
             prepared: false,
             truncated: None,
+            outline: None,
         }))
     );
     assert_eq!(

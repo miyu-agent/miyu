@@ -45,7 +45,7 @@
 | `tool.approval_requested`、`tool.approval_decided` | 请人确认一次调用；人做出的决定。如果请求带 `expires_at`（一个时刻），到那一刻还没有人确认就自动拒绝：核心记一条 `decision` 是 `deny`、`by` 是 `kernel` 的决定，AI 拿到「没人确认」的结果后继续工作；头根据它绘制倒计时。配置 `permission.confirm.timeout` 是 `0` 时一直等待，请求不带这一项。扩展驱动在一次调用进行中请求的确认（[`driver.approve`](extensions.md#driverapprove)）多一格 `driver: {seen, index}`：显示在第 `seen` 次请求的第 `index` 块供应商侧工具上；这时 `call_id` 是核心另外分配的 `call_<这一条的序号>_1`，不对应任何一次工具调用，不会有 `tool.result`；调用没有了时，核心记一条 `by` 是 `kernel` 的拒绝。 |
 | `question.asked`、`question.answered` | AI 提出了一组问题；人的回答。 |
 | `context.injected` | 注入进上下文的一块事实，例如记忆、扩展返回的内容。扩展记下的常驻事实带 `keep`（值是 `true`），压缩、清空以后核心再放进来的那一块也带；其他的不写这一格（见 [`session.note`](venues.md#sessionnote)）。 |
-| `context.compacted` | 压缩的检查点；清空上下文记录的也是这条事件（`trigger` 是 `clear`）。如果摘要请求太长，截掉了最老的几组才写成摘要，事件就带 `truncated`（值是截掉的组数，最早的那一段没有进入摘要）；没有截过的不写。 |
+| `context.compacted` | 压缩的检查点；清空上下文记录的也是这条事件（`trigger` 是 `clear`）。如果摘要请求太长，截掉了最老的几组才写成摘要，事件就带 `truncated`（值是截掉的组数，最早的那一段没有进入摘要）；没有截过的不写。`summary` 是一份清单时带 `outline`：你说的话和 AI 的回答保留原文，每次工具调用是一行标题，中间可能夹着模型写的摘要。`{"early"?, "turns"?, "current"?}` 按先后记录了清单由哪几段组成，每一段是 `{"upto", "bytes"}`（写到第几条事件、多少字节）；整份都是摘要的不写。 |
 | `context.compaction_paused` | 自动压缩暂停了。 |
 | `job.reported` | 一条后台命令结束了；`reason` 是 `too_chatty` 时，表示被监视的命令在一小时里输出了 120 批，被停了下来。 |
 | `shell.ran` | 人用 `!` 输入的命令运行完了：带 `message`（那句话的序号）、`exit` 或 `signal`、`duration_ms`、`text`（输出，标准输出和标准错误合在一起，太长的保留开头和结尾，中间用一行写明省略了多少）、`omitted`；异常结束的另外带 `reason`：`timed_out`（只在旧的记录里有：以前运行满 120 秒会被停掉，现在不限时）、`interrupted`（人打断了）、`aborted`（核心重启或者崩溃了，不会重新运行）。 命令运行完以前的输出用 [`shell.output`](misc.md#shelloutput) 读取。 |

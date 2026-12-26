@@ -90,6 +90,7 @@ fn setup_with(
         room: Default::default(),
         plugins: Default::default(),
         frozen: false,
+        unsaved: false,
         baseline: None,
     };
     (scratch, root, refresh)

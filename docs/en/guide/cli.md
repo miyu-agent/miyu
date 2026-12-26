@@ -14,7 +14,7 @@ Here are all the built-in commands, grouped by purpose:
 | | [`undo`](#miyu-undo) (alias `rewind`) | Undoes the last turn |
 | | [`restore`](#miyu-restore) | Restores the turn you just undid |
 | | [`redo`](#miyu-redo) | Undoes the last turn and runs it again, with the same message or a new one |
-| | [`compact`](#miyu-compact) | Compacts the context into a summary |
+| | [`compact`](#miyu-compact) | Compacts the context |
 | | [`recap`](#miyu-recap) | Has the AI write a recap |
 | Sessions | [`rename`](#miyu-rename) | Renames a session |
 | | [`session`](#miyu-session) | Exports and imports sessions |
@@ -225,7 +225,7 @@ The exit codes are the same as those of `miyu ask`. If the last turn was not sta
 miyu compact [-s <id>] [<instructions>]
 ```
 
-`miyu compact` compacts the session's context into a summary, keeping the most recent part as it is. What you write after the command is passed to the summarizing step, to say what should be kept. Its arguments are the same as those of `miyu undo`.
+`miyu compact` compacts the session's context, keeping the most recent part as it is. What you write after the command is passed to the model that writes the summary, to say what should be kept; without it, the model is asked for a summary only when one is needed. Its arguments are the same as those of `miyu undo`.
 
 For example:
 

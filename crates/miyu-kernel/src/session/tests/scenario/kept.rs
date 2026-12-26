@@ -26,6 +26,7 @@ pub(super) fn keeping(tail: u64) -> Stage {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy

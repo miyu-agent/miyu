@@ -284,6 +284,7 @@ fn compaction_keeps_what_only_a_recap_saw() {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         });
         policy

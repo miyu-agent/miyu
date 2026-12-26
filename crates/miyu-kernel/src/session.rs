@@ -90,8 +90,8 @@ pub use load::{LoadError, Loader};
 pub use messages::Subagent;
 pub use nested::{NestedAction, NestedAnswer, NestedInput, NestedRefusal, NestedRunning};
 pub use policy::{
-    Compaction, NestedLimits, Notes, Pause, Peers, Policy, Rebuild, Reports, Shorten, SkillRebuild,
-    Titles,
+    Compaction, NestedLimits, Notes, Outlining, Pause, Peers, Policy, Rebuild, Reports, Shorten,
+    SkillRebuild, Titles,
 };
 pub use report::Upward;
 pub use standing::STANDING_MOST;

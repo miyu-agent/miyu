@@ -24,6 +24,7 @@ pub(super) fn compaction(tail: u64) -> Compaction {
         rebuild: None,
         pause: None,
         shorten: None,
+        outline: None,
         isolate: false,
     }
 }

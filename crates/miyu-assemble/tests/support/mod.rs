@@ -7,6 +7,7 @@
 mod anchor;
 mod archive;
 pub mod kept;
+pub mod outlined;
 pub mod reminder;
 mod sent;
 pub mod sight;
@@ -105,6 +106,7 @@ fn policy_with(system: String) -> Policy {
             rebuild: None,
             pause: None,
             shorten: None,
+            outline: None,
             isolate: false,
         }),
         notes: None,

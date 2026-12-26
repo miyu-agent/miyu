@@ -53,6 +53,7 @@ impl Session {
             refills: None,
             prepared: false,
             truncated: None,
+            outline: None,
         }));
         let compacted = self.record(at, By::Kernel, cause.clone(), body);
         let ended = self.end_turn(at, By::Kernel, cause, EndReason::Completed);
