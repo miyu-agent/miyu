@@ -1922,6 +1922,8 @@ flowchart LR
 | SM-2 | 子代理继承思考强度 | 没用模型池的主会话设了会话思考强度后，派子代理（含 `fork: true`）原来只继承模型引用不继承思考强度，导致配置未写默认值时前端显示无思考强度而供应商仍默认思考、或落回配置默认值。`Inherit` 挪到 `agents/spawner.rs` 并带上 `Session::effort()`；没选 `pool` 且父会话引用不是 `@池` 时，在子会话造好后、发 `/prompt` 前发 `Command::SetEffort`（`<父会话>/<编号>/effort`），选了池或父会话用池时跳过。补 `miyu-session` 单测 `spawn/effort.rs` 与 `miyu-endpoint` 端到端测试 `subagent_effort.rs`。施工单 [SM-2](SM-2-子代理继承思考强度.md)。 |
 | VL-4 | 关掉沙盒的场所会话照主人自己的会话用 | 项目主人 12-17 定（经 core1 转），核心不认识具体的包和平台。①人的头在关着、沙盒开关这一刻关着、平台声明了 `[connection] sessions` 和 `owner` 的场所会话里，和 VL-1 主人本人的场所会话一样能说话、说命令、换配置、删（第 4 道 `sessions/confined.rs` 的 `reachable`、`venues.rs` 的 `as_owner`，判法在 `venues/operable.rs`），说的话照桥报那个主人记（外部身份带 `owner`）；索引一行多 `confined`、`unsandboxed`（版本 20），列表的 `operable` 照它，桥换开关推 `sessions.changed`；开关开回来照旧只读。②造的时候关掉了沙盒的场所会话工具面有 `subagent`（`Agents::allowed`），`send_message` 的范围改成新的 `tree`；不可信的那一轮派子代理、给子代理留言由权限策略拒（新的一句 `core/permissions/no-subagents.txt`）；子会话照父会话的场所、关着，沙盒开关照派出去那一刻的（`Child::unsandboxed`）。施工单 [VL-4](VL-4-场所会话照本人的用.md)。 |
 
+| RL-11 补 | 发版时误卸系统包：`--home --uninstall` 没照 `--home` 只管家目录 | 2026-12-26 发 `v2026.12.7`，发版会话在发行版后多跑了一次本地 `packaging/test-install.sh`（HOME、MIYU_HOME、XDG_* 全指临时目录，想验安装脚本）。脚本末尾执行 `sh packaging/install.sh --home --uninstall`，此时临时家目录的安装目录已经不在；`packaging/install/main.sh` 第 41 行的卸载分支没看 `HOME_ONLY`，落到 `uninstall_system`，Linux 上认出 pacman 后经 sudo 执行 `pacman -R --noconfirm miyu-agent miyu-tui`，卸了本机系统上的这两个包；`miyu-agent-desktop`、核心、托盘没被停，两个包后来由别人装回。修法（只记未改）：`--home --uninstall` 只照家目录判，家目录没装说 `Not installed`；`test-install.sh` 在这类装有系统包的机器上不能走到系统卸载 |
+
 ### 四、施工单的格式
 
 每一张施工单只写这几节（2026-09-28 项目主人定：有了蓝图，施工单变薄）：
