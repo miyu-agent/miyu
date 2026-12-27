@@ -355,7 +355,8 @@ All commands and their arguments are in [Slash commands](../commands.md). The co
 | `/theme`, `/icons`, `/language` | Changes the colors, icons or interface language |
 | `/settings` (`/config`) | Opens the settings page |
 | `/help` | Shows the keys and all commands |
-| `/exit` | Quits the program |
+| `/exit` | Quits the program; the core keeps running |
+| `/shutdown` | Stops the core and quits the program, after asking you to confirm |
 
 For how to use sessions (undo, compaction, export, delete), see [Sessions](../sessions.md).
 
@@ -525,7 +526,7 @@ In the following two cases installing changes nothing, and you need to deal with
 | `Ctrl+J` | Starts a new line on the command line, for multi-line messages |
 | `Ctrl+V` | Reads the clipboard: images and copied files become blocks (`[image 1]`), and long text becomes `[pasted 14 line(s)]`. In PowerShell, `Alt+V` works too |
 
-You can also type slash commands in the shell, or write them as `miyu shellhook <name>` (for example `miyu shellhook model`). `/model`, `/theme`, `/effort`, `/sessions`, `/persona` and `/preset` open a box below the prompt for you to choose from, and after `/model`, `/theme` and `/effort` you can also write the name directly. `/settings` opens the full-screen settings page. `/tui` opens this terminal's session in the full-screen interface. `/exit` and `/language` do nothing in the shell.
+You can also type slash commands in the shell, or write them as `miyu shellhook <name>` (for example `miyu shellhook model`). `/model`, `/theme`, `/effort`, `/sessions`, `/persona` and `/preset` open a box below the prompt for you to choose from, and after `/model`, `/theme` and `/effort` you can also write the name directly. `/settings` opens the full-screen settings page. `/tui` opens this terminal's session in the full-screen interface. `/exit`, `/shutdown` and `/language` do nothing in the shell.
 
 When background tasks the AI started finish, they are printed when you return to the prompt. If a task finishes while the prompt is waiting for your input: fish and zsh print it at once; bash waits until you next press Enter, and PowerShell waits until the prompt is next drawn (when you press Enter or `Ctrl+C`).
 

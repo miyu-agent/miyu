@@ -110,7 +110,8 @@ Besides the core commands, the terminal UI has the following commands of its own
 | `/help` | | | Shows the keys and commands | Yes |
 | `/language` | | | Picks the interface language | Yes |
 | `/export` | | | Exports this session | In the web UI, it is in the session menu |
-| `/exit` | | | Exits | No |
+| `/exit` | | | Exits; the core keeps running | No |
+| `/shutdown` | | | Stops the core and exits, after asking you to confirm | No |
 
 For `/model`, `/effort` and `/connect`, see [Models](models.md); for `/persona` and `/preset`, see [Personas and presets](personas-presets.md); for other keys, see [Terminal UI](heads/tui.md).
 

@@ -110,7 +110,8 @@ miyu config set commands.remember.access off       # 停用 /remember
 | `/help` | | | 查看按键和命令 | 有 |
 | `/language` | | | 选择界面语言 | 有 |
 | `/export` | | | 导出这个会话 | 网页界面里在会话菜单中 |
-| `/exit` | | | 退出 | 没有 |
+| `/exit` | | | 退出，核心继续运行 | 没有 |
+| `/shutdown` | | | 停止核心并退出，执行前会请你确认 | 没有 |
 
 `/model`、`/effort`、`/connect` 的说明见 [模型](models.md)，`/persona`、`/preset` 见 [人格和预设](personas-presets.md)，其他按键见 [终端界面](heads/tui.md)。
 

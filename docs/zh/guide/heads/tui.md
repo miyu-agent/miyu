@@ -355,7 +355,8 @@ AI 用 `show` 给你看的文件、Mermaid 的大图，会先交给这种文件�
 | `/theme`、`/icons`、`/language` | 更换配色、图标、界面语言 |
 | `/settings`（`/config`） | 打开设置页 |
 | `/help` | 查看按键和全部命令 |
-| `/exit` | 退出程序 |
+| `/exit` | 退出程序，核心继续运行 |
+| `/shutdown` | 停止核心并退出程序，执行前会请你确认 |
 
 会话的用法（撤回、压缩、导出、删除）见 [会话](../sessions.md)。
 
@@ -525,7 +526,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 | `Ctrl+J` | 在命令行里换行，用来输入多行的话 |
 | `Ctrl+V` | 读取剪贴板：图片、复制的文件会变成块（`[图片 1]`），大段的文字会变成 `[已粘贴 14 行]`。在 PowerShell 里也可以用 `Alt+V` |
 
-斜杠命令也可以在 shell 里输入，或者写成 `miyu shellhook <名字>`（例如 `miyu shellhook model`）。`/model`、`/theme`、`/effort`、`/sessions`、`/persona`、`/preset` 会在提示符下面打开一个框供你选择，`/model`、`/theme`、`/effort` 后面也可以直接写名字。`/settings` 会打开全屏的设置页。`/tui` 会用全屏界面打开这个终端的会话。`/exit`、`/language` 在 shell 里不起作用。
+斜杠命令也可以在 shell 里输入，或者写成 `miyu shellhook <名字>`（例如 `miyu shellhook model`）。`/model`、`/theme`、`/effort`、`/sessions`、`/persona`、`/preset` 会在提示符下面打开一个框供你选择，`/model`、`/theme`、`/effort` 后面也可以直接写名字。`/settings` 会打开全屏的设置页。`/tui` 会用全屏界面打开这个终端的会话。`/exit`、`/shutdown`、`/language` 在 shell 里不起作用。
 
 AI 启动的后台任务完成后，会在你回到提示符时输出出来。如果任务在提示符等待输入时完成：fish、zsh 会立即输出；bash 要等你下一次按回车，PowerShell 要等下一次绘制提示符（按回车或 `Ctrl+C`）时才输出。
 

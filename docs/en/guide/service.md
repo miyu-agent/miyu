@@ -28,6 +28,8 @@ miyu core stop
 
 This command tells the running core to stop and returns once the core has exited; if no core is running, it does nothing. A turn in progress stops first and continues the next time that session is loaded.
 
+In the terminal UI you can also type `/shutdown`: after you confirm, it stops the core and closes the interface. The web UI program is not stopped with it; to stop that too, run `miyu web stop`.
+
 To start the core by hand and check whether it is running, you can use:
 
 ```sh
