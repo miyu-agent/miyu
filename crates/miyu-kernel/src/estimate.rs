@@ -81,7 +81,8 @@ impl Price for WithImages<'_> {
 /// 锚：最近一次主请求时供应商报的真实用量，和那次请求的样子。
 ///
 /// 不记发给了哪个模型：用量照供应商报的实测起算，换过端点和模型也一样（施工 CT-3）。会话内容没变，变的只是
-/// 分词；走压缩代理（billion-context）时本地的整段估算会高十倍以上，实测更可信。
+/// 分词；走压缩代理（billion-context）时本地的整段估算会高十倍以上，实测更可信。换过去连窗口都放不下的例外，由会话判
+/// （施工 CT-6，`compaction.rs` 的 `outgrown`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Anchor {
     /// 那条 `model.called` 的序号。
@@ -137,7 +138,7 @@ pub fn anchor(history: &History) -> Option<Anchor> {
 }
 
 /// 一次调用报的上下文大小，能不能当锚：说完了（`ok`）、不是辅助请求、带着正数用量的才有。
-fn measured(called: &ModelCalled) -> Option<u64> {
+pub fn measured(called: &ModelCalled) -> Option<u64> {
     // 回顾这类辅助请求报的是它自己那一次的大小，不是主对话的（施工 3-8 四补）。
     if called.result != CallResult::Ok || called.aside() {
         return None;

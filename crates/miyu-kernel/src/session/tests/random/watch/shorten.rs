@@ -4,6 +4,7 @@
 //! - 截过的摘要请求只跟在报了超长的那一次后面，替代到的一样；截到的一次比一次晚，最多截 3 次；请求是截到的以后、
 //!   第 N 条以前的清单，最前面写着截到哪；
 //! - 截过的压缩，代码写的几段最后是摘要没看到的那一段：从上一个检查点后面第一条到截到的那一条；没截过的没有；
+//! - 没报超长就截过的，只有换过模型、换过去还没报过数的（施工 CT-6）；
 //! - 隔离式（施工 6-6 下）：只跟在调了工具、原话写着改走的那一次后面，替代到的、截到的都一样；一次压缩只改走一次，之后
 //!   截短再发的还是隔离式。
 //! - 出错再来（施工 6-6 补）：同一轮里没报超长、没改走、替代到的和上一次一样的，是出错到点再来，截到哪、是不是隔离式
@@ -86,7 +87,12 @@ impl Watch {
             return cut;
         }
         let was_isolated = self.shortenings.isolated && same.is_some();
-        let pending = self.shortenings.pending.take();
+        // 等着再发的那一次是别的 N 的，已经是新的一次压缩，不拿它对（施工 CT-6）。
+        let pending = self
+            .shortenings
+            .pending
+            .take()
+            .filter(|(upto, _, _)| *upto == seen);
         if let (None, Some((_, before_cut, tries))) = (pending, same) {
             if before_cut.is_some() {
                 self.seen_paths.insert("出错再来照截过的发");
@@ -103,7 +109,7 @@ impl Watch {
             return cut;
         }
         let tries = match (cut, pending) {
-            (Some(cut), Some((upto, before, tries))) if upto == seen => {
+            (Some(cut), Some((_, before, tries))) => {
                 self.seen_paths.insert("截短了再发");
                 assert!(
                     before.is_none_or(|before| cut > before),
@@ -112,11 +118,13 @@ impl Watch {
                 assert!(cut < seen, "种子 {seed}：截过了替代到的那一条");
                 tries + 1
             }
-            (Some(_), _) => panic!("种子 {seed}：没报超长的摘要请求却截了"),
-            (None, Some((upto, _, _))) => {
-                assert_ne!(upto, seen, "种子 {seed}：报了超长，再发却没截");
+            (Some(cut), None) if self.measured_elsewhere() => {
+                self.seen_paths.insert("换了模型先截好再发");
+                assert!(cut < seen, "种子 {seed}：截过了替代到的那一条");
                 0
             }
+            (Some(_), None) => panic!("种子 {seed}：没报超长的摘要请求却截了"),
+            (None, Some(_)) => panic!("种子 {seed}：报了超长，再发却没截"),
             (None, None) => 0,
         };
         assert_eq!(
@@ -129,11 +137,20 @@ impl Watch {
         cut
     }
 
+    /// 限额是别的模型的（施工 CT-6）：随机的回答都写 `deepseek-v4`，以前报的用量不是现在这个模型报的。
+    fn measured_elsewhere(&self) -> bool {
+        self.compactions
+            .limits
+            .as_ref()
+            .is_some_and(|limits| limits.model.model.as_str() != "deepseek-v4")
+    }
+
     /// 写了压缩：截过的，代码写的几段最后是摘要没看到的那一段；没截过的没有。
     pub(super) fn shorten_compacted(&mut self, compacted: &ContextCompacted) {
         let seed = self.seed;
         let cut = match self.shortenings.current {
-            Some((upto, cut, _)) if upto == compacted.upto => cut,
+            // 换上提前压好的那一份的，不是最近发的那一次写的。
+            Some((upto, cut, _)) if upto == compacted.upto && !compacted.prepared => cut,
             _ => None,
         };
         match cut {

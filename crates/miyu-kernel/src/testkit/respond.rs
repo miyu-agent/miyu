@@ -172,7 +172,7 @@ impl Stage {
         let mut inputs = vec![Input::RequestSent {
             at: self.tick(),
             seen,
-            model: model(),
+            model: self.answering(),
             request: hash,
         }];
         if line.error.is_none() || line.says_something() {

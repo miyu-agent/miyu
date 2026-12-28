@@ -151,7 +151,7 @@
 ```json
 → {"jsonrpc":"2.0","id":"s1","method":"subscribe","params":{"session":"01a14aca-…","stream":"events","after":30}}
 ← （先推 31 到 42 号事件）
-← {"id":"s1","jsonrpc":"2.0","result":{"compaction_line":50,"limits":{"compaction_line":850000,"window":1000000},"model":{"endpoint":"deepseek","model":"deepseek-v4","ref":"deepseek/deepseek-v4"},"upto":42,"vision":"c/w",…}}
+← {"id":"s1","jsonrpc":"2.0","result":{"compaction_line":50,"limits":{"compaction_line":800000,"window":1000000},"model":{"endpoint":"deepseek","model":"deepseek-v4","ref":"deepseek/deepseek-v4"},"upto":42,"vision":"c/w",…}}
 ```
 
 **出错**

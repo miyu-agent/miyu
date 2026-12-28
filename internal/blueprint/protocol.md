@@ -1498,14 +1498,14 @@ Markdown 的回应 `{"path" | "text", "bytes", "tokens", "upto", "redacted", "ch
 例子：会话照 `models.chat` 记下 `deepseek/deepseek-v4`，核心照 DeepSeek 的资料，窗口 1000000、最大输出 393216，压缩线 = 1000000 − min(393216, 20000) − 13000；没设默认人格，会话无人格，没有 `persona` 这一格（施工 P-4 上）（键照字母先后排）：
 
 ```json
-{"id":"c2","jsonrpc":"2.0","result":{"compactable":false,"default_workspace":"<默认工作区>","jobs":[],"limits":{"compaction_line":850000,"window":1000000},"model":{"endpoint":"deepseek","model":"deepseek-v4","ref":"deepseek/deepseek-v4"},"permission":{"level":"full","read_only":false},"preset":"full","usage":{"amounts":[],"cache_breaks":0,"compactions":0,"main":{"cache_read":0,"cache_write":0,"output":0,"uncached":0},"requests":0,"unpriced":0,"usage":{"cache_read":0,"cache_write":0,"output":0,"uncached":0}},"workspace":{"cwd":"<工作区>","dirs":[]}}}
+{"id":"c2","jsonrpc":"2.0","result":{"compactable":false,"default_workspace":"<默认工作区>","jobs":[],"limits":{"compaction_line":800000,"window":1000000},"model":{"endpoint":"deepseek","model":"deepseek-v4","ref":"deepseek/deepseek-v4"},"permission":{"level":"full","read_only":false},"preset":"full","usage":{"amounts":[],"cache_breaks":0,"compactions":0,"main":{"cache_read":0,"cache_write":0,"output":0,"uncached":0},"requests":0,"unpriced":0,"usage":{"cache_read":0,"cache_write":0,"output":0,"uncached":0}},"workspace":{"cwd":"<工作区>","dirs":[]}}}
 ```
 
 （`<工作区>` 是在 `~` 里造的会话退回的默认工作区，照真实的那个写，施工 9-7 上。）
 
 模型的资料没报窗口的：`{"id":"c2","jsonrpc":"2.0","result":{"limits":{},"model":{…}}}`。
 
-上面那个会话钉了压缩触发线 50、看图模型 `c/w`，还没开回合的（只列变了的几格，键照字母先后排）：`{"id":"c2","jsonrpc":"2.0","result":{"compactable":false,"compaction_line":50,…,"limits":{"compaction_line":850000,"window":1000000},…,"vision":"c/w","workspace":{…}}}`；开过一个回合以后 `limits.compaction_line` 是 500000。
+上面那个会话钉了压缩触发线 50、看图模型 `c/w`，还没开回合的（只列变了的几格，键照字母先后排）：`{"id":"c2","jsonrpc":"2.0","result":{"compactable":false,"compaction_line":50,…,"limits":{"compaction_line":800000,"window":1000000},…,"vision":"c/w","workspace":{…}}}`；开过一个回合以后 `limits.compaction_line` 是 500000。
 
 1. 订阅：从这一刻起的推送都转给这个连接。不写 `after` 的，以前的不补。没在跑的会话先载入。
 2. 不写 `after` 的：这个连接已经订阅着这个会话、还在推的，还是那一个，回应照样带限额；停了推的（掉了队、会话停了），换一个新的。写了 `after` 的总是换一个新的（「补发」第 6 条）。

@@ -1,5 +1,5 @@
 //! 场景：被动压缩（`internal/blueprint/compaction.md` 第六条、第十条第 3 条，施工 6-7）。主请求被供应商报上下文超长，一个
-//! 字都没收到的，落了盘先压（`trigger` 是 `overflow`）再重发一次；重发还超长照出错结束，算一次失败。
+//! 字都没收到的，落了盘先压（`trigger` 是 `overflow`）再重发一次；重发还超长的，连最后一组再压一次（施工 CT-6）；还超长照出错结束，算一次失败。
 //!
 //! 窗口给得很大，本地估算不到线，只有供应商报的超长才压；要看自动压缩的时候再把线收紧。
 
@@ -186,17 +186,71 @@ fn the_last_group_stays_even_when_it_is_bigger_than_the_tail() {
     );
 }
 
+/// 读回来的一大份，本地估得偏小、供应商说放不下（施工 CT-6）：压完前面重发还是放不下，连它一起压再发，这一轮接着干完，不出错结束。
+#[test]
+fn a_last_group_that_still_does_not_fit_is_compacted_too() {
+    let mut stage = overflowing();
+    wide(&mut stage);
+    stage.model([Line::says("好。")]);
+    stage.say("hi");
+    stage.model([
+        Line::calls("", &[("read", "{}")]),
+        too_long(),
+        Line::says("S1"),
+        too_long(),
+        Line::says("S2"),
+        Line::says("看完了。"),
+    ]);
+    stage.tools([Play::Done("x".repeat(400))]);
+    stage.say("看看");
+    assert!(!ended_with_error(&stage));
+    let compacted = compactions(&stage);
+    assert_eq!(compacted.len(), 2);
+    let result = stage
+        .log()
+        .iter()
+        .find(|event| matches!(event.body, Body::ToolResult(_)))
+        .map(|event| event.seq.get())
+        .unwrap();
+    assert!(compacted[0].0 < result && compacted[1].0 >= result);
+}
+
+/// 前面没什么可压的：不白压一次前面，头一次就连最后一组一起压。
+#[test]
+fn with_little_before_the_last_group_it_goes_at_once() {
+    let mut stage = overflowing();
+    wide(&mut stage);
+    stage.model([Line::says("好。")]);
+    stage.say("hi");
+    stage.model([
+        Line::calls("", &[("read", "{}")]),
+        too_long(),
+        Line::says("S"),
+        Line::says("看完了。"),
+    ]);
+    stage.tools([Play::Done("x".repeat(40_000))]);
+    stage.say("看看");
+    assert!(!ended_with_error(&stage));
+    assert_eq!(compactions(&stage).len(), 1);
+}
+
 #[test]
 fn a_resend_that_is_still_too_long_counts_as_a_failure() {
     let mut stage = overflowing();
     wide(&mut stage);
     stage.model([Line::says("好。")]);
     stage.say("hi");
-    // 被动压完，重发还是超长：出错结束，算一次失败。
-    stage.model([too_long(), Line::says("S"), too_long()]);
+    // 被动压完，重发还是超长，连剩下的一组也压（施工 CT-6）；再超长，没有能压的了：出错结束，算一次失败。
+    stage.model([
+        too_long(),
+        Line::says("S"),
+        too_long(),
+        Line::says("S"),
+        too_long(),
+    ]);
     stage.say("a");
     assert!(ended_with_error(&stage));
-    assert_eq!(compactions(&stage).len(), 1, "一步只压一次");
+    assert_eq!(compactions(&stage).len(), 2, "一步至多压两次");
     // 接着两轮到线自动压、摘要请求出错：连同上面那一次数到 3，暂停。
     stage.model([Line::says("好。").reports(500)]);
     wide(&mut stage);
@@ -228,7 +282,13 @@ fn a_resend_that_reaches_the_count_pauses_before_the_turn_ends() {
     wide(&mut stage);
     stage.model([Line::says("好。")]);
     stage.say("hi");
-    stage.model([too_long(), Line::says("S"), too_long()]);
+    stage.model([
+        too_long(),
+        Line::says("S"),
+        too_long(),
+        Line::says("S"),
+        too_long(),
+    ]);
     stage.say("a");
     assert!(ended_with_error(&stage));
     assert_eq!(
@@ -241,11 +301,12 @@ fn a_resend_that_reaches_the_count_pauses_before_the_turn_ends() {
     );
 }
 
+/// 暂停着的，供应商报了超长照样压了再发（施工 CT-6）：以前这一轮出错结束。
 #[test]
-fn while_paused_a_too_long_request_is_not_compacted() {
+fn while_paused_a_too_long_request_is_still_compacted() {
     let mut stage = overflowing();
     wide(&mut stage);
-    stage.model([Line::says("好。").reports(500)]);
+    stage.model([Line::says("好。").reports(150)]);
     stage.say("hi");
     narrow(&mut stage);
     for words in ["a", "b", "c"] {
@@ -254,42 +315,28 @@ fn while_paused_a_too_long_request_is_not_compacted() {
     }
     assert_eq!(pauses(&stage).len(), 1);
     wide(&mut stage);
-    let asked = stage.requests().len();
-    stage.model([too_long()]);
+    stage.model([too_long(), Line::says("S"), Line::says("嗯。")]);
     stage.say("d");
-    assert_eq!(stage.requests().len(), asked + 1, "暂停着不压，不重发");
-    assert!(compactions(&stage).is_empty());
-    assert!(ended_with_error(&stage));
+    assert_eq!(compactions(&stage).len(), 1);
+    assert!(!ended_with_error(&stage));
 }
 
+/// 每次压完重发都答上了的（施工 CT-6）：压缩有用，窗口配大了、没报窗口的模型靠它接着用，压多少次都不停。以前第 4 次写暂停。
 #[test]
-fn quick_refills_count_for_passive_compactions_too() {
-    let mut stage = overflowing();
-    wide(&mut stage);
-    stage.model([Line::says("好。")]);
-    stage.say("hi");
-    for words in ["a", "b", "c"] {
-        stage.model([too_long(), Line::says("S"), Line::says("嗯。")]);
-        stage.say(words);
+fn passive_compactions_that_let_the_request_through_never_pause() {
+    for window in [Some(1_000_000), None] {
+        let mut stage = overflowing();
+        stage.limits(window, None);
+        stage.model([Line::says("好。")]);
+        stage.say("hi");
+        for turn in 0..8 {
+            stage.model([too_long(), Line::says("S"), Line::says("嗯。")]);
+            stage.say(&format!("第 {turn} 句"));
+            assert!(!ended_with_error(&stage), "窗口 {window:?} 第 {turn} 句");
+        }
+        assert_eq!(compactions(&stage).len(), 8);
+        assert!(pauses(&stage).is_empty());
     }
-    let refills: Vec<_> = stage
-        .log()
-        .iter()
-        .filter_map(|event| match &event.body {
-            Body::ContextCompacted(compacted) => Some(compacted.refills),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(refills, [None, Some(1), Some(2)]);
-    // 第四次：不压，写暂停，这一轮照出错结束。
-    stage.model([too_long()]);
-    stage.say("d");
-    assert_eq!(compactions(&stage).len(), 3);
-    assert_eq!(
-        pauses(&stage).first().map(|paused| paused.reason.clone()),
-        Some(PauseReason::TooLarge)
-    );
-    assert!(ended_with_error(&stage));
 }
 
 #[test]

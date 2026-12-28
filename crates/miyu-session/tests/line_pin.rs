@@ -3,7 +3,7 @@
 //! `session.policy_changed`，给头看的压缩线跟着换。
 //!
 //! 窗口 20 万、没报最大输出（减法那一条是 17 万），关掉提前压（到线当场压）。第一句 13 万 token，比尾巴的预算大，到线时有得压：
-//! 照出厂的 85（17 万）不压，60（12 万）、50（10 万）压。剧本报的用量和它差不多：换了快照的那一轮锚作废（`compaction.md`
+//! 照出厂的 80（16 万）不压，60（12 万）、50（10 万）压。剧本报的用量和它差不多：换了快照的那一轮锚作废（`compaction.md`
 //! 第一条第 1 款，锚不跨换快照），照整份本地估算，所以这里用真的长度，不靠剧本报的数。
 
 use std::sync::Arc;
@@ -77,8 +77,8 @@ async fn a_changed_config_line_takes_the_next_turn() {
         ask(&handle, id, say(words)).await.expect("会话在跑");
         until_turn_ends(&mut pushes).await;
     }
-    assert_eq!(handle.limits().compaction_line, Some(170_000));
-    assert_eq!(compactions(&home.log(handle.id())), 0, "照 85 不压");
+    assert_eq!(handle.limits().compaction_line, Some(160_000));
+    assert_eq!(compactions(&home.log(handle.id())), 0, "照 80 不压");
     config.send_replace(source("line = 60\n"));
     ask(&handle, "cmd-3", say("第三句"))
         .await
@@ -106,7 +106,7 @@ async fn a_pinned_line_beats_the_config_and_null_follows_it_again() {
         .expect("会话在跑");
     assert_eq!(
         handle.limits().compaction_line,
-        Some(170_000),
+        Some(160_000),
         "钉了没开回合的还是原来的"
     );
     ask(&handle, "cmd-2", say("再说一句"))
@@ -126,7 +126,7 @@ async fn a_pinned_line_beats_the_config_and_null_follows_it_again() {
     until_turn_ends(&mut pushes).await;
     assert_eq!(
         handle.limits().compaction_line,
-        Some(170_000),
+        Some(160_000),
         "去掉了回到跟着配置"
     );
     stop(&handle).await;

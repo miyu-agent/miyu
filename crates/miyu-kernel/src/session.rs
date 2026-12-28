@@ -174,6 +174,8 @@ pub struct Session {
     titling: Option<aside::Aside>,
     /// 提前压好的账（施工 6-11 上，`prepare.rs`）：只在内存里，载入以后没有。
     prepare: prepare::Prepare,
+    /// 摘要连着几次没写成（施工 CT-6，`compaction.rs`）。
+    unwritten: compaction::Unwritten,
     /// 会话的引用和最近一次换模型写在第几条（施工 8-10，`configure.rs`）：每追加一条记一次。
     reference: configure::Reference,
     /// 转述过哪些图、哪些正在转（施工 8-17，`sight.rs`）：转述过的每追加一条记一次。

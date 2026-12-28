@@ -43,7 +43,7 @@ pub struct Breakdown {
     pub limits: ContextLimits,
     /// 用量，同 [`Session::context_used`]：有锚的是锚加上锚以后的本地估算，没有的整份估；算不了的没有。
     pub used: Option<u64>,
-    /// 锚：最近一次主请求时供应商报的（发给的模型和现在的一样才算）。有它，`used` 就是照实测起算的。
+    /// 锚：最近一次主请求时供应商报的。有它，`used` 就是照实测起算的。
     pub anchor: Option<u64>,
     /// system 一整段。
     pub system: u64,
@@ -145,8 +145,10 @@ impl Session {
             Some(price) => price,
             None => &NO_PRICE,
         };
-        // 换了模型也照用最近一次实测（会话内容没变）：走压缩代理时本地估算会高十倍以上，实测更可信。
-        let anchor = if self.limits.is_some() {
+        // 换了模型也照用最近一次实测（会话内容没变）：走压缩代理时本地估算会高十倍以上，实测更可信。换过去连窗口都放不下的，
+        // 用量照估算（`outgrown`，施工 CT-6），不算实测。
+        let measured = self.limits.is_some() && self.outgrown(&self.history, &request).is_none();
+        let anchor = if measured {
             estimate::anchor(&self.history).map(|anchor| anchor.reported)
         } else {
             None

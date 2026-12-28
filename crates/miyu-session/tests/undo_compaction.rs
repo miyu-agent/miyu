@@ -1,4 +1,4 @@
-//! 真的撤销能撤掉压缩（施工 6-9）：第一轮打个招呼；第二轮她读了一个小文件、一个大文件，读完就过线，在这一轮里压，小
+//! 真的撤销能撤掉压缩（施工 6-9）：第一轮打个招呼；第二轮她读了一个小文件、一个大文件，读完就过线，看过以后在这一轮里压，小
 //! 文件重读进检查点；第三轮再说一句。撤掉第二轮，执行器从磁盘读回更早的日志，上下文回到压缩前；恢复把压缩放回来，不请求
 //! 模型，重读的原文照 blob 取回，接着的请求里照样有。撤掉以后停了再载入，内核照日志认出那次压缩不算了。
 
@@ -43,7 +43,8 @@ const SUMMARY: &str = "<summary>她读了两个文件。</summary>";
 /// 重读进检查点的小文件，在检查点里的样子。
 const SMALL: &str = "\">\nalpha\n\n</file>\n";
 
-/// 第一轮打招呼；第二轮读 `a.txt`（小）和 `big.txt`（约 4 万字节），读完就过线，这一轮里压；第三轮再说一句。剧本后面
+/// 第一轮打招呼；第二轮读 `a.txt`（小）和 `big.txt`（约 4 万字节），读完就过线：整份还放得下，先发给她看，
+/// 她再读一份 `b.txt`，这时压（施工 CT-6），压在这一轮里；第三轮再说一句。剧本后面
 /// 接着 `more`。交回场地、剧本、会话，和压缩所在的那一轮。窗口 32000（重读要窗口不小于 32000）：线 10400，读了大文件就过线。
 async fn compacted(more: Vec<Play>) -> (Home, Script, Handle, TurnId) {
     // 测的是到线当场压：关掉提前压（施工 6-11 补起开着的会接着说，压缩挪到下一步，见内核的 `scenario/prepare_go.rs`）。
@@ -52,6 +53,7 @@ async fn compacted(more: Vec<Play>) -> (Home, Script, Handle, TurnId) {
     let work = home.scratch.0.join("work");
     std::fs::create_dir_all(&work).expect("建得了");
     std::fs::write(work.join("a.txt"), "alpha\n").expect("写得进");
+    std::fs::write(work.join("b.txt"), "beta\n").expect("写得进");
     let big: String = (0..1000)
         .map(|n| format!("{n:05} lorem ipsum dolor sit amet\n"))
         .collect();
@@ -62,6 +64,7 @@ async fn compacted(more: Vec<Play>) -> (Home, Script, Handle, TurnId) {
             ("read", r#"{"file_path":"a.txt"}"#),
             ("read", r#"{"file_path":"big.txt"}"#),
         ]),
+        Play::calls(&[("read", r#"{"file_path":"b.txt"}"#)]),
         Play::Says(SUMMARY),
         Play::Says("好。"),
         Play::Says("嗯。"),
@@ -114,7 +117,7 @@ async fn restoring_the_undone_compaction_brings_it_back_with_its_files() {
         matches!(restored, Ok(Outcome::Accepted { .. })),
         "{restored:?}"
     );
-    assert_eq!(script.requests().len(), 5, "撤销、恢复都不请求模型");
+    assert_eq!(script.requests().len(), 6, "撤销、恢复都不请求模型");
     let mut pushes = watch(&handle).await;
     ask(&handle, "cmd-6", say("还在吗"))
         .await
@@ -149,5 +152,5 @@ async fn after_the_undo_and_a_reload_the_context_is_back_before_the_compaction()
     for gone in ["读一下", "接着来", "00999 lorem"] {
         assert!(!after.contains(gone), "撤掉的不在：{after}");
     }
-    assert_eq!(requests.len(), 6, "没有再压：一轮一次请求");
+    assert_eq!(requests.len(), 7, "没有再压：一轮一次请求");
 }

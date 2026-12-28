@@ -1,8 +1,11 @@
 //! 混合压缩（`internal/blueprint/compaction.md` 第十六条，施工 CT-5，照 LiteMiyu 御剑版）：走完了的几轮换成清单，人的话、她的回答
 //! 原样，工具一次一行标题，在本机写好，不请求模型。光换清单不够的才请模型写一份摘要，夹进清单里：
 //!
-//! - 没走完的那一轮太长：清单全留，摘要接在最后，那一轮走完以后下一次压缩就不带它了；
-//! - 清单自己太长、换了也省不下多少、人附了要求：摘要放在最前，后面只留最近几轮的清单。
+//! - 没走完的那一轮太长：清单全留，摘要接在最后（`current`），那一轮走完以后下一次压缩就不带它了。还放得下时在后台写
+//!   （`prepare.rs`），放不下了才停下来等；
+//! - 清单超过窗口的两成、人附了要求：摘要放在最前，后面只留最近几轮的清单。
+//!
+//! 摘要没写成的光换清单接着干（施工 CT-6），不停住。
 //!
 //! 清单怎么写是组装器的事（[`crate::assemble::Assembler::outline`]）；这里管要不要请模型、几截怎么拼、上一次的怎么接着用。
 
@@ -11,7 +14,20 @@ use crate::assemble::Listed;
 use crate::estimate;
 use crate::event::{Body, CompactTrigger, EndReason, Outline, Stretch};
 use crate::id::Seq;
+use crate::session::overflow::Passive;
+use crate::session::turn::Stage;
 use crate::session::{Outlining, Session};
+
+/// 光换清单行不行，看到什么地步（[`Session::outline_enough`]）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::session) enum Bar {
+    /// 照规矩：长的一轮、太长的清单请模型写。
+    Enough,
+    /// 摘要连着没写成几次了：换完回到压缩线内就换，回不去的再请模型试一次。
+    Tired,
+    /// 这一次的摘要没写成：只要比压之前小就换。
+    Any,
+}
 
 /// 压缩以后写什么。
 #[derive(Debug)]
@@ -44,16 +60,49 @@ impl Sheet {
                 bytes: listed.text.len() as u64,
             }
         };
+        // 照先后：那份摘要讲到的后面还有的几段（那一轮接着干的），排在它后面。
+        let early = self.early.as_ref().map(&mut stretch);
+        let after = self.after_current();
+        let mut turns: Vec<Stretch> = self.turns[..after].iter().map(&mut stretch).collect();
+        let current = self.current.as_ref().map(&mut stretch);
+        turns.extend(self.turns[after..].iter().map(&mut stretch));
         let outline = Outline {
-            early: self.early.as_ref().map(&mut stretch),
-            turns: self.turns.iter().map(&mut stretch).collect(),
-            current: self.current.as_ref().map(&mut stretch),
+            early,
+            turns,
+            current,
         };
         (text, outline)
     }
 
-    /// 照上一个检查点记着的几截拆开；对不上的（日志被改过）没有。
-    fn split(summary: &str, outline: &Outline) -> Option<Sheet> {
+    /// 从第几段清单起排在 `current` 后面；没有 `current` 的是全部。
+    fn after_current(&self) -> usize {
+        let Some(current) = &self.current else {
+            return self.turns.len();
+        };
+        self.turns
+            .iter()
+            .take_while(|listed| listed.upto <= current.upto)
+            .count()
+    }
+
+    /// 照上一个检查点记着的几截拆开；对不上的（日志被改过）没有。`current` 讲到的后面还有几段的，以前的版本照样把它拼在最后，现在照
+    /// 先后：`heads` 认一截字是不是讲到第几条为止的摘要，两种拼法哪一种对得上照哪一种。
+    fn split(summary: &str, outline: &Outline, heads: impl Fn(&Listed) -> bool) -> Option<Sheet> {
+        let after = outline
+            .current
+            .as_ref()
+            .map_or(outline.turns.len(), |current| {
+                let ahead = |turn: &&Stretch| turn.upto <= current.upto;
+                outline.turns.iter().take_while(ahead).count()
+            });
+        [after, outline.turns.len()].into_iter().find_map(|at| {
+            Sheet::split_at(summary, outline, at)
+                .filter(|sheet| sheet.current.as_ref().is_none_or(&heads))
+        })
+    }
+
+    /// 拆开：`current` 排在第 `at` 段清单前面。
+    fn split_at(summary: &str, outline: &Outline, at: usize) -> Option<Sheet> {
         let mut rest = summary;
         let mut take = |stretch: &Stretch| {
             let (text, after) = rest.split_at_checked(usize::try_from(stretch.bytes).ok()?)?;
@@ -63,16 +112,23 @@ impl Sheet {
                 text: text.to_string(),
             })
         };
+        let early = match &outline.early {
+            Some(stretch) => Some(take(stretch)?),
+            None => None,
+        };
+        let (before, behind) = outline.turns.split_at_checked(at)?;
+        let mut turns: Vec<Listed> = before.iter().map(&mut take).collect::<Option<_>>()?;
+        let current = match &outline.current {
+            Some(stretch) => Some(take(stretch)?),
+            None => None,
+        };
+        for stretch in behind {
+            turns.push(take(stretch)?);
+        }
         let sheet = Sheet {
-            early: match &outline.early {
-                Some(stretch) => Some(take(stretch)?),
-                None => None,
-            },
-            turns: outline.turns.iter().map(&mut take).collect::<Option<_>>()?,
-            current: match &outline.current {
-                Some(stretch) => Some(take(stretch)?),
-                None => None,
-            },
+            early,
+            turns,
+            current,
         };
         rest.is_empty().then_some(sheet)
     }
@@ -119,7 +175,12 @@ impl Session {
             Some(Body::ContextCompacted(old)) if old.trigger != Some(CompactTrigger::Clear) => old
                 .outline
                 .as_ref()
-                .and_then(|outline| Sheet::split(&old.summary, outline))
+                .and_then(|outline| {
+                    Sheet::split(&old.summary, outline, |current| {
+                        let head = assembler.outlined(current.upto, "-");
+                        head.lines().next() == current.text.lines().next()
+                    })
+                })
                 .unwrap_or_else(|| Sheet {
                     early: Some(Listed {
                         upto: old.upto,
@@ -150,33 +211,34 @@ impl Session {
             })
     }
 
-    /// 光换清单够不够（第十六条第 2 条）：够的交回替代到哪和清单。先只换走完了的几轮，没走完的那一轮一个字不动；换完还占着一大半
-    /// 的，那一轮替代掉的不长就一起换，长的要请模型写（长的一轮只剩标题的话，她接不上自己在干什么）。`tired` 是摘要已经连着没写成
-    /// 几次了，只要省得下就换。
-    pub(in crate::session) fn outline_enough(
-        &self,
-        due: &Due,
-        tired: bool,
-    ) -> Option<(Seq, Sheet)> {
+    /// 光换清单够不够（第十六条第 2 条）：先只换走完了的几轮，没走完的那一轮一个字不动，换完不到压缩线一半的就这样。不够的，
+    /// 没走完的那一轮替代掉的不长就一起换，长的请模型写（只剩标题的话，她接不上自己做到哪了）；清单超过窗口的两成、换完还在压缩线
+    /// 上面而摘要省得下的，也请模型写。摘要写不成的放宽，见 [`Bar`]。
+    pub(in crate::session) fn outline_enough(&self, due: &Due, bar: Bar) -> Option<(Seq, Sheet)> {
         if due.instructions.is_some() {
             return None;
         }
         let numbers = self.outlining()?;
         let window = self.limits.as_ref()?.window;
-        // 换完占多少；省不下多少的不换：缓存断一次的钱比省下的还多。
-        let most = part(due.used, 100u64.saturating_sub(numbers.least_percent));
+        let line = self.line();
         let worth = |upto: Seq| {
             let sheet = self.sheet(upto)?;
             let (summary, outline) = sheet.compose();
             let after = self.used_after(upto, (&summary, Some(outline)), "")?;
-            let short = tired
-                || window.is_none_or(|window| {
-                    self.tokens(sheet.lasting()) <= part(window, numbers.most_percent)
-                });
-            (after <= most && short).then_some((after, sheet))
+            let listed = self.tokens(sheet.lasting());
+            let within = |percent| window.is_none_or(|window| listed <= part(window, percent));
+            // 清单已经不超过摘要那一份的，写摘要也省不下什么。
+            let short = within(numbers.most_percent)
+                && (line.is_none_or(|line| after <= line) || within(numbers.kept_percent));
+            let fine = match bar {
+                Bar::Enough => short,
+                Bar::Tired => short || line.is_none_or(|line| after <= line),
+                Bar::Any => true,
+            };
+            (after < due.used && fine).then_some((after, sheet))
         };
         // 压缩线算不出来的照压之前的一半看。
-        let half = self.line().unwrap_or(due.used) / 2;
+        let half = line.unwrap_or(due.used) / 2;
         if let Some(done) = self.finished().filter(|done| *done < due.upto)
             && let Some(done) = settle(&self.history.ordered(), done)
             && self.said_by(done)
@@ -186,10 +248,35 @@ impl Session {
             return Some((done, sheet));
         }
         let rest = self.finished().is_none_or(|done| done < due.upto);
-        if rest && !tired && self.long_turn(due.upto) {
+        if rest && bar == Bar::Enough && self.long_turn(due.upto) {
             return None;
         }
         worth(due.upto).map(|(_, sheet)| (due.upto, sheet))
+    }
+
+    /// 摘要写不成的话，有没有清单可换：人要的没有。
+    pub(in crate::session) fn outline_can(&self, due: &Due) -> bool {
+        due.trigger != CompactTrigger::Manual && self.outline_enough(due, Bar::Any).is_some()
+    }
+
+    /// 自动压缩的摘要没写成、不再来了（施工 CT-6）：光换清单省得下的，记下换清单，回到准备好，交回真；人要的、省不下的交回假，
+    /// 照失败算。`counts` 是算不算一次没写成：供应商只是叫多等一会儿的不算。
+    pub(in crate::session) fn outline_instead(&mut self, due: Due, counts: bool) -> bool {
+        if !self.outline_can(&due) {
+            return false;
+        }
+        let Some(turn) = self.turn.as_mut() else {
+            return false;
+        };
+        turn.passive = Some(Passive::Outline(due));
+        turn.stage = Stage::Ready;
+        // 重试的次数和主请求合用：摘要用掉的不算在接着发的主请求头上。被动压过的记号留着：重发还超长的照样算一次失败。
+        turn.retries = 0;
+        turn.stalled = false;
+        if counts {
+            self.not_written(false);
+        }
+        true
     }
 
     /// 检查点后面到第 `upto` 条为止，有人的话或者她的回答：有得换。
@@ -263,7 +350,7 @@ impl Session {
     }
 
     /// 这么多字节照本地估算折成的 token，真值的口径。
-    fn tokens(&self, bytes: u64) -> u64 {
+    pub(in crate::session) fn tokens(&self, bytes: u64) -> u64 {
         self.scale()
             .apply(bytes.div_ceil(estimate::BYTES_PER_TOKEN))
     }

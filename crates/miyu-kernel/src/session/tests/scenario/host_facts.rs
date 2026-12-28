@@ -94,11 +94,11 @@ fn compacted_in_the_middle_of_a_turn_they_come_back_before_the_next_request() {
             "19 turn.ended:completed kernel t3",
         ]
     );
-    // 压完的那一次主请求就带上了：检查点以后只有它们。
+    // 压完的那一次主请求就带上了：检查点以后是她还没看过的那一步，和它们。
     let (_, request) = &stage.requests()[2];
     assert_eq!(
         listed_request(request),
-        "11 model.called\n13 context.injected\n14 context.injected\n15 context.injected\n16 context.injected\n"
+        "8 message.assistant\n9 model.called\n10 tool.result\n11 model.called\n13 context.injected\n14 context.injected\n15 context.injected\n16 context.injected\n"
     );
 }
 
@@ -284,7 +284,7 @@ fn compacted_mid_turn_from_tui_refills_channel_after_model_and_next_turn_does_no
     let (_, req) = &stage.requests()[2];
     assert_eq!(
         listed_request(req),
-        "13 model.called\n15 context.injected\n16 context.injected\n17 context.injected\n18 context.injected\n19 context.injected\n20 context.injected\n"
+        "10 message.assistant\n11 model.called\n12 tool.result\n13 model.called\n15 context.injected\n16 context.injected\n17 context.injected\n18 context.injected\n19 context.injected\n20 context.injected\n"
     );
 
     // 下一轮同一来源：不重复发 channel。

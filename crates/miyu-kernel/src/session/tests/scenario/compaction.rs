@@ -113,7 +113,7 @@ fn over_the_line_at_the_start_of_a_turn_she_summarizes_first() {
 }
 
 #[test]
-fn over_the_line_in_the_middle_of_a_turn_it_is_compacted_up_to_the_last_event() {
+fn over_the_line_in_the_middle_of_a_turn_what_she_has_not_read_stays() {
     let mut stage = compacting(None);
     line(&mut stage, 100);
     stage.model([
@@ -138,15 +138,15 @@ fn over_the_line_in_the_middle_of_a_turn_it_is_compacted_up_to_the_last_event() 
             "15 turn.ended:completed kernel t3",
         ])
     );
-    // 第一次没锚，不过线；有了锚（报 110）过线，替代到最后一条。
+    // 第一次没锚，不过线；有了锚（报 110）过线。刚读回来的她还没看过，回复和结果留着，替代到它们前面。
     let (seen, summary) = request(&stage, 1);
-    assert_eq!(seen, 8);
-    assert_eq!(summary, listing(&stage.log()[..8]) + "summarize\n");
+    assert_eq!(seen, 5);
+    assert_eq!(summary, listing(&stage.log()[..5]) + "summarize\n");
     // 压完了，环境、权限两块事实比不到，再注入一次，排在检查点后面。
     let (_, main) = request(&stage, 2);
     assert_eq!(
         main,
-        "9 model.called\n11 context.injected\n12 context.injected\n"
+        "6 message.assistant\n7 model.called\n8 tool.result\n9 model.called\n11 context.injected\n12 context.injected\n"
     );
 }
 

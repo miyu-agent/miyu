@@ -253,6 +253,7 @@ impl Loader {
             naming,
             titling: None,
             prepare: super::prepare::Prepare::default(),
+            unwritten: super::compaction::Unwritten::default(),
             reference,
             sight,
             grants,

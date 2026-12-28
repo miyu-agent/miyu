@@ -48,6 +48,7 @@ impl Session {
             naming: super::title::Naming::default(),
             titling: None,
             prepare: super::prepare::Prepare::default(),
+            unwritten: super::compaction::Unwritten::default(),
             reference: super::configure::Reference::default(),
             sight: super::sight::Sight::default(),
             grants: super::grants::Grants::default(),

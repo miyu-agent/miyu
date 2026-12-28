@@ -3,7 +3,7 @@
 //! 照上限），`limits.context` 是上限；`session.context` 同样带上。太小的 `bad_params`，`data.min` 是最少要多少，什么都不记。
 //! `/context` 设、去掉、看，回执照连接的语言。
 //!
-//! 替身没报最大输出：输出预留照出厂策略的上限 20000，余量 13000 和窗口的 5% 取小，压缩线至多窗口的 85%；算得出压缩线的最小
+//! 替身没报最大输出：输出预留照出厂策略的上限 20000，余量 13000 和窗口的 5% 取小，压缩线至多窗口的 80%；算得出压缩线的最小
 //! 窗口是 21053。
 
 use serde_json::{Value, json};
@@ -43,7 +43,7 @@ async fn the_cap_takes_the_smaller_window_at_once() {
     let session = client.create("c1", "~").await;
     assert_eq!(
         limits(&mut client, "c2", &session).await,
-        json!({"window": 1_000_000, "compaction_line": 850_000})
+        json!({"window": 1_000_000, "compaction_line": 800_000})
     );
     let reply = configure(&mut client, "c3", &session, json!(128_000)).await;
     assert_eq!(reply["result"], json!({}), "{reply}");
@@ -58,7 +58,7 @@ async fn the_cap_takes_the_smaller_window_at_once() {
     assert_eq!(reply["result"], json!({}), "{reply}");
     assert_eq!(
         limits(&mut client, "c7", &session).await,
-        json!({"window": 1_000_000, "compaction_line": 850_000})
+        json!({"window": 1_000_000, "compaction_line": 800_000})
     );
     assert_eq!(
         caps(&home, &session),
@@ -150,7 +150,7 @@ async fn the_context_command_sets_shows_and_takes_off() {
     let session = client.create("c1", "~").await;
     let said = |reply: &Value| reply["result"]["said"].clone();
     let shown = run(&mut client, &session, "k1", "/context").await;
-    assert_eq!(said(&shown), "未设置上下文上限，压缩线约 850k。", "{shown}");
+    assert_eq!(said(&shown), "未设置上下文上限，压缩线约 800k。", "{shown}");
     assert_eq!(
         shown["result"]["events"].as_array().map(Vec::len),
         Some(1),
@@ -168,15 +168,15 @@ async fn the_context_command_sets_shows_and_takes_off() {
     );
     assert_eq!(
         said(&run(&mut client, &session, "k4", "/context 200000").await),
-        "上下文上限已设为约 200k，压缩线约 170k。"
+        "上下文上限已设为约 200k，压缩线约 160k。"
     );
     assert_eq!(
         said(&run(&mut client, &session, "k5", "/context 1m").await),
-        "上下文上限已设为约 1m，压缩线约 850k。"
+        "上下文上限已设为约 1m，压缩线约 800k。"
     );
     assert_eq!(
         said(&run(&mut client, &session, "k6", "/context unset").await),
-        "已取消上下文上限，压缩线约 850k。"
+        "已取消上下文上限，压缩线约 800k。"
     );
     for (id, wrong) in [
         ("k7", "/context abc"),

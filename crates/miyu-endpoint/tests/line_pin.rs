@@ -3,7 +3,7 @@
 //! 新的百分数算；`null` 去掉、回到跟着 `compaction.line`；`view.status` 钉了的带 `compaction_line`，没钉的不写。不在 20 到 95 里的、不是
 //! 整数的 `bad_params`，什么都不记。`session.create` 也收：造好以后记一条，回应的 `events` 多它。
 //!
-//! 替身窗口 100 万、没报最大输出：减法那一条是 967000，85% 是 85 万、50% 是 50 万、60% 是 60 万。
+//! 替身窗口 100 万、没报最大输出：减法那一条是 967000，80% 是 80 万、50% 是 50 万、60% 是 60 万。
 
 use std::sync::Arc;
 
@@ -67,7 +67,7 @@ async fn a_pinned_line_takes_the_next_turn_and_null_follows_the_config() {
     let session = client
         .create_with("c1", json!({"cwd": "~", "titles": false}))
         .await;
-    assert_eq!(line(&mut client, "c2", &session).await, 850_000);
+    assert_eq!(line(&mut client, "c2", &session).await, 800_000);
     assert!(
         status(&core, &session)
             .await
@@ -79,7 +79,7 @@ async fn a_pinned_line_takes_the_next_turn_and_null_follows_the_config() {
     assert_eq!(status(&core, &session).await["compaction_line"], 50);
     assert_eq!(
         line(&mut client, "c4", &session).await,
-        850_000,
+        800_000,
         "没开回合的还是原来的"
     );
     let reply = pin(&mut client, "c5", &session, json!(50)).await;
@@ -95,7 +95,7 @@ async fn a_pinned_line_takes_the_next_turn_and_null_follows_the_config() {
             .is_none()
     );
     say(&mut client, &home, &session, "s2", 2).await;
-    assert_eq!(line(&mut client, "c8", &session).await, 850_000);
+    assert_eq!(line(&mut client, "c8", &session).await, 800_000);
     assert_eq!(
         pins(&home, &session),
         [
@@ -189,7 +189,7 @@ async fn the_events_subscription_carries_the_pinned_line() {
     assert_eq!(reply["result"], json!({}), "{reply}");
     let reply = client.subscribe("c4", &session).await;
     assert_eq!(reply["result"]["compaction_line"], 50, "{reply}");
-    assert_eq!(reply["result"]["limits"]["compaction_line"], 850_000);
+    assert_eq!(reply["result"]["limits"]["compaction_line"], 800_000);
     first.stop_sessions().await;
     drop(client);
     let mut client = Client::connect(home.core(&script(0)));

@@ -493,7 +493,7 @@ fn random_inputs_keep_the_rules() {
 #[ignore = "长跑，CI 的长跑那一项用 --ignored 跑（施工 2-10）"]
 fn random_inputs_keep_the_rules_for_longer() {
     let (paths, _) = run(300..20_300);
-    for path in LONG_PATHS {
-        assert!(paths.contains(path), "两万例里一次都没走到「{path}」");
-    }
+    let missing = |path: &&&str| !paths.contains(*path);
+    let missed: Vec<_> = LONG_PATHS.iter().filter(missing).collect();
+    assert!(missed.is_empty(), "两万例里一次都没走到：{missed:?}");
 }

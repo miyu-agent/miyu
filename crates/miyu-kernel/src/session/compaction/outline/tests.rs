@@ -9,6 +9,11 @@ fn listed(upto: u64, text: &str) -> Listed {
     }
 }
 
+/// 不认摘要的头一行。
+fn any(_: &Listed) -> bool {
+    true
+}
+
 fn sheet(early: Option<&str>, turns: &[&str], current: Option<&str>) -> Sheet {
     Sheet {
         early: early.map(|text| listed(4, text)),
@@ -28,9 +33,24 @@ fn what_was_put_together_comes_apart_the_same() {
         sheet(Some("摘要\n"), &[], None),
     ] {
         let (text, outline) = whole.compose();
-        let apart = Sheet::split(&text, &outline).expect("拆得开");
+        let apart = Sheet::split(&text, &outline, any).expect("拆得开");
         assert_eq!(apart.compose(), (text, outline));
         assert_eq!(apart.turns, whole.turns);
+    }
+}
+
+/// 那一轮接着干的几段排在它的摘要后面（施工 CT-6）；以前的版本把摘要拼在最后的，照样拆得对。
+#[test]
+fn what_came_after_the_running_summary_stays_after_it() {
+    let mut going = sheet(None, &["以前\n", "接着干\n"], None);
+    going.current = Some(listed(5, "摘要\n"));
+    let (text, outline) = going.compose();
+    assert_eq!(text, "以前\n摘要\n接着干\n");
+    let heads = |current: &Listed| current.text == "摘要\n";
+    for whole in ["以前\n摘要\n接着干\n", "以前\n接着干\n摘要\n"] {
+        let apart = Sheet::split(whole, &outline, heads).expect("拆得开");
+        assert_eq!(apart.turns, going.turns);
+        assert_eq!(apart.compose().0, text, "以后照先后写");
     }
 }
 
@@ -38,13 +58,13 @@ fn what_was_put_together_comes_apart_the_same() {
 fn a_record_that_does_not_match_the_words_is_not_trusted() {
     let (text, outline) = sheet(Some("摘要\n"), &["一轮\n"], None).compose();
     // 多了、少了、切在一个字中间的，都当整份摘要用。
-    assert!(Sheet::split(&format!("{text}多的"), &outline).is_none());
-    assert!(Sheet::split(&text[..text.len() - 1], &outline).is_none());
+    assert!(Sheet::split(&format!("{text}多的"), &outline, any).is_none());
+    assert!(Sheet::split(&text[..text.len() - 1], &outline, any).is_none());
     let mut odd = outline;
     if let Some(early) = &mut odd.early {
         early.bytes = 1;
     }
-    assert!(Sheet::split(&text, &odd).is_none());
+    assert!(Sheet::split(&text, &odd, any).is_none());
 }
 
 #[test]

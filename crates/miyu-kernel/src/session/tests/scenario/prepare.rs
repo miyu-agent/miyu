@@ -5,10 +5,15 @@
 
 use super::*;
 use crate::event::{Body, CompactTrigger, ContextCompacted, Purpose, TransientBody};
-use crate::session::Compaction;
+use crate::session::{Compaction, Pause};
 
 /// 会提前压的替身：输出预留、余量各 10，尾巴的上限 40、提前量的上限 `lead`；回合开始交开着。
 pub(super) fn preparing(lead: u64) -> Stage {
+    preparing_with(lead, None)
+}
+
+/// 同上，熔断的数是 `pause`。
+pub(super) fn preparing_with(lead: u64, pause: Option<Pause>) -> Stage {
     let make = move || {
         let mut policy = policy();
         policy.compaction = Some(Compaction {
@@ -23,7 +28,7 @@ pub(super) fn preparing(lead: u64) -> Stage {
                 file: 50,
             },
             rebuild: None,
-            pause: None,
+            pause,
             shorten: None,
             outline: None,
             isolate: true,

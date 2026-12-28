@@ -171,8 +171,9 @@ fn while_paused_a_request_that_fits_goes_out_without_compacting() {
     );
 }
 
+/// 暂停着放不下了，照样压、照样答（施工 CT-6，2026-12-29 项目主人定：压缩不停住）。以前不压也不发，这一轮出错结束。
 #[test]
-fn while_paused_a_request_that_cannot_fit_is_not_sent_and_the_turn_ends_with_the_reason() {
+fn while_paused_a_request_that_cannot_fit_is_compacted_and_answered() {
     let mut stage = breaking(Some(PAUSE));
     one_turn_then_line(&mut stage);
     for words in ["a", "b", "c"] {
@@ -181,43 +182,30 @@ fn while_paused_a_request_that_cannot_fit_is_not_sent_and_the_turn_ends_with_the
     // 放得下的这一轮报 300：窗口 210，下一轮用量加预留一定超。
     stage.model([Line::says("好。").reports(300)]);
     stage.say("d");
-    let asked = stage.requests().len();
-    let from = stage.log().len();
-    stage.say("e");
-    assert_eq!(stage.requests().len(), asked, "明知放不下，不发");
-    let turn = from + 2;
-    let lines = since(&stage, from);
-    assert_eq!(
-        lines[lines.len() - 2],
-        format!(
-            "{} model.called:error kernel t{turn}",
-            stage.log().len() - 1
-        )
-    );
-    assert_eq!(
-        lines[lines.len() - 1],
-        format!("{} turn.ended:error kernel t{turn}", stage.log().len())
-    );
-    let refused = stage.model_calls().last().copied().cloned().unwrap();
-    assert_eq!(refused.endpoint, None);
-    assert_eq!(refused.model, None);
-    assert_eq!(refused.request, None);
-    assert_eq!(refused.compaction, None);
-    assert_eq!(refused.seen.get() as usize, stage.log().len() - 2);
-    let error = refused.error.unwrap();
-    assert_eq!(error.class, ErrorClass::CompactionPaused);
-    assert!(
-        error.message.starts_with("the request would not fit: ")
-            && error
-                .message
-                .ends_with(" tokens used + 10 reserved for output > window 210"),
-        "{}",
-        error.message
-    );
+    compacting_turn(&mut stage, "e");
+    assert_eq!(summaries(&stage), 4, "放不下了，又压");
+    assert_eq!(stage.model_calls().last().unwrap().result, CallResult::Ok);
+    assert_eq!(pauses(&stage).len(), 1);
 }
 
-/// 暂停着（连续失败 3 次），下一轮报 `report`，再下一轮发不发：没发的，交回原话里的用量。
-fn paused_then(report: u64) -> Option<u64> {
+/// 暂停着、放不下、又没压成的：这一轮出错结束，不再写一次暂停；下一轮照样再试。
+#[test]
+fn while_paused_another_failure_does_not_pause_again() {
+    let mut stage = breaking(Some(PAUSE));
+    one_turn_then_line(&mut stage);
+    for words in ["a", "b", "c"] {
+        failed_compaction(&mut stage, words);
+    }
+    stage.model([Line::says("好。").reports(300)]);
+    stage.say("d");
+    failed_compaction(&mut stage, "e");
+    failed_compaction(&mut stage, "f");
+    assert_eq!(summaries(&stage), 5);
+    assert_eq!(pauses(&stage).len(), 1);
+}
+
+/// 暂停着（连续失败 3 次），下一轮报 `report`，再下一轮压没压，和那一次主请求的用量。
+fn paused_then(report: u64) -> (bool, u64) {
     let mut stage = breaking(Some(PAUSE));
     one_turn_then_line(&mut stage);
     for words in ["a", "b", "c"] {
@@ -225,23 +213,21 @@ fn paused_then(report: u64) -> Option<u64> {
     }
     stage.model([Line::says("好。").reports(report)]);
     stage.say("d");
-    stage.model([Line::says("好。")]);
+    stage.model([Line::says("好。"), Line::says("好。")]);
     stage.say("e");
-    let last = stage.model_calls().last().copied().cloned().unwrap();
-    let error = last
-        .error
-        .filter(|error| error.class == ErrorClass::CompactionPaused)?;
-    let used = error.message.strip_prefix("the request would not fit: ")?;
-    used.split(' ').next()?.parse().ok()
+    let used = stage.requests().last().unwrap().1.used.unwrap();
+    (summaries(&stage) > 3, used)
 }
 
 #[test]
 fn a_request_that_just_fits_the_window_still_goes_out() {
-    // 用量是锚（报的）加锚以后新加的：先报一个一定放不下的，量出新加的有多少。
-    let added = paused_then(300).expect("报 300 的放不下") - 300;
-    // 用量加预留 10 正好是窗口 210：放得下，照发；多一个就不发。
-    assert_eq!(paused_then(200 - added), None);
-    assert_eq!(paused_then(201 - added), Some(201));
+    // 用量是锚（报的）加锚以后新加的：先报一个一定放得下的，量出新加的有多少。
+    let (compacted, used) = paused_then(150);
+    assert!(!compacted);
+    let added = used - 150;
+    // 用量加预留 10 正好是窗口 210：放得下，照发；多一个就先压。
+    assert_eq!(paused_then(200 - added), (false, 200));
+    assert!(paused_then(201 - added).0);
 }
 
 #[test]
@@ -278,10 +264,10 @@ fn a_new_model_lifts_the_pause_and_failures_count_from_zero() {
     assert_eq!(pauses(&stage).len(), 1, "换过去以后才两次");
     failed_compaction(&mut stage, "f");
     assert_eq!(pauses(&stage).len(), 2, "第三次又暂停");
-    // 换成一样的不记，也就不解除。
+    // 换成一样的不记，也就不解除：放不下了照样压，没压成也不再写一次。
     stage.configure("b/n");
     failed_compaction(&mut stage, "g");
-    assert_eq!(summaries(&stage), 6, "暂停着不压");
+    assert_eq!(pauses(&stage).len(), 2, "还暂停着");
 }
 
 #[test]
@@ -367,61 +353,22 @@ fn compacting_turn(stage: &mut Stage, words: &str) {
     stage.say(words);
 }
 
+/// 连着三次压完都没腾出地方的：还放得下的先不压（每一步都压只是白断缓存），放不下了照样压（施工 CT-6）。
 #[test]
-fn compacting_again_within_three_turns_counts_up_and_the_third_time_pauses() {
+fn after_three_compactions_that_made_no_room_it_waits_until_the_request_cannot_fit() {
     let mut stage = breaking(Some(PAUSE));
     one_turn_then_line(&mut stage);
     compacting_turn(&mut stage, "a");
     compacting_turn(&mut stage, "b");
     compacting_turn(&mut stage, "c");
     assert_eq!(refills(&stage), [None, Some(1), Some(2)]);
-    assert!(pauses(&stage).is_empty());
-    // 第四次：不压，写暂停，是估得最大的那一条；暂停着放得下，照发。
-    let long = "x".repeat(200);
-    let asked = stage.requests().len();
-    let from = stage.log().len();
-    stage.model([Line::says("好。")]);
-    stage.say(&long);
-    let turn = from + 2;
-    assert_eq!(
-        since(&stage, from),
-        [
-            format!("{} message.user person", from + 1),
-            format!("{turn} turn.started kernel t{turn}"),
-            format!("{} context.compaction_paused kernel t{turn}", from + 3),
-            format!("{} message.assistant model t{turn}", from + 4),
-            format!("{} model.called:ok kernel t{turn}", from + 5),
-            format!("{} turn.ended:completed kernel t{turn}", from + 6),
-        ]
-    );
-    assert_eq!(
-        pauses(&stage),
-        [&CompactionPaused {
-            reason: PauseReason::TooLarge,
-            failures: None,
-            entry: Some(seq(from as u64 + 1)),
-        }]
-    );
-    assert_eq!(stage.requests().len(), asked + 1);
-    assert_eq!(refills(&stage).len(), 3);
-}
-
-#[test]
-fn of_two_equally_large_entries_the_pause_names_the_earlier() {
-    let mut stage = breaking(Some(PAUSE));
-    one_turn_then_line(&mut stage);
-    compacting_turn(&mut stage, "a");
-    compacting_turn(&mut stage, "b");
-    // 触发第三次压缩的这句留在检查点后面，和第四轮的一样长。
-    let long = "x".repeat(200);
-    let earlier = stage.log().len() as u64 + 1;
-    compacting_turn(&mut stage, &long);
-    stage.model([Line::says("好。")]);
-    stage.say(&long);
-    assert_eq!(
-        pauses(&stage).first().and_then(|paused| paused.entry),
-        Some(seq(earlier))
-    );
+    stage.model([Line::says("好。").reports(300)]);
+    stage.say("d");
+    assert_eq!(refills(&stage).len(), 3, "过了线、放得下，照发");
+    compacting_turn(&mut stage, "e");
+    assert_eq!(refills(&stage), [None, Some(1), Some(2), Some(3)]);
+    assert_eq!(stage.model_calls().last().unwrap().result, CallResult::Ok);
+    assert!(pauses(&stage).is_empty(), "不写暂停");
 }
 
 #[test]

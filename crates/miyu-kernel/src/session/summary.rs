@@ -56,15 +56,30 @@ impl Session {
                 retry_after_ms: None,
             });
         }
-        self.policy
+        let bad = |message: &str| CallError {
+            class: ErrorClass::BadSummary,
+            message: message.to_string(),
+            status: None,
+            retry_after_ms: None,
+        };
+        let summary = self
+            .policy
             .assembler
             .summary(blocks)
-            .ok_or_else(|| CallError {
-                class: ErrorClass::BadSummary,
-                message: "no summary in the reply".to_string(),
-                status: None,
-                retry_after_ms: None,
-            })
+            .ok_or_else(|| bad("no summary in the reply"))?;
+        match self.oversized(&summary) {
+            true => Err(bad("the summary is too long")),
+            false => Ok(summary),
+        }
+    }
+
+    /// 摘要自己就超过窗口的一半（施工 CT-6）：模型绕不出来、一直重复着写的。收下了压完还是满的，超过窗口的以后每一句都发不出去。
+    /// 不照压缩线算：输出预留占掉大半个窗口的，压缩线很小，好好的摘要也会超。没报窗口的不看。
+    fn oversized(&self, summary: &str) -> bool {
+        self.limits
+            .as_ref()
+            .and_then(|limits| limits.window)
+            .is_some_and(|window| self.tokens(summary.len() as u64) > window / 2)
     }
 }
 

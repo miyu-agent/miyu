@@ -10,9 +10,9 @@
 use super::*;
 use crate::event::{CompactTrigger, CompactionProgress, ContextCompacted, ModelCalled};
 use crate::id::ContentHash;
-use cut::{cut_at, expected_tail};
 
 mod cut;
+mod upto;
 
 /// 看守记着的压缩。
 #[derive(Default)]
@@ -31,6 +31,10 @@ pub(in super::super) struct Compactions {
     pending: bool,
     /// 刚交出的重读，还没跟上它那次摘要请求（施工 6-5）。
     pub(super) reread: Option<Seq>,
+    /// 暂停着、连着压了没用的，这一次压只能是放不下了（施工 CT-6）：推压好了时照压之前的用量对。
+    pub(super) unhurried: bool,
+    /// 发摘要请求那一刻的限额和该写的 `refills`（施工 CT-6）：压不压是那时定的，写摘要的几秒里换了限额的，照那时的看。
+    pub(super) decided: Option<(Option<Limits>, Option<u32>)>,
     /// 刚写下的压缩：替代到哪、在哪一轮；推压好了时照它对（施工 6-8：手动压缩的那一轮同一批就结束了）。
     just: Option<(Seq, TurnId)>,
     /// 手动压缩单开的那一轮（施工 6-8，`watch/manual.rs`）。
@@ -96,8 +100,13 @@ impl Watch {
         let expected = match (&manual, again) {
             (Some(manual), _) => Some(manual.upto),
             (None, Some(again)) => Some(again),
-            (None, None) => self.expected_upto(self.passive_current()),
+            (None, None) => self.expected_upto(self.passive_current(), seen),
         };
+        // 上一次没写成、照原来的 N 再来的，中间只多了几条记账、注入的事实：沿用那个 N，接着数次数（施工 CT-6）。
+        let expected = expected.map(|expected| match self.same_stretch(seen, expected) {
+            true => seen,
+            false => expected,
+        });
         assert_eq!(Some(seen), expected, "种子 {seed}：摘要请求替代到的不对");
         let cut = self.summary_cut(seen, request);
         let effective = self.effective_events();
@@ -134,33 +143,9 @@ impl Watch {
             self.seen_paths.insert("摘要请求再来");
         }
         self.recorded.remove(&seen);
+        self.compactions.decided = Some((self.compactions.limits.clone(), self.expected_refills()));
         self.compactions.summarizing = Some((seen, 0));
         self.compactions.latest = Some(seen);
-    }
-
-    /// 看守照规矩算的 N：这一轮要回应的话（以前的回合里的请求、这一轮的回复都没看到过的人的消息；这一轮还没有回复的，
-    /// 加上触发它的那一条）里最早的那条当边界，N 是它前面那一条；没有的，是最后一条。不比上一次的 `upto` 晚、前面
-    /// 没有能压的，不压。
-    fn expected_upto(&mut self, keep_last: bool) -> Option<Seq> {
-        let effective = self.effective_events();
-        let turn = self.open_turn();
-        let replied = effective.iter().any(|event| {
-            event.turn == Some(turn) && matches!(event.body, Body::MessageAssistant(_))
-        });
-        let trigger = effective
-            .iter()
-            .find_map(|event| match &event.body {
-                Body::TurnStarted(opened) if event.seq == turn.started() => opened.trigger,
-                _ => None,
-            })
-            .filter(|_| !replied);
-        // 被动压缩（施工 6-7）没有线也压，预算照策略的 30。
-        let budget = match self.line() {
-            Some(line) => Some((line / 4).min(30)),
-            None if keep_last => Some(30),
-            None => None,
-        };
-        self.expected_cut(turn.started(), trigger, budget, keep_last, seq(self.last()))
     }
 
     /// 压缩线：交过的限额照随机测试的策略算（输出预留的上限、余量各 10，不按窗口的百分比封）：窗口减输出预留减 10；没交、
@@ -172,102 +157,6 @@ impl Watch {
             .checked_sub(crate::estimate::reserve(limits.max_output, 10))?
             .checked_sub(10)
             .filter(|line| *line > 0)
-    }
-
-    /// 照 `started` 那一轮算 N（施工 6-8 从上面拆出来，手动压缩照还没开的那一轮算）：以前的请求（`started` 以前的
-    /// `model.called`）、回复都没看到过的人的消息里最早的那条，和 `trigger`，当边界，N 是它前面那一条；没有的，是
-    /// `last`。尾巴的预算是 `budget`，没有的不留尾巴；`keep_last` 是最后一组比预算大也留（被动压缩）。不比上一次的
-    /// `upto` 晚、前面没有能压的，没有。
-    pub(super) fn expected_cut(
-        &mut self,
-        started: Seq,
-        trigger: Option<Seq>,
-        budget: Option<u64>,
-        keep_last: bool,
-        last: Seq,
-    ) -> Option<Seq> {
-        let effective = self.effective_events();
-        let asked_before = effective
-            .iter()
-            .rev()
-            .filter(|event| event.seq < started)
-            .find_map(|event| match &event.body {
-                // 回顾这类辅助请求不算（施工 3-8 四补）。
-                Body::ModelCalled(called) if !called.aside() => Some(called.seen),
-                _ => None,
-            });
-        let answered = effective.iter().rev().find_map(|event| match &event.body {
-            Body::MessageAssistant(reply) => Some(reply.seen),
-            _ => None,
-        });
-        let floor = asked_before.max(answered);
-        // 还没听到的回报也算这一轮要回应的（施工 7-8），空了的通知一样（施工 C-6）。
-        let unanswered = effective
-            .iter()
-            .find(|event| {
-                matches!(
-                    event.body,
-                    Body::MessageUser(_)
-                        | Body::JobReported(_)
-                        | Body::ChildReported(_)
-                        | Body::PeerIdle(_)
-                ) && floor.is_none_or(|f| event.seq > f)
-            })
-            .map(|event| event.seq);
-        let mut upto = match unanswered.into_iter().chain(trigger).min() {
-            Some(boundary) => seq(boundary.get() - 1),
-            None => last,
-        };
-        let ordered = self.rendered_order();
-        // 留尾巴：尾巴只会让 N 往前挪。
-        if let Some(tail) = budget.and_then(|budget| expected_tail(&ordered, budget, keep_last))
-            && tail < upto
-        {
-            self.seen_paths.insert("留了尾巴");
-            upto = tail;
-        }
-        // 一组不拆：落在回复和它的结果之间的，退到回复前面；切出来的前一段要是投影的开头一段。照到不动为止。
-        loop {
-            let before = upto;
-            if let Some(reply) = ordered
-                .iter()
-                .filter_map(|event| match &event.body {
-                    Body::ToolResult(result) if event.seq > upto => Some(result.call_id.message()),
-                    _ => None,
-                })
-                .filter(|reply| *reply <= upto)
-                .min()
-            {
-                self.seen_paths.insert("一组不拆");
-                upto = seq(reply.get() - 1);
-            }
-            if !cut_at(&ordered, upto) {
-                self.seen_paths.insert("切不开往前退");
-                let first = ordered.iter().position(|event| event.seq > upto).unwrap();
-                let lowest = ordered[first..]
-                    .iter()
-                    .map(|event| event.seq)
-                    .min()
-                    .unwrap();
-                upto = seq(lowest.get() - 1);
-            }
-            if upto == before {
-                break;
-            }
-        }
-        if self.compactions.upto().is_some_and(|last| upto <= last) {
-            return None;
-        }
-        effective
-            .iter()
-            .any(|event| {
-                event.seq <= upto
-                    && matches!(
-                        event.body,
-                        Body::MessageUser(_) | Body::MessageAssistant(_) | Body::ToolResult(_)
-                    )
-            })
-            .then_some(upto)
     }
 
     /// 照看守记下的日志重建有效历史，交回投影的先后（`History::ordered`）：撤掉过压缩的日志一条条收不出来，照载入的办法
@@ -451,6 +340,7 @@ impl Watch {
     /// 发了主请求，或者这一轮结束了：下一步又能压了。
     pub(super) fn main_request_sent(&mut self) {
         self.compactions.pending = false;
+        self.compactions.decided = None;
     }
 
     /// 推了压好了（施工 6-3 下）：紧跟在压缩后面，替代到的、回合、哪一种压缩都和刚写下的那一条对得上。手动压缩的那一轮
@@ -477,6 +367,22 @@ impl Watch {
                 _ => None,
             });
         assert_eq!(Some(done.trigger.clone()), trigger, "种子 {seed}");
+        if std::mem::take(&mut self.compactions.unhurried)
+            && done.trigger == CompactTrigger::Auto
+            && let Some(limits) = self.compactions.limits.clone()
+        {
+            let full = |limits: &Limits| {
+                let least = crate::estimate::reserve(limits.max_output, 10);
+                limits
+                    .window
+                    .is_none_or(|window| done.before + least > window)
+            };
+            let then = self.compactions.decided.take().and_then(|(then, _)| then);
+            assert!(
+                full(&limits) || then.is_some_and(|then| full(&then)),
+                "种子 {seed}：放得下却压了"
+            );
+        }
     }
 
     /// 在路上的主请求（施工 6-7：另一串随机数照它报超长）。

@@ -7,6 +7,7 @@
 mod compacting;
 mod cut;
 mod outline;
+mod upto;
 mod weigh;
 mod written;
 
@@ -15,10 +16,10 @@ use super::action::Action;
 use super::call::Call;
 use super::summary::Summarized;
 use super::turn::Stage;
-use crate::estimate::{self, Price};
+use crate::estimate;
 use crate::event::{
-    Body, CompactTrigger, CompactionDone, CompactionProgress, ContextCompacted, EndReason, Event,
-    Transient, TransientBody,
+    Body, CallResult, CompactTrigger, CompactionDone, CompactionProgress, ContextCompacted,
+    EndReason, Event, Transient, TransientBody,
 };
 use crate::history::History;
 use crate::id::{CommandId, Seq};
@@ -26,18 +27,33 @@ use crate::origin::By;
 use crate::request::Request;
 use crate::time::Timestamp;
 pub(super) use compacting::Compacting;
-use cut::tail_upto;
 pub(super) use cut::{cuts, settle};
-pub(super) use outline::{Gist, Sheet};
+pub(super) use outline::{Bar, Gist, Sheet};
 pub(super) use written::Written;
 
 /// 进度的 `expected` 夹在这两头之间：压缩前的用量折成字数，输出约是输入的四分之一、一个 token 约四个字符，两下
 /// 相抵就是用量本身（openclaude 的做法）。
 const EXPECTED: (u64, u64) = (20_000, 80_000);
 
+/// 限额里的模型写成它，是说不准每次发给谁（轮换的池，`miyu-session` 的 `route.rs`）。
+const UNSETTLED: &str = "none";
+
 /// 进度的 `expected`：压之前的用量夹在 [`EXPECTED`] 两头之间。当场压的、等提前压的那一次（施工 6-11 下）一样算。
 pub(super) fn expected(used: u64) -> u64 {
     used.clamp(EXPECTED.0, EXPECTED.1)
+}
+
+/// 摘要连着几次没写成、换了清单接着干的（施工 CT-6）。换清单也写一个检查点，照检查点后面的日志数不出来，所以单记；只在内存里，重启从头
+/// 数。写成一次、换过模型的从头数。
+/// 两种分开数：后台提前压的写不成，当场写的照样试（[`Session::stuck_behind`]）。
+#[derive(Debug, Default, Clone, Copy)]
+pub(super) struct Unwritten {
+    /// 当场写的。
+    pub(super) ahead: u32,
+    /// 后台提前压的。
+    pub(super) behind: u32,
+    /// 最近一次写在第几条附近：在最近一次换模型前面的不算。
+    pub(super) last: Option<Seq>,
 }
 
 /// 要压：替代到哪、压之前的用量、压完很快又到线连着的第几次（施工 6-6 上，`breaker.rs`）、为什么压（施工 6-7：被动压缩
@@ -52,23 +68,6 @@ pub(super) struct Due {
 }
 
 impl Session {
-    /// 这一次主请求发之前要不要先压（`compaction.md` 第二条）：用量过了压缩线，而且有得压，交回替代到哪和压缩前的
-    /// 用量。策略里没有压缩、没交限额、没有窗口的，不主动压；这一步已经压过的，照发。暂停着的由熔断先拦下（`breaker.rs`）。
-    pub(super) fn compaction_due(&self, request: &Request) -> Option<(Seq, u64)> {
-        if self.turn.as_ref()?.compacted {
-            return None;
-        }
-        let compaction = self.policy.compaction.as_ref()?;
-        let line = self.line()?;
-        let price = self.price()?;
-        let used = self.used(request)?;
-        if used <= line {
-            return None;
-        }
-        let budget = compaction.tail.min(line / 4);
-        Some((self.compaction_upto(budget, &price, false)?, used))
-    }
-
     /// 压缩线（`compaction.md` 第二条第 2 条，[`super::Compaction::line`]）。策略里没有压缩、没交限额、没有窗口的，没有。
     pub(super) fn line(&self) -> Option<u64> {
         let limits = self.limits.as_ref()?;
@@ -110,6 +109,9 @@ impl Session {
 
     /// 照有效历史 `history` 算这份请求的用量：锚取自它（施工 6-5：压后重建先照一份试着压过的算）。
     pub(super) fn used_in(&self, history: &History, request: &Request) -> Option<u64> {
+        if let Some(whole) = self.outgrown(history, request) {
+            return Some(whole);
+        }
         let limits = self.limits.as_ref()?;
         let anchor = estimate::anchor(history);
         Some(estimate::usage(
@@ -120,104 +122,58 @@ impl Session {
         ))
     }
 
-    /// 替代到哪（`compaction.md` 第三条第 2 条）：尾巴一组一组地留，不超过 `budget`（[`tail_upto`]）；这一轮要回应的话
-    /// 里最早的那条当边界，至多替代到它前面那一条；一组不拆，切出来的是投影的开头一段（[`settle`]）。前面没有能压的，不压。
+    /// 换过模型、这一个还没报过数，而这份请求照本地估算连它的窗口都放不下：交回整份的估算（施工 CT-6，2026-12-29）。
     ///
-    /// 这一轮要回应的话：以前的回合里的请求没看到过、这一轮的回复也没看到过的人的消息和回报（施工 7-8：还没听到的回报
-    /// 不压进摘要）；这一轮还没有回复的，加上触发它的那一条（请求出错、没回复的，她没真看到）。`keep_last` 是被动压缩
-    /// （施工 6-7）：最后一组比预算大也留。
-    pub(super) fn compaction_upto(
-        &self,
-        budget: u64,
-        price: &dyn Price,
-        keep_last: bool,
-    ) -> Option<Seq> {
-        let turn = self.turn.as_ref()?;
-        let started = turn.id.started();
-        let events = self.history.events();
-        let replied = events.iter().any(|event| {
-            event.turn == Some(turn.id) && matches!(event.body, Body::MessageAssistant(_))
-        });
-        // 回合开头已经压掉了的（回合中途压过），没有这一条。
-        let trigger = events
-            .iter()
-            .find_map(|event| match &event.body {
-                Body::TurnStarted(opened) if event.seq == started => opened.trigger,
-                _ => None,
-            })
-            .filter(|_| !replied);
-        self.upto_before(started, trigger, budget, price, keep_last)
+    /// 上一个模型报的可能是压缩代理折叠以后的大小，换过去不一定还折叠：以前照报的 6 万算，发出去的是一百万，中转只回一句认不出的
+    /// 400，每说一句都这样，换不了模型。照这个数先压再发；压完、或者这一个报过数以后，照旧看实测。不乘倍数：少算了还放不下的
+    /// 才算。
+    pub(super) fn outgrown(&self, history: &History, request: &Request) -> Option<u64> {
+        let limits = self.limits.as_ref()?;
+        let window = limits.window?;
+        // 自动压缩关着的不压，照实测算（施工 AC-1）。
+        if self.prepare.auto_off || self.measured_here(history, estimate::anchor(history)?.seq) {
+            return None;
+        }
+        let whole = estimate::whole(request, &self.price()?);
+        (whole > window).then_some(whole)
     }
 
-    /// 替代到哪，照 `started` 那一轮算（[`Session::compaction_upto`]）：边界是以前的回合里的请求（`started` 以前的
-    /// `model.called`）、回复都没看到过的人的消息、回报（施工 7-8）里最早的那条，和 `trigger`（这一轮还没有回复的，触发
-    /// 它的那一条）；
-    /// 没有边界的，至多到落了盘的最后一条。手动压缩照还没开的那一轮算，没有 `trigger`（施工 6-8，`manual.rs`）。
-    pub(super) fn upto_before(
-        &self,
-        started: Seq,
-        trigger: Option<Seq>,
-        budget: u64,
-        price: &dyn Price,
-        keep_last: bool,
-    ) -> Option<Seq> {
-        let events = self.history.events();
-        let asked_before = events
-            .iter()
-            .rev()
-            .filter(|event| event.seq < started)
-            .find_map(|event| match &event.body {
-                // 回顾这类辅助请求不是主对话的请求，她没在里面听到什么（施工 3-8 四补）。
-                Body::ModelCalled(called) if !called.aside() => Some(called.seen),
-                _ => None,
-            });
-        // 回复的 `seen` 一次比一次大，最后一条看到的最多。
-        let answered = events.iter().rev().find_map(|event| match &event.body {
-            Body::MessageAssistant(reply) => Some(reply.seen),
+    /// 第 `seq` 条 `model.called` 报的用量，是不是会话现在这个模型的（施工 CT-6）。限额写明是哪个模型的，照名字比：不管日志里有没有换模型
+    /// 那一条，换过去又换回来的也认得出。说不准发给谁的（轮换的池）：写在最近一次换模型前面的不算；写在后面、可和换之前同一个模型的也
+    /// 不算，换的那一刻它正在路上。
+    pub(super) fn measured_here(&self, history: &History, seq: Seq) -> bool {
+        let called = |event: &'_ Event| match &event.body {
+            Body::ModelCalled(called) if called.result == CallResult::Ok && !called.aside() => {
+                Some((called.endpoint.clone(), called.model.clone()))
+            }
             _ => None,
-        });
-        let floor = asked_before.max(answered);
-        // 还没听到的回报也算（施工 7-8，`compaction.md` 第三条第 2 条）：压进摘要，她就只看得到摘要转述的一句。空了的通知
-        // 一样（施工 C-6）。
-        let unanswered = events
-            .iter()
-            .find(|event| {
-                matches!(
-                    event.body,
-                    Body::MessageUser(_)
-                        | Body::ChildReported(_)
-                        | Body::JobReported(_)
-                        | Body::JobLines(_)
-                        | Body::PeerIdle(_)
-                ) && floor.is_none_or(|floor| event.seq > floor)
-            })
-            .map(|event| event.seq);
-        let upto = match unanswered.into_iter().chain(trigger).min() {
-            Some(boundary) => Seq::new(boundary.get().checked_sub(1)?)?,
-            None => self.stored?,
         };
-        let ordered = self.history.ordered();
-        // 预算是真值的口径，留尾巴照本地估算数：换成估算的口径再比（施工 CT-2，`estimate::Scale`）。
-        let budget = self.scale().unapply(budget);
-        let upto = tail_upto(
-            &ordered,
-            budget,
-            &self.weigh(&self.history, price),
-            keep_last,
-        )
-        .map_or(upto, |tail| tail.min(upto));
-        let upto = settle(&ordered, upto)?;
-        // 不比上一次压缩的 `upto` 晚的，有效历史里那以前的早就替代掉了，这里一条都找不到。
-        events
+        let events = history.events();
+        // 现在是哪个模型说不准的（`none`，轮换的池），才看写在换模型前面还是后面；说得准的，不是它报的就不算：跟着 `models.chat` 的
+        // 会话改了配置，日志里没有换模型那一条。
+        let Some(by) = events
             .iter()
-            .any(|event| {
-                event.seq <= upto
-                    && matches!(
-                        event.body,
-                        Body::MessageUser(_) | Body::MessageAssistant(_) | Body::ToolResult(_)
-                    )
-            })
-            .then_some(upto)
+            .find(|event| event.seq == seq)
+            .and_then(called)
+        else {
+            return true;
+        };
+        let now = self.limits.as_ref().map(|limits| &limits.model);
+        if now.is_some_and(|now| {
+            by.0.as_ref() == Some(&now.endpoint) && by.1.as_ref() == Some(&now.model)
+        }) {
+            return true;
+        }
+        if now.is_some_and(|now| now.model.as_str() != UNSETTLED) {
+            return false;
+        }
+        self.reference.after_change(seq)
+            && events
+                .iter()
+                .rev()
+                .filter(|event| !self.reference.after_change(event.seq))
+                .find_map(called)
+                .is_none_or(|before| before != by)
     }
 
     /// 发摘要请求：有效历史到第 `upto` 条的投影加摘要指令，名字是 `upto`。不算步数；也记进「上一次请求」，压完的
@@ -225,34 +181,27 @@ impl Session {
     /// 慢的模型等好几秒，头这几秒认不出在压。
     pub(super) fn start_compaction(&mut self, at: Timestamp, due: Due) -> Vec<Action> {
         let Due {
-            upto,
+            mut upto,
             used,
             refills,
             trigger,
             instructions,
         } = due;
+        // 同一步里摘要请求报过超长、调过工具、出错再来的，照记下的再发（施工 6-6 中、下、补）；替代到的变了，照头一次发。
+        // 只多了记账的几条（出错的那次请求自己就记一条）的不算变，照上一次的 N：不留尾巴时 N 是日志的最后一条，每出一次错就挪一条，截过
+        // 几次每回都从头数，注定超长的摘要请求一直发下去。
+        let again = self.turn.as_mut().and_then(|turn| turn.again.take());
+        let again = again.filter(|again| self.same_stretch(again.upto, upto));
+        if let Some(again) = &again {
+            upto = again.upto;
+        }
         let paths = self.reread_paths(upto);
         let limit = self.reread_limit();
-        // 同一步里摘要请求报过超长、调过工具、出错再来的，照记下的再发（施工 6-6 中、下、补）；替代到的变了，照头一次发。
-        let again = self
-            .turn
-            .as_mut()
-            .and_then(|turn| turn.again.take())
-            .filter(|again| again.upto == upto);
+        let first = again.is_none();
         let (cut, groups, tries, isolated) = again.map_or((None, 0, 0, false), |again| {
             (again.cut, again.groups, again.tries, again.isolated)
         });
-        let request = self.summary_request(upto, cut, isolated, instructions.as_deref());
-        let fingerprint = request.fingerprint();
-        let difference = self
-            .last_request
-            .as_ref()
-            .and_then(|before| fingerprint.first_difference(before));
-        self.last_request = Some(fingerprint);
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let compacting = Compacting {
+        let mut compacting = Compacting {
             upto,
             trigger,
             instructions,
@@ -266,6 +215,25 @@ impl Session {
             groups,
             tries,
             isolated,
+        };
+        if let Some((cut, groups)) = first.then(|| self.cut_ahead(&compacting)).flatten() {
+            compacting.cut = Some(cut);
+            compacting.groups = groups;
+        }
+        let request = self.summary_request(
+            upto,
+            compacting.cut,
+            isolated,
+            compacting.instructions.as_deref(),
+        );
+        let fingerprint = request.fingerprint();
+        let difference = self
+            .last_request
+            .as_ref()
+            .and_then(|before| fingerprint.first_difference(before));
+        self.last_request = Some(fingerprint);
+        let Some(turn) = self.turn.as_mut() else {
+            return Vec::new();
         };
         let started =
             Session::progress(at, Some(turn.id), turn.cause.clone(), compacting.started());
@@ -331,6 +299,9 @@ impl Session {
             prepared,
             truncated,
         } = summarized;
+        if matches!(gist, Gist::Summary(_)) {
+            self.written(prepared);
+        }
         let (summary, outline) = self.settle_gist(gist, upto, before, instructions.is_some());
         let rebuilt = self.rebuild(
             upto,

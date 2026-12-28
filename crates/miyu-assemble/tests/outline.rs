@@ -2,13 +2,16 @@
 //!
 //! 窗口 100000，输出预留 20000，余量 13000：压缩线 67000，尾巴 16000。用量照剧本报的算。
 
-use miyu_kernel::event::{Body, ContextCompacted};
+use miyu_kernel::event::{Body, ContextCompacted, EndReason, ErrorClass, Question, Response};
+use miyu_kernel::id::CallId;
 use miyu_kernel::request::{Message, Request};
 use miyu_kernel::session::{Pause, Policy};
 use miyu_kernel::testkit::{Line, Play, Stage};
 
 use crate::support::outlined::outlined_policy;
 use crate::support::{SUMMARIZE, check, lines, sent, stage_with, summarizes};
+
+mod failing;
 
 /// 混合压缩，步数不封。
 fn hybrid() -> Policy {
@@ -19,10 +22,19 @@ fn hybrid() -> Policy {
 
 /// 再失败一次就要暂停的。
 fn weary() -> Policy {
+    tiring(1)
+}
+
+/// 出厂的：连着三次。
+fn patient() -> Policy {
+    tiring(3)
+}
+
+fn tiring(failures: u32) -> Policy {
     let mut policy = hybrid();
     if let Some(compaction) = policy.compaction.as_mut() {
         compaction.pause = Some(Pause {
-            failures: 1,
+            failures,
             turns: 3,
             refills: 3,
         });
@@ -144,6 +156,77 @@ fn a_long_turn_still_going_is_summarized_and_the_summary_goes_when_it_ends() {
     check(&sent(&stage)).expect("五条性质");
 }
 
+/// 刚读回来、她还没看过的工具结果（施工 CT-6）：比尾巴的预算大也原样留着，只压它前面的。
+#[test]
+fn results_she_has_not_read_yet_are_kept_word_for_word() {
+    let mut stage = stage(hybrid);
+    stage.model([
+        read("a.rs"),
+        read("b.rs").reports(45_000),
+        Line::says("都改好了。").reports(30_000),
+    ]);
+    stage.tools([
+        output(40_000),
+        Play::done(&format!(
+            "没看过的开头{}没看过的结尾",
+            "abcd".repeat(25_000)
+        )),
+    ]);
+    stage.say("把这几个文件都改了");
+    assert_eq!(compactions(&stage).len(), 1);
+    let sent_text = last_request(&stage);
+    assert!(sent_text.contains("没看过的开头") && sent_text.contains("没看过的结尾"));
+    assert!(!sent_text.contains("输出的开头"), "看过的压掉了");
+    check(&sent(&stage)).expect("五条性质");
+}
+
+/// 每一步都说很多的一轮，清单自己就超过窗口的两成：请模型写。
+fn wordy(stage: &mut Stage, then: impl IntoIterator<Item = Line>) {
+    let long = "abcd".repeat(6_000);
+    let step = |path: &str| Line::calls(&long, &[("read", &format!(r#"{{"path":"{path}"}}"#))]);
+    stage.model([
+        step("a.rs"),
+        step("b.rs"),
+        step("c.rs"),
+        step("d.rs"),
+        step("e.rs").reports(70_000),
+    ]);
+    stage.model(then);
+    stage.tools((0..5).map(|_| output(8_000)));
+    stage.say("把这几个文件都改了");
+}
+
+#[test]
+fn a_list_over_a_fifth_of_the_window_is_summarized() {
+    let mut stage = stage(hybrid);
+    wordy(&mut stage, [Line::says("都改好了。").reports(20_000)]);
+    assert_eq!(asked(&stage), 1, "清单超过两成，请模型写");
+    let compacted = compactions(&stage)[0];
+    let outline = compacted.outline.as_ref().expect("是清单");
+    assert!(outline.early.is_some() && outline.current.is_none());
+    assert!(compacted.summary.contains("explore src and tests"));
+    check(&sent(&stage)).expect("五条性质");
+}
+
+/// 摘要没写成的（施工 CT-6）：换清单接着干，这一轮不出错结束。
+#[test]
+fn a_summary_that_fails_falls_back_to_the_list() {
+    let mut stage = stage(hybrid);
+    stage.summarize_with(SUMMARIZE, Line::fails(ErrorClass::Auth, "denied"));
+    wordy(&mut stage, [Line::says("都改好了。").reports(40_000)]);
+    let compacted = compactions(&stage);
+    assert_eq!(compacted.len(), 1);
+    let outline = compacted[0].outline.as_ref().expect("是清单");
+    assert!(outline.early.is_none(), "没有摘要");
+    assert!(compacted[0].summary.contains("read: d.rs"));
+    assert!(!compacted[0].summary.contains("read: e.rs"), "没看过的留着");
+    assert!(last_request(&stage).contains("read: a.rs"));
+    assert!(matches!(
+        &stage.log().last().expect("有事件").body,
+        Body::TurnEnded(ended) if ended.reason == EndReason::Completed
+    ));
+}
+
 #[test]
 fn only_the_finished_turns_go_when_that_is_enough() {
     let mut stage = stage(hybrid);
@@ -215,20 +298,6 @@ fn compacting_by_hand_with_no_request_costs_nothing() {
 }
 
 #[test]
-fn when_the_summary_keeps_failing_titles_are_better_than_stopping() {
-    let mut stage = stage(weary);
-    stage.model([
-        read("a.rs"),
-        read("b.rs").reports(70_000),
-        Line::says("改好了。"),
-    ]);
-    stage.tools([output(40_000), output(1_000)]);
-    stage.say("把这几个文件都改了");
-    assert_eq!(asked(&stage), 0);
-    assert!(compactions(&stage)[0].summary.contains("read: a.rs"));
-}
-
-#[test]
 fn the_background_summary_is_only_asked_for_when_a_list_will_not_do() {
     // 起压线 = 67000 − 750（提前量压在压缩线的四分之一以内）。
     fn early() -> Policy {
@@ -253,4 +322,141 @@ fn the_background_summary_is_only_asked_for_when_a_list_will_not_do() {
     assert!(stage.prepares().is_empty(), "不用先请模型写");
     assert_eq!(asked(&stage), 0);
     assert_eq!(compactions(&stage).len(), 1);
+}
+
+/// 一轮里读 `rounds` 回，回回到线：每回先读一份大的，再读一份小的时到线。
+fn keeps_hitting_the_line(stage: &mut Stage, rounds: usize) {
+    for _ in 0..rounds {
+        stage.model([read("big.rs"), read("small.rs").reports(70_000)]);
+        stage.tools([output(40_000), output(1_000)]);
+    }
+    stage.model([Line::says("都改好了。").reports(30_000)]);
+    stage.say("把这几个文件都改了");
+}
+
+fn completed(stage: &Stage) -> bool {
+    matches!(&stage.log().last().expect("有事件").body,
+        Body::TurnEnded(ended) if ended.reason == EndReason::Completed)
+}
+
+/// 供应商报放不下，可以前一直报小数的（压缩代理不再折叠了）：照样压得动，不发注定放不下的摘要请求。
+#[test]
+fn too_long_after_small_reports_is_still_compacted() {
+    let mut stage = stage(hybrid);
+    stage.summarize_with(
+        SUMMARIZE,
+        Line::fails(ErrorClass::ContextTooLong, "too long"),
+    );
+    let steps = 20;
+    stage.model((0..steps).map(|_| read("big.rs").reports(9_000)));
+    stage.model([
+        Line::says("看完了。").reports(9_000),
+        Line::fails(ErrorClass::ContextTooLong, "too long"),
+        Line::says("在。").reports(9_000),
+    ]);
+    stage.tools((0..steps).map(|_| output(15_000)));
+    stage.say("都看一遍");
+    stage.say("在吗");
+    assert_eq!(asked(&stage), 0);
+    assert_eq!(compactions(&stage).len(), 1);
+    assert!(completed(&stage));
+}
+
+/// 那一轮接着干的几步，排在它的摘要后面。
+#[test]
+fn steps_after_the_running_summary_come_after_it() {
+    let mut stage = stage(hybrid);
+    stage.model([
+        read("a.rs"),
+        read("b.rs").reports(70_000),
+        read("c.rs").reports(30_000),
+        read("d.rs").reports(70_000),
+        Line::says("都改好了。").reports(30_000),
+    ]);
+    stage.tools([output(40_000), output(1_000), output(8_000), output(2_000)]);
+    stage.say("把这几个文件都改了");
+    assert_eq!(asked(&stage), 1, "第二次替代掉的不长，光换清单");
+    let last = compactions(&stage)[1];
+    let at = |what: &str| last.summary.find(what).unwrap_or_else(|| panic!("{what}"));
+    assert!(at("read: a.rs") < at("explore src and tests"));
+    assert!(at("explore src and tests") < at("read: b.rs"));
+    check(&sent(&stage)).expect("五条性质");
+}
+
+/// 她问、人答了的，回答是人的话：换成清单也留原文。认的是日志里人答过那一次调用，哪件工具问的都一样。
+#[test]
+fn what_the_person_answered_is_kept_word_for_word() {
+    let mut stage = stage(hybrid);
+    stage.model([
+        read("asks.rs"),
+        read("big.rs"),
+        Line::says("好，保留。").reports(75_000),
+        Line::says("在。").reports(9_000),
+    ]);
+    let questions: Vec<Question> = serde_json::from_str(
+        r#"[{"question":"旧的 build 目录要删掉，还是保留？","options":[{"label":"删掉"},{"label":"保留"}]}]"#,
+    )
+    .expect("一道题");
+    stage.tools([Play::Asks(questions), output(30_000)]);
+    stage.say("清一清");
+    let reply = stage
+        .log()
+        .iter()
+        .rfind(|event| matches!(&event.body, Body::MessageAssistant(_)))
+        .expect("有回复")
+        .seq;
+    stage.reply(
+        CallId::new(reply, 1).expect("第一次调用"),
+        vec![Response {
+            picked: vec!["保留".to_string()],
+            text: Some("下周二之前都别动它".to_string()),
+            notes: None,
+            attachments: Vec::new(),
+        }],
+    );
+    stage.say("在吗");
+    let compacted = compactions(&stage);
+    assert_eq!(compacted.len(), 1);
+    assert!(compacted[0].summary.contains("下周二之前都别动它"));
+}
+
+/// 前面几乎没什么可压的，放得下就先发：压了也腾不出地方，还白白断了缓存。
+#[test]
+fn nothing_is_compacted_when_there_is_next_to_nothing_before_the_last_step() {
+    let mut stage = stage(hybrid);
+    stage.model([
+        read("a.rs").reports(70_000),
+        Line::says("看完了。").reports(70_000),
+    ]);
+    stage.tools([output(4_000)]);
+    stage.say("看一下");
+    assert_eq!(compactions(&stage).len(), 0);
+    assert!(completed(&stage));
+}
+
+/// 一次读回来的占了大半个窗口，整份还放得下的，先发给她看，看过了再压（施工 CT-6）；次次如此也次次看得到。
+#[test]
+fn a_big_result_is_shown_to_her_once_before_it_is_compacted() {
+    let mut stage = stage(hybrid);
+    let rounds = 4;
+    for _ in 0..rounds {
+        stage.model([read("big.rs").reports(9_000)]);
+    }
+    stage.model([Line::says("都看完了。").reports(60_000)]);
+    let marked = |n: usize| Play::done(&format!("第{n}份的开头{}", "abcd".repeat(55_000)));
+    stage.tools((0..rounds).map(marked));
+    stage.say("都看一遍");
+    let requests: Vec<String> = stage
+        .requests()
+        .iter()
+        .map(|(_, request)| format!("{:?}", request.messages))
+        .collect();
+    for n in 0..rounds {
+        let mark = format!("第{n}份的开头");
+        assert!(
+            requests.iter().any(|text| text.contains(&mark)),
+            "第 {n} 份她没看到"
+        );
+    }
+    assert!(completed(&stage));
 }

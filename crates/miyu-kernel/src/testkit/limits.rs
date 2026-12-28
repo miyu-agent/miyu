@@ -24,6 +24,37 @@ impl Stage {
         self.run(Input::Limits(limits));
     }
 
+    /// 换过去的模型的限额（施工 CT-6）：从现在起回答的也是它，和真的一样，`model.called` 上写它的名字。
+    ///
+    /// # Panics
+    ///
+    /// `model` 不合模型名的写法。
+    pub fn limits_of(&mut self, model: &str, window: u64) {
+        let mut limits = Limits {
+            model: super::respond::model(),
+            window: Some(window),
+            max_output: None,
+            images: None,
+            blind: false,
+            identity: None,
+        };
+        limits.model.model = crate::id::ModelName::parse(model).unwrap_or_else(|e| panic!("{e}"));
+        self.limits_with(limits);
+    }
+
+    /// 这时回答的是哪个模型：交过限额的照它，没交过的是替身自己的。
+    pub(super) fn answering(&self) -> crate::origin::Model {
+        self.limits
+            .as_ref()
+            .map_or_else(super::respond::model, |limits| limits.model.clone())
+    }
+
+    /// 改「磁盘」上的日志再载入（施工 CT-6）：装成以前的版本写的。
+    pub fn rewrite(&mut self, change: impl FnMut(&mut crate::event::Event)) {
+        self.log.iter_mut().for_each(change);
+        self.crash();
+    }
+
     /// 从现在起，最后一块是 `instruction` 的请求是摘要请求，一律照 `line` 回，不占剧本：随机的剧本事先不知道哪一次
     /// 会压（施工 6-2 上）。
     pub fn summarize_with(&mut self, instruction: &str, line: Line) {

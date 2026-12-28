@@ -1,6 +1,6 @@
 //! 看守查被动压缩（`internal/blueprint/compaction.md` 第六条、第十条第 3 条，施工 6-7）：
 //!
-//! - 主请求报超长、这一轮没结束的：只在一个字都没收到、这一步还没被动压过、没暂停时；后面只跟着发之前照查的事实；
+//! - 主请求报超长、这一轮没结束的：只在一个字都没收到、这一步还没被动压过，或者压过一次、这回连最后一组也压时；后面只跟着发之前照查的事实；
 //! - 接着的摘要请求是被动的：`compaction` 是 `overflow`，替代到哪照至少留最后一组算；能重试的错、截短、改走隔离式以后
 //!   再来的，还是这次被动压缩、替代到的不变；
 //! - 被动压过、重发还超长的，照出错结束，算一次失败，数到了中间夹一条暂停。
@@ -22,6 +22,8 @@ pub(super) struct Passives {
     current: Option<Seq>,
     /// 这一步被动压过。
     overflowed: bool,
+    /// 压过前面重发还放不下，又压了一次（施工 CT-6）：这一次连最后一组也压。
+    squeezed: bool,
 }
 
 impl Watch {
@@ -57,6 +59,11 @@ impl Watch {
         self.passives.again = self.passives.current;
     }
 
+    /// 这一次被动压缩连最后一组也压。
+    pub(super) fn passive_squeezed(&self) -> bool {
+        self.passives.squeezed
+    }
+
     /// 发主请求：这一步被动压过的，这一次是压完的重发，不算一步（第六条第 1 条「这一步改成先压缩，再重发一次」）。
     pub(super) fn passive_resend(&self) -> bool {
         self.passives.overflowed
@@ -65,6 +72,7 @@ impl Watch {
     /// 主请求说完了：这一步过去了。
     pub(super) fn passive_step_done(&mut self) {
         self.passives.overflowed = false;
+        self.passives.squeezed = false;
     }
 
     /// 回合结束了：都作废。
@@ -120,8 +128,15 @@ impl Watch {
             None | Some(Body::ContextInjected(_)) => {
                 self.seen_paths.insert("主请求超长被动压缩");
                 assert!(!replied, "种子 {seed}：收到过输出的不该被动压");
-                assert!(!self.passives.overflowed, "种子 {seed}：一步被动压了两次");
-                assert!(!self.breaker_paused(), "种子 {seed}：暂停着还被动压");
+                if self.passives.overflowed {
+                    self.seen_paths.insert("被动压了又压最后一组");
+                    assert!(!self.passives.squeezed, "种子 {seed}：一步被动压了三次");
+                    self.passives.squeezed = true;
+                }
+                // 供应商已经说放不下了，暂停着的也压（施工 CT-6）。
+                if self.breaker_paused() {
+                    self.seen_paths.insert("暂停着照样被动压");
+                }
                 self.passives.pending = true;
                 self.passives.overflowed = true;
                 true

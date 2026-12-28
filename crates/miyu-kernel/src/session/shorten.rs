@@ -5,6 +5,8 @@
 //! 比窗口大得多、照上面截满几次也放不下的（施工 ARC-1：很长的存档转成能接着聊的、换了窗口小得多的模型），第一次就照本地估算
 //! 和真值的比例截到压缩线。
 //!
+//! 换过模型、照本地估算就知道放不下的（施工 CT-6），不等供应商报超长，头一次发就截好（[`Session::cut_ahead`]）。
+//!
 //! 组和切法同留尾巴（`tail.rs` 的 `cuts`）：一组从一条人的消息或者一条回复开始，只切在切得开的地方。按组不按轮：
 //! 一轮任务里可以有几十组工具调用，按轮截，一轮的会话一组都截不掉。
 //!
@@ -47,7 +49,7 @@ impl Session {
         if tries >= shorten.tries {
             return false;
         }
-        let Some((next, dropped)) = self.next_cut(compacting, excess, shorten) else {
+        let Some((next, dropped)) = self.next_cut(compacting, excess, shorten, None) else {
             return false;
         };
         self.again(
@@ -60,6 +62,24 @@ impl Session {
             },
             passive(compacting),
         )
+    }
+
+    /// 头一次发的摘要请求，要不要先截：换过模型、整份历史照估算放不下这一个的窗口（[`Session::outgrown`]，施工 CT-6），摘要请求
+    /// 自己也放不下的，截到压缩线，交回截到哪、去掉了几组。有的中转超长只回一句认不出的 400，等它报就一直截不了。快照里没有
+    /// 截短的数的没有。
+    pub(super) fn cut_ahead(&self, compacting: &Compacting) -> Option<(Seq, u32)> {
+        let shorten = self.policy.compaction.as_ref()?.shorten?;
+        let window = self.limits.as_ref()?.window?;
+        // 便宜的先判：没换过模型的不用多组装一遍。
+        if self.measured_here(&self.history, estimate::anchor(&self.history)?.seq) {
+            return None;
+        }
+        self.outgrown(&self.history, &self.assembled())?;
+        if self.summary_size(compacting, None, &self.price()?) <= window {
+            return None;
+        }
+        let most = self.line().unwrap_or(window);
+        self.next_cut(compacting, None, shorten, Some(most))
     }
 
     /// fork 式的摘要回复里调了工具（第三条第 7 条，施工 6-6 下）：还没改走过、快照里有隔离式那句 system 的，记下改走
@@ -122,12 +142,14 @@ impl Session {
     /// 的起去掉。有 `excess` 的，去掉的估算加起来刚好盖过它（盖不过的，去到只剩一组）；没有的，去掉剩下的 `percent`%，
     /// 向上取整、至少一组。至少留一组：只剩一组的截不动，没有。
     ///
-    /// 照这样截满几次也放不下的（施工 ARC-1，[`Session::far_over`]），第一次就截到压缩线。
+    /// 照这样截满几次也放不下的（施工 ARC-1，[`Session::far_over`]），第一次就截到压缩线。交了 `most` 的（施工 CT-6）照它截：照
+    /// 本地估算不超过这么多。
     fn next_cut(
         &self,
         compacting: &Compacting,
         excess: Option<u64>,
         shorten: Shorten,
+        most: Option<u64>,
     ) -> Option<(Seq, u32)> {
         let (cut, tries) = compacting.shortened();
         let price = self.price()?;
@@ -155,10 +177,12 @@ impl Session {
         if groups <= 1 {
             return None;
         }
-        // 只有第一次照整份折算；折算得不准、还差一点的，之后几次照老办法补。
-        let far = (tries == 0)
-            .then(|| self.far_over(compacting, excess, shorten))
-            .flatten();
+        // 只有没截过的第一次照整份折算；折算得不准、还差一点的，之后几次照老办法补。
+        let far = most.or_else(|| {
+            (tries == 0 && cut.is_none())
+                .then(|| self.far_over(compacting, excess, shorten))
+                .flatten()
+        });
         let drop = match (far, excess) {
             // 去掉的越多越小：折半找第一处放得下的，一处都没有的去到只剩一组。
             (Some(most), _) => {

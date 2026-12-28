@@ -26,6 +26,9 @@ pub(super) const RETRY_LIMIT: u32 = 5;
 /// 供应商说要等的，最多等多久：更久的不等，这一轮以出错结束。
 const WAIT_LIMIT_MS: u64 = 120_000;
 
+/// 摘要写不成也有清单可换的（施工 CT-6），再来几次、供应商说要等多久还等：换清单马上就能接着干，照主请求的次数一回要干等 31 秒。
+const FALLBACK_LIMIT: (u32, u64) = (2, 10_000);
+
 /// 出错时端口说的：要等多久（供应商说的，或者别的候选都在冷却时最早恢复的那一个还要多久），是不是换了端点（施工 8-9），发回去的
 /// 思考是不是被拒了（施工 AN-1）。
 #[derive(Debug, Clone, Default)]
@@ -43,14 +46,36 @@ pub(super) struct Said {
 pub(super) struct Again {
     wait: u64,
     failover: bool,
+    /// 最多几次。
+    limit: u32,
+}
+
+impl Said {
+    /// 供应商叫等得太久，有清单可换的不等（[`FALLBACK_LIMIT`]）：是限速，不是写不成。
+    pub(super) fn put_off(&self) -> bool {
+        self.wait_ms.is_some_and(|wait| wait > FALLBACK_LIMIT.1)
+    }
 }
 
 impl Session {
     /// 这个错要不要再来、等多久：可以重试的几类（端口说换了端点的不管分类），这一步连着还没到上限，要等的不超过 2 分钟。
-    /// 没说等多久的：换了端点的当场来，别的照退避。
-    pub(super) fn retry_wait(&self, error: &CallError, said: Said) -> Option<Again> {
+    /// 没说等多久的：换了端点的当场来，别的照退避。`compacting` 是摘要请求的：写不成有清单可换的少来几次（[`FALLBACK_LIMIT`]），换了端点
+    /// 的不用等，照旧。
+    pub(super) fn retry_wait(
+        &self,
+        error: &CallError,
+        said: Said,
+        compacting: Option<&Compacting>,
+    ) -> Option<Again> {
         let turn = self.turn.as_ref()?;
-        if !(said.failover || retryable(&error.class)) || turn.retries >= RETRY_LIMIT {
+        let falls = !said.failover
+            && compacting.is_some_and(|compacting| self.outline_can(&compacting.due()));
+        let (limit, most) = if falls {
+            FALLBACK_LIMIT
+        } else {
+            (RETRY_LIMIT, WAIT_LIMIT_MS)
+        };
+        if !(said.failover || retryable(&error.class)) || turn.retries >= limit {
             return None;
         }
         // 同一步连着两次卡住（施工 YC-3）：再等一回多半还是卡住，不再来。换了端点的照来。
@@ -62,8 +87,9 @@ impl Session {
             (None, true) => 0,
             (None, false) => backoff(turn.retries + 1),
         };
-        (wait <= WAIT_LIMIT_MS).then_some(Again {
+        (wait <= most).then_some(Again {
             wait,
+            limit,
             failover: said.failover,
         })
     }
@@ -117,7 +143,7 @@ impl Session {
                 seen,
                 retry: Retry {
                     attempt: turn.retries,
-                    limit: RETRY_LIMIT,
+                    limit: again.limit,
                     wait_ms: again.wait,
                     class: error.class,
                     message: error.message,

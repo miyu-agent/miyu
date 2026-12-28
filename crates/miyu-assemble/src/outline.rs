@@ -1,5 +1,5 @@
 //! 混合压缩的清单（施工 CT-5，`internal/blueprint/compaction.md` 第十六条，照 LiteMiyu 御剑版）：替代掉的几轮里，人的话、她的
-//! 回答留原文，工具调用一次一行标题，思考、工具的输出、注入的事实不要。
+//! 回答留原文，工具调用一次一行标题（她问、人答了的，回答是人的话，也留原文），思考、工具的输出、注入的事实不要。
 //!
 //! 一条一段，头一行是 `#<第几条> <谁>`，工具是 `#<第几条> <工具名>: <标题>`，序号就是日志里的，`history` 照它读得回来。人的一句话、
 //! 一份回报太长的只留头尾；群里旁听的挨着的几行合成一段。
@@ -12,7 +12,7 @@ use miyu_kernel::estimate::BYTES_PER_TOKEN;
 use miyu_kernel::event::{Body, EndReason, Event, ToolResult, ToolStatus};
 use miyu_kernel::history::History;
 use miyu_kernel::id::{CallId, Seq};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::recap::excerpt;
 use crate::render::{known, spoken};
@@ -58,11 +58,19 @@ pub(crate) fn outline(history: &History, upto: Seq, said: u64, texts: &Texts) ->
             _ => None,
         })
         .collect();
+    let answered = ordered
+        .iter()
+        .filter_map(|event| match &event.body {
+            Body::QuestionAnswered(answered) => Some(answered.call_id),
+            _ => None,
+        })
+        .collect();
     let mut writer = Writer {
         history,
         texts,
         said,
         results,
+        answered,
         rans: shell::rans(history),
         text: String::new(),
         chat: None,
@@ -88,6 +96,8 @@ struct Writer<'a> {
     said: usize,
     /// 这一段里的工具结果，照调用编号。
     results: BTreeMap<CallId, (Seq, &'a ToolResult)>,
+    /// 人答过的那几次提问：结果是人说的话，留原文。
+    answered: BTreeSet<CallId>,
     /// 人用 `!` 跑的命令的结果，照那一句的序号。
     rans: BTreeMap<Seq, &'a miyu_kernel::event::ShellRan>,
     text: String,
@@ -130,6 +140,11 @@ impl Writer<'_> {
                             let at = result.map_or(seq, |(at, _)| at);
                             let failed = result.map_or(String::new(), |(_, result)| failed(result));
                             self.tool(at, &call.name, &call.args, &failed);
+                            if let Some((_, result)) = result
+                                && self.answered.contains(&call.call_id)
+                            {
+                                self.entry(at, "user", &words(&result.blocks), self.said);
+                            }
                         }
                         Block::HostedTool(tool) => {
                             self.reply(seq, who, &mut said);

@@ -3,22 +3,23 @@
 //! - 摘要请求的 `model.called` 带 `compaction: auto`，主请求的不带；
 //! - 自动压缩出错结束的回合，最近一次压缩以后数到 3，出错的那条和 `turn.ended` 中间夹一条暂停（`failures` 3）；
 //!   不到 3、已经暂停着的，不夹；
-//! - 每次压缩的 `refills` 照上一次压缩所在的回合算：第 3 个回合以内的是上一次的加一；该是第 3 次的不压，改写暂停
-//!   （`too_large`），`entry` 是估得最大的那一条；
-//! - 暂停着不发摘要请求；没发出去的 `model.called` 只在暂停着时有，分类 `compaction_paused`，紧跟着出错的回合结束；
+//! - 每次压缩的 `refills` 照上一次压缩所在的回合算：第 3 个回合以内、上一次又没腾出地方的（施工 CT-6）是上一次的加一；到了几次都不写
+//!   暂停；
+//! - 没有「压缩停住、请求没发」的 `model.called`（施工 CT-6）；
 //! - 换了模型的，写在最近一次换模型前面的暂停、失败不再算（施工 8-10，`watch/configure.rs`）。
 
 use super::*;
 use crate::event::{CompactTrigger, CompactionPaused, ContextCompacted, ModelCalled, PauseReason};
 
 /// 随机测试的熔断的数（`random/compacting.rs`）。
+/// 连着几次压完很快又到线，放得下的就先不压。
+const REFILLS: u32 = 2;
 const FAILURES: u32 = 3;
 const TURNS: usize = 8;
-const REFILLS: u32 = 2;
 
 impl Watch {
     /// 还算数的事件里，最近一次压缩那一条以后写下的：撤掉的、撤回的不算。
-    fn since_compaction(&self) -> Vec<&Event> {
+    pub(super) fn since_compaction(&self) -> Vec<&Event> {
         let live: Vec<&Event> = self
             .events
             .iter()
@@ -82,7 +83,7 @@ impl Watch {
     }
 
     /// 这次压缩该写的 `refills`：上一次压缩所在的回合算第 1 个，这一轮是第 3 个以内的，是上一次的加一。
-    fn expected_refills(&self) -> Option<u32> {
+    pub(super) fn expected_refills(&self) -> Option<u32> {
         let live: Vec<&Event> = self
             .events
             .iter()
@@ -101,16 +102,57 @@ impl Watch {
                     && event.seq <= current.started()
             })
             .count();
-        (later < TURNS).then(|| previous.unwrap_or(0) + 1)
+        (later < TURNS && !self.made_room()).then(|| previous.unwrap_or(0) + 1)
     }
 
-    /// 发了摘要请求：暂停着不该发。
-    pub(super) fn breaker_summary_called(&self) {
-        assert!(
-            !self.breaker_paused(),
-            "种子 {}：暂停着还发了摘要请求",
-            self.seed
-        );
+    /// 最近一次压缩腾出了地方（施工 CT-6）：压完第一次说完了的主请求报的不超过压缩线的八成；被动压缩的，有说完了的就是。
+    fn made_room(&self) -> bool {
+        let passive = self
+            .events
+            .iter()
+            .filter(|event| !self.undo.gone.contains(&event.seq))
+            .rev()
+            .find_map(|event| match &event.body {
+                Body::ContextCompacted(compacted) => Some(compacted.trigger.clone()),
+                _ => None,
+            })
+            .is_some_and(|trigger| trigger == Some(CompactTrigger::Overflow));
+        let mut answered =
+            self.since_compaction()
+                .into_iter()
+                .filter_map(|event| match &event.body {
+                    Body::ModelCalled(called)
+                        if called.result == CallResult::Ok
+                            && !called.aside()
+                            && called.compaction.is_none() =>
+                    {
+                        Some(called)
+                    }
+                    _ => None,
+                });
+        if passive {
+            return answered.next().is_some();
+        }
+        // 只看第一次说完了的；没报用量、报全 0 的不知道，算没腾出。
+        let (Some(line), Some(usage)) = (
+            self.line(),
+            answered.next().and_then(|called| called.usage.as_ref()),
+        ) else {
+            return false;
+        };
+        let context = usage
+            .context
+            .filter(|context| *context > 0)
+            .unwrap_or_else(|| usage.total());
+        context > 0 && context * 5 <= line * 4
+    }
+
+    /// 发了摘要请求：暂停着的，只有放不下了才发（施工 CT-6）。
+    pub(super) fn breaker_summary_called(&mut self) {
+        if self.breaker_paused() {
+            self.seen_paths.insert("暂停着放不下照样压");
+            self.compactions.unhurried = true;
+        }
     }
 
     /// 一条 `model.called` 带不带 `compaction`：摘要请求的带 `auto`，手动压缩那一轮的带 `manual`（施工 6-8），主请求的
@@ -122,30 +164,16 @@ impl Watch {
         assert_eq!(called.compaction, expected, "种子 {}", self.seed);
     }
 
-    /// 没发出去的那一条（施工 6-6 上）：暂停着才有，分类 `compaction_paused`，紧跟着出错的回合结束。交回是不是它。
-    pub(super) fn refused(&mut self, called: &ModelCalled, after: Option<&Body>) -> bool {
-        let refused = called
-            .error
-            .as_ref()
-            .is_some_and(|error| error.class == ErrorClass::CompactionPaused);
-        if !refused {
-            return false;
-        }
-        let seed = self.seed;
-        self.seen_paths.insert("暂停着放不下不发");
-        assert!(self.breaker_paused(), "种子 {seed}：没暂停却不发");
-        assert_eq!(called.endpoint, None, "种子 {seed}：没发出去的没有端点");
-        assert_eq!(called.compaction, None);
-        assert_eq!(
-            called.seen.get(),
-            self.last(),
-            "种子 {seed}：seen 是最后一条"
-        );
+    /// 压缩停住、明知放不下不发的那一条（施工 6-6 上），CT-6 起不再写。
+    pub(super) fn never_refused(&self, called: &ModelCalled) {
         assert!(
-            matches!(after, Some(Body::TurnEnded(ended)) if ended.reason == EndReason::Error),
-            "种子 {seed}：不发的，紧跟着出错的回合结束"
+            called
+                .error
+                .as_ref()
+                .is_none_or(|error| error.class != ErrorClass::CompactionPaused),
+            "种子 {}：压缩停住，请求没发",
+            self.seed
         );
-        true
     }
 
     /// 摘要请求出了不再来的错：后面要么紧跟着出错的回合结束，要么先夹一条连续失败的暂停。交回后面那一条去掉暂停以后
@@ -180,8 +208,7 @@ impl Watch {
         after
     }
 
-    /// 追加了一条暂停：内核写的、在开着的回合里。连续失败的照上面查过了；快满的，是该第 3 次快满的那一次，`entry`
-    /// 是估得最大的那一条。
+    /// 追加了一条暂停：内核写的、在开着的回合里。只有连续失败的，照上面查过了。
     pub(super) fn pause_appended(&mut self, event: &Event, paused: &CompactionPaused) {
         let seed = self.seed;
         assert_eq!(event.by, By::Kernel);
@@ -192,24 +219,12 @@ impl Watch {
                 self.seen_paths.insert("连续失败暂停");
                 assert_eq!(paused.failures, Some(FAILURES), "种子 {seed}");
             }
-            PauseReason::TooLarge => {
-                self.seen_paths.insert("快满暂停");
-                assert_eq!(
-                    self.expected_refills(),
-                    Some(REFILLS),
-                    "种子 {seed}：不是第 {REFILLS} 次快满却暂停了"
-                );
-                assert_eq!(
-                    paused.entry,
-                    self.largest(),
-                    "种子 {seed}：不是估得最大的那一条"
-                );
-            }
+            PauseReason::TooLarge => panic!("种子 {seed}：压缩有没有用都不停住（施工 CT-6）"),
             PauseReason::Other(other) => panic!("种子 {seed}：内核写了不认识的原因 {other}"),
         }
     }
 
-    /// 追加了一条压缩：`refills` 对得上，不该是第 3 次快满。
+    /// 追加了一条压缩：`refills` 对得上。
     pub(super) fn breaker_compacted(&mut self, compacted: &ContextCompacted) {
         let seed = self.seed;
         // 手动的不算压完很快又到线（施工 6-8）。
@@ -217,30 +232,23 @@ impl Watch {
             Some(_) => None,
             None => self.expected_refills(),
         };
+        // 发摘要请求那一刻定的，写的时候换了限额的照那时的（施工 CT-6）。
+        let then = self
+            .compactions
+            .decided
+            .as_ref()
+            .map(|(_, refills)| *refills);
+        let expected = match then {
+            Some(then) if self.manual_turn().is_none() && compacted.refills == then => then,
+            _ => expected,
+        };
         if expected.is_some() {
             self.seen_paths.insert("压完很快又到线");
         }
+        // 光换清单的没有摘要请求，在这里认暂停。
+        if self.breaker_paused() || expected.is_some_and(|refills| refills >= REFILLS) {
+            self.compactions.unhurried = true;
+        }
         assert_eq!(compacted.refills, expected, "种子 {seed}：refills 不对");
-        assert!(
-            expected.is_none_or(|refills| refills < REFILLS),
-            "种子 {seed}：第 {REFILLS} 次快满还在压"
-        );
-    }
-
-    /// 有效历史里检查点后面估得最大的那一条，一样大的取早的。
-    fn largest(&self) -> Option<Seq> {
-        let price = crate::estimate::Flat {
-            image: 50,
-            file: 50,
-        };
-        self.effective_events()
-            .iter()
-            .max_by_key(|event| {
-                (
-                    crate::estimate::event(event, &price),
-                    std::cmp::Reverse(event.seq),
-                )
-            })
-            .map(|event| event.seq)
     }
 }

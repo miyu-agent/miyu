@@ -16,13 +16,14 @@
 //! 的字数），之后它每来一段正文推一次；回来了用得上的换上，用不上的当场压。等的时候打断、重启，它接着在后台跑。
 
 mod awaiting;
+mod line;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::Session;
 use super::action::Action;
 use super::aside::{Aside, failed};
-use super::compaction::{Due, Gist, Sheet, settle};
+use super::compaction::{Due, Gist, Sheet};
 use super::input::Reread;
 use super::summary::{Summarized, called_tool};
 use super::turn::Stage;
@@ -141,7 +142,7 @@ impl Session {
 
     /// 该不该起压（[`Session::prepare_up`]）：该起的交回替代到哪。手里那一份用不上了的这时扔掉。
     fn prepare_due(&mut self, request: &Request) -> Option<Seq> {
-        if !self.prepare.on || self.restarting || self.paused() {
+        if !self.prepare.on || self.restarting || self.paused() || self.stuck_behind() {
             return None;
         }
         let (tail, lead) = self.lead()?;
@@ -154,7 +155,9 @@ impl Session {
         }
         match &self.prepare.state {
             Some(State::Asking { .. }) => return None,
-            Some(State::Ready(prepared)) if self.usable(prepared.upto, prepared.key, room) => {
+            Some(State::Ready(prepared))
+                if self.usable(prepared.upto, prepared.key, room, None) =>
+            {
                 return None;
             }
             _ => self.prepare.state = None,
@@ -169,7 +172,9 @@ impl Session {
             trigger: CompactTrigger::Auto,
             instructions: None,
         };
-        self.outline_enough(&due, false).is_none().then_some(upto)
+        self.outline_enough(&due, self.bar(&due))
+            .is_none()
+            .then_some(upto)
     }
 
     /// 发提前压好的摘要请求：和当场压的一样（有效历史到 `upto` 的投影加摘要指令，看不了图的照样换成转述），`isolated` 的
@@ -224,6 +229,10 @@ impl Session {
         if let Err(error) = &summary {
             failed(&mut called, error);
         }
+        // 改走隔离式再发一次的，看那一次。后台的写不成也数（施工 CT-6）：不数的话，过了线每一步都再请求一回，次次带着整份历史。
+        if summary.is_err() && !again && !self.restarting && !self.prepare.auto_off {
+            self.not_written(true);
+        }
         let (usage, duration_ms) = (called.usage, called.duration_ms);
         let event = self.record_aside(at, None, Body::ModelCalled(Box::new(called)));
         let mut actions = vec![Action::Append(vec![event])];
@@ -233,7 +242,11 @@ impl Session {
         if let Some(awaiting) = self.take_awaiting() {
             let room = self.tail_room();
             match summary {
-                Ok(summary) if room.is_some_and(|room| self.usable(upto, key, room)) => {
+                Ok(summary)
+                    if room.is_some_and(|room| {
+                        self.usable(upto, key, room, Some(awaiting.due.upto))
+                    }) =>
+                {
                     let prepared = Prepared {
                         upto,
                         key,
@@ -271,100 +284,6 @@ impl Session {
             Ok(_) | Err(_) => {}
         }
         actions
-    }
-
-    /// 到线了（第十五条第 3、4、5 条）：自动压缩、手动压缩没附要求的，手里那一份用得上就换上；在路上的那一次用得上就等它
-    /// （施工 6-11 下）；不然当场压（[`Session::start_compaction`]）。压好了用不上的扔掉；在路上用不上的留着，晚到了照
-    /// 「还用得上」再判。
-    pub(super) fn begin_compaction(&mut self, at: Timestamp, due: Due) -> Vec<Action> {
-        // 光换清单就够的（施工 CT-5）不等、也不用压好的那一份摘要：原话比转述可靠。
-        if let Some((upto, sheet)) = self.outline_enough(&due, self.tired(&due)) {
-            return self.outline_now(at, Due { upto, ..due }, sheet);
-        }
-        if let Some(prepared) = self.take_prepared(&due) {
-            return self.swap(at, due, prepared);
-        }
-        match self.awaitable(&due) {
-            Some(written) => self.await_prepared(at, due, written),
-            None => self.start_compaction(at, due),
-        }
-    }
-
-    /// 自动压缩到线了先不压（施工 6-11 补，2026-10-10 项目主人定：压缩不等）：开关开着、手里没有一份用得上的（有的照
-    /// [`Session::begin_compaction`] 换上）、请求还放得下（加上输出预留不超过窗口），而且在路上的那一次还用得上、或者
-    /// 一次都没有（照发以后 [`Session::prepare_up`] 在后台起压）。
-    pub(super) fn defer_compaction(&self, due: &Due, request: &Request) -> bool {
-        if !self.prepare.on || self.restarting || due.instructions.is_some() {
-            return false;
-        }
-        // 光换清单就够的（施工 CT-5）当场就换好，不用往后推。
-        if self.outline_enough(due, self.tired(due)).is_some() {
-            return false;
-        }
-        let Some(room) = self.tail_room() else {
-            return false;
-        };
-        let waiting_one = match &self.prepare.state {
-            Some(State::Ready(prepared)) => {
-                // 用得上的照换上；用不上的扔掉以后照「一次都没有」。
-                if self.usable(prepared.upto, prepared.key, room) {
-                    return false;
-                }
-                true
-            }
-            Some(State::Asking { aside, key, .. }) => self.usable(aside.upto, *key, room),
-            None => true,
-        };
-        waiting_one && self.fits(request)
-    }
-
-    /// 在路上的那一次等不等（施工 6-11 下）：这一轮开着、没附要求，它起压时的指纹和这时的一样、那里还切得开、以后的尾巴
-    /// 不超过 [`Session::tail_room`] 的等，交回它的名字和已经收到的正文字数。
-    fn awaitable(&self, due: &Due) -> Option<(Seq, u64)> {
-        let Some(State::Asking { aside, key, .. }) = &self.prepare.state else {
-            return None;
-        };
-        let room = self.tail_room()?;
-        let wanted = self.prepare.on && due.instructions.is_none();
-        (wanted && self.usable(aside.upto, *key, room)).then(|| (aside.upto, aside.written()))
-    }
-
-    /// 取走压好了的那一份：这一轮开着、没附要求、还用得上的才交回。
-    fn take_prepared(&mut self, due: &Due) -> Option<Prepared> {
-        let Some(State::Ready(prepared)) = self
-            .prepare
-            .state
-            .take_if(|state| matches!(state, State::Ready(_)))
-        else {
-            return None;
-        };
-        // 被动压缩不走这里（`overflow.rs` 照它自己的切法当场压）。
-        let wanted = self.prepare.on && due.instructions.is_none();
-        let room = self.tail_room()?;
-        (wanted && self.usable(prepared.upto, prepared.key, room)).then_some(prepared)
-    }
-
-    /// 替代到 `upto`、起压时指纹是 `key` 的那一份还用得上：有效历史里 `upto` 以前没变，那里还切得开，以后的尾巴不超过
-    /// `room`（[`Session::tail_room`]）。压好了的、在路上的（施工 6-11 下）一样判。
-    fn usable(&self, upto: Seq, key: u64, room: u64) -> bool {
-        if self.prefix_key(upto) != key {
-            return false;
-        }
-        let Some(price) = self.price() else {
-            return false;
-        };
-        let weigh = self.weigh(&self.history, &price);
-        let ordered = self.history.ordered();
-        if settle(&ordered, upto) != Some(upto) {
-            return false;
-        }
-        let tail = ordered
-            .iter()
-            .filter(|event| event.seq > upto)
-            .map(|event| weigh.event(event))
-            .fold(0, u64::saturating_add);
-        // `room` 是真值的口径（施工 CT-2）。
-        self.scale().apply(tail) <= room
     }
 
     /// 有效历史里第 `upto` 条以前的指纹：检查点的序号，和它后面第 `upto` 条及以前还算数的事件的序号。

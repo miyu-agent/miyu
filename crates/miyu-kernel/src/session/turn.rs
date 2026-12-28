@@ -10,6 +10,7 @@ use super::Session;
 use super::action::Action;
 use super::breaker::Before;
 use super::call::Call;
+use super::compaction::{Bar, Due};
 use super::input::Input;
 use super::manual::Manual;
 use super::overflow::Passive;
@@ -61,8 +62,7 @@ pub(super) struct Turn {
     pub(super) lines: Vec<super::watch::Pending>,
     /// 上一次请求以后切过权限级别：下一次请求之前把事实查一遍。
     pub(super) refresh: bool,
-    /// 这一步压过了（施工 6-2 下）：压完照常发这一步本来要发的请求，不再压第二次（`compaction.md` 第三条第 1 条）。
-    /// 发了主请求就清掉。
+    /// 这一步压过了（施工 6-2 下）：压完照常发这一步本来要发的请求，不再压第二次。发了主请求就清掉。
     pub(super) compacted: bool,
     /// 打断了，在等停着的改文件的调用交回来（施工 4-9 再补一）：等齐了才收尾。
     pub(super) interrupting: Option<Interrupting>,
@@ -72,6 +72,8 @@ pub(super) struct Turn {
     pub(super) passive: Option<super::overflow::Passive>,
     /// 这一步被动压过了：重发的这一次再报超长，照一次失败算，不再压。主请求说完了就清掉。
     pub(super) overflowed: bool,
+    /// 这一步被动压过、重发还放不下，连最后一组也压（施工 CT-6）：再报超长就真的结束。主请求说完了就清掉。
+    pub(super) squeezed: bool,
     /// 手动压缩单开的这一轮：替代到哪、人附的要求（施工 6-8，`manual.rs`）。平常的回合没有。
     pub(super) manual: Option<Manual>,
     /// 这一轮转述没成的图（施工 8-17，`sight.rs`）：这一轮里不再试，用占位那一句；下一轮再试。
@@ -80,8 +82,7 @@ pub(super) struct Turn {
     pub(super) asked: Option<By>,
     /// 这一轮每次请求接在最末尾的一句（施工 RT-1，`session.respond` 的 `tail`）：组装、指纹以后才放进请求，下一轮没有。
     pub(super) tail: Option<String>,
-    /// 这一轮等人确认最多等多少毫秒（施工 CD-1）：回合开始的挂接点跑完时照执行器交的记（[`Input::TurnStartHooksDone`] 的
-    /// `confirm_ms`）。没有的一直等。
+    /// 这一轮等人确认最多等多少毫秒（施工 CD-1，[`Input::TurnStartHooksDone`] 的 `confirm_ms`）。没有的一直等。
     pub(super) confirm_ms: Option<u64>,
     /// 这一轮是谁叫的（施工 SEC-9，`trust.rs`）：开轮时照触发的那几条算，中途只降不升；派调用时记进那一次调用。
     pub(super) trust: super::Trust,
@@ -95,6 +96,7 @@ impl Turn {
         self.retries = 0;
         self.stalled = false;
         self.overflowed = false;
+        self.squeezed = false;
     }
 
     /// 派工具时带上的这一轮的几样（施工 O-2 下收成一处）。
@@ -193,6 +195,7 @@ impl Session {
             again: None,
             passive: None,
             overflowed: false,
+            squeezed: false,
             manual: None,
             unseen: BTreeSet::new(),
             asked: None,
@@ -381,7 +384,7 @@ impl Session {
         }
     }
 
-    /// 发这一步的请求：拿有效历史组装，先问熔断（`breaker.rs`）：暂停着放不下的不发，压完很快又到线到了次数的写暂停；
+    /// 发这一步的请求：拿有效历史组装，先问熔断（`breaker.rs`）；
     /// 用量过了压缩线的先压（`compaction.rs`），没过的交给执行器去请求模型。
     fn ask(&mut self, at: Timestamp) -> Vec<Action> {
         let Some(seen) = self.stored else {
@@ -391,6 +394,11 @@ impl Session {
         match self.turn.as_mut().and_then(|turn| turn.passive.take()) {
             Some(Passive::Due) => return self.passive_compaction(at),
             Some(Passive::Again(due)) => return self.start_compaction(at, due),
+            Some(Passive::Outline(due)) => {
+                if let Some((upto, sheet)) = self.outline_enough(&due, Bar::Any) {
+                    return self.outline_now(at, Due { upto, ..due }, sheet);
+                }
+            }
             None => {}
         }
         let request = self.policy.assembler.assemble(&self.history);
@@ -408,13 +416,15 @@ impl Session {
             // 到线不停（施工 6-11 补）：还放得下、提前压的在路上或者这就起的，照发。
             Before::Compact(due) if self.defer_compaction(&due, &request) => {}
             Before::Compact(due) => return self.begin_compaction(at, due),
-            Before::Pause(paused) => return self.pause(at, paused),
-            Before::Refuse(error) => return self.refuse(at, seen, &request, error),
         }
         // 放不下整份输出预留、还放得下回答的下限的，这一次的回答压到窗口剩下的（施工 6-11 三补，`breaker.rs`）。
         request.output_cap = self.output_cap(&request);
         // 挑池里的成员时照它剔掉窗口放不下的，和压缩判线是同一个数（施工 Q-4 上）。
-        request.used = self.used(&request);
+        // 换过模型照整份估算算的（施工 CT-6）不是实测，不拿它剔：剔光了请求发不出去，就一直拿不到实测。
+        request.used = match self.outgrown(&self.history, &request) {
+            Some(_) => None,
+            None => self.used(&request),
+        };
         // 整份的本地估算记进这一次的 `model.called`，和真值配成一对算倍数（施工 CT-2，`estimate::scale`）。
         let estimate = self.price().map(|price| estimate::whole(&request, &price));
         let fingerprint = request.fingerprint();

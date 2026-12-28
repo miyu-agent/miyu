@@ -140,10 +140,8 @@ impl Watch {
         if called.aside() {
             return self.recap_called(called, events, k);
         }
-        // 暂停着明知放不下、没发出去的那一条：没交给过执行器（施工 6-6 上，`watch/breaker.rs`）。
-        if self.refused(called, events.get(k + 1).map(|event| &event.body)) {
-            return;
-        }
+        // 压缩停住、没发出去的那一条，不再有（施工 CT-6，`watch/breaker.rs`）。
+        self.never_refused(called);
         self.breaker_called(called);
         self.cost_recorded(called);
         assert!(

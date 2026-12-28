@@ -108,10 +108,15 @@ pub(super) fn some_limits(rng: &mut Rng) -> Option<Input> {
         _ => Some(300),
     };
     let max_output = (rng.below(2) == 0).then_some(5);
+    // 三回里有一回是别的模型的（施工 CT-6）：换过模型的，以前报的用量不是它报的。
+    let model = match rng.below(3) {
+        0 => "other",
+        _ => "deepseek-v4",
+    };
     Some(Input::Limits(Limits {
         model: Model {
             endpoint: ProviderId::parse("deepseek").unwrap(),
-            model: ModelName::parse("deepseek-v4").unwrap(),
+            model: ModelName::parse(model).unwrap(),
         },
         window,
         max_output,

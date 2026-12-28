@@ -105,7 +105,7 @@ fn the_limits_shown_carry_the_cap() {
     assert_eq!(
         (shown.window, shown.compaction_line, shown.context),
         (Some(128_000), Some(101_600), Some(128_000)),
-        "预留 20000、余量 6400 减下来 101600，比窗口的 85% 108800 小"
+        "预留 20000、余量 6400 减下来 101600，比窗口的 80% 102400 小"
     );
 }
 

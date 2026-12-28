@@ -16,7 +16,7 @@ pub struct CompactionNumbers {
     pub reserve_cap: u64,
     /// 余量。
     pub margin: u64,
-    /// 压缩线至多是窗口的百分之几（施工 6-11 再补）。以前造的快照里没有，读成出厂的 85：老会话也照它。
+    /// 压缩线至多是窗口的百分之几（施工 6-11 再补）。以前造的快照里没有，读成出厂的 80：老会话也照它。
     #[serde(default = "default_line_percent")]
     pub line_percent: u64,
     /// 余量至多是窗口的百分之几（施工 6-11 再补）。以前造的快照里没有，读成出厂的 5。
@@ -100,7 +100,7 @@ fn default_lead() -> u64 {
 }
 
 /// 压缩线至多是窗口的百分之几的出厂值（`09-压缩.md` 第十节，2026-10-10 项目主人定）。
-pub const LINE_PERCENT: u64 = 85;
+pub const LINE_PERCENT: u64 = 80;
 
 /// 读 6-11 再补以前造的快照时，没有 `line_percent` 的那一格。
 fn default_line_percent() -> u64 {

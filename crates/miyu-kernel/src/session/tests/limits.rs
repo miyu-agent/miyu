@@ -1,7 +1,7 @@
 //! 给头看的限额（施工 6-3 补，`internal/blueprint/kernel/session.md` 的 `context_limits()`）：窗口照交来的，压缩线和内核判到线
 //! 用的是同一条（`compaction.md` 第二条第 2 条）。
 //!
-//! 策略里压缩的数照出厂的：输出预留的上限 20000、余量 13000，压缩线至多窗口的 85%、余量至多窗口的 5%（施工 6-11 再补）。
+//! 策略里压缩的数照出厂的：输出预留的上限 20000、余量 13000，压缩线至多窗口的 80%、余量至多窗口的 5%（施工 6-11 再补）。
 
 use super::*;
 use crate::estimate::Flat;
@@ -12,7 +12,7 @@ use crate::session::{Breakdown, Compaction, ContextLimits, Said};
 pub(super) const COMPACTION: Compaction = Compaction {
     reserve_cap: 20_000,
     margin: 13_000,
-    line_percent: 85,
+    line_percent: 80,
     margin_percent: 5,
     tail: 16_000,
     lead: 0,
@@ -66,14 +66,14 @@ fn the_line_reserves_the_smaller_of_max_output_and_the_cap() {
     hand(&mut session, Some(1_000_000), Some(393_216));
     assert_eq!(
         session.context_limits(),
-        limits(Some(1_000_000), Some(850_000)),
-        "大窗口：窗口的 85% 比减掉预留 20000、余量 13000 的 967000 小"
+        limits(Some(1_000_000), Some(800_000)),
+        "大窗口：窗口的 80% 比减掉预留 20000、余量 13000 的 967000 小"
     );
     hand(&mut session, Some(128_000), Some(8_000));
     assert_eq!(
         session.context_limits(),
-        limits(Some(128_000), Some(108_800)),
-        "最大输出比上限小：预留 8000，余量是窗口的 5% 6400，减下来 113600，比窗口的 85% 大"
+        limits(Some(128_000), Some(102_400)),
+        "最大输出比上限小：预留 8000，余量是窗口的 5% 6400，减下来 113600，比窗口的 80% 大"
     );
     hand(&mut session, Some(60_000), None);
     assert_eq!(

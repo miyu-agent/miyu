@@ -65,6 +65,7 @@ mod steps;
 mod stopping;
 mod swap;
 mod swap_anchor;
+mod switch_model;
 mod tail;
 mod title;
 mod truncated;

@@ -396,7 +396,8 @@ impl Session {
                 }
                 return vec![Action::Append(events)];
             }
-            if let Some(retrying) = self.retry_wait(&error, said) {
+            let put_off = said.put_off();
+            if let Some(retrying) = self.retry_wait(&error, said, settled.compaction.as_deref()) {
                 // 再来的是摘要请求，不标「下一次是重试」：它后面那一次主请求照常算一步。被动压缩的摘要请求连压什么也记回去，
                 // 到点了照它再压（施工 6-7）：它不看压缩线。截到哪、截了几次、是不是隔离式也记回去，照它再发（施工 6-6 补）。
                 let compaction = settled.compaction.as_deref();
@@ -412,6 +413,11 @@ impl Session {
             }
             // 摘要请求不再来了，是一次压缩失败：连着数到了次数，暂停排在 `turn.ended` 前面（施工 6-6 上）；手动的不数。
             if let Some(compacting) = settled.compaction.as_deref() {
+                // 光换清单省得下的就换，这一轮接着干，不出错结束（施工 CT-6）。
+                if self.outline_instead(compacting.due(), !put_off) {
+                    events.extend(self.refresh_facts(at));
+                    return vec![Action::Append(events)];
+                }
                 events.extend(self.after_failure(at, cause.clone(), Some(compacting.trigger())));
             }
             events.extend(self.finish_turn(at, By::Kernel, cause, EndReason::Error));

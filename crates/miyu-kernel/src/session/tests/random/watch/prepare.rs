@@ -122,7 +122,14 @@ impl Watch {
                     Input::AsideEnded { error, .. } => {
                         let text = flight.text.trim().to_string();
                         let written = error.is_none() && !flight.broken && flight.sent;
-                        flight.ended = Some((written && !text.is_empty()).then_some(text));
+                        // 比窗口的一半还大的不收（施工 CT-6）。
+                        let window = self.compactions.limits.as_ref().and_then(|l| l.window);
+                        let long = window
+                            .is_some_and(|window| (text.len() as u64).div_ceil(4) > window / 2);
+                        if long {
+                            self.seen_paths.insert("提前压的摘要太长");
+                        }
+                        flight.ended = Some((written && !long && !text.is_empty()).then_some(text));
                         self.prepares.awaiting = false;
                     }
                     _ => {}
