@@ -2586,3 +2586,8 @@ miyu_tui::ui::status::toast
 <alloc::vec::Vec<[alloc::string::String; 2]> as alloc::vec::spec_extend::SpecExtend<[alloc::string::String; 2], &mut core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<[alloc::string::String; 2]>>>>::spec_extend
 core::iter::adapters::map::map_try_fold::<usize, ratatui_core::text::line::Line, (), core::ops::control_flow::ControlFlow<ratatui_core::text::line::Line>, miyu_tui::ui::floating::hint_line_keeping_last::{closure#0}::{closure#0}, core::iter::traits::iterator::Iterator::find::check<ratatui_core::text::line::Line, miyu_tui::ui::floating::hint_line_keeping_last::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}
 miyu_tui::ui::agents::lines::{closure#4}
+miyu_tui::from_json::take::<miyu_tui::config::words::ShutdownTexts>
+<alloc::raw_vec::RawVec<miyu_tui::reader::Reader>>::grow_one
+miyu_tui::notify::mac_app::bundle::places
+<alloc::raw_vec::RawVec<std::path::PathBuf>>::grow_one
+<miyu_tui::app::App>::shutdown_update
