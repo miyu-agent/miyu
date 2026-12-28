@@ -118,7 +118,7 @@ miyu service enable
 - systemd 用户服务：运行 `systemctl --user edit miyu`，加上 `Environment=` 那一行（写法见 [环境变量里的密钥](#环境变量里的密钥)）。如果直接修改 `miyu.service`，下次运行 `miyu service enable` 时修改会被覆盖。
 - launchd 的 plist 和桌面自启动的 `miyu.desktop`：手动修改的内容，同样会在下次运行 `miyu service enable` 时被覆盖。
 
-如果安装了系统托盘，也可以使用托盘菜单里的 `开机时启动`，让系统托盘在登录时启动，详细的见 [系统托盘](heads/applet.md)。
+如果安装了系统托盘，也可以使用托盘菜单里的 `开机时启动`，让系统托盘和核心在登录时启动，详细的见 [系统托盘](heads/applet.md)。
 
 ## 部署到服务器
 

@@ -23,7 +23,7 @@ Open `Miyu` from the application menu. Once the system tray is up, it does two t
 
 If a system tray is already running and you open `Miyu` again, no second one starts; the running one just opens the web interface once more. There is one system tray per data root (by default `~/.miyu`, on Windows `%USERPROFILE%\.miyu`); a system tray started with `MIYU_HOME` set uses the data root it points to, and each one runs on its own.
 
-When the system tray connects to the core to show its status, it does not start the core; it only connects to a core that is already running. The core is started only when the web interface is opened or when you click `Start`. If the core was started elsewhere (the terminal, `miyu web`, a service), the system tray still shows `Running`.
+When the system tray connects to the core to show its status, it does not start the core; it only connects to a core that is already running. The core is started only when the web interface is opened, when you click `Start`, or when the system tray itself is started at login. If the core was started elsewhere (the terminal, `miyu web`, a service), the system tray still shows `Running`.
 
 ## Clicking the icon
 
@@ -50,7 +50,7 @@ The menu items are listed below from top to bottom, with a separator between gro
 | Package lines | One line per package that has a background page and declares `[tray]` in its manifest; clicking one runs `miyu pkg page <id>`, which opens its background page. If there are no such packages, this group is not shown. |
 | `LAN Access` (checkbox) | Turns on or off opening the web interface from other devices over the LAN; for details, see "LAN" below. |
 | `Open on Your Phone…` | Shown only while LAN access is on. Runs `miyu web --settings access`, which opens `Access` in the web interface's settings, where the address and a QR code are. |
-| `Start at Login` (checkbox) | Starts the system tray when you log in; for details, see "Start at login" below. |
+| `Start at Login` (checkbox) | Starts the system tray and the core when you log in; for details, see "Start at login" below. |
 | `Open Log Folder` | Opens `~/.miyu/var/log/` in the file manager. |
 | `Install Command Line Tool…` or `Remove Command Line Tool…` | Shown only on macOS. Install: links the `miyu` inside `Miyu.app` into `/usr/local/bin`, asking for your password; afterwards you can run `miyu` in a terminal. If `Miyu.app` is not in the Applications folder yet, it asks you to drag it there first. If you already installed `miyu` with Homebrew, it only tells you that the terminal uses the Homebrew one and does not link it. Once installed, the item changes to `Remove Command Line Tool…`, which removes the link, also asking for your password. |
 | `Check for Updates…` | Runs `miyu upgrade --check` to see whether a new version is available. If you are up to date, it shows the current version. If a new version is available and this copy of Miyu can upgrade itself (for example, one installed with the install script), you can click `Upgrade`: the system tray quits and opens again when the upgrade is done. If Miyu was installed with a package manager such as AUR or Homebrew, it shows the package manager command to upgrade with. The system tray never checks on its own schedule. |
@@ -118,7 +118,7 @@ The system tray menu has no switch to turn notifications off.
 
 ## Start at login
 
-Check `Start at Login`, and the system tray starts when you log in. A system tray started at login only stays in the tray; it does not open a browser or start the core. The setting is written in the following places:
+Check `Start at Login`, and the system tray and the core start when you log in. A system tray started at login only stays in the tray; it does not open a browser. If the core cannot start, the status line shows `Something Went Wrong` with the reason, and no window pops up. The setting is written in the following places:
 
 | System | Where it is written |
 |---|---|
@@ -132,10 +132,10 @@ It differs from `miyu service enable` as follows:
 
 | | `Start at Login` | `miyu service enable` |
 |---|---|---|
-| What starts at login | The system tray | The core |
-| The core | Not started; it starts when you open the web interface or the terminal | Starts at login, so chat platforms and schedules do not have to wait |
+| What starts at login | The system tray and the core | The core |
+| After the core exits abnormally | Not restarted automatically; it starts when you open the web interface or the terminal, or click `Start` | Restarted by the system's service manager |
 
-With both on: at login the service starts the core, and the system tray starts, connects to it and shows `Running`. If you then click `Quit Miyu` or `Stop` in the system tray, the core exits normally, and the service manager does not start it again until the next login. If you only use the interfaces on the computer and no chat platforms, turning on `Start at Login` is enough; if you want the core always running in the background, you need to install the service, see [Keeping it running, and servers](../service.md#starting-the-core-at-boot-or-login).
+With both on: only one core runs at login, started by whichever comes first; the system tray connects to it and shows `Running`. If the system tray was first, the service manager does not look after the core this time, so it does not recover from an abnormal exit until the next login. If you click `Quit Miyu` or `Stop` in the system tray, the core exits normally, and the service manager does not start it again until the next login. On your own computer, turning on `Start at Login` is enough; if there is no graphical desktop, or you want the core to recover after an abnormal exit, you need to install the service, see [Keeping it running, and servers](../service.md#starting-the-core-at-boot-or-login).
 
 ## Three platforms
 

@@ -118,7 +118,7 @@ If you must use an environment variable:
 - systemd user service: run `systemctl --user edit miyu` and add an `Environment=` line (for how to write it, see [Keys in environment variables](#keys-in-environment-variables)). If you edit `miyu.service` directly, your change is overwritten the next time you run `miyu service enable`.
 - The launchd plist and the desktop autostart `miyu.desktop`: changes you make by hand are likewise overwritten the next time you run `miyu service enable`.
 
-If the system tray is installed, you can also use `Start at Login` in the tray menu to have the system tray start at login; for details, see [System tray](heads/applet.md).
+If the system tray is installed, you can also use `Start at Login` in the tray menu to have the system tray and the core start at login; for details, see [System tray](heads/applet.md).
 
 ## Deploying to a server
 
