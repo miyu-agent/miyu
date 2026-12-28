@@ -208,7 +208,8 @@ fn group_of(_watch: &Watch, child: &Child) -> u32 {
     child.id()
 }
 
-/// 起前台的命令：读到的一段段解成字交给 `progress`。`progress_lines` 说结果里去不去掉进度行（施工 X-45，只有脚本工具去掉）。
+/// 起前台的命令：读到的一段段解成字交给 `progress`。读到的攒进 `capture`（去不去掉进度行、
+/// 截了的存在哪，调的一方先定好）。
 ///
 /// # Errors
 ///
@@ -217,7 +218,7 @@ pub(super) fn start(
     command: Command,
     input: Option<Vec<u8>>,
     progress: impl Fn(String) + Send + 'static,
-    progress_lines: bool,
+    capture: Capture,
 ) -> io::Result<Started> {
     let Spawned {
         child,
@@ -226,7 +227,6 @@ pub(super) fn start(
         errors: _,
         watch,
     } = spawn(command, input, false)?;
-    let capture = Capture::new(progress_lines);
     let output = Arc::new(Mutex::new(Sink {
         capture,
         ..Sink::default()

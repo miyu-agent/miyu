@@ -14,6 +14,7 @@ use miyu_kernel::block::{Block, Text};
 use miyu_kernel::event::Said;
 use miyu_kernel::template::Template;
 use miyu_mcp::Failed;
+use miyu_store::root::DataRoot;
 use miyu_tool::{Call, Done, Progress, Running, Spec, Tool, Venues};
 
 use super::{Shared, content};
@@ -32,6 +33,8 @@ pub(super) struct Texts {
     pub(super) not_shown: String,
     /// 文字截掉了（`core/mcp/cut.txt`），字段 `cut`。
     pub(super) cut: String,
+    /// 同上，整份存了盘（`core/mcp/cut-saved.txt`，施工 SO-1），字段 `cut`、`path`。
+    pub(super) cut_saved: String,
 }
 
 impl Texts {
@@ -44,6 +47,7 @@ impl Texts {
             crashed: results.crashed,
             not_shown: core.resources.mcp_not_shown().ok()?,
             cut: core.resources.mcp_cut().ok()?,
+            cut_saved: core.resources.mcp_cut_saved().ok()?,
         })
     }
 }
@@ -153,9 +157,15 @@ impl Tool for McpTool {
                 }
             };
             let called = tokio::time::timeout(self.timeout, asked).await;
+            // 太长的整份存在哪（施工 SO-1，同 `shell`）：会话外面的调用没有。
+            let keep = call.data_root.as_ref().zip(call.ids.as_ref());
+            let keep = keep.map(|(root, ids)| {
+                let root = DataRoot::at(root.clone());
+                miyu_store::outputs::place(&root, &ids.session, &ids.call.to_string())
+            });
             match called {
                 Err(_) => self.timed_out(),
-                Ok(Ok(called)) => match content::settled(called, &self.texts).await {
+                Ok(Ok(called)) => match content::settled(called, &self.texts, keep).await {
                     Some(done) => done,
                     None => self.crashed(),
                 },

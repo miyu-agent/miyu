@@ -42,8 +42,9 @@ use miyu_store::program::{APP, SCRIPT_CACHE, SCRIPT_IMAGES, SCRIPT_STATE, named}
 use miyu_store::root::DataRoot;
 use miyu_tool::{Call, Done, Progress, Running, Spec, Stop, Tool, Venues};
 
+use super::output::Capture;
 use super::process::{self, Ending, Guard};
-use super::{Results, env, workdir};
+use super::{Results, env, long_output, workdir};
 use crate::blocking::blocking;
 use crate::common::said;
 use crate::load::{self, LoadError, say};
@@ -389,8 +390,9 @@ impl Tool for Script {
                 Err(error) => return self.failed(&error),
             };
             let input = Some(args_json.into_bytes());
+            let capture = Capture::new(true).kept_at(long_output(&call));
             let started =
-                match process::start(command, input, move |text| progress.push(text), true) {
+                match process::start(command, input, move |text| progress.push(text), capture) {
                     Ok(started) => started,
                     Err(error) => return self.failed(&error),
                 };

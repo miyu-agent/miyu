@@ -1,0 +1,1 @@
+(Showed the start and end of {total} characters. The first {saved} characters are in {path}, which can be read in part or searched. The rest was dropped.)

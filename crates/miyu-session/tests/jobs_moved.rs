@@ -141,10 +141,13 @@ async fn a_long_output_before_the_move_is_cut_in_the_middle() {
     let blobs = Blobs::new(home.root.blobs());
     let text = String::from_utf8(blobs.get(&output).expect("blob 在")).expect("是 UTF-8");
     assert!(text.starts_with("1\n2\n3\n"), "开头在");
-    assert!(
-        text.contains("characters omitted ...]\n"),
-        "中间省了，照给她看的说"
-    );
+    // 中间省了，照给她看的说；到挪过去那一刻的整份存了盘（施工 SO-1）。
+    let (_, rest) = text
+        .split_once("characters omitted, output saved in ")
+        .expect("写着存在哪");
+    let (path, _) = rest.split_once(" ...]\n").expect("一行");
+    let whole = std::fs::read_to_string(path).expect("读得到");
+    assert!(whole.contains("\n10000\n") && whole.contains("\n20000"));
     assert!(
         text.ends_with("19999\n20000\nafter\n"),
         "结尾接上挪过去以后的"

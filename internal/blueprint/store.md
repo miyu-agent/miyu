@@ -27,6 +27,7 @@
 | `crates/miyu-store/src/blob.rs`、`blob/upload.rs`、`blob/scaled.rs`、`blob/adopt.rs` | blob：把写好的一份文件整个挪进来（施工 AUD-8，`adopt.rs`）；存（平常不强制写盘、长短不对的重写，策略快照强制写盘，施工 IO-1）、取、核对哈希；分块暂存、改名进位置、扔掉、核心起来时清（施工 W-5，IO-1 挪进 `upload.rs`）；读一段（施工 W-6）；只核对、量大小，打开了从某处读（施工 V-38）；大图缩好的那一份是哪个，记下、读回（施工 IMG-1，`scaled.rs`） |
 | `crates/miyu-store/src/blob/grants.rs` | 包自己存过哪些 blob 落盘的那一份 `var/lib/blob-grants/<编号>`（施工 BG-1，`protocol.md` 的 `blob.get` 第 1 条）：一行一个哈希，追加、不强制写盘（施工 IO-1：跟着包每一次存 blob 走），一把锁一行一行来；读的时候坏行跳过、数出来，一份读不了的不拦别的；卸包时删。补登记用的（施工 BG-1补）：目录在不在（`opened`），补到的一下子换进去（`seed`：先写进暂存目录 `var/lib/.blob-grants.new/`、同步，再一次改名成 `var/lib/blob-grants/`、同步上一层；上次剩下的暂存目录先删掉） |
 | `crates/miyu-store/src/blob/grants/scan.rs` | 在一个包自己的状态目录 `var/lib/<编号>/` 里找它记着的 blob 哈希（施工 BG-1补，`protocol.md` 的 `blob.get` 第 1 条）：普通文件照字节找 `sha256:` 加 64 位小写十六进制（二进制的也找）；不跟链接、不出目录（上一层换成真实的位置，文件照 `miyu_fs::open_file` 开）；一份文件 64 MiB、一个包 20000 份、16 层子目录为限（`Limits`），跳过的、没进去的、读不了的数在 `Scanned` 里。只在升级后第一次起来用一次，存处有没有它不查 |
+| `crates/miyu-store/src/outputs.rs` | 工具交回的字太长时完整的那一份（施工 SO-1，第 11a 条）：`var/tmp/output-<会话>-<哪一次>.txt`，`place`、`Output`（边读边写）、`save`（整份）、`forget`（删会话） |
 | `crates/miyu-store/src/jobs.rs` | 会话目录下后台命令的输出：`jobs/<编号>.out`（施工 7-3）和末尾的段 `jobs/<编号>.out.<从第几个字起>`（施工 AUD-8）；段照开头那一份起名的 `part_of`、`parts_of`、`create_at`，人跑的命令共用（施工 BG-1） |
 | `crates/miyu-store/src/shell.rs` | 会话目录下人跑的命令跑着时的输出：`shell/<序号>.out` 和末尾的段，删一条、整个清掉（施工 BG-1） |
 | `crates/miyu-store/src/attachments.rs` | 会话的附件落成文件：清名字、照字节截、补扩展名、撞名接序号、临时文件改名（施工 3-9 六补，「怎么走」第 13 条） |
@@ -127,7 +128,7 @@
 │   ├── lib/                    journal.jsonl、log-salt（0600）、models/、packages/<编号>/（本地库）和 leftovers.json、mcp/<服务>/、blob-grants/<编号>（包自己存过的 blob，一行一个哈希）、<编号>/（包的数据；界面包的里面另有核心写的 prefs.json，头自己的设置）
 │   ├── cache/                  能删（先停核心）：index/、usage.db、rates.db、config/、models/、packages/、mcp/<服务>.json、provide/<包>.json、scripts/、personas/、mermaid/、sandbox-probe.json、perf/、<编号>/
 │   ├── log/                    core.log（和轮换的 .1…）、memory.jsonl、mcp/<服务>.stderr、<编号>/（包的日志；stderr、stderr.1 是核心记的）
-│   └── tmp/                    跨重启留着的暂存，核心起来时清放了满 7 天没碰的
+│   └── tmp/                    跨重启留着的暂存，核心起来时清放了满 7 天没碰的；output-<会话>-<哪一次>.txt 太长的工具输出（第 11a 条）
 ├── tmp/                        短命的暂存：unpack/（核心起来清空）、<编号>/（拉起这个包的扩展之前清）
 └── run/                        core.lock、spawn.lock、token、socket（core.sock）；写数据根里配置、密钥时的临时文件；<编号>/ 包自己的锁、地址（网页的 webui/lock、address、open/）
 ```
@@ -258,6 +259,15 @@
 7. 收掉回收处的旧条目是端点落盘以后的事（`miyu-endpoint` 的 `import.rs`，存储不记运行日志）：包里每个会话（新落盘的、早就在的都算）照 `trash::forget_superseded` 看一遍，回收处里没有的什么都不做（`Absent`）；活动会话在、回收处那一份的日志是活动会话日志的开头的，先把它的 `attachments/` 挪回活动会话的 `attachments/`（日志可能引用它们；同名的已经在、内容一样的不挪，内容不一样的整个不收；崩溃留下的临时文件不挪），再删掉旧条目、同步 `trash/sessions/`（`Cleared`）；不是开头的、活动会话不在的不动（`Kept`）。早就两处并存的数据根也这样自愈。附件挪不动、删不掉的报错，旧条目留着（挪回了一部分的不丢），端点记一条警告，导入照常成功。
 8. 只读存档转成能接着聊的（施工 ARC-1，`bundle::unarchive`，`bundle/unarchive.rs`）：把会话目录里的 `imported.json` 换成 `archive: false`，多一格 `continued_after`：那一刻日志末尾那一条的序号，照最后一段的段名加上它有几整行算，末尾没写完的半行不算；别的格照旧，日志一个字节不动。先写同目录的临时文件、同步，再改名盖上，最后同步目录；写不成的还是原来那一份。没有标记、标记读不懂、不是存档的什么都不写，交回假。日志里一条都没有的报错、不转。没有 `continued_after` 那一格的（没转过的、以前的核心写的）照样读得进；以前的核心读到这一格也不碍着它。会话要没在跑，调的一方（`protocol.md` 的 `session.unarchive`）拿着会话表的锁先停下它。
 
+**11a. 太长的工具输出**（施工 SO-1，`outputs.rs`）：`shell`、脚本工具、MCP 工具交回的字太长、给她看的只留一部分时，完整的那一份存成 `var/tmp/output-<会话>-<哪一次>.txt`，给她的字里写绝对路径。什么算太长、怎么说由各个工具定，存、上限、清理都在这里。
+
+1. 为什么在 `var/tmp/`：核心自己写（不在沙盒里），她读。读，几种级别都行，不为它开口子：只读的沙盒什么都不藏；关起来的会话读得到数据根里凭据（`etc/private/`、`run/`）以外的，`shell` 和文件工具一样（施工 RD-1）；完全放开不用说。系统的临时目录关起来的会话读不到，放进工作目录弄脏人的项目。
+2. 文件 Unix 上 0600，目录 0700。只许新建：同一次里存了好几份的（脚本里又调了几次工具）后面接 `-2`、`-3`。写的是 UTF-8，不强制写盘。
+3. 一份最多 64 MiB（`LIMIT`），切在一个字后面，多的不写；`save` 的放不下就不存。
+4. 加起来最多 1 GiB（`TOTAL`）：建新的之前，连同这一份最多的 64 MiB 放不下的，从最旧的删起；放满 7 天的顺手删。只认 `output-` 开头、`.txt` 结尾的普通文件，`var/tmp/` 里别的不碰。
+5. 核心起来时照 `var/tmp/` 的规矩清放满 7 天的（`sweep_var_tmp`）。删会话时（`discard`）它的当场删掉，不进回收处：恢复了的会话里写着的路径读不到了，头尾还在日志里。
+6. 写到一半不要了的（写不进、调用被丢掉）删掉；核心被杀留下的半份等时限。写着的时候被别处删了的，不交路径。
+
 **12. 回收处**（施工 3-8 三补，`trash.rs`；2026-09-30 项目主人定：删了的进回收处，留 7 天再真删）
 
 1. 删会话（`discard`）：会话目录 `sessions/<会话编号>/`（连同 `jobs/`、导进来的 `imported.json`）整个挪进回收处 `trash/sessions/<会话编号>/`。调的一方先停下这个会话、放开它的文件（Windows 上开着的文件挪不走，`protocol.md` 的 `session.delete`）。载入父会话时收掉的派到一半的空子会话也照这样挪（施工 7-8，`protocol.md`「会话表」第 8 条）。
@@ -379,6 +389,7 @@
 | `crates/miyu-store/src/trash/tests.rs`（施工 3-8 三补） | 挪进回收处的整个目录一个字节不变、多一个 `deleted_at`，原处没了，列会话只剩别的；Unix 上 `trash/`、`trash/sessions/` 是 0700；会话不在的报找不到、回收处都没建；清：满 7 天的、正好满的删，差一毫秒的、删的时刻比现在晚的留，`deleted_at` 写法不对、没有的留并报出来，名字不合写法的不看；没有回收处什么都不做。时钟用测试的 |
 | `crates/miyu-store/src/trash/tests/by_hand.rs`（施工 TRI-2） | 第 12 条第 5 到 7 款：认组（子孙一层层算进来、早删的也算、父会话还在原处的自己是组长）、照删的时刻排、读不出的最后、第一条读不出来的另列；父子绕成环的不死循环；一组的字节连附件；恢复从最深的挪起、日志和附件一个字节不变、`deleted_at` 没了、能再删；有同编号的整组不动、一次都没叫；第二个挪不动时组长还在，再来一次接着挪完；真删先留底，`journal.jsonl` 写不进的一个都不删；过期清理等锁的时候恢复走了的跳过，恢复等锁的时候清掉了的说没有 |
 | `crates/miyu-store/src/shell.rs` 的测试（施工 BG-1） | 跑着时的输出放在会话目录的 `shell/<序号>.out`，末尾的段接在它名字后面；删一条删开头和几段、别的序号不碰、删两次不报错；整个清掉、不在的不报错 |
+| `crates/miyu-store/src/outputs/tests.rs`（施工 SO-1） | 0600、0700；名字撞了换一个、不盖；上限切在字后面、之后不写；丢掉的不留、被删了的不交路径；从最旧的删起、过时限的先删、别人的不碰；删会话只删它自己的；数据根不在了不建回来 |
 | `crates/miyu-store/src/jobs.rs` 的测试（施工 7-3） | 输出放在会话目录的 `jobs/<编号>.out`，几段的编号照原样（`jobs/j2.1.3.out`，施工 7-1 补）；已经有的清空；Unix 上 `jobs/` 是 0700；末尾的段照起点从小到大列，别的编号的不算（施工 AUD-8） |
 | `crates/miyu-store/src/attachments/tests.rs`（施工 3-9 六补） | 名字清成各平台都能用的、照字节截在字的边界上、扩展名留着、太长的扩展名整个截、太长的子类型不补（鲁棒性 B-8）；补扩展名；撞名接序号、同一份复用、交回真实位置、临时文件不留；崩溃留下的临时文件不挡这个名字（鲁棒性 B-7）；长中文名存得进 |
 | `crates/miyu-store/tests/snapshot.rs` | 策略快照存成 blob 的哈希就是快照的哈希，取回来重建，两份策略发的请求逐字节一样 |

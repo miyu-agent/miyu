@@ -23,6 +23,7 @@ async fn run(command: &str, halt: Halt) -> PersonRun {
             PersonCommand {
                 command: command.to_string(),
                 cwd: std::env::temp_dir(),
+                keep: None,
             },
             halt,
             PersonLive::none(),
@@ -74,6 +75,7 @@ async fn what_it_prints_comes_while_it_runs() {
                 )
                 .to_string(),
                 cwd: std::env::temp_dir(),
+                keep: None,
             },
             Halt::new(),
             live,
@@ -155,6 +157,7 @@ async fn a_tool_that_runs_no_commands_has_no_hook() {
         PersonCommand {
             command: "echo hi".to_string(),
             cwd: std::env::temp_dir(),
+            keep: None,
         },
         Halt::new(),
         PersonLive::none(),

@@ -127,7 +127,8 @@ pub(crate) async fn said(
         structured: None,
         is_error: false,
     };
-    let done = content::settled(called, &texts).await?;
+    // 人挑的提示词，不是她的调用：太长的照旧只截，不存盘。
+    let done = content::settled(called, &texts, None).await?;
     let blocks = done
         .blocks
         .into_iter()

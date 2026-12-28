@@ -1106,6 +1106,17 @@ Not run: no one answered the approval request in time.
 [{cut} more characters were cut]
 ```
 
+#### `core/mcp/cut-saved.txt`
+
+- 什么时候加进来：同上，整份存了盘的换成这一句（施工 SO-1）
+- token：64（o200k 数，其中路径 40）
+- 为什么加：截掉的在哪找得到，她不用把工具再调一遍（项目主人 2026-12-29：「如果工具返回的内容很大应该截断并存盘返回路径」）
+- 指纹：`5b4eb9b3`
+
+```text
+[{cut} more characters were cut. The full text is in {path}, which can be read in part or searched]
+```
+
 #### `core/permissions/unresolvable.txt`
 
 - 什么时候加进来：权限策略拒绝：路径换不成真实的位置（指向不存在处的链接这类）
@@ -1689,6 +1700,17 @@ Firefox switches to / before it writes --screenshot, so a relative path is dropp
 [... {count} characters omitted ...]
 ```
 
+#### `software/basesystem/shell/omitted-saved.txt`
+
+- 什么时候加进来：同上，完整的一份存了盘的换成这一行（施工 SO-1）
+- token：54（o200k 数，其中路径 40）
+- 为什么加：截断的地方就写着去哪找；只存了开头的也用它，所以写 output saved 不写 full
+- 指纹：`9aa4720d`
+
+```text
+[... {count} characters omitted, output saved in {path} ...]
+```
+
 #### `software/basesystem/shell/truncated.txt`
 
 - 什么时候加进来：同上，末尾那一句
@@ -1698,6 +1720,28 @@ Firefox switches to / before it writes --screenshot, so a relative path is dropp
 
 ```text
 (Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)
+```
+
+#### `software/basesystem/shell/truncated-saved.txt`
+
+- 什么时候加进来：输出超过 30000 个字、完整的一份存了盘，末尾那一句（施工 SO-1，项目主人 2026-12-29 要的）
+- token：69（o200k 数，其中路径 40）
+- 为什么加：说清一共多少、完整的在哪、能读一段也能搜，她不用把命令再跑一遍。不点工具的名字：预设里不一定都开着
+- 指纹：`e91d8b48`
+
+```text
+(Showed the start and end of {total} characters. The full output is in {path}, which can be read in part or searched.)
+```
+
+#### `software/basesystem/shell/truncated-part.txt`
+
+- 什么时候加进来：同上，超过 64 MiB、只存了开头的（施工 SO-1）
+- token：78（o200k 数，其中路径 40）
+- 为什么加：说清文件不全、存到哪，她不会以为搜不到就是没有
+- 指纹：`1e86145c`
+
+```text
+(Showed the start and end of {total} characters. The first {saved} characters are in {path}, which can be read in part or searched. The rest was dropped.)
 ```
 
 #### `software/basesystem/shell/binary.txt`

@@ -37,6 +37,7 @@ mod shell;
 mod shell_binary;
 mod shell_held;
 mod shell_sandbox;
+mod shell_saved;
 mod shell_seen;
 mod show;
 mod stop;

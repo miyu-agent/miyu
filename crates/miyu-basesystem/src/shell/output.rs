@@ -6,11 +6,17 @@
 //!
 //! 留下的头尾判定为二进制的（施工 SH-4，[`binary`]），不解成字，只交一共多少字节，给她的是一句话。
 //!
+//! 交了位置的（[`Capture::kept_at`]），截了的那些完整的一份另存盘（施工 SO-1，[`spill`]）。
+//!
 //! 脚本工具的输出另去掉进度行（施工 X-45）：一整行以 [`PROGRESS`] 开头的只推给头，不进结果，行数、字数、截长都照去掉以后的算。
 
 use std::collections::VecDeque;
+use std::path::PathBuf;
+
+use miyu_store::outputs::Saved;
 
 mod binary;
+mod spill;
 #[cfg(test)]
 mod tests;
 
@@ -24,7 +30,7 @@ const PROGRESS: &[u8] = b"miyu-progress: ";
 const KEEP: usize = 64 * 1024;
 
 /// 读到的输出：头 [`KEEP`] 字节、尾 [`KEEP`] 字节，一共多少字节、多少个字、多少个换行。输出再多，内存也不涨。
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default)]
 pub(super) struct Capture {
     head: Vec<u8>,
     tail: VecDeque<u8>,
@@ -34,6 +40,8 @@ pub(super) struct Capture {
     last: Option<u8>,
     /// 去进度行的（施工 X-45）：只有脚本工具的有。
     lines: Option<Line>,
+    /// 截了的完整的一份存盘（施工 SO-1）。
+    spill: spill::Spill,
 }
 
 /// 去进度行时读到哪了（施工 X-45）：一行的开头最多攒 [`PROGRESS`] 那么长，看出来不是的当场交出去，内存不涨。
@@ -115,12 +123,35 @@ impl Capture {
         }
     }
 
-    /// 读完了：还攒着的那几个字（一行的开头，还看不出是不是进度行）照一整行判，交回读好的这一份。
+    /// 截了的存在 `place`（[`miyu_store::outputs::place`] 给的，施工 SO-1）；没有的不存。
+    pub(super) fn kept_at(mut self, place: Option<PathBuf>) -> Capture {
+        self.spill = place.map_or(spill::Spill::Off, spill::Spill::Ready);
+        self
+    }
+
+    /// 读完了：还攒着的那几个字（一行的开头，还看不出是不是进度行）照一整行判，截了的存好盘，交回读好的这一份。
     pub(super) fn finished(mut self) -> Capture {
         if let Some(Line::Head(head)) = self.lines.take() {
             self.add(&head);
         }
+        let cut = matches!(self.shown(), Shown::Cut { .. });
+        let mut spill = std::mem::take(&mut self.spill);
+        spill.settle(cut, || self.kept());
+        self.spill = spill;
         self
+    }
+
+    /// 完整的一份存在哪（施工 SO-1）：没截的、没交位置的、存不成的没有。拿了就是要写给她看，文件从
+    /// 这时起留着；没拿过的，这一份丢掉时跟着删。
+    pub(super) fn saved(&self) -> Option<&Saved> {
+        self.spill.saved()
+    }
+
+    /// 内存里留着的，头尾接起来：没丢过的就是整份。
+    fn kept(&self) -> Vec<u8> {
+        let mut kept = self.head.clone();
+        kept.extend(self.tail.iter());
+        kept
     }
 
     /// 又读到一段：去进度行的先滤一遍。
@@ -146,7 +177,12 @@ impl Capture {
         self.head.extend_from_slice(head);
         self.tail.extend(rest);
         let over = self.tail.len().saturating_sub(KEEP);
-        self.tail.drain(..over);
+        if over > 0 {
+            let mut spill = std::mem::take(&mut self.spill);
+            spill.dropping(chunk, || self.kept());
+            self.spill = spill;
+            self.tail.drain(..over);
+        }
     }
 
     /// 什么都没输出。
@@ -162,8 +198,7 @@ impl Capture {
     /// 截成给她看的；留下的是二进制的不截，交 [`Shown::Binary`]。中间丢过的，头尾接起来一定超过上限（两边各 [`KEEP`] 字节，比 [`LIMIT`] 个字多），接缝落在
     /// 截掉的那一段里。
     pub(super) fn shown(&self) -> Shown {
-        let mut kept = self.head.clone();
-        kept.extend(self.tail.iter());
+        let kept = self.kept();
         if binary::binary(&kept) {
             return Shown::Binary { bytes: self.bytes };
         }

@@ -1,8 +1,11 @@
 //! 服务回来的内容换成结果块（施工 X-3 上，`mcp.md`「怎么走」第四条第 3、4 款）：文字照原文；图照 `read` 认的四种、量得出
 //! 尺寸的交回成图（执行器存成 blob、接在块后面），超了上限的先缩到上限以内（施工 IMG-1，同 `read`），缩不了的写一行说没给她；声音、二进制的资源同样写一行；链接写成
 //! `[名字](地址)`；带文字的资源照文字；认不出的照紧凑的 JSON；一段文字都没有、有结构化结果的照紧凑的 JSON。文字加起来超过
-//! [`LIMIT`] 个字符的留前面那么多，末尾写一行截掉了多少。结构化结果不管有没有文字，都原样交给脚本（`Done.data`，施工 M-2，
+//! [`LIMIT`] 个字符的留前面那么多，末尾写一行截掉了多少；工具的结果另把整份存盘（施工 SO-1，
+//! [`miyu_store::outputs`]，和 `shell` 同一套），那一行写在哪，存不成的照旧只说截掉了多少。结构化结果不管有没有文字，都原样交给脚本（`Done.data`，施工 M-2，
 //! 设计 `39-脚本调工具.md` 第六节第 3 条：原来有文字时它被丢掉）；出错的不交。
+
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 
@@ -19,24 +22,40 @@ pub(super) const LIMIT: usize = 100_000;
 /// 没写类型的二进制资源算什么类型。
 const OCTETS: &str = "application/octet-stream";
 
-/// 同 [`done`]，带图的挪到阻塞线程里换（施工 IMG-1）：超了上限的图要解码、缩，一张大图几百毫秒，不占着运行时的线程。没有图的
+/// 同 [`done`]，带图的、要截了存盘的挪到阻塞线程里换（施工 IMG-1、SO-1）：超了上限的图要解码、缩，一张大图几百毫秒，不占着运行时的线程。别的
 /// （多数）当场换。阻塞线程崩了的是空的。
-pub(super) async fn settled(called: Called, texts: &Texts) -> Option<Done> {
-    let pictured = called
-        .content
-        .iter()
-        .any(|item| matches!(item, Content::Image { .. }));
-    if !pictured {
-        return Some(done(called, texts));
+pub(super) async fn settled(called: Called, texts: &Texts, keep: Option<PathBuf>) -> Option<Done> {
+    if !slow(&called) {
+        return Some(done(called, texts, keep.as_deref()));
     }
     let texts = texts.clone();
-    tokio::task::spawn_blocking(move || done(called, &texts))
+    tokio::task::spawn_blocking(move || done(called, &texts, keep.as_deref()))
         .await
         .ok()
 }
 
-/// 一次调用回来的 `called` 换成结局：`isError` 的算出错。超了上限的图在这里缩，带图的经 [`settled`] 调。
-pub(super) fn done(called: Called, texts: &Texts) -> Done {
+/// 换起来慢不慢：有图的，文字照字节算可能超过 [`LIMIT`] 的，只有结构化结果的（多长要写出来才知道）。
+fn slow(called: &Called) -> bool {
+    let mut bytes = 0;
+    let mut texted = false;
+    for item in &called.content {
+        bytes += match item {
+            Content::Image { .. } => return true,
+            Content::Text(text) => {
+                texted = true;
+                text.len()
+            }
+            Content::Resource {
+                text: Some(text), ..
+            } => text.len(),
+            _ => 0,
+        };
+    }
+    bytes > LIMIT || (!texted && called.structured.is_some())
+}
+
+/// 一次调用回来的 `called` 换成结局：`isError` 的算出错。文字超了上限的，整份存在 `keep`（没有的不存，施工 SO-1）。超了上限的图在这里缩，带图的经 [`settled`] 调。
+pub(super) fn done(called: Called, texts: &Texts, keep: Option<&Path>) -> Done {
     let mut pieces: Vec<String> = Vec::new();
     let mut images = Vec::new();
     let mut texted = false;
@@ -77,7 +96,7 @@ pub(super) fn done(called: Called, texts: &Texts) -> Done {
         pieces.push(structured.to_string());
     }
     let data = called.structured.filter(|_| !called.is_error);
-    let pieces = cut(pieces, texts);
+    let pieces = cut(pieces, texts, keep);
     let blocks = match (pieces.is_empty(), images.is_empty()) {
         (true, true) => vec![Block::Text(Text::new(String::new()))],
         _ => pieces
@@ -128,12 +147,20 @@ fn not_shown(texts: &Texts, mime: &str, data: &str) -> String {
         .to_string()
 }
 
-/// 文字加起来超过 [`LIMIT`] 个字符的，留前面那么多（截在中间的那一段截短，后面的不要），末尾加一段说截掉了多少。
-fn cut(pieces: Vec<String>, texts: &Texts) -> Vec<String> {
+/// 文字加起来超过 [`LIMIT`] 个字符的，留前面那么多（截在中间的那一段截短，后面的不要），末尾加一段说截掉了多少，
+/// 整份在 `keep` 存好了的写在哪（施工 SO-1）：几段之间换行接起来。
+fn cut(pieces: Vec<String>, texts: &Texts, keep: Option<&Path>) -> Vec<String> {
     let total: usize = pieces.iter().map(|piece| piece.chars().count()).sum();
     if total <= LIMIT {
         return pieces;
     }
+    let saved = keep.and_then(|place| {
+        miyu_store::outputs::save(place, &pieces.join("\n"))
+            .inspect_err(|error| {
+                tracing::warn!(target: super::TARGET, error = %error, "long mcp result not saved");
+            })
+            .ok()
+    });
     let mut left = LIMIT;
     let mut kept = Vec::new();
     for piece in pieces {
@@ -152,7 +179,14 @@ fn cut(pieces: Vec<String>, texts: &Texts) -> Vec<String> {
         }
     }
     let cut = (total - LIMIT).to_string();
-    kept.push(render(&texts.cut, &[("cut", &cut)]).trim_end().to_string());
+    let note = match saved {
+        Some(saved) => {
+            let path = saved.path.display().to_string();
+            render(&texts.cut_saved, &[("cut", &cut), ("path", &path)])
+        }
+        None => render(&texts.cut, &[("cut", &cut)]),
+    };
+    kept.push(note.trim_end().to_string());
     kept
 }
 

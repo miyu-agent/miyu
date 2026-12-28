@@ -78,6 +78,8 @@ pub fn discard(root: &DataRoot, session: &SessionId, at: Timestamp) -> io::Resul
         drop(fs::remove_file(&stamped));
         return Err(error);
     }
+    // 它存的太长的输出是暂存，不跟进回收处，当场删掉（施工 SO-1）。
+    crate::outputs::forget(root, session);
     if let Some(sessions) = from.parent() {
         sync_dir(sessions)?;
     }

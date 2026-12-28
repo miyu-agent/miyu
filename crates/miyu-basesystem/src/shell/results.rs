@@ -21,6 +21,10 @@ pub(super) struct Results {
     pub(super) signal: Template,
     pub(super) omitted: Template,
     pub(super) truncated: Template,
+    /// 完整的一份存了盘的（施工 SO-1）：中间那一行、末尾那一句，和太大了只存了开头的末尾那一句。
+    pub(super) omitted_saved: Template,
+    pub(super) truncated_saved: Template,
+    pub(super) truncated_part: Template,
     /// 输出是二进制时代替输出的一句（施工 SH-4）。
     pub(super) binary: Template,
     /// chromium 自己那层沙盒、资料目录起不来时接的一句（施工 SB-1）。
@@ -41,6 +45,9 @@ impl Results {
             signal: text("signal", &["signal"])?,
             omitted: text("omitted", &["count"])?,
             truncated: text("truncated", &["total"])?,
+            omitted_saved: text("omitted-saved", &["count", "path"])?,
+            truncated_saved: text("truncated-saved", &["total", "path"])?,
+            truncated_part: text("truncated-part", &["total", "saved", "path"])?,
             binary: text("binary", &["bytes"])?,
             chromium: text("chromium-sandbox", &[])?,
             screenshot: text("firefox-screenshot", &[])?,
@@ -121,8 +128,8 @@ impl Results {
         done
     }
 
-    /// 挪到后台那一刻读到的，写进任务的输出（施工 7-12）：太长的照给她看的截成头尾两段，中间说省了多少；不说怎么看全，
-    /// 读的就是全的那一份。
+    /// 挪到后台那一刻读到的，写进任务的输出（施工 7-12）：太长的照给她看的截成头尾两段，中间说省了多少、
+    /// 到这一刻的整份存在哪（施工 SO-1）；不写末尾那一句，之后的都接在后面。
     pub(super) fn so_far(&self, output: &Capture) -> String {
         match output.shown() {
             Shown::Whole(text) => text,
@@ -131,12 +138,12 @@ impl Results {
                 tail,
                 omitted,
                 ..
-            } => line(head) + &say(&self.omitted, &[("count", &omitted.to_string())]) + &tail,
+            } => line(head) + &self.gap(output, omitted) + &tail,
             Shown::Binary { bytes } => self.binary(bytes),
         }
     }
 
-    /// 给她看的输出：太长的截成头尾两段，中间说省了多少，末尾说一共多少、怎么看全；二进制的换成一句话。每一段都以换行结尾。
+    /// 给她看的输出：太长的截成头尾两段，中间说省了多少，末尾说一共多少、完整的在哪；二进制的换成一句话。每一段都以换行结尾。
     pub(super) fn body(&self, output: &Capture) -> String {
         match output.shown() {
             Shown::Whole(text) => line(text),
@@ -145,12 +152,40 @@ impl Results {
                 tail,
                 omitted,
                 total,
-            } => {
-                let omitted = say(&self.omitted, &[("count", &omitted.to_string())]);
-                let truncated = say(&self.truncated, &[("total", &total.to_string())]);
-                line(head) + &omitted + &line(tail) + &truncated
-            }
+            } => line(head) + &self.gap(output, omitted) + &line(tail) + &self.total(output, total),
             Shown::Binary { bytes } => self.binary(bytes),
+        }
+    }
+
+    /// 截在中间的那一行：省了多少个字，存了盘的另写在哪。
+    fn gap(&self, output: &Capture, omitted: u64) -> String {
+        let count = omitted.to_string();
+        match output.saved() {
+            Some(saved) => {
+                let path = saved.path.display().to_string();
+                say(&self.omitted_saved, &[("count", &count), ("path", &path)])
+            }
+            None => say(&self.omitted, &[("count", &count)]),
+        }
+    }
+
+    /// 截了的末尾那一句：一共多少个字；存了盘的写在哪，太大了只存了开头的说存了多少。
+    fn total(&self, output: &Capture, total: u64) -> String {
+        let total = total.to_string();
+        let Some(saved) = output.saved() else {
+            return say(&self.truncated, &[("total", &total)]);
+        };
+        let path = saved.path.display().to_string();
+        match saved.whole {
+            true => say(&self.truncated_saved, &[("total", &total), ("path", &path)]),
+            false => say(
+                &self.truncated_part,
+                &[
+                    ("total", &total),
+                    ("saved", &saved.chars.to_string()),
+                    ("path", &path),
+                ],
+            ),
         }
     }
 

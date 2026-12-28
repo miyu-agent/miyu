@@ -22,6 +22,7 @@ async fn a_command_past_its_time_is_killed_with_what_it_printed() {
     let command = PersonCommand {
         command: script.to_string(),
         cwd: std::env::temp_dir(),
+        keep: None,
     };
     let ran = shell
         .person_within(
@@ -50,6 +51,7 @@ async fn a_person_s_command_has_no_time_limit() {
     let command = PersonCommand {
         command: script.to_string(),
         cwd: std::env::temp_dir(),
+        keep: None,
     };
     let ran = shell
         .person(command, Halt::new(), PersonLive::none())

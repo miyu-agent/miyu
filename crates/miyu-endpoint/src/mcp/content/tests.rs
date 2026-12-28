@@ -15,6 +15,7 @@ fn texts() -> Texts {
         crashed: "C {name}\n".to_string(),
         not_shown: "[{mime}, {bytes} bytes, not shown]\n".to_string(),
         cut: "[{cut} more characters were cut]\n".to_string(),
+        cut_saved: "[{cut} more characters were cut, all in {path}]\n".to_string(),
     }
 }
 
@@ -48,6 +49,7 @@ fn text_is_kept_and_an_error_stays_an_error() {
             ])
         },
         &texts(),
+        None,
     );
     assert!(done.error);
     assert_eq!(words(&done), ["one", "two"]);
@@ -73,6 +75,7 @@ fn a_picture_is_handed_over_and_anything_else_is_named() {
             },
         ]),
         &texts(),
+        None,
     );
     assert_eq!(done.images.len(), 1);
     assert_eq!((done.images[0].width, done.images[0].height), (1, 1));
@@ -111,7 +114,7 @@ async fn a_picture_over_the_limit_is_shrunk_before_it_is_dropped() {
             mime: "image/png".to_string(),
         },
     ]);
-    let got = settled(big, &texts()).await.expect("换得了");
+    let got = settled(big, &texts(), None).await.expect("换得了");
     assert_eq!(got.images.len(), 2);
     let shrunk = &got.images[0];
     assert_eq!((shrunk.width, shrunk.height), (2000, 2000));
@@ -135,6 +138,7 @@ async fn a_picture_over_the_limit_is_shrunk_before_it_is_dropped() {
             mime: "image/png".to_string(),
         }]),
         &texts(),
+        None,
     );
     assert!(done.images.is_empty());
     assert_eq!(words(&done), ["[image/png, 33 bytes, not shown]"]);
@@ -174,6 +178,7 @@ fn links_resources_and_unknown_content_become_lines() {
             Content::Other(json!({"type": "hologram", "depth": 3})),
         ]),
         &texts(),
+        None,
     );
     assert_eq!(
         words(&done),
@@ -197,6 +202,7 @@ fn structured_content_stands_in_only_when_there_is_no_text() {
             ..called(Vec::new())
         },
         &texts(),
+        None,
     );
     assert_eq!(words(&structured), [r#"{"answer":42}"#]);
     let both = done(
@@ -205,13 +211,14 @@ fn structured_content_stands_in_only_when_there_is_no_text() {
             ..called(vec![Content::Text("42".to_string())])
         },
         &texts(),
+        None,
     );
     assert_eq!(words(&both), ["42"]);
-    assert_eq!(words(&done(called(Vec::new()), &texts())), [""]);
+    assert_eq!(words(&done(called(Vec::new()), &texts(), None)), [""]);
     // 给脚本的（施工 M-2）：有没有文字都原样交；没有的不交，出错的不交。
     assert_eq!(structured.data, Some(json!({"answer": 42})));
     assert_eq!(both.data, Some(json!({"answer": 42})));
-    assert_eq!(done(called(Vec::new()), &texts()).data, None);
+    assert_eq!(done(called(Vec::new()), &texts(), None).data, None);
     let failed = done(
         Called {
             structured: Some(json!({"answer": 42})),
@@ -219,6 +226,7 @@ fn structured_content_stands_in_only_when_there_is_no_text() {
             ..called(vec![Content::Text("boom".to_string())])
         },
         &texts(),
+        None,
     );
     assert_eq!(failed.data, None);
 }
@@ -226,7 +234,11 @@ fn structured_content_stands_in_only_when_there_is_no_text() {
 /// 文字加起来超过 10 万个字符的，留前 10 万个（截在中间的那一段截短，后面的不要），末尾写一行截掉了多少。
 #[test]
 fn long_text_is_cut_at_the_limit() {
-    let one = done(called(vec![Content::Text("x".repeat(LIMIT + 5))]), &texts());
+    let one = done(
+        called(vec![Content::Text("x".repeat(LIMIT + 5))]),
+        &texts(),
+        None,
+    );
     let words_of_one = words(&one);
     assert_eq!(words_of_one.len(), 2);
     assert_eq!(words_of_one[0].chars().count(), LIMIT);
@@ -238,11 +250,46 @@ fn long_text_is_cut_at_the_limit() {
             Content::Text("c".repeat(10)),
         ]),
         &texts(),
+        None,
     );
     let words_of_many = words(&many);
     assert_eq!(words_of_many.len(), 3);
     assert_eq!(words_of_many[1], "字".repeat(40_000));
     assert_eq!(words_of_many[2], "[20010 more characters were cut]");
-    let exact = done(called(vec![Content::Text("y".repeat(LIMIT))]), &texts());
+    let exact = done(
+        called(vec![Content::Text("y".repeat(LIMIT))]),
+        &texts(),
+        None,
+    );
     assert_eq!(words(&exact).len(), 1, "正好在线上的不截");
+}
+
+/// 截了的整份另存盘、写明在哪（施工 SO-1）：几段之间换行；存不成的（数据根不在）照旧只说截掉了多少；没截的不存。
+#[tokio::test]
+async fn a_cut_text_is_saved_whole_and_says_where() {
+    let (data, dir) = crate::test_support::temp_root("mcp-cut");
+    let session =
+        miyu_kernel::id::SessionId::parse("01a12f08-e382-70dc-942b-5deddc48d4da").unwrap();
+    let keep = miyu_store::outputs::place(&data, &session, "call_4_1");
+    let long = || {
+        called(vec![
+            Content::Text("a".repeat(LIMIT)),
+            Content::Text("the end".to_string()),
+        ])
+    };
+    let saved = settled(long(), &texts(), Some(keep.clone())).await.unwrap();
+    let note = words(&saved)[1].to_string();
+    let path = note
+        .strip_prefix("[7 more characters were cut, all in ")
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or_else(|| panic!("{note}"));
+    let whole = std::fs::read_to_string(path).unwrap();
+    assert_eq!(whole, format!("{}\nthe end", "a".repeat(LIMIT)));
+    std::fs::remove_file(path).unwrap();
+    let short = called(vec![Content::Text("short".to_string())]);
+    assert_eq!(words(&done(short, &texts(), Some(&keep))), ["short"]);
+    assert_eq!(std::fs::read_dir(data.var_tmp()).unwrap().count(), 0);
+    drop(dir);
+    let lost = settled(long(), &texts(), Some(keep)).await.unwrap();
+    assert_eq!(words(&lost)[1], "[7 more characters were cut]");
 }

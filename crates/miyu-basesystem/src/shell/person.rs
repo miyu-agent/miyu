@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use miyu_tool::{Exit, Halt, PersonCommand, PersonEnd, PersonLive, PersonRun, PersonRunning, Stop};
 
-use super::output::{Crlf, Shown};
+use super::output::{Capture, Crlf, Shown};
 use super::process::{self, Ending, Finished, Guard};
 use super::{Shell, env};
 use crate::blocking::blocking;
@@ -47,7 +47,8 @@ impl Shell {
             let begun = Instant::now();
             let live = Arc::new(Live::new(live));
             let pushing = Arc::clone(&live);
-            let started = process::start(prepared, None, move |text| pushing.push(&text), false)?;
+            let capture = Capture::new(false).kept_at(command.keep);
+            let started = process::start(prepared, None, move |text| pushing.push(&text), capture)?;
             // 起来了就看着：这一次被丢掉时整组杀掉（核心停下、会话没了）。
             let guard = Guard::new(started.group());
             let wakes = process::Wakes::new();

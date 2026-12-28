@@ -43,6 +43,15 @@ impl ResourceRoot {
         self.read(&["core", "mcp", "cut.txt"])
     }
 
+    /// 同 [`ResourceRoot::mcp_cut`]，整份存了盘的（施工 SO-1）：`core/mcp/cut-saved.txt` 的原文，字段 `cut`、`path`。
+    ///
+    /// # Errors
+    ///
+    /// 读不出来：写明是哪个文件。
+    pub fn mcp_cut_saved(&self) -> Result<String, SourceError> {
+        self.read(&["core", "mcp", "cut-saved.txt"])
+    }
+
     /// MCP 服务交的说明放进 system 尾部那一段的外壳（施工 X-39，`mcp.md`「怎么走」第三条第 5 条）：`core/mcp/instructions.txt`
     /// 的原文，字段 `name`（服务名）、`text`（说明的原文）。不进快照：拼好的那一段随 system 记进快照。
     ///

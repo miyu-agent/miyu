@@ -190,11 +190,13 @@ impl Started {
             }
             Woke::TimedOut => {
                 let (sender, rest) = mpsc::channel();
-                let output = {
+                let capture = {
                     let mut sink = lock(&output);
                     sink.moved = Some(sender);
                     std::mem::take(&mut sink.capture)
                 };
+                // 到这一刻读到的收尾（太长的存好盘，施工 SO-1）：不拿着锁，读的线程接着读。
+                let output = capture.finished();
                 Ok(Waited::Moved(Handover {
                     output,
                     rest,

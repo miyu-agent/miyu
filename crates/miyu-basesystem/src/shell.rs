@@ -41,6 +41,7 @@ use miyu_tool::{
 use crate::blocking::blocking;
 use crate::common::{Common, said};
 use crate::load::{self, LoadError, say};
+use output::Capture;
 use process::{Finished, Guard, Handover, Waited};
 use program::Program;
 use results::Results;
@@ -344,8 +345,9 @@ impl Tool for Shell {
             if let Some(port) = &call.nested {
                 port.hold(wakes.hold());
             }
+            let capture = Capture::new(false).kept_at(long_output(&call));
             let started =
-                match process::start(command, None, move |text| progress.push(text), false) {
+                match process::start(command, None, move |text| progress.push(text), capture) {
                     Ok(started) => started,
                     Err(error) => return self.failed(&error),
                 };
@@ -391,6 +393,14 @@ fn workdir(call: &Call) -> PathBuf {
         (Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(&call.cwd),
     }
+}
+
+/// 这一次调用太长的输出存在哪（施工 SO-1，[`miyu_store::outputs`]），`shell` 和脚本共用：会话外面的调用没有。
+fn long_output(call: &Call) -> Option<PathBuf> {
+    let (root, ids) = (call.data_root.as_ref()?, call.ids.as_ref()?);
+    let root = miyu_store::root::DataRoot::at(root.clone());
+    let name = ids.call.to_string();
+    Some(miyu_store::outputs::place(&root, &ids.session, &name))
 }
 
 /// 给人看的秒数：整秒的不带小数。

@@ -19,6 +19,7 @@
 | `crates/miyu-call/src/lib.rs`、`serve.rs`、`kin.rs`、`unix.rs`、`windows.rs`、`reply.rs`、`section.rs`、`other.rs`、`leftovers.rs` | 通道本身（施工 M-3 起在基础系统，XG-1 下挪成共用的一层，扩展声明了 `runs_commands` 的工具也用，`providers.md`「会跑命令的」）：两边共用的一问一答、令牌、环境变量、交给扩展的那一格（`serve.rs`），认人两种（`kin.rs`：这条命令的进程组、作业对象；扩展进程的子孙），Unix 的套接字，Windows 的命名管道（施工 M-3 下），结局写成退出码和字，说明末尾那一段；别的系统开不成 |
 | `crates/miyu-basesystem/src/shell/touched.rs` | 前台命令改了她看过的文件：起来之前记修改时刻和大小，跑完变了的重读，交 `file.read`（施工 E-D 补） |
 | `crates/miyu-basesystem/src/shell/output.rs` | 输出：边读边解成字、内存里只留头尾、截成头尾两段；后台的边读边换行尾（`Crlf`） |
+| `crates/miyu-basesystem/src/shell/output/spill.rs` | 太长的输出边读边存盘（施工 SO-1）：什么时候建文件、写什么、写不进怎么办；存在哪、上限、怎么清在 `miyu-store` 的 `outputs.rs` |
 | `crates/miyu-basesystem/src/shell/output/binary.rs` | 留下的头尾是不是二进制（施工 SH-4）：数坏字节，认 UTF-16；数、控制字符、NUL 的样子用 `miyu-tool` 的 `binary.rs`（施工 SH-5 挪过去，后台命令的输出照解好的字判用同一份） |
 | `crates/miyu-basesystem/src/load.rs` | 说明是一段模板，核心起来时换进 shell 的名字 |
 | `resources/software/basesystem/tools/shell.json` | 说明和参数格式 |
@@ -68,10 +69,10 @@
    - 标准输入接空的：要人输入的命令读到结尾就退出（脚本另接一根管道写进参数，施工 X-12 上，`skills.md`「脚本」）。标准输出、标准错误接到同一根管道上，照写出来的先后。
    - Unix 上命令自成一个进程组；Windows 上不弹控制台窗口。组里先起一个看门的（照主程序旁边的小程序 `miyu-watchdog` 起，退回 `/bin/sh`，施工 LW-28），命令起在它的组里，整组杀照它的组号：核心崩了，它把整组杀掉（施工 7-8，`core.md`「子进程随核心退出」第 1 条）；起不来的记一行 `WARN` `command lifeline not started`，照旧自成一组。命令不另开会话，照继承在核心的会话里：头拉起的核心没有控制终端（施工 CS-10，`ipc.md`），所以 `zsh -i`、`bash -i` 这类打不开 `/dev/tty`、抢不走终端，读到标准输入（空的）的结尾就退；人在终端前台直接跑 `miyu core` 时，那个进程只当前台壳，真正的核心照样另开会话拉起（施工 CS-11，`core.md`「起来的先后」开头），命令一样打不开。
    - 起不来（程序找不到、工作目录不在、管道建不起来）：执行不了，带上系统的原话；出错。
-6. 读输出：另一个线程一次读 8192 字节，读到的一段照 UTF-8 解，一个字切在两段中间的留到下一段再解，解不开的字节换成 `�`，推给头（瞬时的 `tool.progress`，不落盘）；读完了剩下没配齐的也换成 `�` 推出去。内存里只留最前 64 KiB 和最后 64 KiB，另外数一共多少字节、多少个字、多少个换行，输出再多内存也不涨。读的线程带着派活时的 span（施工 4-9 再补四上）。
+6. 读输出：另一个线程一次读 8192 字节，读到的一段照 UTF-8 解，一个字切在两段中间的留到下一段再解，解不开的字节换成 `�`，推给头（瞬时的 `tool.progress`，不落盘）；读完了剩下没配齐的也换成 `�` 推出去。内存里只留最前 64 KiB 和最后 64 KiB，另外数一共多少字节、多少个字、多少个换行，输出再多内存也不涨。要丢中间那一段了的，从头边读边写进一个文件（施工 SO-1，第 9 条第 5 款）。读的线程带着派活时的 span（施工 4-9 再补四上）。
 7. 等它结束，最多等超时那么久：
    - 自己结束了：记下退出码（Unix 上被信号杀掉的，记下信号）。
-   - 到时了、这次调用有任务端口（后台运行开着的会话里）、命令开头不是 `sleep`（照 Claude Code）的：不杀，挪到后台（施工 7-12）。读的线程把之后解好的一段段改送进一根通道；到这一刻读到的照给她看的截法（太长的头尾两段、中间说省了多少，不写末尾那一句；二进制的照第 9 条换成那一句，施工 SH-4）先交，接着交通道里的，`\r\n` 换成 `\n`，和一开始就放到后台的同一种输出（之后读到的二进制照「后台」第 8 条，施工 SH-5：写进去的那一句是一行文本，回报、`jobs output` 照样给它；之后那一截在页里换成同一句，最后一段是二进制的回报不带）；进程连同在等它的线程交给任务端口，照「后台」第 3、4 条交回编号、记 `job.started`，给她的字照放到后台的那一句（`started.txt`），说法 `shell/moved`（字段 `job`）。挪过去的结束了照后台命令报（`job.reported`），组里剩下的照样杀掉；人、她照样停得掉。一个字正好切在挪过去那一刻两边的，那个字可能成 `�`。
+   - 到时了、这次调用有任务端口（后台运行开着的会话里）、命令开头不是 `sleep`（照 Claude Code）的：不杀，挪到后台（施工 7-12）。读的线程把之后解好的一段段改送进一根通道；到这一刻读到的照给她看的截法（太长的头尾两段、中间说省了多少、到这一刻的整份存在哪，不写末尾那一句；二进制的照第 9 条换成那一句，施工 SH-4）先交，接着交通道里的，`\r\n` 换成 `\n`，和一开始就放到后台的同一种输出（之后读到的二进制照「后台」第 8 条，施工 SH-5：写进去的那一句是一行文本，回报、`jobs output` 照样给它；之后那一截在页里换成同一句，最后一段是二进制的回报不带）；进程连同在等它的线程交给任务端口，照「后台」第 3、4 条交回编号、记 `job.started`，给她的字照放到后台的那一句（`started.txt`），说法 `shell/moved`（字段 `job`）。挪过去的结束了照后台命令报（`job.reported`），组里剩下的照样杀掉；人、她照样停得掉。一个字正好切在挪过去那一刻两边的，那个字可能成 `�`。
    - 到时了，挪不了的（没有任务端口、开头是 `sleep`）：整组杀掉，再等它最多 5 秒，算超时。5 秒还不结束的（Windows 上 `taskkill` 没杀掉之类）也算超时，记一行 `WARN` `command still running after kill`，不再等它（施工 4-9 再补二）。
    - 等不了（系统报错）：执行不了。
 8. 结束以后：Unix 上把组里还在跑的（`&` 放到后台的）也杀掉；Windows 上不杀，退出以后按编号杀可能杀错。再等读输出的线程最多 0.5 秒：还有东西拿着管道的（Windows 上它放出去的孙进程，Unix 上 `setsid` 出了组的），不等它，读到多少算多少，记一行 `DEBUG` `command output still open after the command ended`。这几行运行日志的来源是 `shell`，带会话编号（`log.md` 第 8 条；施工 4-9 再补四上：原来来源写 `basesystem`，也没有会话编号）。
@@ -81,6 +82,13 @@
    2. 多过的，留开头 15000 个字、结尾 15000 个字：开头那一段的最后一个换行落在它后一半里的，截在这个换行后面；结尾那一段的开头已经在行首的（前一个字是换行），照原样；不然第一个换行落在它前一半里的，从这个换行后面起（施工 4-9 再补二）。一半按字节算。
    3. `\r\n` 换成 `\n`，单独的 `\r` 不动。
    4. 每一段不是空的就以换行结尾：头、`[... {count} characters omitted ...]`、尾、`(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)`。`count` 是一共的字数减去头尾给了的字数，`total` 是一共的字数，内存里丢掉的中间那一段也数在里面。
+   5. 完整的一份存盘（施工 SO-1，2026-12-29 项目主人定：「如果工具返回的内容很大应该截断并存盘返回路径」）：截了的，完整的输出存在 `var/tmp/output-<会话>-<调用编号>.txt`（`store.md` 第 11a 条：为什么在那里、上限、怎么清），第 4 款的中间一行换成 `omitted-saved.txt`、末尾一句换成 `truncated-saved.txt`，都写着绝对路径。
+      - 没截的不建文件。读到 128 KiB 以上、内存里要丢中间了才建，先写内存里的，之后读一段写一段；没到那么多、但是超过 30000 个字的，读完了从内存里写。
+      - 写进去的是解好的字、`\r\n` 换成 `\n`，和给她看的一样；脚本工具的进度行不写。CLIXML 照原样。
+      - 二进制的不存：要建的时候留着的是二进制的不建，读完了才判成二进制的删掉。
+      - 一份最多 64 MiB，多的不写，末尾一句换成 `truncated-part.txt`，说存了前多少个字。
+      - 建不成、写不进（磁盘满了、`var/` 不能写）：记一行 `WARN` `long output not saved`，删掉半份，命令照跑，照第 4 款写，不提路径。
+      - 到时被杀的存到那一刻；这次调用被叫停、丢掉了的，不留半份。没有会话的调用不存。
    - 「字」按 UTF-8 数：不是接续字节的每个字节算一个字。
 10. 结果：
 
@@ -180,7 +188,7 @@
 
 **给人跑**（施工 SH-1 上，设计 57 第二节第 1 条，`Tool::run_for_person`）：人在头里用 `!` 打的一条，执行器调这个钩子，她的调用碰不到。
 
-1. 同一个程序（「用哪个 shell」）、同一套挑过的环境变量（上面的表，不套沙盒，所以桌面的那几个照传）、同一个起法（自成一组、看门的、标准输入接空的、两路合一根管道）、同一个截法（第 7 条的头尾两段，中间一行写省了多少）。在交来的目录里跑（会话那一刻的工作目录，执行器已经接好 `~`）。
+1. 同一个程序（「用哪个 shell」）、同一套挑过的环境变量（上面的表，不套沙盒，所以桌面的那几个照传）、同一个起法（自成一组、看门的、标准输入接空的、两路合一根管道）、同一个截法（第 9 条的头尾两段，中间一行写省了多少，完整的一份照样存盘，名字是 `output-<会话>-shell-<这一句的序号>.txt`，施工 SO-1）。在交来的目录里跑（会话那一刻的工作目录，执行器已经接好 `~`）。
 2. 给她设的几道挡不过：不拦干等的 `sleep`（第 4 条）、不开 `miyu call` 的通道、不看她看过的文件改没改、不挪到后台。
 3. 不限时（施工 TO-1，2026-12-07 项目主人定：时限是给她设的，人在的话卡住了人自己会打断；原来照不写 `timeout` 时的默认 120 秒整组杀）：一直等到它结束或人打断。`TimedOut` 只在老日志里有。
 4. 叫停（`Halt`）：等的那根通道多一种「停」（`process/waits.rs`），举起来就整组杀，交回到这时的输出，结束是 `Interrupted`。它的前台、后台调用不收这一种。
@@ -226,8 +234,11 @@ Exit code 2
 | 放到后台了（施工 BG-1 改） | `started.txt` | `Started {job} in the background. When it ends, its exit code and output arrive as a message, which starts a new turn if this turn has ended. A reply given before then is followed by that turn.` |
 | 监视的放到后台了（施工 MN-1 上） | `started-watch.txt`，字段 `job`、`minutes` | `Watching {job} in the background. Each stdout line reaches you right away, so print only lines you must act on. stderr goes only to the output file. It stops after {minutes} minutes; start it again to keep watching.` |
 | 截在中间 | `omitted.txt` | `[... {count} characters omitted ...]` |
+| 同上，存了盘的（施工 SO-1） | `omitted-saved.txt`，字段 `count`、`path` | `[... {count} characters omitted, output saved in {path} ...]` |
 | 输出是二进制（施工 SH-4） | `binary.txt`，字段 `bytes` | `Binary output, {bytes} bytes, not shown.` |
 | 截了，末尾 | `truncated.txt` | `(Showed the start and end of {total} characters. The middle was dropped. Output redirected to a file can be read in full.)` |
+| 同上，存了盘的（施工 SO-1） | `truncated-saved.txt`，字段 `total`、`path` | `(Showed the start and end of {total} characters. The full output is in {path}, which can be read in part or searched.)` |
+| 同上，太大只存了开头的（施工 SO-1） | `truncated-part.txt`，字段 `total`、`saved`、`path` | `(Showed the start and end of {total} characters. The first {saved} characters are in {path}, which can be read in part or searched. The rest was dropped.)` |
 | 执行不了 | `failed.txt` | `Could not run {shell}: {error}.` |
 | 要放到后台，没有任务端口 | `no-background.txt` | `Running in the background is not available here. Foreground runs can take a larger timeout.` |
 
@@ -294,6 +305,7 @@ Exit code 2
 | `crates/miyu-basesystem/tests/shell_seen.rs`（施工 E-D 补） | 她看过、命令改了的带 `file.read`（改后的哈希），没动的、没看过的不带；只动了修改时刻、内容没变的不带；命令起来之前外面就改过、命令没碰的不带（照旧要重读） |
 | `crates/miyu-basesystem/tests/shell.rs` | 说明里写的是这台机器的 shell、换过字段、不报路径；在工作目录里跑；标准错误合进来、照先后；退出码；没有输出；超时整组杀、说法的秒数；核心的变量照传、像密钥的和 `MIYU_*` 不给、`PAGER` 是 `cat`（4-8 补：测试进程里不许 `set_var`，带着探针重新拉起测试程序自己，`support::in_child`）；中文照原样；太长截成头尾、一共多少个字，尾巴从行首起的不多丢一行；参数不对、要放后台的不跑、没写 `description` 参数不对；工作目录不在、`~` 开头的照家目录接；输出边跑边推、最后半个字换成 `�`；Unix：放到后台的在命令退出以后停了、叫停时整组停了、被信号杀掉；照命令里的词 `pkill -f` 杀不到自己所在的 shell、命令看不到 `MIYU_COMMAND`（施工 4-8 再补） |
 | `crates/miyu-basesystem/src/shell/tests.rs` | 超时的上下限；秒数怎么写；参数格式里写的上限、默认值和代码一样；每一段以换行结尾 |
+| `crates/miyu-basesystem/tests/shell_saved.rs`（施工 SO-1） | 太长的存盘：一字不差、两处写着同一个路径、`read`、`grep` 读得到中间；短的、二进制的不留文件；写不了盘的照成、不写路径；到时被杀的；四条一齐跑、编号一样的不混；叫停的不留半份；脚本工具一样 |
 | `crates/miyu-basesystem/src/shell/output/tests.rs` | 数行、数字；`\r\n`；内存只留头尾；截在行尾；中间丢过的照样数；一整行很长的照字数截；正好 30000 个字的整段给；切开的字等配齐；离截处太远的换行不用；1 MiB 的二进制只说一共的字节数（施工 SH-4） |
 | `crates/miyu-basesystem/src/shell/output/binary/tests.rs`、`tests/shell_binary.rs`（施工 SH-4） | 像 PNG、gzip 的高位字节，像 ELF 的大片 NUL，全是 NUL 的，NUL 只在一边却很稀的算二进制；不到 32 个坏字节的、`find -print0`、带颜色的、进度条、夹着 latin-1 的、空的、UTF-16（带不带 BOM、后面跟着乱码的）照旧解。真跑：`head -c 2000 /dev/zero; exit 3` 交 `Binary output, 2000 bytes, not shown.` 接 `Exit code 3`（Unix），脚本写 2048 个字节交同一句（三个平台） |
 | `crates/miyu-session/tests/jobs_binary.rs`（施工 SH-5） | 后台、到时挪到后台的二进制输出：回报不带最后一段、请求里没有乱码；挪过去以前的是那一句接后面的文本（`session/tools.md`「守着它的」） |

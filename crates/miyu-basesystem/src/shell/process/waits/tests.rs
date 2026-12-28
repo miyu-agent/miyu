@@ -11,7 +11,7 @@ use super::super::*;
 fn sleeping(seconds: &str) -> Started {
     let mut command = Command::new("sleep");
     command.arg(seconds);
-    start(command, None, |_| {}, false).expect("起得来")
+    start(command, None, |_| {}, Capture::default()).expect("起得来")
 }
 
 #[test]

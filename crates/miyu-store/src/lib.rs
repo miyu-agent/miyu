@@ -13,6 +13,7 @@
 //! - [`journal`]：日志 `journal.jsonl`，配置的改动、项目配置的信任一行一条（施工 8-3）；
 //! - [`secrets`]：密钥文件，照配置文件的规矩读写，Unix 上 0600，别人读得到的说出来（施工 8-5）；
 //! - [`resources`]：资源目录在哪，读出一个人格要用的原文，交给 `miyu-policy` 拼快照；
+//! - [`outputs`]：工具交回的字太长时完整的那一份，在 `var/tmp/` 下，有上限、照时限清（施工 SO-1）；
 //! - [`releases`]：安装脚本装在家目录的版本目录，程序在哪一版里、稳定的入口（施工 UP-8）；
 //! - [`human`]：资源目录里给人看的字，照说法换成一句话（施工 4-5 上）；
 //! - [`jobs`]：会话目录下后台命令的输出（施工 7-3）；
@@ -43,6 +44,7 @@ mod links;
 pub mod log;
 pub mod logins;
 pub mod memory;
+pub mod outputs;
 pub mod overrides;
 pub mod packages;
 pub mod personas;

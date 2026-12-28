@@ -12,6 +12,7 @@ use std::sync::Arc;
 use miyu_kernel::event::{ShellRan, ShellReason};
 use miyu_kernel::id::Seq;
 use miyu_kernel::session::{Action, Input};
+use miyu_store::root::DataRoot;
 use miyu_tool::{Halt, PersonCommand, PersonEnd, PersonLive, PersonRun};
 
 use super::Tools;
@@ -57,8 +58,15 @@ impl Tools {
         let halt = Halt::new();
         self.person.0 = Some((message, halt.clone()));
         let backs = self.backs.clone();
+        // 太长的输出存在哪（施工 SO-1）：照这一句的序号起名。
+        let root = DataRoot::at(self.data_root.clone());
+        let keep = miyu_store::outputs::place(&root, &self.session, &format!("shell-{message}"));
         tokio::spawn(async move {
-            let command = PersonCommand { command, cwd };
+            let command = PersonCommand {
+                command,
+                cwd,
+                keep: Some(keep),
+            };
             let sink = live
                 .as_ref()
                 .map_or_else(PersonLive::none, |live| live.sink());

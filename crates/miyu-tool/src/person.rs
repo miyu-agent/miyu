@@ -18,6 +18,8 @@ pub struct PersonCommand {
     pub command: String,
     /// 在哪个目录里跑。
     pub cwd: PathBuf,
+    /// 输出太长时完整的那一份存在哪（施工 SO-1，存盘的一方认得的位置）；没有的不存。
+    pub keep: Option<PathBuf>,
 }
 
 /// 跑完的样子（设计 57 第四节第 2 条的 `shell.ran`）：怎么结束的，退出码或信号，合法化过的输出（标准输出、标准错误合在一起，
