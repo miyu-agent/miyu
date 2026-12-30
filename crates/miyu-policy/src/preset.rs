@@ -1,7 +1,7 @@
 //! 预设（施工 P-2 上，`internal/blueprint/presets.md`，`16-人格与预设.md` 第三节）：`[preset]` 的名字、说明、没列出来的功能开不开，
 //! `[features]` 按功能开关（施工 F-3 上，设计 `30-插件框架.md` 第四节），以前的 `[software]` 按软件包开关照认，`[tools]` 关掉
-//! 单件工具，`[limits]` 没人看着时的步数上限（施工 AE-1），`[lazy]` 选按需加载的工具组（施工 LL-1）。纯逻辑：进来的是文件里的字，
-//! 出去的是读好的样子，或者写明第几行错在哪（`read.rs`）。找哪几层、读盘由存储做。
+//! 单件工具，`[limits]` 没人看着时的步数上限（施工 AE-1），`[lazy]`、`[lazy_tools]` 按组和按件选择按需加载（施工 LL-1、LL-3）。
+//! 进来的是文件里的字，出去的是读好的样子，或者写明第几行错在哪（`read.rs`）。找哪几层、读盘由存储做。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -65,6 +65,8 @@ pub struct PresetFile {
     pub software: BTreeMap<String, bool>,
     /// 按需加载的开关（施工 LL-1，蓝图 `presets.md`）：MCP 服务用 `mcp-<服务名>`，其他提供者用包编号。
     pub lazy: BTreeMap<String, bool>,
+    /// 按完整工具名单独选择按需加载（施工 LL-3，蓝图 `presets.md`）。逐件设置优先于组和自动选择。
+    pub lazy_tools: BTreeMap<String, bool>,
     /// 自动选择工具和技能的按需加载方式（施工 LL-2），没写时继承。
     pub auto_lazy: Option<bool>,
     /// 单独决定是否检索大技能目录，没写时跟随自动选择。
@@ -104,7 +106,7 @@ pub struct PresetFile {
 }
 
 impl PresetFile {
-    /// 叠在 `lower` 上面（同名覆盖，16 第四节）：逐格盖，名字、说明写了的整格换掉，`[features]`、`[software]`、`[lazy]`
+    /// 叠在 `lower` 上面（同名覆盖，16 第四节）：逐格盖，名字、说明写了的整格换掉，`[features]`、`[software]`、`[lazy]`、`[lazy_tools]`
     /// 逐个键盖，关掉的工具叠在一起。
     #[must_use]
     pub fn over(self, mut lower: PresetFile) -> PresetFile {
@@ -116,6 +118,7 @@ impl PresetFile {
         lower.features.extend(self.features);
         lower.software.extend(self.software);
         lower.lazy.extend(self.lazy);
+        lower.lazy_tools.extend(self.lazy_tools);
         lower.auto_lazy = self.auto_lazy.or(lower.auto_lazy);
         lower.lazy_skills = self.lazy_skills.or(lower.lazy_skills);
         lower.tools_off.extend(self.tools_off);
@@ -216,6 +219,10 @@ impl PresetFile {
                 Some(false) => 1,
                 Some(true) => 2,
             }));
+        }
+        // 和旧指纹输入分开。空表表示没有单件设置，沿用旧输入。
+        if !self.lazy_tools.is_empty() {
+            bytes.extend(serde_json::to_vec(&self.lazy_tools).expect("单件工具开关写得成 JSON"));
         }
         ContentHash::of(&bytes)
     }

@@ -1,5 +1,5 @@
 //! 预设文件怎么读（施工 P-2 上；施工 F-3 上从 `preset.rs` 挪出来：那边放不下了）：`[preset]`、`[features]`、`[software]`、
-//! `[tools]`、`[limits]`（施工 AE-1）、`[lazy]`（施工 LL-1）六张表，写错的报第一处，带代码、第几行。
+//! `[tools]`、`[limits]`（施工 AE-1）、`[lazy]`（施工 LL-1）、`[lazy_tools]`（施工 LL-3），写错的报第一处，带代码、第几行。
 
 use miyu_config::phrases::{self, Label, PhraseError};
 use miyu_config::secret::valid_name;
@@ -30,7 +30,7 @@ const UNATTENDED_STEPS: &str = "unattended_steps";
 pub enum Code {
     /// 读不成 TOML。
     Syntax,
-    /// 多了 `[preset]`、`[features]`、`[software]`、`[tools]`、`[limits]`、`[lazy]` 以外的表。
+    /// 多了 `[preset]`、`[features]`、`[software]`、`[tools]`、`[limits]`、`[lazy]`、`[lazy_tools]` 以外的表。
     UnknownTable,
     /// 上述各项有一样不是表。
     NotATable,
@@ -46,9 +46,9 @@ pub enum Code {
     BadUnlisted,
     /// `[software]`、`[lazy]` 的键不是合写法的软件包编号。
     BadSoftware,
-    /// `[features]`、`[software]`、`[lazy]` 的值不是开关。
+    /// `[features]`、`[software]`、`[lazy]`、`[lazy_tools]` 的值不是开关。
     NotBool,
-    /// `[tools]` 的键不是工具名的写法。
+    /// `[tools]`、`[lazy_tools]` 的键不是工具名的写法。
     BadTool,
     /// `[tools]` 的值不是 `false`：单件打开某个包里的一件先不做。
     NotFalse,
@@ -111,7 +111,7 @@ impl fmt::Display for Problem {
     }
 }
 
-/// 读一份预设文件：`[preset]`、`[features]`、`[software]`、`[tools]`、`[limits]` 五张表，都可以没有。`[preset] fixed` 只有出厂的
+/// 读一份预设文件：`[preset]`、`[features]`、`[software]`、`[tools]`、`[limits]`、`[lazy]`、`[lazy_tools]`，都可以没有。`[preset] fixed` 只有出厂的
 /// 那一份写得（[`read_shipped`]），这里同别的不认识的键。
 ///
 /// # Errors
@@ -157,15 +157,20 @@ fn read_as(text: &str, shipped: bool) -> Result<PresetFile, Problem> {
                 let switches = reader.switches(key, item, Code::BadSoftware, "a package id")?;
                 file.lazy.extend(switches);
             }
-            "tools" => {
+            "tools" | "lazy_tools" => {
                 for (name, item) in reader.table(key, item)?.iter() {
                     if !tool_name(name) {
                         return Err(reader.problem(
                             item,
                             Code::BadTool,
-                            &format!("tools.{name}"),
-                            format!("tools.{name}: a tool name uses only letters, digits, - and _"),
+                            &format!("{key}.{name}"),
+                            format!("{key}.{name}: a tool name uses only letters, digits, - and _"),
                         ));
+                    }
+                    if key == "lazy_tools" {
+                        file.lazy_tools
+                            .insert(name.to_string(), reader.on(key, name, item)?);
+                        continue;
                     }
                     if item.as_bool() != Some(false) {
                         return Err(reader.problem(
@@ -218,17 +223,21 @@ impl Reader<'_> {
                     format!("{key}.{name}: {what} starts with a lowercase letter and uses only lowercase letters, digits, - and _"),
                 ));
             }
-            let on = item.as_bool().ok_or_else(|| {
-                self.problem(
-                    item,
-                    Code::NotBool,
-                    &format!("{key}.{name}"),
-                    format!("{key}.{name} must be true or false"),
-                )
-            })?;
-            switches.push((name.to_string(), on));
+            switches.push((name.to_string(), self.on(key, name, item)?));
         }
         Ok(switches)
+    }
+
+    /// 开关表里的值只能是布尔值。
+    fn on(&self, table: &str, name: &str, item: &Item) -> Result<bool, Problem> {
+        item.as_bool().ok_or_else(|| {
+            self.problem(
+                item,
+                Code::NotBool,
+                &format!("{table}.{name}"),
+                format!("{table}.{name} must be true or false"),
+            )
+        })
     }
 
     /// `[preset]` 那一张表。

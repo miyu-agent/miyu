@@ -8,6 +8,8 @@ pub mod shape;
 
 /// 按需查询工具格式的入口（设计 25 W11）。
 pub const PLUGIN_DESCRIBE: &str = "plugin_describe";
+/// 单次查询最多给出八件工具的参数，限制一次追加进历史的格式数量（施工 LL-3）。
+pub const PLUGIN_BATCH: usize = 8;
 /// 用已知参数调用目录中工具的入口（设计 25 W11）。
 pub const PLUGIN_INVOKE: &str = "plugin_invoke";
 /// 查询当前会话可见技能的固定入口（设计 25 W12）。

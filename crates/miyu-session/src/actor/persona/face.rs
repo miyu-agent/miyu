@@ -122,7 +122,18 @@ pub(super) fn followed(
         match catalog.get(&kept.name) {
             Some(tool) if catalog.provided(&kept.name) => {
                 let name = &tool.spec().name;
-                face.extend(fresh.iter().find(|entry| entry.name == *name).cloned());
+                if let Some(mut entry) = fresh.iter().find(|entry| entry.name == *name).cloned() {
+                    // 续用会话会重新核对目录。仅因派出次数变化就换入口会使历史调用失效，
+                    // 也会断开请求前缀。只沿用同一提供者仍可按需的选择，其他字段都用新登记。
+                    if file.is_some_and(|file| file.auto_lazy == Some(true))
+                        && kept.package == entry.package
+                        && kept.can_defer()
+                        && entry.can_defer()
+                    {
+                        entry.lazy_group.clone_from(&kept.lazy_group);
+                    }
+                    face.push(entry);
+                }
             }
             Some(_) => face.push(kept.clone()),
             // 随包卸掉的提供者的工具照旧留着、调到时报已卸载（施工 F-5 下）；关掉的扩展的拿掉。

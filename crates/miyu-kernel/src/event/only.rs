@@ -103,6 +103,7 @@ pub(super) fn seen<'de, D: serde::Deserializer<'de>>(
             seen,
             interrupted,
             indexes: Vec::new(),
+            tool_targets: Default::default(),
         }));
     }
     let Called {

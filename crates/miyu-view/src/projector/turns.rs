@@ -69,6 +69,7 @@ impl Projector {
         };
         self.close_blocks();
         self.settle_tools(event);
+        self.tool_targets.clear();
         self.close_group();
         self.drop_compacting();
         let took = self.busy_ms(running.started, event.at);

@@ -2,19 +2,53 @@
 
 use std::borrow::Cow;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::Session;
 use crate::block::ToolCall;
 use crate::tool::{
-    PLUGIN_DESCRIBE, PLUGIN_INVOKE, SKILL_RESULTS, SKILL_SEARCH, SkillSummary, Worded,
+    PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE, SKILL_RESULTS, SKILL_SEARCH, SkillSummary, Worded,
 };
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Describe {
-    name: String,
+#[serde(untagged, deny_unknown_fields)]
+pub(super) enum Describe {
+    Batch { names: Vec<String> },
+    // 旧快照发出的仍是单件查询，返回值也要沿用原来的格式。
+    Single { name: String },
+}
+
+impl Describe {
+    /// 查询和时间线共用同一份读法。先限制输入项数，再按第一次出现的顺序去重。
+    pub(super) fn parse(args: &str) -> Option<Self> {
+        if !args.trim_start().starts_with('{') {
+            return None;
+        }
+        let mut query: Self = serde_json::from_str(args).ok()?;
+        if let Self::Batch { names } = &mut query {
+            if !(1..=PLUGIN_BATCH).contains(&names.len()) {
+                return None;
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            names.retain(|name| seen.insert(name.clone()));
+        }
+        Some(query)
+    }
+
+    pub(super) fn names(&self) -> &[String] {
+        match self {
+            Self::Batch { names } => names,
+            Self::Single { name } => std::slice::from_ref(name),
+        }
+    }
+}
+
+/// 完整说明已经在目录里，批量结果只补参数。
+#[derive(Serialize)]
+struct Parameters<'a> {
+    name: &'a str,
+    parameters: &'a crate::raw::RawJson,
 }
 
 #[derive(Deserialize)]
@@ -86,19 +120,31 @@ impl Session {
         let texts = &self.policy.tool_texts;
         let invalid = || texts.not_an_object(&call.name);
         match call.name.as_str() {
-            // serde 也会照字段顺序从数组读结构，两个入口都只接受对象。
-            PLUGIN_DESCRIBE | PLUGIN_INVOKE if !call.args.trim_start().starts_with('{') => {
-                Err(invalid())
-            }
             PLUGIN_DESCRIBE => {
-                let query: Describe = serde_json::from_str(&call.args).map_err(|_| invalid())?;
-                let spec = directory
-                    .get(&query.name)
-                    .ok_or_else(|| texts.unknown(&query.name))?;
-                let text = serde_json::to_string(spec).map_err(|_| invalid())?;
+                let query = Describe::parse(&call.args).ok_or_else(invalid)?;
+                let lookup = |name: &str| directory.get(name).ok_or_else(|| texts.unknown(name));
+                let text = match &query {
+                    Describe::Single { name } => serde_json::to_string(lookup(name)?),
+                    Describe::Batch { .. } => {
+                        let mut schemas = Vec::new();
+                        for name in query.names() {
+                            let spec = lookup(name)?;
+                            schemas.push(Parameters {
+                                name,
+                                parameters: &spec.parameters,
+                            });
+                        }
+                        serde_json::to_string(&schemas)
+                    }
+                }
+                .map_err(|_| invalid())?;
                 Ok(Target::Description(Worded { text, said: None }))
             }
             PLUGIN_INVOKE => {
+                // serde 也会照字段顺序从数组读结构，入口只接受对象。
+                if !call.args.trim_start().starts_with('{') {
+                    return Err(invalid());
+                }
                 let invocation: Invoke = serde_json::from_str(&call.args).map_err(|_| invalid())?;
                 let spec = directory
                     .get(&invocation.name)

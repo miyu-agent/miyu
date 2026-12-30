@@ -8,7 +8,10 @@ fn directory(n: usize) -> Vec<ToolEntry> {
             let mut tool = entry(&format!("lookup_{i}"), Access::Read, READ_PARAMETERS);
             tool.description
                 .push_str(&format!("\n{}", "detail ".repeat(80)));
-            tool.lazy_group = Some("stats".into());
+            tool.parameters = RawJson::of(&serde_json::json!({
+                "type":"object","properties":{"path":{"type":"string","description":"path ".repeat(140)}}
+            })).unwrap();
+            tool.lazy_group = Some(LazyGroup::Group("stats".into()));
             tool
         })
         .collect()
@@ -19,6 +22,7 @@ fn small_groups_expensive_directories_and_collisions_stay_whole() {
     let mut tiny = directory(3);
     for tool in &mut tiny {
         tool.description.clear();
+        tool.parameters = serde_json::from_str(READ_PARAMETERS).unwrap();
     }
     let mut collision = directory(40);
     collision.push(entry("plugin_invoke", Access::Write, READ_PARAMETERS));
@@ -78,7 +82,7 @@ fn bare_snapshots_forget_the_directory_too() {
 fn a_small_group_stays_direct_next_to_a_large_one() {
     let mut tools = directory(40);
     for tool in &mut tools[..2] {
-        tool.lazy_group = Some("other".into());
+        tool.lazy_group = Some(LazyGroup::Group("other".into()));
     }
     let snapshot = engineer().with_tools(tools);
     assert_eq!(
@@ -95,8 +99,8 @@ fn a_small_group_stays_direct_next_to_a_large_one() {
         snapshot.sent_names()
     );
     let listing = &request.tools[2].description;
-    assert!(!listing.contains("detail"));
-    assert_eq!(listing.lines().count(), 39);
+    assert!(listing.contains("detail"));
+    assert_eq!(listing.lines().count(), 1 + 38 * 2);
 }
 
 /// 检索入口也照名字排。读回快照还能查，整理会话时不留下入口或路径。
@@ -133,5 +137,73 @@ fn skill_search_survives_replay_and_is_removed_from_bare_snapshots() {
         !String::from_utf8(bare.to_bytes())
             .unwrap()
             .contains("guide-")
+    );
+}
+
+#[test]
+fn long_descriptions_do_not_count_as_savings() {
+    let mut tools = directory(40);
+    for tool in &mut tools {
+        tool.parameters = serde_json::from_str(READ_PARAMETERS).unwrap();
+    }
+    assert_eq!(sent_names(&tools).len(), tools.len());
+}
+
+#[test]
+fn a_directory_shows_every_line_and_offers_batched_lookup() {
+    let mut tools = directory(40);
+    let detail = format!("{}\n  次の行\nlast line", "说明".repeat(70));
+    tools[0].description.clone_from(&detail);
+    let p = engineer().with_tools(tools).policy().unwrap();
+    let request = p.assembler.assemble(&History::default());
+    let entry = request
+        .tools
+        .iter()
+        .find(|t| t.name == "plugin_describe")
+        .unwrap();
+    assert!(entry.description.contains(&detail));
+    let params: serde_json::Value = serde_json::from_str(entry.parameters.get()).unwrap();
+    assert_eq!(params["required"], serde_json::json!(["names"]));
+    assert_eq!(params["properties"]["names"]["maxItems"], 8);
+}
+
+#[test]
+fn individual_choice_survives_small_groups_and_snapshots() {
+    for n in [2, 40] {
+        let mut tools = directory(n);
+        for tool in &mut tools {
+            tool.parameters = serde_json::from_str(READ_PARAMETERS).unwrap();
+        }
+        tools[0].lazy_group = Some(LazyGroup::Individual {});
+        let snapshot = engineer().with_tools(tools);
+        let frozen = Snapshot::from_bytes(&snapshot.to_bytes()).unwrap();
+        assert_eq!(snapshot, frozen);
+        let p = frozen.policy().unwrap();
+        assert_eq!(p.deferred.len(), 1);
+        assert!(p.deferred.contains_key("lookup_0"));
+        assert!(frozen.sent_names().contains(&"lookup_1".to_string()));
+    }
+}
+
+#[test]
+fn a_forced_large_schema_does_not_subsidize_a_costly_group() {
+    let mut tools = directory(4);
+    tools[0].lazy_group = Some(LazyGroup::Individual {});
+    tools[0].parameters = RawJson::of(&serde_json::json!({
+        "type":"object","properties":{"path":{"type":"string","description":"path ".repeat(2500)}}
+    }))
+    .unwrap();
+    for tool in &mut tools[1..] {
+        tool.parameters = serde_json::from_str(READ_PARAMETERS).unwrap();
+    }
+    assert_eq!(
+        sent_names(&tools),
+        [
+            "lookup_1",
+            "lookup_2",
+            "lookup_3",
+            "plugin_describe",
+            "plugin_invoke"
+        ]
     );
 }

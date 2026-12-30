@@ -1,9 +1,11 @@
 //! 消息的事件（`internal/designs/03-事件模型.md` 第三节）。
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::block::Block;
-use crate::id::Seq;
+use crate::id::{CallId, Seq};
 use crate::origin::By;
 
 use super::VenueMessage;
@@ -87,6 +89,25 @@ pub struct MessageAssistant {
     /// 没有这一格。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub indexes: Vec<usize>,
+    /// 按需入口的显示目标，按调用编号记（施工 LL-3）。日志和模型回放里的工具块仍保留原名和参数。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tool_targets: BTreeMap<CallId, ToolTarget>,
+}
+
+/// 内核为一次按需入口调用确定的显示目标（施工 LL-3）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ToolTarget {
+    /// 查这些可见工具的参数，按查询顺序记。
+    Describe {
+        /// 工具名。
+        names: Vec<String>,
+    },
+    /// 通过入口调用一件工具。
+    Invoke {
+        /// 入口校验后实际调用的工具名。
+        name: String,
+    },
 }
 
 impl MessageAssistant {

@@ -184,6 +184,7 @@ The other tables:
 | `[features]` | `<feature id> = true` or `false` | Whether one feature is on |
 | `[software]` | `<package id or group name> = true` or `false` | Whether a whole package or a whole group is on |
 | `[lazy]` | `mcp-<server name> = true` or `<extension package id> = true` | Allow on-demand parameter lookup for this plugin. Set it to `false` to restore full declarations |
+| `[lazy_tools]` | `<full tool name> = true` or `false` | Choose on-demand lookup or a full declaration for one tool. Overrides group settings and automatic selection |
 | `[tools]` | `<tool name> = false` | Turns off a single tool within the features that are on. Only `false` can be written |
 | `[limits]` | `unattended_steps = <positive integer>` | The most times a turn can call the model when no one is watching; `500` if not written. It applies to sessions on chat platforms, sessions a schedule starts new, `miyu ask`, and, in a session someone is watching, the turns you did not start (for example turns run by a schedule) |
 
@@ -229,7 +230,7 @@ If you have many skills and plugins, enable automatic selection in the existing 
 auto_lazy = true
 ```
 
-Miyu considers tool counts and schema sizes. Tools dispatched at least twice since the core started stay directly callable. The remaining tools follow the size check below. Miyu makes this decision when it creates or refilters the tool list. Restarting the core resets the counts. Use `[lazy]` to override the choice for individual groups.
+Miyu considers tool counts and schema sizes. New sessions keep full declarations for tools dispatched at least twice since the core started. The remaining tools follow the size check below. Changes in usage counts alone leave the tools in existing sessions unchanged. Restarting the core resets the counts. Use `[lazy]` to override the choice for individual groups.
 
 For large skill directories, the AI can use `skill_search` to find up to five matches by name or keyword. It still reads `SKILL.md` for the instructions. Skills that require you to invoke them explicitly stay out of search results. To enable skill search alone, set `lazy_skills = true` under `[preset]`. Set `lazy_skills = false` to keep the full skill list with automatic selection enabled.
 
@@ -240,9 +241,17 @@ By default, each request includes the full parameter schema of every enabled too
 ```toml
 [lazy]
 mcp-stats = true
+
+[lazy_tools]
+mcp__stats__summarize = false
+mcp__stats__frequency = true
 ```
 
-Miyu keeps full declarations for groups of one or two tools and when the estimated savings would not cover one lookup. Otherwise the model sees a directory, uses `plugin_describe` to look up one tool and calls it with `plugin_invoke`. It can call the tool directly if it knows the arguments. A lookup adds one model request and may increase costs in long conversations.
+This keeps the full schema for `summarize` and defers `frequency`. Miyu checks the remaining tools as a group. It sends full declarations if the group has only one or two tools left or if the estimated byte savings would fall short of one lookup.
+
+The directory keeps each tool’s full description. The AI can look up parameters for up to eight tools at once with `plugin_describe`. When it knows the parameters, it can call `plugin_invoke` directly. The timeline lists the tools in a lookup and shows the actual tool’s display name during execution.
+
+Start by disabling features you do not need in the preset. Extra lookups resend the conversation history and may increase costs in long sessions, even with cache hits.
 
 Each key overrides the setting in the layer below. This option leaves disabled tools off and preserves server startup, permissions and approvals.
 

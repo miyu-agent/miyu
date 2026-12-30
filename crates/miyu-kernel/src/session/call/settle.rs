@@ -200,6 +200,7 @@ impl Session {
                         })
                         .collect();
                     let body = MessageAssistant {
+                        tool_targets: self.tool_targets(&calls),
                         blocks,
                         seen,
                         interrupted: cut || failed || short,

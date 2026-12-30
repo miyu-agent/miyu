@@ -1,1 +1,1 @@
-Get the full description and parameters of one listed tool by name.
+Use plugin_invoke for tools below. Look up missing parameters together.

@@ -899,6 +899,7 @@
     "config/bad-format": "{key} must be {expected}, not {got}",
     "config/out-of-range": "{key} must be between {min} and {max}, not {got}",
     "config/bad-segment": "{name} in {key} is not a valid name: {expected}",
+    "view/tool-describe": "Look up tool parameters",
     "view/prepare": "Preparing {name}",
     "view/on-session": "session {id}",
     "view/parent": "parent session",

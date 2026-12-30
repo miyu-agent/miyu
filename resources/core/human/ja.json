@@ -894,6 +894,7 @@
     "config/bad-format": "{key} には {expected} を書きます。書かれているのは {got} です",
     "config/out-of-range": "{key} は {min} から {max} までです。書かれているのは {got} です",
     "config/bad-segment": "{key} の {name} は名前にできません：{expected}",
+    "view/tool-describe": "ツールの引数を調べる",
     "view/prepare": "{name}を準備中",
     "view/on-session": "セッション {id}",
     "view/parent": "親セッション",

@@ -214,3 +214,42 @@ fn skill_search_works_without_any_plugin_and_never_dispatches() {
     }
     assert!(runs(&allowing(&mut s, stored(13))).is_empty());
 }
+
+#[test]
+fn batch_describe_looks_up_each_schema_once_in_request_order() {
+    let mut s = ready();
+    let args = r#"{"names":["write","read","write"]}"#;
+    let events = appended_events(&call_tools(&mut s, 5, &[("plugin_describe", args)]));
+    let (id, status, by, text) = result_of(&events[2]);
+    assert_eq!((id, status, by), (call(6, 1), ToolStatus::Ok, By::Kernel));
+    let specs: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+    assert_eq!(specs.len(), 2);
+    assert_eq!(specs[0]["name"], "write");
+    assert_eq!(specs[0]["parameters"]["required"][0], "path");
+    assert_eq!(specs[1]["name"], "read");
+    assert_eq!(
+        specs[1]["parameters"]["properties"]["limit"]["type"],
+        "integer"
+    );
+    assert!(specs.iter().all(|item| item.get("description").is_none()));
+    assert!(runs(&allowing(&mut s, stored(8))).is_empty());
+}
+
+#[test]
+fn batch_describe_rejects_invalid_queries_without_partial_results() {
+    for args in [
+        r#"{"names":["read","shell"]}"#,
+        r#"{"names":["read"],"name":"read"}"#,
+        r#"{"names":["read"],"extra":true}"#,
+        r#"{"names":["read"],"names":["write"]}"#,
+        r#"{"names":"read"}"#,
+        r#"{"names":[1]}"#,
+        r#"{"names":[]}"#,
+        r#"{"names":["read","read","read","read","read","read","read","read","read"]}"#,
+    ] {
+        let events = appended_events(&call_tools(&mut ready(), 5, &[("plugin_describe", args)]));
+        let (_, status, _, text) = result_of(&events[2]);
+        assert_eq!(status, ToolStatus::Error, "{args}");
+        assert!(!text.contains("properties"), "{args}");
+    }
+}

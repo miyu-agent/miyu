@@ -139,23 +139,23 @@ Find skills by name or keywords. Read the matching SKILL.md for instructions.
 #### `core/plugin-describe.txt`
 
 - 什么时候加进来：合并插件工具时，目录前
-- token：13（o200k_base，不含目录）
-- 为什么加：指明可按名取完整参数，避免把目录摘要当作格式（施工 LL-1）
-- 指纹：`3f31db42`
+- token：14（o200k_base，不含目录）
+- 为什么加：说明可一次查多件工具，避免直接按目录原名调用失败（施工 LL-3）
+- 指纹：`8e466cee`
 
 ```text
-Get the full description and parameters of one listed tool by name.
+Use plugin_invoke for tools below. Look up missing parameters together.
 ```
 
 #### `core/plugin-invoke.txt`
 
 - 什么时候加进来：合并插件工具时，执行入口
-- token：24（o200k_base）
-- 为什么加：说明内层参数编码，已知格式时省掉一次查询（施工 LL-1）
-- 指纹：`aa827f76`
+- token：13（o200k_base）
+- 为什么加：指明每次调用一件工具，参数写成 JSON 字符串（施工 LL-3）
+- 指纹：`f4b95253`
 
 ```text
-Call a listed tool by name. Encode its arguments as a JSON object string. Use plugin_describe only if needed.
+Call one listed tool. Encode arguments as a JSON object string.
 ```
 
 ### 技能目录

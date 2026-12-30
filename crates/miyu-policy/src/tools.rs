@@ -19,6 +19,16 @@ pub(crate) mod lazy;
 
 pub use choice::Choice;
 
+/// 预设如何选中这件工具（施工 LL-3）。原来的组名仍存字符串，单件指定存空对象。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum LazyGroup {
+    /// 按组或自动选择，要比较候选数量和声明大小。
+    Group(String),
+    /// 人在预设里逐件选中，组里只有这一件也按需查询。
+    Individual {},
+}
+
 /// 工具面上的一件：名字、说明、参数格式、访问类别，照这个先后写进快照。说明和参数格式原样进 tools
 /// 数组，一个字节不改。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,7 +65,14 @@ pub struct ToolEntry {
     pub package: Option<String>,
     /// 预设选中的提供者工具组。未选中的省略，旧快照不变（设计 25 W11）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lazy_group: Option<String>,
+    pub lazy_group: Option<LazyGroup>,
+}
+
+impl ToolEntry {
+    /// 提供者的普通工具才能合并。命令通道和有特殊职能的工具始终保留原入口（设计 25 W11）。
+    pub fn can_defer(&self) -> bool {
+        self.role.is_none() && !self.command_only && !self.runs_commands
+    }
 }
 
 /// 执行器替工具写给模型的几句（施工 4-2）：快照里有、核心的目录里没有的工具；随包卸掉了的工具（施工 F-5 中）；工具执行时

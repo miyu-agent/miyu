@@ -45,7 +45,7 @@ pub use effect::{
 pub use image::ImageDescribed;
 pub use job::{ChildReason, ChildReported, JobLines, JobReason, JobReported};
 pub use message::{
-    MessageAssistant, MessageUser, MessageWithdrawn, TypedCommand, said_by_the_person,
+    MessageAssistant, MessageUser, MessageWithdrawn, ToolTarget, TypedCommand, said_by_the_person,
 };
 pub use model::{
     BlockSpan, CallError, CallResult, ErrorClass, FirstDifference, ForgedCut, ForgedRole,

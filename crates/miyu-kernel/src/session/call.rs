@@ -9,6 +9,7 @@ mod forged;
 mod rethink;
 mod settle;
 mod shown;
+mod targets;
 
 use std::collections::BTreeMap;
 

@@ -163,7 +163,13 @@ impl Projector {
             let index = reply.index_of(position);
             kept.push(index);
             let id = EntryId::block(seen, index);
-            ids.push(self.settle_block(id, block, event, reply.interrupted));
+            let settled = self.settle_block(id, block, event, reply.interrupted);
+            if let Content::ToolCall(call) = block
+                && let (Some(id), Some(target)) = (&settled, reply.tool_targets.get(&call.call_id))
+            {
+                self.show_tool_target(id, call.call_id, target);
+            }
+            ids.push(settled);
         }
         // 流式时开了、回复里没有的：拿掉。
         for (index, block) in streamed {

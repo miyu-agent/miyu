@@ -52,3 +52,34 @@ fn automatic_switches_layer_without_reserving_package_names() {
         Code::NotBool
     );
 }
+
+#[test]
+fn lazy_tool_switches_overlay_and_change_the_digest() {
+    let plain = read("[preset]\nauto_lazy = true\n[lazy]\nmcp-search = false").unwrap();
+    let empty = read("[lazy_tools]\n").unwrap();
+    let lower = read("[lazy_tools]\nmcp__search__Query = true\nother = true").unwrap();
+    let upper = read("[lazy_tools]\nmcp__search__Query = false").unwrap();
+    let expected = read("[lazy_tools]\nmcp__search__Query = false\nother = true").unwrap();
+    assert_eq!(empty.over(plain.clone()).digest(), plain.digest());
+    assert_ne!(lower.digest(), expected.digest());
+    let digest = lower.clone().over(plain.clone()).digest();
+    assert_ne!(digest, plain.digest());
+    assert_ne!(digest, lower.digest());
+    assert_eq!(upper.over(lower), expected);
+}
+
+#[test]
+fn lazy_tool_switches_report_invalid_names_and_values() {
+    for (text, code, detail) in [
+        (
+            "[lazy_tools]\n'bad name' = true",
+            Code::BadTool,
+            "lazy_tools.bad name",
+        ),
+        ("[lazy_tools]\nquery = 2", Code::NotBool, "lazy_tools.query"),
+    ] {
+        let problem = read(text).unwrap_err();
+        assert_eq!((problem.code, problem.line), (code, Some(2)));
+        assert_eq!(problem.detail, detail);
+    }
+}

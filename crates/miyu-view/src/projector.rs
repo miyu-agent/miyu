@@ -6,6 +6,7 @@
 
 mod blocks;
 mod cast;
+mod deferred;
 mod hosted;
 mod media;
 mod nested;
@@ -66,6 +67,8 @@ pub struct Projector {
     request: Option<Seq>,
     /// 调用编号到那一步。
     calls: BTreeMap<CallId, EntryId>,
+    /// 等结果的按需入口的显示目标（施工 LL-3）。
+    tool_targets: BTreeMap<CallId, miyu_kernel::event::ToolTarget>,
     /// 驱动问的确认、画它的那一步还没开条目的（读回日志时，施工 ACP-8，`hosted.rs`）：开了条目再写上。
     held: BTreeMap<EntryId, (CallId, crate::entry::Approval)>,
     /// 还排着的消息：序号到条目。
@@ -139,6 +142,7 @@ impl Projector {
             blocks: BTreeMap::new(),
             request: None,
             calls: BTreeMap::new(),
+            tool_targets: BTreeMap::new(),
             held: BTreeMap::new(),
             queued: BTreeMap::new(),
             users: BTreeMap::new(),
