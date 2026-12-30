@@ -644,6 +644,7 @@
     "package-problems/empty_phrase": "{detail} 不能为空",
     "package-problems/bad_command_name": "{detail} 必须以小写字母开头，只能包含小写字母、数字和 -",
     "package-problems/bad_program": "{detail} 只能是程序名，不能带路径",
+    "package-problems/bad_process_idle": "{detail} 需要填写正整数，且仅适用于纯工具扩展",
     "package-problems/bad_start": "{detail} 只能是 manual 或 always",
     "package-problems/bad_page": "{detail} 中的页名只能包含小写字母、数字、- 和 _",
     "package-problems/bad_pages_dir": "{detail} 必须是包目录中的相对目录，不能包含 ..，也不能以 / 开头",

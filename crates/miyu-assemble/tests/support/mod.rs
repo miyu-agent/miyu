@@ -1,6 +1,5 @@
 //! 探针和随机日志共用的（`internal/designs/08-上下文投影.md` 第七节「测试门禁」，施工 1-14、2-9 下）。
-//!
-//! 会话由真内核跑出来：执行器替身（`miyu_kernel::testkit`）照剧本回模型、回工具，组装用出厂的那一套。替身发过的每一次请求，连同发它时的情形（[`Sent`]），交给 [`check`] 查五条性质。1-14 那时还没有回合状态机，这里是一个照图纸推日志的假内核；2-9（下）换成了真会话。
+//! 真内核跑会话，执行器替身按剧本回模型和工具，组装用出厂配置。每次请求和发出时的情形（[`Sent`]）交给 [`check`] 查五条性质。
 
 #![allow(dead_code, unused_imports, reason = "几个测试各用其中一部分")]
 
@@ -90,6 +89,7 @@ fn policy_with(system: String) -> Policy {
         step_limit: Some(3),
         auto_step_limit: None,
         deferred: Default::default(),
+        skill_search: Vec::new(),
         tool_texts: tool_texts(),
         attended: true,
         resumes: 3,

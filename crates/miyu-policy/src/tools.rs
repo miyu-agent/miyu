@@ -136,7 +136,12 @@ pub fn sent_names(tools: &[ToolEntry]) -> Vec<String> {
 impl Snapshot {
     /// 已经冻结的工具面照发出的顺序列名字，旧会话不重新决定是否合并。
     pub fn sent_names(&self) -> Vec<String> {
-        names(&self.tools, self.lazy.as_ref())
+        let mut sent = names(&self.tools, self.lazy.as_ref());
+        if let Some(index) = &self.skill_search {
+            sent.push(index.entry.name.clone());
+            sent.sort_unstable();
+        }
+        sent
     }
 }
 

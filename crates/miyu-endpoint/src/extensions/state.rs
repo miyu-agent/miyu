@@ -10,6 +10,8 @@ use tokio::sync::broadcast;
 pub(crate) enum State {
     /// 关着。
     Off,
+    /// 开着，等工具调用再拉起（施工 LL-2）。
+    Dormant,
     /// 要拉起、拉起了，还没握手。
     Starting {
         /// 进程号：还没起来的没有。
@@ -34,6 +36,7 @@ impl State {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             State::Off => "off",
+            State::Dormant => "dormant",
             State::Starting { .. } => "starting",
             State::Running { .. } => "running",
             State::Waiting { .. } => "waiting",

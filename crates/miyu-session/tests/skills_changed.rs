@@ -132,3 +132,55 @@ async fn when_every_skill_is_gone_the_tail_says_so() {
         "{second}"
     );
 }
+
+/// 条数不变也要换检索表。只改了技能目录时，预览和下一轮的声明也要对得上。
+#[tokio::test]
+async fn skill_search_tracks_replacements_and_returns_to_inline() {
+    let home = Home::new();
+    let preset = "[preset]\nname = \"Library\"\nlazy_skills = true\n";
+    std::fs::create_dir_all(home.root.presets()).unwrap();
+    std::fs::write(home.root.presets().join("library.toml"), preset).unwrap();
+    let features = miyu_policy::features::Features::default();
+    let lines = Lines {
+        preset: Some(miyu_policy::preset::Chosen::new(
+            "library".into(),
+            miyu_policy::preset::read(preset).unwrap(),
+            &features,
+        )),
+        features: Some(features),
+        ..Lines::default()
+    };
+    let catalog =
+        Catalog::new([Fake::new("read", Access::Read, Act::Echo) as Arc<dyn Tool>]).unwrap();
+    for i in 0..40 {
+        put(&home, &format!("sample-{i}"));
+    }
+    let script = Script::new([
+        Play::Says("一。"),
+        Play::calls(&[("skill_search", r#"{"query":"new-guide"}"#)]),
+        Play::Says("二。"),
+        Play::Says("三。"),
+    ]);
+    let handle = home
+        .create_full(&script, &catalog, Opening::default(), lines)
+        .await;
+    turn(&handle, "cmd-1").await;
+    assert_eq!(handle.tools().await.unwrap(), ["read", "skill_search"]);
+    assert!(!words(&script.requests()[0].1).contains("sample-"));
+    std::fs::remove_dir_all(home.root.skills().join("sample-2")).unwrap();
+    put(&home, "new-guide");
+    turn(&handle, "cmd-2").await;
+    assert!(words(&script.requests()[2].1).contains("new-guide"));
+    let path = home.root.presets().join("library.toml");
+    std::fs::write(&path, preset.replace("true", "false")).unwrap();
+    assert_eq!(handle.tools().await.unwrap(), ["read"]);
+    std::fs::write(&path, preset).unwrap();
+    assert_eq!(handle.tools().await.unwrap(), ["read", "skill_search"]);
+    std::fs::remove_dir_all(home.root.skills()).unwrap();
+    put(&home, "last-guide");
+    assert_eq!(handle.tools().await.unwrap(), ["read"]);
+    turn(&handle, "cmd-3").await;
+    let requests = script.requests();
+    assert!(words(&requests[3].1).contains("- last-guide:"));
+    assert_eq!(requests[3].1.tools.len(), 1);
+}

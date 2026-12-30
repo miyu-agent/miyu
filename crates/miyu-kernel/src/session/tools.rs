@@ -45,6 +45,11 @@ pub(super) fn run_tool(call: &Pending, round: &Round, permission: &Permission) -
 }
 
 impl Session {
+    /// 本轮实际用来批准调用的访问类别，执行器派出前用它核对新登记的工具（施工 LL-2）。
+    pub fn tool_access(&self, name: &str) -> Option<&Access> {
+        self.policy.tools.get(name).map(|rule| &rule.access)
+    }
+
     /// 回复里的工具调用，先查：工具面上没有这个名字、参数不是 JSON 对象的，当场记一条出错的
     /// 结果；只读生效时写文件的，当场记一条被拒绝的结果；`by` 都是内核。别的修正好参数，等回复
     /// 落了盘再派。都拦下了的，这一步当场就齐了。返回当场记下的事件。

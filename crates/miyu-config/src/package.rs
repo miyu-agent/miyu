@@ -430,6 +430,20 @@ pub fn read(text: &str) -> Result<Manifest, Problem> {
         Some(node) => content::read(&reader, node)?,
         None => Vec::new(),
     };
+    if process
+        .as_ref()
+        .is_some_and(|process| process.idle_seconds.is_some())
+        && (connection.is_some() || page.is_some() || !mcp.is_empty() || !export.is_empty())
+    {
+        return Err(reader.problem(
+            root.get("process")
+                .and_then(Item::as_table_like)
+                .and_then(|table| table.get("idle_seconds")),
+            Code::BadProcessIdle,
+            "process.idle_seconds",
+            "process.idle_seconds requires a tool-only extension".to_string(),
+        ));
+    }
     Ok(Manifest {
         kind,
         version: head.version,

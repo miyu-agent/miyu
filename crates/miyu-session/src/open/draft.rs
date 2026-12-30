@@ -96,7 +96,7 @@ pub(super) async fn draft(
         foreground: Agents::foreground(preset.map(|chosen| &chosen.file)),
         show_hint: opened.show_hint,
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended,
@@ -117,9 +117,10 @@ pub(super) async fn draft(
         // 新会话用现在的摆法（施工 SF-1）。
         layout: miyu_policy::LAYOUT,
     };
+    let search = preset.is_some_and(|chosen| chosen.file.search_skills());
     let parts = blocking(move || -> Result<Parts, CreateError> {
-        let skills =
-            skills::listing(&resources, &parts.face, &found).map_err(CreateError::Shipped)?;
+        let skills = skills::catalog(&resources, &parts.face, &found, search)
+            .map_err(CreateError::Shipped)?;
         let knowledge = shelved
             .then(|| listing(&resources, &listed))
             .transpose()

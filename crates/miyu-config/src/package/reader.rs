@@ -230,10 +230,36 @@ impl Reader<'_> {
                 }
             },
         };
+        let idle_seconds = table
+            .get("idle_seconds")
+            .map(|item| {
+                item.as_integer()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| {
+                        self.problem(
+                            Some(item),
+                            Code::BadProcessIdle,
+                            "process.idle_seconds",
+                            "process.idle_seconds must be a positive 32-bit integer".to_string(),
+                        )
+                    })
+            })
+            .transpose()?;
+        let capabilities = self.capabilities(table)?;
+        if idle_seconds.is_some() && !super::program::allows_idle(&capabilities) {
+            return Err(self.problem(
+                table.get("idle_seconds"),
+                Code::BadProcessIdle,
+                "process.idle_seconds",
+                "process.idle_seconds requires a tool-only extension".to_string(),
+            ));
+        }
         Ok(Process {
             args: self.texts(table, "process", "args")?,
             start,
-            capabilities: self.capabilities(table)?,
+            idle_seconds,
+            capabilities,
         })
     }
 

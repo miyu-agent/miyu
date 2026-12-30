@@ -33,3 +33,22 @@ fn lazy_switches_change_the_digest_only_when_written() {
     assert_ne!(enabled.digest(), plain.digest());
     assert_ne!(enabled.digest(), disabled.digest());
 }
+
+#[test]
+fn automatic_switches_layer_without_reserving_package_names() {
+    let lower =
+        read("[preset]\nauto_lazy = true\nlazy_skills = false\n[lazy]\nskills = true").unwrap();
+    let upper = read("[preset]\nlazy_skills = true").unwrap();
+    let expected =
+        read("[preset]\nauto_lazy = true\nlazy_skills = true\n[lazy]\nskills = true").unwrap();
+    assert_ne!(expected.digest(), lower.digest());
+    assert_eq!(upper.over(lower), expected);
+    assert_ne!(
+        read("[preset]\nauto_lazy = true").unwrap().digest(),
+        read("").unwrap().digest()
+    );
+    assert_eq!(
+        read("[preset]\nauto_lazy = 1").unwrap_err().code,
+        Code::NotBool
+    );
+}

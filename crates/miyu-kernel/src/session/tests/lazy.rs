@@ -170,3 +170,47 @@ fn missing_required_fields_return_the_schema_before_dispatch() {
     assert_eq!(schema["required"][0], "path");
     assert!(guards(&session.handle(stored(8))).is_empty());
 }
+
+#[test]
+fn skill_search_works_without_any_plugin_and_never_dispatches() {
+    use crate::tool::SkillSummary;
+    let mut p = policy();
+    p.skill_search = (0..8)
+        .map(|i| SkillSummary {
+            name: if i == 7 {
+                "lunar".into()
+            } else {
+                format!("guide-{i}")
+            },
+            description: format!("Lunar 星图 {i}"),
+            path: format!("private-{i}/SKILL.md"),
+        })
+        .collect();
+    let mut s = session_with(p);
+    s.handle(send(1, "hi"));
+    s.handle(stored(5));
+    s.handle(hooks_done(turn3(), Vec::new()));
+    let actions = call_tools(
+        &mut s,
+        5,
+        &[
+            ("skill_search", r#"{"query":"LUNAR"}"#),
+            ("skill_search", r#"{"query":"星图 6"}"#),
+            ("skill_search", r#"{"query":"private"}"#),
+            ("skill_search", r#"{"query":" "}"#),
+            ("skill_search", r#"["lunar"]"#),
+            ("skill_search", r#"{"query":"lunar","other":1}"#),
+        ],
+    );
+    let events = appended_events(&actions);
+    let result = |i: usize| result_of(&events[i + 2]);
+    let entries = |i| serde_json::from_str::<Vec<SkillSummary>>(&result(i).3).unwrap();
+    assert_eq!(entries(0).len(), 5);
+    assert_eq!(entries(0)[0].name, "lunar");
+    assert_eq!(entries(1)[0].name, "guide-6");
+    assert!(entries(2).is_empty());
+    for i in 3..6 {
+        assert_eq!(result(i).1, ToolStatus::Error);
+    }
+    assert!(runs(&allowing(&mut s, stored(13))).is_empty());
+}

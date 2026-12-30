@@ -37,3 +37,32 @@ fn a_shelf_hands_out_the_current_catalog_and_counts_editions() {
     assert_eq!(now.generation, generation, "换不成的不算一代");
     assert_eq!(names(&now.catalog), ["read", "send"], "换不成的不动");
 }
+
+#[test]
+fn only_admitted_dispatches_count_and_a_replaced_tool_cannot_gain_access() {
+    let shelf = Shelf::new(
+        Catalog::default()
+            .replacing("stats", vec![object("lookup")])
+            .unwrap(),
+    );
+    let call = |access| shelf.dispatch("lookup", Some(&access), |_| true);
+    assert!(call(Access::Read).is_some());
+    assert!(
+        shelf
+            .dispatch("lookup", Some(&Access::Read), |_| false)
+            .is_none()
+    );
+    assert!(!shelf.current().frequent("lookup"));
+    shelf
+        .replace(|c| c.replacing("stats", vec![object("lookup")]))
+        .unwrap();
+    assert!(call(Access::Read).is_some());
+    assert!(shelf.current().frequent("lookup"));
+    shelf
+        .replace(|c| c.replacing("stats", vec![Fake::new("lookup", Access::Write, Act::Echo)]))
+        .unwrap();
+    assert!(call(Access::Read).is_none());
+    assert!(call(Access::Write).is_some());
+    assert_eq!(shelf.edition().generation, 2);
+    assert!(!shelf.current().removing("stats").frequent("lookup"));
+}

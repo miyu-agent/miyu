@@ -121,6 +121,8 @@ pub(crate) struct Tools {
 pub(crate) struct Dispatch {
     /// 哪一次调用。
     pub(crate) call_id: CallId,
+    /// 内核批准时的访问类别，工具重新登记时核对。
+    pub(crate) access: Option<miyu_kernel::tool::Access>,
     /// 工具名。
     pub(crate) name: String,
     /// 修正过的参数：一个 JSON 对象的原文。
@@ -283,6 +285,7 @@ impl Tools {
     /// 那一刻实际生效的那一级、这一轮加进来的目录写。
     pub(crate) fn run(&mut self, at: Timestamp, dispatch: Dispatch) -> Option<Input> {
         let Dispatch {
+            access,
             call_id,
             name,
             args,
@@ -363,9 +366,8 @@ impl Tools {
         };
         let call_text = call_id.to_string();
         // 场所插件这一刻没开的（施工 O-60）：桥一说关就当场停，当目录里没有。
-        let tool = self.catalog.get(&name).filter(|tool| {
-            self.plugins
-                .allows(&self.venue, tool.spec().plugin.as_deref())
+        let tool = self.catalog.dispatch(&name, access.as_ref(), |spec| {
+            self.plugins.allows(&self.venue, spec.plugin.as_deref())
         });
         let Some(tool) = tool else {
             tracing::warn!(target: TARGET, call = call_text.as_str(), tool = name.as_str(), "unavailable");

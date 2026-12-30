@@ -304,6 +304,8 @@ This key controls the runtime log. It is on the settings page under `Advanced â†
 
 `mcp.<server name>.*` configures the MCP servers you connect, with one table per server. These keys are not in the registered list, so you cannot change them with `miyu config set`; you need to edit the config file by hand, and the change takes effect as soon as you save. A server name starts with a lowercase letter and contains only lowercase letters, digits and `-`, 1 to 32 characters. For the details of each field, see [Connecting MCP servers](../dev/mcp.md).
 
+Set `idle_seconds` to a positive number of seconds to let a tool-only standard input/output server exit when idle. Remove the key to keep the server running.
+
 | Key | Type | Default | Allowed values | Description | Project config |
 |---|---|---|---|---|---|
 | `mcp.<server name>.command` | List (text) | â€” | | The command and arguments that start the server. Write either `command` or `url`, not both. | No |

@@ -8,6 +8,14 @@ use miyu_policy::skill::SkillHead;
 
 use super::*;
 
+fn listing(
+    resources: &ResourceRoot,
+    face: &[ToolEntry],
+    skills: &[Skill],
+) -> Result<Option<String>, SourceError> {
+    Ok(catalog(resources, face, skills, false)?.block)
+}
+
 fn resources() -> ResourceRoot {
     ResourceRoot::at(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources"))
 }
@@ -187,4 +195,36 @@ fn a_verbatim_prefix_is_not_shown() {
         windows(r"\\host\share\notes\SKILL.md")
     );
     assert_eq!(path_text(Path::new("/data/notes")), "/data/notes");
+}
+
+#[test]
+fn searching_only_includes_visible_skills_and_preserves_small_catalogs() {
+    let mut skills: Vec<_> = (0..40)
+        .map(|i| {
+            skill(
+                &format!("guide-{i}"),
+                "Contains a guide and instructions for this topic.",
+            )
+        })
+        .collect();
+    skills[0].head.model_invocable = false;
+    let face = [tool(LEGACY_READ)];
+    let listed =
+        |face: &[ToolEntry], skills: &[Skill], on| catalog(&resources(), face, skills, on).unwrap();
+    assert!(listed(&face, &skills, false).search.is_none());
+    assert!(listed(&face, &skills[..4], true).search.is_none());
+    assert!(listed(&[tool("shell")], &skills, true).search.is_none());
+    assert!(
+        listed(&[tool(LEGACY_READ), tool("skill_search")], &skills, true)
+            .search
+            .is_none()
+    );
+    let result = listed(&face, &skills, true);
+    assert!(result.block.as_deref().unwrap().starts_with("39 "));
+    let search = result.search.unwrap();
+    let bytes = serde_json::to_string(&search).unwrap();
+    assert!(!bytes.contains("guide-0"));
+    assert!(bytes.contains("guide-39"));
+    skills[1].head.description = "A new topic".to_owned();
+    assert_ne!(listed(&face, &skills, true).search, Some(search));
 }

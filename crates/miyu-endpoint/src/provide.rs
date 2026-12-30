@@ -36,10 +36,16 @@ use remote::{RemoteTool, Stores, Texts};
 #[derive(Default)]
 pub(crate) struct Provided {
     /// 连接，和登记时那个扩展进程的进程号（施工 XG-1 下：通道照它认子孙；问不出的没有）。
-    peers: Mutex<HashMap<Instance, (Peer, Option<u32>)>>,
+    peers: Mutex<HashMap<Instance, Registration>>,
     /// 握手成了的那几份的连接（施工 J-4）：不管登没登记工具，推通知（`schedule.fired`）照它找。工具调用照旧只认登记了工具的
     /// （[`Provided::peers`]），握了手还没登记的不转过去。
     linked: Mutex<HashMap<Instance, Peer>>,
+}
+
+struct Registration {
+    peer: Peer,
+    pid: Option<u32>,
+    contract: Option<Arc<[u8]>>,
 }
 
 impl Provided {
@@ -54,7 +60,7 @@ impl Provided {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(instance)
-            .map(|(peer, _)| peer.clone())
+            .map(|one| one.peer.clone())
     }
 
     /// 现在提供包 `package` 的那个扩展进程的进程号（施工 XG-1 下）：没有连接、问不出的没有。
@@ -63,15 +69,43 @@ impl Provided {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&Instance::of(package))
-            .and_then(|(_, pid)| *pid)
+            .and_then(|one| one.pid)
     }
 
     /// 记下 `instance` 由 `peer` 提供、扩展进程是 `pid`，换掉以前的。
+    #[cfg(test)]
     fn register(&self, instance: Instance, peer: Peer, pid: Option<u32>) {
+        self.register_contract(instance, peer, pid, None);
+    }
+
+    fn register_contract(
+        &self,
+        instance: Instance,
+        peer: Peer,
+        pid: Option<u32>,
+        contract: Option<Arc<[u8]>>,
+    ) {
         self.peers
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(instance, (peer, pid));
+            .insert(
+                instance,
+                Registration {
+                    peer,
+                    pid,
+                    contract,
+                },
+            );
+    }
+
+    /// 当前这代连接已登记时，只有契约一致才借出连接。
+    fn idle_peer(&self, package: &str, pid: u32, contract: &[u8]) -> Option<Option<Peer>> {
+        self.peers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&Instance::of(package))
+            .filter(|one| one.pid == Some(pid) && !one.peer.closed())
+            .map(|one| (one.contract.as_deref() == Some(contract)).then(|| one.peer.clone()))
     }
 
     /// 记下 `instance` 握手成了、连接是 `peer`（施工 J-4），换掉以前的。
@@ -183,21 +217,40 @@ pub(crate) async fn provide(
         return Err(Refusal::NOT_A_PROVIDER);
     };
     let kept = serde_json::to_vec(&params).map_err(|_| Refusal::INTERNAL)?;
-    let count = register(core, package, params.tools)?;
+    let contract = is_idle(core, package).then(|| Arc::<[u8]>::from(kept.as_slice()));
+    let idle = contract.is_some();
+    let count = register(core, package, params.tools, contract.as_ref())?;
     // 扩展进程的进程号（施工 XG-1 下）：拉起以后就记下了（`Starting`），握了手的连接一定有。
     let pid = match core.extensions.status(package).state {
         State::Starting { pid } | State::Running { pid } => pid,
         _ => None,
     };
     core.provided
-        .register(Instance::of(package), caller.reverse.clone(), pid);
+        .register_contract(Instance::of(package), caller.reverse.clone(), pid, contract);
+    if idle {
+        core.extensions.notify(package);
+    }
     cache::write(core, package, &kept);
     tracing::info!(target: "miyu::endpoint", package, tools = count, "provided");
     Ok(json!({ "tools": count }))
 }
 
+fn is_idle(core: &Core, package: &str) -> bool {
+    core.system_packages()
+        .iter()
+        .find(|found| found.id == package)
+        .and_then(|found| found.read.as_ref().ok())
+        .and_then(|manifest| manifest.process.as_ref())
+        .is_some_and(|process| process.idle_seconds.is_some())
+}
+
 /// 照规格 `tools` 换掉包 `package` 在目录里的工具，交回几件：`provide`、读缓存共用。两处同时换的一个接一个（[`miyu_tool::Shelf`]）。
-fn register(core: &Arc<Core>, package: &str, tools: Vec<ToolParams>) -> Result<usize, Refusal> {
+fn register(
+    core: &Arc<Core>,
+    package: &str,
+    tools: Vec<ToolParams>,
+    contract: Option<&Arc<[u8]>>,
+) -> Result<usize, Refusal> {
     let texts = Texts {
         unavailable: core
             .resources
@@ -258,7 +311,8 @@ fn register(core: &Arc<Core>, package: &str, tools: Vec<ToolParams>) -> Result<u
                 },
             )
             .for_platform(platforms.iter())
-            .running(commands.clone()),
+            .running(commands.clone())
+            .with_idle(contract.cloned()),
         ));
     }
     core.tools

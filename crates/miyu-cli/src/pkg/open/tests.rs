@@ -39,6 +39,15 @@ fn a_switchable_package_that_is_off_or_waits_for_approval_is_offered() {
 }
 
 #[test]
+fn an_enabled_dormant_package_does_not_need_to_be_opened_again() {
+    let needs = json!({"capabilities": [{"id": "tools", "name": "工具"}]});
+    assert!(!wanted(
+        &json!({"enabled": true, "status": "dormant"}),
+        &needs
+    ));
+}
+
+#[test]
 fn the_capabilities_come_from_the_preview() {
     let preview = json!({"capabilities": [{"id": "tools", "name": "工具"}, {"id": "network", "name": "联网"}]});
     assert_eq!(capabilities(&preview), ["tools", "network"]);

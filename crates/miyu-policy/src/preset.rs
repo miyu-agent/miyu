@@ -65,6 +65,10 @@ pub struct PresetFile {
     pub software: BTreeMap<String, bool>,
     /// 按需加载的开关（施工 LL-1，蓝图 `presets.md`）：MCP 服务用 `mcp-<服务名>`，其他提供者用包编号。
     pub lazy: BTreeMap<String, bool>,
+    /// 自动选择工具和技能的按需加载方式（施工 LL-2），没写时继承。
+    pub auto_lazy: Option<bool>,
+    /// 单独决定是否检索大技能目录，没写时跟随自动选择。
+    pub lazy_skills: Option<bool>,
     /// 关掉的单件工具（开着的包里的）。
     pub tools_off: BTreeSet<String>,
     /// 没人看着时一个回合最多请求几次模型（施工 AE-1，`[limits] unattended_steps`，正整数）：几层都没写的照出厂的
@@ -112,6 +116,8 @@ impl PresetFile {
         lower.features.extend(self.features);
         lower.software.extend(self.software);
         lower.lazy.extend(self.lazy);
+        lower.auto_lazy = self.auto_lazy.or(lower.auto_lazy);
+        lower.lazy_skills = self.lazy_skills.or(lower.lazy_skills);
         lower.tools_off.extend(self.tools_off);
         lower.unattended_steps = self.unattended_steps.or(lower.unattended_steps);
         lower
@@ -123,6 +129,11 @@ impl PresetFile {
             self.withheld = features.image_packages().clone();
         }
         self.own = features.connected_to(venue);
+    }
+
+    /// 是否允许把大技能目录换成检索入口。
+    pub fn search_skills(&self) -> bool {
+        self.lazy_skills.or(self.auto_lazy).unwrap_or(false)
     }
 
     /// 没列出来的软件开不开：几层都没写的是开。功能全开是默认，`[tools]` 里只关一两件的写法也是建在「其余都开」上的。
@@ -197,7 +208,16 @@ impl PresetFile {
                 serde_json::json!({"limits": {"unattended_steps": steps}}),
             )),
         };
-        ContentHash::of(&bytes.expect("预设的几格写得成 JSON"))
+        let mut bytes = bytes.expect("预设的几格写得成 JSON");
+        // 新开关只在写过时追加，保留旧预设和 LL-1 的全部指纹。
+        if self.auto_lazy.is_some() || self.lazy_skills.is_some() {
+            bytes.extend([self.auto_lazy, self.lazy_skills].map(|v| match v {
+                None => 0,
+                Some(false) => 1,
+                Some(true) => 2,
+            }));
+        }
+        ContentHash::of(&bytes)
     }
 }
 

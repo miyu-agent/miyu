@@ -7,6 +7,8 @@ mod configured;
 
 pub use configured::configured;
 
+use std::num::NonZeroU64;
+
 use toml_edit::{Item, Value};
 
 use super::reader::{Reader, line_of};
@@ -39,6 +41,8 @@ pub struct McpServer {
     pub venues: Vec<String>,
     /// 一次调用等多久，毫秒。
     pub timeout_ms: u64,
+    /// 纯工具进程空闲多久退出，秒（施工 LL-2）；网址的服务没有。
+    pub idle_seconds: Option<NonZeroU64>,
     /// 这个服务的工具脚本里能调（施工 M-2，`39-脚本调工具.md` 第三节）：没写的能，`false`、`"no"` 不能；`"yes"`、`"no"` 大小写
     /// 不论。
     /// 系统配置的 `clicall.mcp.<服务名>`、`clicall.tools.<工具名>` 盖过它。
@@ -176,12 +180,35 @@ fn fields(
             })?,
         None => TIMEOUT_DEFAULT,
     };
+    let idle_seconds = table
+        .get("idle_seconds")
+        .map(|item| {
+            if !matches!(&reach, Reach::Command { .. }) {
+                return Err(bad(
+                    line,
+                    &format!("{at}.idle_seconds"),
+                    format!("{at}.idle_seconds goes with command, not url"),
+                ));
+            }
+            item.as_integer()
+                .and_then(|seconds| u64::try_from(seconds).ok())
+                .and_then(NonZeroU64::new)
+                .ok_or_else(|| {
+                    bad(
+                        line,
+                        &format!("{at}.idle_seconds"),
+                        format!("{at}.idle_seconds must be a positive whole number"),
+                    )
+                })
+        })
+        .transpose()?;
     let clicall = switch(table, "clicall", &at, line)?;
     Ok(McpServer {
         name,
         reach,
         venues,
         timeout_ms,
+        idle_seconds,
         clicall,
         line,
     })

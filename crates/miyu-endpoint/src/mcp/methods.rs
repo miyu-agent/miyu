@@ -100,6 +100,9 @@ pub(crate) fn skipped(core: &Core, package: &str, service: &str, one: &mut Value
 
 /// 怎么到它：命令的带 `command`（程序加参数），网址的带 `url`（施工 X-32 上）。软件包列表上包带的服务同样。
 pub(crate) fn reach(server: &McpServer, one: &mut Value) {
+    if let Some(seconds) = server.idle_seconds {
+        one["idle_seconds"] = json!(seconds.get());
+    }
     match &server.reach {
         Reach::Command { command, .. } => one["command"] = json!(command),
         Reach::Url { url, .. } => one["url"] = json!(url),

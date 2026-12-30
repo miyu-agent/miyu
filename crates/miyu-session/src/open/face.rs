@@ -130,5 +130,37 @@ pub async fn preview(setup: Create<'_>) -> Vec<String> {
     .await;
     let values = config.current().resolved.values();
     let opened = open(&setup, &values).await;
-    miyu_policy::sent_names(&opened.face)
+    let mut sent = miyu_policy::sent_names(&opened.face);
+    if let Some(chosen) = opened.preset.filter(|p| p.file.search_skills())
+        && let Some(installed) = setup.installed
+    {
+        let watch = crate::skills::Watch {
+            installed,
+            root: setup.root.clone(),
+            home: setup.home.map(std::path::Path::to_path_buf),
+        };
+        let resources = setup.resources.clone();
+        let external = watch.external(&values);
+        let visible = blocking(move || {
+            watch.look(
+                &resources,
+                &opened.face,
+                Some(&chosen.file),
+                &external,
+                miyu_policy::LAYOUT,
+            )
+        })
+        .await;
+        match visible {
+            Ok(looked) if looked.listing.search.is_some() => {
+                sent.push(miyu_kernel::tool::SKILL_SEARCH.into());
+                sent.sort_unstable();
+            }
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(target: crate::TARGET, error = %error, "skills not looked at")
+            }
+        }
+    }
+    sent
 }

@@ -220,6 +220,19 @@ web-search = false
 
 After you change the file, new sessions use the new content; a session that is already open switches to it from its next turn. You can use `miyu check` to see whether anything is written wrongly.
 
+### Choose on-demand loading automatically
+
+If you have many skills and plugins, enable automatic selection in the existing `[preset]` section of a custom preset. It is off by default.
+
+```toml
+[preset]
+auto_lazy = true
+```
+
+Miyu considers tool counts and schema sizes. Tools dispatched at least twice since the core started stay directly callable. The remaining tools follow the size check below. Miyu makes this decision when it creates or refilters the tool list. Restarting the core resets the counts. Use `[lazy]` to override the choice for individual groups.
+
+For large skill directories, the AI can use `skill_search` to find up to five matches by name or keyword. It still reads `SKILL.md` for the instructions. Skills that require you to invoke them explicitly stay out of search results. To enable skill search alone, set `lazy_skills = true` under `[preset]`. Set `lazy_skills = false` to keep the full skill list with automatic selection enabled.
+
 ### Look up parameters on demand for large plugins
 
 By default, each request includes the full parameter schema of every enabled tool. If you already have an MCP server called `stats` enabled, add this section to a custom preset file.

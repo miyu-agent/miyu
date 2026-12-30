@@ -20,6 +20,9 @@
 //!   还读不懂才不收。
 //! - 说明超了上限的截掉，`compatibility` 超过 [`COMPATIBILITY_CHARS`] 个字、`metadata` 不是字到字的表的，照收、记警告。
 
+mod directory;
+pub use directory::Directory;
+
 use std::collections::BTreeMap;
 
 use std::fmt;

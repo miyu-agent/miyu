@@ -50,7 +50,7 @@ impl Core {
         let dir = home_dir(self);
         for server in self.home_mcp.now().iter() {
             self.mcp
-                .launch_one(self, HOME_PACKAGE, &tilde(server, &dir), &dir);
+                .launch_one(self, HOME_PACKAGE, &tilde(server, &dir), &dir, false);
         }
     }
 
@@ -139,7 +139,16 @@ impl Core {
     /// 新的换。
     pub(crate) async fn restart_home_mcp(self: &Arc<Self>, name: &str) {
         self.mcp.stop_one(self, HOME_PACKAGE, name).await;
-        self.start_home_mcp();
+        if let Some(server) = self
+            .home_mcp
+            .now()
+            .iter()
+            .find(|server| server.name == name)
+        {
+            let dir = home_dir(self);
+            self.mcp
+                .launch_one(self, HOME_PACKAGE, &tilde(server, &dir), &dir, true);
+        }
     }
 
     /// 系统配置里删掉了 `service`：包里带同名服务的，开着（`bundle` 照开关，扩展照它在跑）的起回来。
@@ -221,6 +230,7 @@ fn same(a: &McpServer, b: &McpServer) -> bool {
         && a.reach == b.reach
         && a.venues == b.venues
         && a.timeout_ms == b.timeout_ms
+        && a.idle_seconds == b.idle_seconds
         && a.clicall == b.clicall
 }
 

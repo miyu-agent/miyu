@@ -120,6 +120,9 @@ pub struct Snapshot {
     /// 不改。没有技能、工具面上没有 `read` 的没有：不写，字节和以前一样。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skills: Option<String>,
+    /// 按需检索时的入口和摘要。模型只收到入口和技能数量（施工 LL-2）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_search: Option<crate::skill::Directory>,
     /// 「关于你」那一块拼好的原文（施工 P-9，`compose.rs`）：system 里接在人设、场所说明后面，造会话时钉下，会话中途不改
     /// （换人格、换预设也照旧）。没写称呼和更多描述的、场所会话没要的没有：不写，字节和以前一样。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -330,6 +333,14 @@ impl Snapshot {
             .as_ref()
             .map(|directory| directory.project(&mut face))
             .unwrap_or_default();
+        let skill_search = self
+            .skill_search
+            .as_ref()
+            .map(|index| {
+                face.push(index.entry.clone());
+                index.items.clone()
+            })
+            .unwrap_or_default();
         let stable = Stable {
             tools: face,
             system: self.system.clone(),
@@ -350,6 +361,7 @@ impl Snapshot {
             facts,
             tools: rules,
             deferred,
+            skill_search,
             step_limit: steps.every,
             auto_step_limit: steps.auto,
             tool_texts: self.tool_texts()?,

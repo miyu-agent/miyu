@@ -35,8 +35,8 @@ pub(crate) struct Parts {
     pub(crate) show_hint: bool,
     /// 她查得到的知识库那一块（施工 K-1 补，[`crate::knowledge::listing`]）：工具面上有知识库那两件的才有。
     pub(crate) knowledge: Option<String>,
-    /// 她用得上的技能那一块（施工 X-10 上，[`crate::skills::listing`]）：工具面上有 `read` 的才有；换人格时照旧快照的。
-    pub(crate) skills: Option<String>,
+    /// 她用得上的技能那一块（施工 X-10 上，[`crate::skills::catalog`]）：工具面上有 `read` 的才有；换人格时照旧快照的。
+    pub(crate) skills: crate::skills::Listing,
     /// 「关于你」那一块（施工 P-9，`miyu_policy::Profile::block`）：开会话时照这个人写的拼；换人格时照旧快照的。
     pub(crate) profile: Option<String>,
     /// 项目的附加提示词那一块（施工 H-3，`miyu_policy::project_block`）：开会话时没有，回合开始照会话现在在哪个项目拼。
@@ -126,8 +126,9 @@ pub(crate) fn laid(
     });
     snapshot = ruler.step(SystemPart::Show, snapshot, |it| it.with_show(&lines, shows));
     snapshot = ruler.step(SystemPart::Skills, snapshot, |it| {
-        it.with_skills(parts.skills)
+        it.with_skills(parts.skills.block)
     });
+    snapshot.skill_search = parts.skills.search;
     snapshot = ruler.step(SystemPart::Knowledge, snapshot, |it| {
         it.with_knowledge(parts.knowledge)
     });

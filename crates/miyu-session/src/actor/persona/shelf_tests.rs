@@ -184,7 +184,7 @@ fn a_session_without_a_preset_follows_the_catalog_too() {
         show_hint: true,
 
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),

@@ -252,6 +252,21 @@ impl Reader<'_> {
                             })?,
                     );
                 }
+                "auto_lazy" | "lazy_skills" => {
+                    let on = item.as_bool().ok_or_else(|| {
+                        self.problem(
+                            item,
+                            Code::NotBool,
+                            &format!("preset.{key}"),
+                            format!("preset.{key} must be true or false"),
+                        )
+                    })?;
+                    if key == "auto_lazy" {
+                        file.auto_lazy = Some(on);
+                    } else {
+                        file.lazy_skills = Some(on);
+                    }
+                }
                 "fixed" if self.shipped => {
                     file.fixed = item.as_bool().ok_or_else(|| {
                         self.problem(

@@ -52,6 +52,9 @@ pub(crate) struct SetParams {
     /// 一次调用等多久，毫秒；不写的照读服务表时的默认。
     #[serde(default)]
     timeout_ms: Option<i64>,
+    /// 纯工具进程空闲多久退出，秒；未交时保留原设置。
+    #[serde(default)]
+    idle_seconds: Option<i64>,
     /// 这个服务的工具脚本里能调（施工 M-2）；不写的照原来写的留着，原来没写的照读服务表时的默认（能）。
     #[serde(default)]
     clicall: Option<bool>,
@@ -93,6 +96,7 @@ pub(crate) fn set(
         headers: params.headers.unwrap_or_default().into_iter().collect(),
         venues: params.venues,
         timeout_ms: params.timeout_ms,
+        idle_seconds: params.idle_seconds,
         clicall: params.clicall,
     };
     let block = written::block(&entry).ok_or(Refusal::BAD_PARAMS)?;
@@ -106,13 +110,21 @@ pub(crate) fn set(
             Some(false) if carried => return Err(Refusal::SERVER_FROM_PACKAGE.into()),
             Some(_) => {}
         }
-        let block = match (entry.clicall, written::kept_clicall(text, &name)) {
-            (None, Some(kept)) => written::block(&Entry {
-                clicall: Some(kept),
+        let block = if let Some(old) = written::previous(text, &name) {
+            written::block(&Entry {
+                clicall: entry.clicall.or_else(|| (!old.clicall).then_some(false)),
+                idle_seconds: entry.idle_seconds.or_else(|| {
+                    if entry.command.is_empty() {
+                        return None;
+                    }
+                    old.idle_seconds
+                        .and_then(|seconds| i64::try_from(seconds.get()).ok())
+                }),
                 ..entry.clone()
             })
-            .ok_or(Unwritten::Blocked)?,
-            _ => block.clone(),
+            .ok_or(Unwritten::Blocked)?
+        } else {
+            block.clone()
         };
         written::put(text, &name, &block)
             .map(Some)

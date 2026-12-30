@@ -31,6 +31,9 @@ struct Cached {
     /// 服务声明了资源（施工 X-41）：没声明的不写，以前的缓存没有这一格的照没声明。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     resources: bool,
+    /// 此次发现确认只提供工具。旧缓存没有此项，不能据此休眠。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    tools_only: bool,
 }
 
 /// 缓存里记着的（施工 X-39 起多了说明）。
@@ -44,6 +47,8 @@ pub(super) struct Remembered {
     pub(super) instructions: Option<String>,
     /// 服务声明了资源（施工 X-41）。
     pub(super) resources: bool,
+    /// 此次发现确认只提供工具（施工 LL-2）。
+    pub(super) tools_only: bool,
 }
 
 /// 服务 `service` 的缓存在哪。
@@ -86,7 +91,7 @@ pub(super) fn write(
     core: &Core,
     server: &McpServer,
     era: &Era,
-    (tools, instructions, resources): (&[Tool], Option<&str>, bool),
+    (tools, instructions, resources, prompts): (&[Tool], Option<&str>, bool, bool),
 ) {
     let (command, env) = key(server);
     let cached = Cached {
@@ -96,6 +101,7 @@ pub(super) fn write(
         tools: tools.iter().map(|tool| tool.raw.clone()).collect(),
         instructions: instructions.map(str::to_string),
         resources,
+        tools_only: !resources && !prompts && !tools.is_empty(),
     };
     let path = path(core, &server.name);
     let written = serde_json::to_vec_pretty(&cached)
@@ -133,16 +139,18 @@ fn read_at(path: &Path, server: &McpServer) -> Option<Remembered> {
         tracing::info!(target: TARGET, service = server.name.as_str(), "mcp tools cache outdated");
         return None;
     }
-    let tools = cached
+    let tools: Vec<_> = cached
         .tools
         .iter()
         .filter_map(|raw| Tool::read(raw).ok())
         .collect();
+    let tools_only = cached.tools_only && !cached.resources && !tools.is_empty();
     Some(Remembered {
         era: cached.era,
         tools,
         instructions: cached.instructions,
         resources: cached.resources,
+        tools_only,
     })
 }
 

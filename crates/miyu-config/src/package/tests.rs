@@ -82,6 +82,7 @@ fn a_process_package_reads_its_start_check_and_settings() {
         Some(Process {
             args: vec!["serve".to_string()],
             start: Start::Manual,
+            idle_seconds: None,
             capabilities: Vec::new(),
         })
     );
@@ -101,6 +102,7 @@ fn a_process_package_reads_its_start_check_and_settings() {
         Some(Process {
             args: Vec::new(),
             start: Start::Manual,
+            idle_seconds: None,
             capabilities: Vec::new(),
         }),
         "都不写：没有参数、等开关、不要能力"
@@ -465,4 +467,18 @@ fn a_bundle_can_declare_settings() {
         "type = \"secret\"\ndefault = \"sk-1\"\n",
     );
     assert!(read(&defaulted).is_err(), "密钥写了默认值不收");
+}
+
+#[test]
+fn process_idle_only_accepts_positive_integer_and_tool_capabilities() {
+    let with = |entries: &str| BRIDGE.replace("[process]", &format!("[process]\n{entries}"));
+    assert!(read(&with("idle_seconds = 1\ncapabilities = [\"tools\"]")).is_ok());
+    for entries in [
+        "idle_seconds = 0\ncapabilities = [\"tools\"]",
+        "idle_seconds = 1.5\ncapabilities = [\"tools\"]",
+        "idle_seconds = 1",
+        "idle_seconds = 1\ncapabilities = [\"tools\", \"events.read\"]",
+    ] {
+        assert!(read(&with(entries)).is_err(), "{entries}");
+    }
 }

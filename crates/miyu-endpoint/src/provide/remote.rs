@@ -35,6 +35,7 @@ use super::{Checked, Provided};
 use crate::reverse::Gone;
 
 mod cancel;
+mod idle;
 
 use cancel::{Cancel, Sending};
 
@@ -85,6 +86,8 @@ pub(crate) struct RemoteTool {
     provided: Arc<Provided>,
     texts: Texts,
     stores: Stores,
+    /// 按需扩展恢复时要核对的登记原文（施工 LL-2）。
+    idle: Option<Arc<[u8]>>,
 }
 
 /// 回应里的结果。
@@ -148,6 +151,7 @@ impl RemoteTool {
             provided,
             texts,
             stores,
+            idle: None,
         }
     }
 
@@ -359,7 +363,7 @@ impl Tool for RemoteTool {
     fn run(&self, call: Call, _progress: Progress) -> Running<'_> {
         Box::pin(async move {
             let ids = call.ids.as_ref();
-            let Some(peer) = self.provided.peer(&self.package) else {
+            let Some((peer, _lease)) = self.connected().await else {
                 return self.unavailable();
             };
             let args: Value = serde_json::from_str(&call.args).unwrap_or_else(|_| json!({}));

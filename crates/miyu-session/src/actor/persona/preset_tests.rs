@@ -123,7 +123,7 @@ fn without_a_persona_a_changed_preset_still_swaps() {
         show_hint: true,
 
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),

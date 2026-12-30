@@ -317,3 +317,25 @@ fn lazy_only_marks_visible_provider_tools_and_leaves_commands_alone() {
     let old = scripted_face(&catalog, None);
     assert!(old.iter().all(|tool| tool.lazy_group.is_none()));
 }
+
+#[test]
+fn automatic_loading_respects_overrides_and_keeps_builtins_direct() {
+    let catalog = catalog()
+        .replacing(
+            "stats",
+            vec![Fake::new("summarize", Access::Read, Act::Echo)],
+        )
+        .unwrap();
+    for (extra, lazy) in [("", true), ("[lazy]\nstats = false", false)] {
+        let face = scripted_face(
+            &catalog,
+            Some(&format!("[preset]\nauto_lazy = true\n{extra}")),
+        );
+        let marked: Vec<_> = face
+            .iter()
+            .filter(|t| t.lazy_group.is_some())
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(marked, if lazy { vec!["summarize"] } else { vec![] });
+    }
+}

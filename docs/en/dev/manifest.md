@@ -106,8 +106,11 @@ A package with this table is an extension, and it also needs `[command]`.
 | Field | Notes |
 |---|---|
 | `args` | The arguments the core starts the program with. |
-| `start` | `manual`: started only when switched on (default); `always`: started as soon as the core starts. |
+| `start` | `manual`: disabled by default. Enable it with the package switch. `always`: enabled by default. |
+| `idle_seconds` | Idle time before a tool-only extension exits, in whole seconds greater than zero. If omitted, the process stays running. |
 | `capabilities` | The capabilities it needs, described below. |
+
+With `idle_seconds`, the first enable starts the process and registers its tools. When a registration cache is available, the core starts the process when a tool is first called. After each launch, the process must complete the handshake and call `provide`. It must exit when standard input closes. Declare `tools` and optionally `tools.commands`, `network`, `fs.read` or `fs.write`. Platform bridges, package administration pages, MCP services and bus interfaces require a resident extension.
 
 **Capabilities**: only the following twenty-four are accepted. The install screen lists each capability your package asks for (Miyu supplies the name and the one-sentence description; a package can't write its own), and the person approves them by answering yes. After an upgrade, the upgrade screen lists only the newly requested ones; approvals for capabilities the manifest no longer asks for are dropped, and must be approved again if they come back later. For packages installed from a local folder or a package file (including reinstalling while developing), earlier approvals are not kept, and each install asks for approval again. For community packages that screen also shows `this is a community package. It has not been reviewed and may be risky`, and for packages installed from a local file it shows `this package comes from a local file. It has not been reviewed and may be risky`. **Declare honestly**: when a capability is not declared, calling the matching method returns `needs_approval`.
 
@@ -331,6 +334,7 @@ A package can bring MCP servers, one per entry; for details see [MCP servers](mc
 | `env` | Environment variables for the server. Write secrets as `{ secret = "<name>" }` (stored with `miyu provider login` or on the settings screen); don't put the values in the manifest. |
 | `venues` | One or more of `local`, `private` and `group`, meaning local sessions, private chats on chat platforms, and groups; when it is not written, only local sessions get the server. |
 | `timeout_ms` | The longest one call may take, in milliseconds: 1000 to 3600000, and 600000 when it is not written. |
+| `idle_seconds` | Positive integer in seconds, for `command` only. A tool-only server exits after that long with no calls and starts again on the next permitted call. Omit it to keep the server running. |
 | `clicall` | Whether the AI can call this server's tools with `miyu call` from a script it writes in a command; when it is not written, it can. For servers that write or send things, write `false`. |
 
 ## `[[slash]]`

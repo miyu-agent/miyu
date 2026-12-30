@@ -178,7 +178,7 @@ fn parts_for(refresh: &super::Refresh, old: &Snapshot) -> Option<Parts> {
         foreground: old.foreground,
         show_hint: !old.no_show_hint,
         knowledge: old.knowledge.clone(),
-        skills: old.skills.clone(),
+        skills: crate::skills::Listing::pinned(old),
         profile: old.profile.clone(),
         project: old.project.clone(),
         appended: old.appended.clone(),

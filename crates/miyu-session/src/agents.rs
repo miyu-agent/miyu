@@ -320,14 +320,18 @@ impl Agents {
                     lazy_group: None,
                 };
                 if let Some((preset, _)) = preset
-                    && !preset.lazy.is_empty()
+                    && (preset.auto_lazy == Some(true) || !preset.lazy.is_empty())
                     && tools.provided(&entry.name)
                     && !entry.command_only && !entry.runs_commands && entry.role.is_none()
                 {
                     let group = miyu_tool::mcp_service(&entry.name)
                         .map(|service| format!("mcp-{service}"))
                         .or_else(|| entry.package.clone());
-                    entry.lazy_group = group.filter(|key| preset.lazy.get(key) == Some(&true));
+                    entry.lazy_group = group.filter(|key| {
+                        preset.lazy.get(key).copied().unwrap_or_else(|| {
+                            preset.auto_lazy == Some(true) && !tools.frequent(&entry.name)
+                        })
+                    });
                 }
                 // 主人写的覆盖（施工 OV-1 上）：换不进的（参数格式里没有那个参数）照出厂的，记一行。
                 if let Some(written) = offers.overrides.get(&spec.name)

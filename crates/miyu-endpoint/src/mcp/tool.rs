@@ -136,11 +136,38 @@ impl Tool for McpTool {
 
     fn run(&self, call: Call, progress: Progress) -> Running<'_> {
         Box::pin(async move {
-            // 目录过期的叫看管的任务再列一次（施工 X-3 下，`ttlMs`）：这一次照旧调。
-            self.shared.touch();
-            let Some(client) = self.shared.client() else {
+            let deadline = tokio::time::Instant::now() + self.timeout;
+            let lease = match &self.shared.idle {
+                Some(idle) => match idle.acquire() {
+                    Some(lease) => Some(lease),
+                    None => return self.unavailable(),
+                },
+                None => None,
+            };
+            let client = match &lease {
+                Some(lease) => match tokio::time::timeout_at(deadline, lease.client()).await {
+                    Ok(client) => client,
+                    Err(_) => return self.timed_out(),
+                },
+                None => self.shared.client(),
+            };
+            let Some(client) = client else {
                 return self.unavailable();
             };
+            if lease
+                .as_ref()
+                .is_some_and(|lease| !lease.is_current(&client))
+            {
+                return self.unavailable();
+            }
+            if lease.is_some()
+                && let What::Tool(original) = &self.what
+                && !self.shared.matches_contract(&self.spec, original)
+            {
+                return self.unavailable();
+            }
+            // 目录过期的叫看管的任务再列一次（施工 X-3 下，`ttlMs`）：这一次照旧调。
+            self.shared.touch();
             let arguments: Value = serde_json::from_str(&call.args).unwrap_or_else(|_| json!({}));
             // 到点、被掐掉，这个调用的 future 都被丢掉：客户端那一刻发 `notifications/cancelled`。
             let asked = async {
@@ -156,7 +183,7 @@ impl Tool for McpTool {
                     What::ReadResource => super::resources::read(&client, &arguments).await,
                 }
             };
-            let called = tokio::time::timeout(self.timeout, asked).await;
+            let called = tokio::time::timeout_at(deadline, asked).await;
             // 太长的整份存在哪（施工 SO-1，同 `shell`）：会话外面的调用没有。
             let keep = call.data_root.as_ref().zip(call.ids.as_ref());
             let keep = keep.map(|(root, ids)| {

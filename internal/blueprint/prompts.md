@@ -125,6 +125,17 @@ Web search is `deepseek_web_search`: it runs on the provider side and is not in 
 
 ### 工具说明
 
+#### `core/skill-search.txt`
+
+- 什么时候加进来：只发送技能检索入口时
+- token：16（o200k_base）
+- 为什么加：说明检索的是目录，正文还要读取（施工 LL-2）
+- 指纹：`9ed50d07`
+
+```text
+Find skills by name or keywords. Read the matching SKILL.md for instructions.
+```
+
 #### `core/plugin-describe.txt`
 
 - 什么时候加进来：合并插件工具时，目录前
@@ -145,6 +156,19 @@ Get the full description and parameters of one listed tool by name.
 
 ```text
 Call a listed tool by name. Encode its arguments as a JSON object string. Use plugin_describe only if needed.
+```
+
+### 技能目录
+
+#### `core/skills/search.txt`
+
+- 什么时候加进来：用检索代替完整技能目录时
+- token：9（o200k_base，未替换）
+- 为什么加：目录变大时避免错误告知技能都已关闭（施工 LL-2）
+- 指纹：`04c5854f`
+
+```text
+{count} skills available via skill_search.
 ```
 
 ### 事实 `clicall`（施工 SF-1 第二步起；以前造的快照在 system，核心的几行后面单成一段）

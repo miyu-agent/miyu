@@ -39,6 +39,8 @@
 
 **在哪**：一个文件夹就是一个包（施工 F-8 上，设计 `31-软件包.md` 第二节）：出厂的放资源目录的 `packages/<编号>/`，你装的放数据根的 `opt/<编号>/`（`55-数据根仿FHS.md` 第二节；协议上这一层叫 `home`），清单是文件夹里的 `package.toml`，包自己的文件放在同一个文件夹里（照 `miyu_store::packages::Found::files_dir` 算，用的一方不自己拼）。包带的程序（扩展、小程序、界面）放在文件夹里的 `bin/` 下（施工 F-8 上再补，设计 `31-软件包.md` 第二节），名字照清单写的程序名，Windows 上加 `.exe`；装的时候随包拷进来，本地库记它的哈希。编号就是文件夹名，写法同人格的编号（小写字母开头，小写字母、数字、`-`、`_`，最多 64 个），不合写法的、文件夹里没有 `package.toml` 的不算。包自己在这台机器上的状态放 `<数据根>/var/lib/<编号>/`，包自己建、自己用。
 
+纯工具扩展可在 `[process]` 写整数 `idle_seconds`（施工 LL-2，1 到 4294967295 秒）：见 [按需启动](extensions.md#按需启动施工-ll-2)。必须声明 `tools`，其余能力只允许 `tools.commands`、`network`、`fs.read`、`fs.write`，并且不得带平台接入、后台页、MCP 服务、守卫、通知或总线接口。写法和组合错误均报 `bad_process_idle`。
+
 **格式**（TOML；只收下面这些，不认识的表、键报错）。不写种类（施工 F-8 上补，设计 `31-软件包.md` 第二节）：包带了什么看有哪几张表。程序表 `[ui]`（界面）、`[process]`（核心拉起的扩展，9-4，通讯平台的接入也是这一种）、`[builtin]`（内置，代码编在核心里，一张空表）、`[worker]`（小程序，核心按需拉起，施工 F-1）至多一张，写了两张报 `two_programs`；没有程序表、带了 MCP 服务（`[[mcp]]`）的是 `bundle`（施工 X-2，下面「MCP 服务」）；再没有、有 `[mascot]` 的是吉祥物包，有 `[theme]` 的是外观包（施工 F-16，以前叫主题包，TH-1 起能带网页主题）；都没有的也是 `bundle`：只带技能、脚本的包（施工 X-13 上，带的是包文件夹里的 `skills/`、`scripts/`，`skills.md`；人格、预设照约定带在 `personas/`、`presets/` 里，施工 P-11 上，`personas.md`「软件包带的」；知识库照约定带在 `kb/<编号>/` 里，同 `skills/`，施工 K-8，`knowledge.md`「对外的样子」软件包带来的那一节），只写一张 `[package]` 就行；只带一条子命令（`[command]`，程序放在包的 `bin/`，照「转交」第 5 条找）、不写协议版本的也是 `bundle`（施工 PK-1：迁移程序 `miyu migrate` 这种只给人在终端里跑、不做界面也不被核心拉起的）；写了协议版本、却没有程序表的报 `missing_key`（少了程序表）。吉祥物哪一种包都能带。`package.list` 的 `kind` 照这个推出来（程序表的那一种，不带程序的是 `bundle`、`mascot` 或 `theme`）。
 
 ```toml
@@ -247,7 +249,7 @@ window = 1000000
 | `web` | 写了 `[web]` 的（施工 WB-2，下面「网页部分」） | `{"dir"}`：包目录里的相对目录，文件用 `package.file` 照包目录读；没带的没有这一格 |
 | `page` | 有后台页的（施工 F-6 上） | `true` |
 | `tray` | 有后台页、清单写了 `[tray]` 的（施工 TR-2） | `{"name"}`：托盘菜单里那一行的字，照语言挑 |
-| `status` | 读成了的（施工 F-6 上） | `running`、`starting`、`stopped`、`off`、`ready`、`program_missing` 之一，算法见 `package-pages.md`；依赖的包缺了的（卸掉的出厂的不算）是 `depends_missing`（施工 F-11） |
+| `status` | 读成了的（施工 F-6 上） | `running`、`starting`、`dormant`、`stopped`、`off`、`ready`、`program_missing` 之一，算法见 `package-pages.md`；依赖的包缺了的（卸掉的出厂的不算）是 `depends_missing`（施工 F-11） |
 | `enabled` | 有开关的（施工 F-6 上） | 开关现在开没开：扩展照它的开关，出厂的内置包照有没有卸掉（施工 BS-1 上中起没有必需的包，都有开关） |
 | `contents` | 给别的包带了内容的（施工 G-9） | 给哪几个包带了内容：清单里 `[content.<包>]` 的编号，照编号排。im 的商城照它挑 im 的插件 |
 | `provides` | 读成了的（施工 PV-2，2026-11-12 项目主人定） | 带了哪几样，同软件源索引每一条的 `provides`：种类（`command`、`features`、`mcp`、`content`、`slash`、`skills`、`scripts`、`personas`、`presets`、`knowledge`、`status_words`）到名字，每一种照名字排，空的种类不写，什么都没带的是 `{}`。照清单和包文件夹（`Found::files_dir`）现算，同收录用的 `miyu_source::provides::of`，规则只有这一份；卸掉了的出厂包也带。终端、网页的「已安装」照它标「技能」「脚本」，只带词的 `bundle` 网页标「词包」。`status_words`（施工 RW-1 补，2026-12-12 项目主人定标「词包」）是 `[status_words]` 里带了词的语言（每一档都加的和只加到一档的合起来）。`knowledge`（施工 PV-3）是包文件夹 `kb/` 下编号写法对的目录（`kb.toml` 可以没有，不跟链接），同核心认包里的库（`knowledge.md` K-8）。`package.info` 装着的那一份的 `provides` 是装之前看一眼的「包含」那几格，两样东西 |
@@ -483,6 +485,7 @@ dir = "memes"             # 包目录里的相对目录，写法同 [page] dir
 | `bad_setting_ref` | 引用依赖包的设置写错了（施工 PK-11，「配置项」第 6 条）：`from` 写法不对、同一项引用了两次、有引用却没写 `[depends]`；装的时候指的不是 `[depends]` 里装着的包的前缀、那个包没有这一项、写了 `type` 和那一项的不一样（`package_invalid`）。`detail` 是 `settings.<名字>.from` |
 | `settings_taken` | 包的前缀和核心自己的配置撞了、又声明了配置项（施工 9-1 下；PN-1 起照前缀） |
 | `bad_prefix`、`prefix_taken` | `[package] prefix` 写法不对（照 `miyu_config::key::ID`：小写字母开头，小写字母、数字、`-`、`_`，最多 32 个，不是 Windows 保留名；比包编号的 64 个短，设计 48 第二节）；前缀被先读到的包占了（出厂的先于装上的，同一层照编号；没写的照包编号算）（施工 PN-1） |
+| `bad_process_idle` | `[process] idle_seconds` 不是 1 到 4294967295 的整数，或者包不符合纯工具扩展的要求（施工 LL-2） |
 | `bad_capability` | `[process] capabilities` 里有不认识的、重复的名字（施工 9-4 下上） |
 | `bad_feature`、`bad_tool`、`bad_platform`、`bad_dependency` | 功能的编号写法不对；功能下的工具名写法不对（英文字母、数字、`_`、`-`，1 到 64 个）、同一个包里列了两次；平台名写法不对，`[connection] owner` 不是自己平台上的平台身份（施工 VL-1，`detail` 是 `connection.owner`）；依赖的包编号写法不对、重复（施工 F-1），版本下限不是 `>=` 加 semver 的版本、写在 `workers` 里（施工 PK-2） |
 | `feature_taken` | 功能的编号被先读到的包占了（施工 F-1） |

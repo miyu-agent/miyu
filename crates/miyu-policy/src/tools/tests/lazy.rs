@@ -98,3 +98,40 @@ fn a_small_group_stays_direct_next_to_a_large_one() {
     assert!(!listing.contains("detail"));
     assert_eq!(listing.lines().count(), 39);
 }
+
+/// 检索入口也照名字排。读回快照还能查，整理会话时不留下入口或路径。
+#[test]
+fn skill_search_survives_replay_and_is_removed_from_bare_snapshots() {
+    let mut snapshot = engineer().with_tools(vec![
+        entry("read", Access::Read, READ_PARAMETERS),
+        entry("write", Access::Write, READ_PARAMETERS),
+    ]);
+    let items = (0..40)
+        .map(|i| miyu_kernel::tool::SkillSummary {
+            name: format!("guide-{i}"),
+            description: "Instructions for the task.".into(),
+            path: format!("guide-{i}/SKILL.md"),
+        })
+        .collect();
+    let index =
+        crate::skill::Directory::build(&snapshot.tools, &"guide ".repeat(600), items).unwrap();
+    snapshot.skills = Some(index.notice());
+    snapshot.skill_search = Some(index);
+    let loaded = Snapshot::from_bytes(&snapshot.to_bytes()).unwrap();
+    assert_eq!(loaded, snapshot);
+    let policy = loaded.policy().unwrap();
+    assert_eq!(policy.skill_search.len(), 40);
+    let request = policy.assembler.assemble(&History::default());
+    assert_eq!(
+        names(request.tools.iter().map(|t| &t.name)),
+        loaded.sent_names()
+    );
+    let bare = loaded.bare();
+    assert!(bare.sent_names().is_empty());
+    assert!(bare.policy().unwrap().skill_search.is_empty());
+    assert!(
+        !String::from_utf8(bare.to_bytes())
+            .unwrap()
+            .contains("guide-")
+    );
+}

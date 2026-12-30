@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde_json::Value;
 
@@ -25,6 +26,8 @@ pub struct Catalog {
     gone: BTreeMap<String, String>,
     /// 脚本的工具（施工 X-12 中，[`Catalog::replacing_scripts`]）：下一次换的时候整份拿掉。
     scripts: BTreeSet<String>,
+    /// 只有提供者的工具才计数。相同包和工具换代时共享，卸掉就丢下（施工 LL-2）。
+    uses: BTreeMap<String, Arc<AtomicU32>>,
 }
 
 /// 基础系统的编号（`10-自带软件.md` 第三节）：只交一串工具的老写法，全算它。
@@ -114,6 +117,7 @@ impl Catalog {
         for tool in tools {
             catalog.add(package, tool)?;
         }
+        catalog.track(self);
         Ok(catalog)
     }
 
@@ -139,6 +143,7 @@ impl Catalog {
                 skipped.push(error);
             }
         }
+        catalog.track(self);
         (catalog, skipped)
     }
 
@@ -154,7 +159,9 @@ impl Catalog {
             catalog.tools.remove(&name);
             catalog.packages.remove(&name);
         }
-        catalog.with_scripts(scripts)
+        let skipped = catalog.add_scripts(scripts);
+        catalog.track(self);
+        (catalog, skipped)
     }
 
     /// 加上这几个脚本，原来登记的脚本不动；查法、交回的同
@@ -164,18 +171,24 @@ impl Catalog {
         scripts: Vec<(String, Arc<dyn Tool>)>,
     ) -> (Catalog, Vec<CatalogError>) {
         let mut catalog = self.clone();
+        let skipped = catalog.add_scripts(scripts);
+        catalog.track(self);
+        (catalog, skipped)
+    }
+
+    fn add_scripts(&mut self, scripts: Vec<(String, Arc<dyn Tool>)>) -> Vec<CatalogError> {
         let mut skipped = Vec::new();
         for (package, tool) in scripts {
             let name = tool.spec().name.clone();
-            match catalog.add(&package, tool) {
+            match self.add(&package, tool) {
                 Ok(()) => {
-                    catalog.scripts.insert(name);
-                    catalog.provided.insert(package);
+                    self.scripts.insert(name);
+                    self.provided.insert(package);
                 }
                 Err(error) => skipped.push(error),
             }
         }
-        (catalog, skipped)
+        skipped
     }
 
     /// 内置包 `package` 装上了（施工 F-5 中）：换上它的几件，不算经提供者登记的（会话照旧快照的原样留着它们）；以前随它卸掉
@@ -236,6 +249,37 @@ impl Catalog {
         for name in &names {
             self.tools.remove(name);
             self.packages.remove(name);
+            self.uses.remove(name);
+        }
+    }
+
+    /// 相同来源重新登记时保留次数，跨包的同名工具从头算。
+    fn track(&mut self, old: &Self) {
+        self.uses = self
+            .packages
+            .iter()
+            .filter(|(_, package)| self.registered(package))
+            .map(|(name, package)| {
+                let count = old
+                    .uses
+                    .get(name)
+                    .filter(|_| old.package_of(name) == Some(package));
+                (name.clone(), count.cloned().unwrap_or_default())
+            })
+            .collect();
+    }
+
+    /// 当前核心里已经重复派出过的工具保留直接调用（施工 LL-2）。只在组工具面时读。
+    pub fn frequent(&self, name: &str) -> bool {
+        self.uses
+            .get(name)
+            .is_some_and(|n| n.load(Ordering::Relaxed) >= 2)
+    }
+
+    /// 只记派出次数，不记录参数，也不让工具目录换代。
+    pub(crate) fn dispatched(&self, name: &str) {
+        if let Some(n) = self.uses.get(name) {
+            n.fetch_add(1, Ordering::Relaxed);
         }
     }
 

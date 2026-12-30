@@ -116,6 +116,7 @@ pub fn compose(persona: Option<&str>, sources: Sources, attended: bool) -> Snaps
         no_show_hint: false,
         knowledge: None,
         skills: None,
+        skill_search: None,
         profile: None,
         project: None,
         appended: BTreeMap::new(),

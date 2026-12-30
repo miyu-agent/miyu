@@ -10,6 +10,22 @@ pub mod shape;
 pub const PLUGIN_DESCRIBE: &str = "plugin_describe";
 /// 用已知参数调用目录中工具的入口（设计 25 W11）。
 pub const PLUGIN_INVOKE: &str = "plugin_invoke";
+/// 查询当前会话可见技能的固定入口（设计 25 W12）。
+pub const SKILL_SEARCH: &str = "skill_search";
+/// 一次查询返回的条数上限，组目录时也用它估算一次查询的代价。
+pub const SKILL_RESULTS: usize = 5;
+
+/// 能交给模型的一条技能摘要（施工 LL-2）。没有技能正文和权限。
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SkillSummary {
+    /// 技能的名字。
+    pub name: String,
+    /// 技能头部的说明。
+    pub description: String,
+    /// 正文文件的位置，读它仍需经过读文件工具。
+    pub path: String,
+}
+
 mod subject;
 mod texts;
 

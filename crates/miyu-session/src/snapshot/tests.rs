@@ -24,7 +24,7 @@ fn built(local: bool) -> Snapshot {
         foreground: false,
         show_hint: false,
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),

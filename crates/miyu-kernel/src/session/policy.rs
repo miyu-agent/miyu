@@ -30,6 +30,8 @@ pub struct Policy {
     pub tools: BTreeMap<String, ToolRule>,
     /// 只通过入口查询和执行的工具（设计 25 W11）。规则仍在 tools，脚本的范围不变。
     pub deferred: BTreeMap<String, crate::request::ToolSpec>,
+    /// 只有检索入口启用时才放入，按本轮可见范围筛过的技能摘要（设计 25 W12）。
+    pub skill_search: Vec<crate::tool::SkillSummary>,
     /// 一个回合最多请求几次模型；没有就是不限（`02-内核.md` 第六节「工具怎么调、下一步怎么走」）。每一轮都照它。
     pub step_limit: Option<u32>,
     /// 不是人开的回合最多请求几次模型（施工 AE-1）：开这一轮的那一条不是人说的（定时任务、重启接着干、

@@ -27,6 +27,7 @@ impl Snapshot {
         self.foreground = false;
         self.knowledge = None;
         self.skills = None;
+        self.skill_search = None;
         self.profile = None;
         self.project = None;
         self.appended.clear();

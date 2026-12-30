@@ -60,6 +60,7 @@ command = ["npx", "-y", "@modelcontextprotocol/server-github"]
 env = { GITHUB_TOKEN = { secret = "github" } }    # 可以不写；值照配置的写法，能引用密钥
 venues = ["local"]                                # 可以不写，不写是只给本机的会话
 timeout_ms = 600000                               # 可以不写：一次调用等多久，1000 到 3600000，不写是 600000
+idle_seconds = 60                                 # 可选：纯工具进程空闲多少秒后退出（LL-2）
 ```
 
 **网址的服务**（施工 X-32 上；写法 2026-10-20 项目主人照推荐定）：`command`、`url` 写一个。写 `url` 的不起进程：
@@ -72,7 +73,7 @@ bearer = { secret = "github" }                    # 可以不写：发成 Author
 headers = { X-Team = "core" }                     # 可以不写：别的请求头，写法同上；Authorization、Mcp-Session-Id、MCP-Protocol-Version、Mcp-Method、Mcp-Name 不收
 ```
 
-`env` 只跟着 `command`，`bearer`、`headers` 只跟着 `url`，混着写、两个都没写的报 `bad_mcp`。`venues`、`timeout_ms`、`clicall` 照旧。以前的 `need_load`（施工 FL-1 起不起作用）不是这里的一格了（施工 AUD-2）：写了的同别的不认识的键。
+`env`、`idle_seconds` 只跟着 `command`，`bearer`、`headers` 只跟着 `url`，混着写、两个都没写的报 `bad_mcp`。`venues`、`timeout_ms`、`clicall` 照旧。以前的 `need_load`（施工 FL-1 起不起作用）不是这里的一格了（施工 AUD-2）：写了的同别的不认识的键。
 
 **系统配置里的一张表**（施工 F-9，SU-3 上起在系统配置里，`31-软件包.md` 第五节）：数据根的 `config.toml` 里一个服务一张 `[mcp.<名字>]`，名字照清单的写法，格子同上、不写 `name`（名字就是表名）：
 
@@ -98,7 +99,7 @@ env = { GITHUB_TOKEN = { secret = "github" } }
 3. 访问类别：服务在工具的注解里写了 `readOnlyHint: true` 的算 `read`，哪一级都不问；别的一律算 `network`：完全放开不问，只读时问人、不提规则，只能允许这一次或者拒绝（`session/guard.md` 第四条；A16 起只剩这两级，施工 LV-1）。注解是服务自己报的，只用来少问，不用来放宽别的。
 4. 给哪种会话照 `venues`，不写只给本机的会话：群里、私聊里的会话碰不到装在这台机器上的 MCP 服务，要给的明着写。
 
-**协议**：功能、开关照现有的 `preset.get`、`package.info` 出现（一个服务一个功能，编号 `mcp-<服务名>`）。每个服务的状态在软件包列表那一项的 `mcp` 里，一格同 `extension.status` 的一项：`state`（`off`、`starting`、`running`、`waiting`、`stopped`）、`failures`，在跑的带 `pid`，在等的带 `retry_in`，停下的带 `reason` 和标准错误的最后几行 `stderr`；状态变了推 `package.changed`（施工 X-4）。手动重启是 `package.restart`（施工 X-4，`package-pages.md`「开关」）：停下了的、想换个进程的都用它，连续失败从零数。头怎么显示归头。
+**协议**：功能、开关照现有的 `preset.get`、`package.info` 出现（一个服务一个功能，编号 `mcp-<服务名>`）。每个服务的状态在软件包列表那一项的 `mcp` 里，一格同 `extension.status` 的一项：`state`（`off`、`starting`、`running`、`waiting`、`stopped`、`dormant`）、`failures`，在跑的带 `pid`，在等的带 `retry_in`，停下的带 `reason` 和标准错误的最后几行 `stderr`；状态变了推 `package.changed`（施工 X-4）。手动重启是 `package.restart`（施工 X-4，`package-pages.md`「开关」）：停下了的、想换个进程的都用它，连续失败从零数。头怎么显示归头。
 
 ### 怎么走
 
@@ -123,6 +124,8 @@ MCP 在 2026-07-28 版去掉了 `initialize` 握手，每个请求在 `_meta` �
 6. 核心停下、关掉它时先关它的标准输入，等 5 秒，不退的杀掉（同扩展，也是 MCP 规范的 stdio 关法）。
    核心崩了、被强行结束时它跟着走（施工 XH-1，同扩展，`core.md`「子进程随核心退出」第 5 条）：Unix 上起在长住的子进程共用的那一个看门的组里（施工 LW-28，和扩展、语义模型小程序同一组），核心没了看门的杀整组，它起的子进程也在里面；Windows 上照继承在核心的作业对象里。原来靠它读到标准输入关了自己退，它起的子进程（`npx` 起的 `node` 这类）留下来。有计划地停下时它退了、它起的子进程还在组里的，最后一个拿着组的丢了时整组杀掉（施工 CS-7），原来一直留着。
 7. **排队有上限**（施工 AE-8，发布前第二轮审查 R2-9）：往服务的标准输入写的、交给跟进度那一头的，各排最多 256 条（`miyu-mcp` 的 `link::QUEUE`，同核心给每条连接的出站队列）。服务不读标准输入、跟进度的那一头不收，内存不跟着涨。满了：核心发的通知（取消也是）、回服务的 `ping`、服务发来的进度丢掉，记一行 `DEBUG`；请求等空位，等的时间算在这次调用等回应的时限里，到点照超时收（「出错」的 `timed_out`）。
+
+8. **按需进程**（施工 LL-2）：填写正整数 `idle_seconds`，只用于本机命令。目录缓存确认服务只提供工具时，后台任务等获准的工具调用再启动。缓存没有这项能力记录、无效或不存在时，先启动发现。声明提示词或资源的服务继续常驻。多个调用等待同一次启动，停止等待不取消其他调用；等待启动和工具调用共用 `timeout_ms`；在途调用结束后开始计空闲时间，时限到后按原有方式收进程，保留已登记工具，状态为 `dormant`。停用时停掉看管并撤下目录；显式重启立即启动一次。每次唤醒重列工具，已删除的工具、权限或参数已变的旧调用不执行；工具面照原有回合边界同步。
 
 **三、目录**
 
