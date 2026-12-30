@@ -232,6 +232,8 @@ cargo xtask check
 
 ## 提交和 PR
 
+新功能先讨论，有了结论再提交 Issue 和 PR，流程见 [`CONTRIBUTING.md`](../../../CONTRIBUTING.md)。
+
 提交和 PR 要按照下面的格式写：
 
 - 一个改动一个提交，每个提交都要能编译、门禁全部通过；顺手做的无关改动单独作为一个提交。

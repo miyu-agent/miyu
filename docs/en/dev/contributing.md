@@ -232,6 +232,8 @@ The gate checks that the two language versions of the protocol reference match, 
 
 ## Commits and PRs
 
+Discuss a new feature first, and open an issue and a PR after there is a decision; for the process see [`CONTRIBUTING.md`](../../../CONTRIBUTING.md).
+
 Write commits and PRs in the following format:
 
 - One change per commit, and every commit must build and pass the whole gate; an unrelated change you made in passing goes in its own commit.

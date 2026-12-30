@@ -1,5 +1,27 @@
 # 参与开发 / Contributing
 
+## 开发流程
+
+新功能请先讨论，有了结论再写代码。没有讨论过的功能 PR 可能会被直接关闭，先聊几句可以避免浪费你的时间和费用。
+
+| 你要做的事 | 流程 |
+|---|---|
+| 新功能，或者改变现有的设计、配置、协议 | 讨论 → Issue → PR |
+| 修复 Bug、小的改进 | Issue → PR |
+| 错别字、失效链接、翻译 | 直接提交 PR |
+
+拿不准属于哪一种时，先发讨论。安全漏洞不要公开发布，按 [SECURITY.md](https://github.com/miyu-agent/miyu/blob/main/SECURITY.md) 私下报告。
+
+新功能的步骤：
+
+1. **讨论**：在 [miyu 仓库的 Discussions](https://github.com/miyu-agent/miyu/discussions/categories/ideas) 的 `Ideas` 分类里发帖，所有仓库的新功能都在这里讨论。说清楚你遇到了什么问题、为什么现有的功能解决不了、你想怎么做。如果理由是节省 token、提高速度这类可以测量的效果，请附上数据。
+2. **Issue**：维护者同意以后，在对应的仓库提交 Issue，附上讨论的链接，写明做法和范围。此时就可以开始写代码了。
+3. **PR**：关联这个 Issue。如果开发中发现做法需要大改，先在 Issue 里说一声。
+
+想用原型验证想法时，可以把自己分叉里的分支链接贴到讨论里，不需要提交 PR。前一个 PR 合并之前，请不要提交依赖它的后续功能 PR。
+
+修改设计文档时，不要以维护者或项目主人的名义写他们没有做过的决定。
+
 ## 关于 AI
 
 AI 生成的提交必须遵守本节全部要求，否则直接关闭。
@@ -8,7 +30,7 @@ AI 生成的提交必须遵守本节全部要求，否则直接关闭。
 
 必须标记使用的 AI 模型和 Harness，并满足以下任意一个条件：
 
-- 由世界最前沿的 AI 编写。例如 2026 年 12 月这个时间点是 Opus、Fable、Sol、Astra。满足该条件时可提交任何内容。
+- 由世界最前沿的 AI 编写。例如 2026 年 12 月这个时间点是 Opus、Fable、Sol、Astra。满足该条件时可提交任何内容，但仍然要遵守上面的开发流程。
 - 是针对某一真实发生的问题进行的排查。满足该条件时任何 AI 模型都可以提交 Issue，不允许提交 PR。
 
 ### 提交 Issue
@@ -25,7 +47,7 @@ AI 生成的提交必须遵守本节全部要求，否则直接关闭。
 
 ### 提交 PR
 
-- 关联 Issue，说明解决了什么问题和实现思路。
+- 关联 Issue，说明解决了什么问题和实现思路。新功能需要先有讨论结论。
 - 界面或行为变化附修改前后对比截图或录屏；新功能附演示录屏或 GIF，并说明用法。
 - 一个 PR 只做一件事。
 
@@ -52,6 +74,28 @@ AI 无法在真实环境中运行和观察程序时，必须给出验收步骤�
 
 记录中的截图、日志和输出必须来自实际运行，不得生成、改写或拼凑。没有验收记录的 PR 不会被审阅。
 
+## Development process
+
+Please discuss new features first, and write the code after there is a decision. Feature PRs that were never discussed may be closed directly; a short conversation first avoids wasting your time and money.
+
+| What you want to do | Process |
+|---|---|
+| New features, or changes to the existing design, configuration or protocol | Discussion → Issue → PR |
+| Bug fixes and small improvements | Issue → PR |
+| Typos, broken links, translations | PR directly |
+
+If you are not sure which one applies, start a discussion. Do not disclose security vulnerabilities publicly; report them privately as described in [SECURITY.md](https://github.com/miyu-agent/miyu/blob/main/SECURITY.md).
+
+Steps for a new feature:
+
+1. **Discussion**: post in the `Ideas` category of [Discussions in the miyu repository](https://github.com/miyu-agent/miyu/discussions/categories/ideas). New features for all repositories are discussed there. Explain what problem you ran into, why the existing features do not solve it, and what you want to do. If the reason is something measurable, such as saving tokens or running faster, include data.
+2. **Issue**: once a maintainer agrees, open an issue in the relevant repository, link the discussion, and state the approach and scope. You can start writing code at this point.
+3. **PR**: link the issue. If the approach needs to change significantly during development, mention it in the issue first.
+
+To test an idea with a prototype, post a link to the branch in your fork in the discussion; you do not need to open a PR. Please do not open a follow-up feature PR that depends on another PR until that PR is merged.
+
+When changing design documents, do not write decisions in the name of the maintainers or the project owner that they did not make.
+
 ## About AI
 
 AI-generated submissions must follow everything in this section, or they will be closed.
@@ -60,7 +104,7 @@ AI-generated submissions must follow everything in this section, or they will be
 
 State the AI model and harness used, and meet at least one of the following:
 
-- Written by a frontier AI. As of December 2026, that means Opus, Fable, Sol or Astra. Submissions that meet this condition may contain anything.
+- Written by a frontier AI. As of December 2026, that means Opus, Fable, Sol or Astra. Submissions that meet this condition may contain anything, but they must still follow the development process above.
 - An investigation of a problem that actually happened. Under this condition, any AI model may open an issue, but not a pull request.
 
 ### Issues
@@ -77,7 +121,7 @@ All of this must come from what the user actually experienced. Ask the user for 
 
 ### Pull requests
 
-- Link the issue and explain what problem is solved and how.
+- Link the issue and explain what problem is solved and how. New features need a decision from a discussion first.
 - For UI or behavior changes, attach before/after screenshots or recordings; for new features, attach a demo recording or GIF and explain how to use it.
 - One PR does one thing.
 
