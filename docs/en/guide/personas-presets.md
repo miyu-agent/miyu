@@ -230,7 +230,7 @@ If you have many skills and plugins, enable automatic selection in the existing 
 auto_lazy = true
 ```
 
-New sessions keep full declarations for tools dispatched at least twice since the core started. Miyu considers the remaining eligible tools together across plugins, even when each plugin provides only one or two tools. It needs at least three candidates. The estimated savings over three requests must exceed the size of one more tool list plus the largest candidate declaration. Changes in usage counts alone leave the tools in existing sessions unchanged. Restarting the core resets the counts. Use `[lazy]` to override the choice for individual groups.
+New sessions keep full declarations for tools dispatched at least twice since the core started. Miyu considers the remaining eligible tools together across plugins, even when each plugin provides only one or two tools. It needs at least three candidates. The estimated savings over three requests must exceed the size of one more tool list plus the estimated lookup result. Changes in usage counts alone leave the tools in existing sessions unchanged. Restarting the core resets the counts. Use `[lazy]` to override the choice for individual groups.
 
 If more than five skills are visible and the savings over two requests cover a page of results, the AI can use `skill_search` to find up to five matches by name or keyword. It still reads `SKILL.md` for the instructions. Skills that require you to invoke them explicitly stay out of search results. To enable skill search alone, set `lazy_skills = true` under `[preset]`. Set `lazy_skills = false` to keep the full skill list with automatic selection enabled.
 
@@ -249,7 +249,7 @@ mcp__stats__frequency = true
 
 This keeps the full schema for `summarize` and defers `frequency`. Miyu checks the remaining tools as a group. It sends full declarations if the group has only one or two tools left or if the estimated byte savings would fall short of one lookup.
 
-With 64 or more deferred tools, the AI can use `plugin_search` to search by name or keyword. Miyu returns the full descriptions and schemas of up to eight matches. Smaller directories list full descriptions up front. The AI can look up parameters for up to eight tools at once with `plugin_describe`. When it knows the parameters, it can call `plugin_invoke` directly. The timeline lists the tools in a lookup and shows the actual tool’s display name during execution.
+With 64 or more deferred tools, the AI can use `plugin_search` to search by name or keyword. Miyu returns the full descriptions and schemas of up to eight matches. Smaller directories usually list full descriptions up front. If automatic selection alone defers more than eight tools, Miyu can also use search when the space saved exceeds one page of results. The invocation tool can list simple read-only tools and their parameter names to save a lookup. The AI can look up parameters for up to eight tools at once with `plugin_describe`. When it knows the parameters, it can call `plugin_invoke` directly. The timeline lists the tools in a lookup and shows the actual tool’s display name during execution.
 
 For models that support client-side tool search in Responses or Anthropic Messages, set `native_tool_search = true` under `[providers.<provider>.models."<model>"]` in the system configuration. When tools are deferred, Miyu uses the native format and the AI can call matches by their original names. Chat Completions keeps using ordinary functions. Leave this off for gateways with unknown support.
 

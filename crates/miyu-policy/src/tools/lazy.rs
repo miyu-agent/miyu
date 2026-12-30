@@ -2,7 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use miyu_kernel::tool::{PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE, PLUGIN_SEARCH};
+use miyu_kernel::tool::{
+    Access, PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE, PLUGIN_SEARCH, ToolRule,
+};
 use serde_json::{Value, json};
 
 use super::{LazyGroup, RawJson, Snapshot, ToolEntry, ToolSpec, split};
@@ -10,6 +12,8 @@ use serde::{Deserialize, Serialize};
 
 /// 达到八批时试用按意图检索（设计 25 W13）。
 const SEARCH_THRESHOLD: usize = PLUGIN_BATCH * 8;
+/// 简表最多占 64 个最长工具名的空间（设计 25 W13，施工 LL-7）。
+const HINT_BYTES: usize = SEARCH_THRESHOLD * 64;
 
 /// 只有实际折叠的工具才在这里。完整说明和规则仍在原工具面。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,7 +56,7 @@ impl Directory {
         if individual.is_empty() && groups.is_empty() && automatic.len() < 3 {
             return None;
         }
-        let (mut face, _) = split(tools).ok()?;
+        let (mut face, rules) = split(tools).ok()?;
         face.sort_by(|a, b| a.name.cmp(&b.name));
         let mut selected = if individual.is_empty() {
             None
@@ -60,10 +64,11 @@ impl Directory {
             Some(Self::new(&face, individual)?)
         };
         // 手动组按请求和工具结果两次算。自动候选已排除常用工具，再计一次后续请求。
-        for (names, requests) in [(groups, 2), (automatic, 3)] {
-            if names.len() >= 3 {
-                selected = Self::consider(&face, selected, names, requests);
-            }
+        if groups.len() >= 3 {
+            selected = Self::consider(&face, selected, groups, None);
+        }
+        if automatic.len() >= 3 {
+            selected = Self::consider(&face, selected, automatic, Some(&rules));
         }
         selected
     }
@@ -73,23 +78,84 @@ impl Directory {
         face: &[ToolSpec],
         fixed: Option<Self>,
         mut names: BTreeSet<String>,
-        requests: usize,
+        automatic: Option<&BTreeMap<String, ToolRule>>,
     ) -> Option<Self> {
-        let mut largest = 0;
+        let mut sizes = Vec::with_capacity(names.len());
         for spec in face.iter().filter(|spec| names.contains(&spec.name)) {
-            largest = largest.max(serde_json::to_vec(spec).ok()?.len());
+            sizes.push(serde_json::to_vec(spec).ok()?.len());
         }
         if let Some(directory) = &fixed {
             names.extend(directory.names.iter().cloned());
         }
-        let directory = Self::new(face, names)?;
+        let mut directory = Self::new(face, names)?;
         let full = Self::bytes(face, fixed.as_ref())?;
         let folded = Self::bytes(face, Some(&directory))?;
-        if requests * full.saturating_sub(folded) > folded + largest {
+        let requests = if automatic.is_some() { 3 } else { 2 };
+        let saves =
+            |cost: usize, lookup: usize| requests * full.saturating_sub(cost) > cost + lookup;
+        if fixed.is_none()
+            && let Some(rules) = automatic
+            && sizes.len() > PLUGIN_BATCH
+        {
+            sizes.sort_unstable();
+            // JSON 数组里每件另算一个逗号，再补一个字节合成两端的方括号。
+            let page = 1 + PLUGIN_BATCH + sizes.iter().rev().take(PLUGIN_BATCH).sum::<usize>();
+            let large = directory.names.len() >= SEARCH_THRESHOLD;
+            let search = search_entry()?;
+            let bare = if large {
+                folded
+            } else {
+                folded - serde_json::to_vec(&directory.entries[0]).ok()?.len()
+                    + serde_json::to_vec(&search).ok()?.len()
+            };
+            let limit = HINT_BYTES.min(full.saturating_sub(bare) / 4);
+            let (hints, extra) = directory.hints(face, rules, limit)?;
+            if large || folded.saturating_sub(bare + extra) > page {
+                if !saves(bare, page) {
+                    return fixed;
+                }
+                directory.entries[0] = search;
+                if saves(bare + extra, page) {
+                    directory.entries[1].description.push_str(&hints);
+                }
+                return Some(directory);
+            }
+        }
+        if saves(folded, sizes.into_iter().max().unwrap_or_default()) {
             Some(directory)
         } else {
             fixed
         }
+    }
+
+    /// 只给可见的单参数只读工具列简表。整张超出预算就撤回，避免偏向排在前面的工具。
+    fn hints(
+        &self,
+        face: &[ToolSpec],
+        rules: &BTreeMap<String, ToolRule>,
+        limit: usize,
+    ) -> Option<(String, usize)> {
+        let mut hints = String::new();
+        for spec in face.iter().filter(|spec| self.names.contains(&spec.name)) {
+            if rules.get(&spec.name)?.access == Access::Read
+                && let Some(argument) = single_string_argument(&spec.parameters)
+            {
+                hints.push('\n');
+                hints.push_str(&spec.name);
+                hints.push('(');
+                hints.push_str(&argument);
+                hints.push(')');
+                if hints.len() > limit {
+                    return Some((String::new(), 0));
+                }
+            }
+        }
+        // 只算 JSON 字符串内层，外面的两个引号已经在执行入口里。
+        let extra = serde_json::to_vec(&hints).ok()?.len() - 2;
+        if extra > limit {
+            return Some((String::new(), 0));
+        }
+        Some((hints, extra))
     }
 
     /// 只为比较大小，借用原声明，避免再复制一份参数格式。

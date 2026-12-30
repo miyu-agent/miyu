@@ -336,4 +336,5 @@ fn a_package_is_kept_in_the_snapshot_only_when_there_is_one() {
     assert!(!sent.contains("package"), "不发给模型：{sent}");
 }
 
+mod daily;
 mod lazy;
