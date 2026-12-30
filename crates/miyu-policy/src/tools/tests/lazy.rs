@@ -291,3 +291,70 @@ fn automatic_candidates_cannot_spend_the_savings_from_manual_groups() {
         ]
     );
 }
+
+#[test]
+fn small_directory_shows_the_only_required_string_argument() {
+    let supported = r#"{"type":"object","properties":{"id":{"type":"string","description":"Parcel ID."}},"required":["id"],"additionalProperties":false}"#;
+    let others = [
+        r#"{"type":"object","properties":{"id":{"type":"string"}}}"#,
+        r#"{"type":"object","properties":{"id":{"type":"string"},"mode":{"type":"string"}},"required":["id"]}"#,
+        r#"{"type":"object","properties":{"id":{"type":"string","enum":["one"]}},"required":["id"]}"#,
+        r#"{"type":"object","properties":{"bad)":{"type":"string"}},"required":["bad)"]}"#,
+        r#"{"type":"object","properties":{"very_very_very_very_long_parameter":{"type":"string"}},"required":["very_very_very_very_long_parameter"]}"#,
+        r#"{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"allOf":[{"required":["mode"]}]}"#,
+    ];
+    let tools: Vec<_> = std::iter::once(supported)
+        .chain(others)
+        .enumerate()
+        .map(|(i, schema)| {
+            let mut tool = entry(&format!("lookup_{i}"), Access::Read, schema);
+            tool.lazy_group = Some(LazyGroup::Individual {});
+            tool
+        })
+        .collect();
+    let snapshot = engineer().with_tools(tools);
+    let frozen = Snapshot::from_bytes(&snapshot.to_bytes()).unwrap();
+    let policy = frozen.policy().unwrap();
+    assert_eq!(policy.deferred["lookup_0"].parameters.get(), supported);
+    let request = policy.assembler.assemble(&History::default());
+    let listing = &request.tools[0].description;
+    assert!(listing.contains("\nlookup_0(id) The lookup_0 tool."));
+    for i in 1..=others.len() {
+        assert!(listing.contains(&format!("\nlookup_{i} The lookup_{i} tool.")));
+    }
+}
+
+#[test]
+fn argument_hints_count_toward_the_automatic_directory_budget() {
+    let simple = r#"{"type":"object","properties":{"very_long_argument_name":{"type":"string","description":""}},"required":["very_long_argument_name"]}"#;
+    // 等长声明，但扩展注解不允许使用简写。
+    let complex = simple.replace("description", "x-extension");
+    assert_eq!(simple.len(), complex.len());
+    let tools = |description_size: usize, schema: &str| {
+        let mut tools = directory(8);
+        let mut padding = entry("padding", Access::Read, READ_PARAMETERS);
+        padding.description = "x".repeat(description_size);
+        tools.push(padding);
+        for tool in &mut tools[..8] {
+            let schema = schema.replace("\"\"", &format!("\"{}\"", "long ".repeat(80)));
+            tool.parameters = serde_json::from_str(&schema).unwrap();
+            tool.lazy_group = Some(LazyGroup::Automatic {
+                group: "stats".into(),
+            });
+        }
+        tools
+    };
+    let mut first_direct = 0;
+    let mut last_folded = 16000;
+    while first_direct < last_folded {
+        let midpoint = (first_direct + last_folded) / 2;
+        if sent_names(&tools(midpoint, &complex)).len() == 3 {
+            first_direct = midpoint + 1;
+        } else {
+            last_folded = midpoint;
+        }
+    }
+    let near_limit = first_direct - 1;
+    assert_eq!(sent_names(&tools(near_limit, &complex)).len(), 3);
+    assert_eq!(sent_names(&tools(near_limit, simple)).len(), 9);
+}

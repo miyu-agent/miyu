@@ -1,5 +1,5 @@
 //! 以前的读法（施工 6-4 到 V-45 以前），照抄着当准绳：整份一段段读、整份交给留着一切的有效历史，整份挑出条目、整份筛，再写
-//! 成一页。只改了名字和几处路径；给她看的字照模板来，和新的读法用同一份（`Texts`）。
+//! 成一页。给她看的字照模板来，和新的读法用同一份（`Texts`）。摘录照 LL-6 的规则独立实现。
 
 use std::collections::BTreeSet;
 
@@ -15,7 +15,7 @@ use miyu_tool::{Done, Log, Stop};
 
 use crate::common::{said, said_n};
 use crate::history::entry::{Entry, Placeholders, Who};
-use crate::history::page::{Footers, Hit, PAGE, Page};
+use crate::history::page::{Footers, PAGE, Page};
 use crate::history::{NAME, Texts, Wanted, no_log, picked, shown};
 use crate::load::say;
 
@@ -198,7 +198,12 @@ fn inline(text: String) -> String {
     text.trim_end().to_string()
 }
 
-fn found_page(found: &[(Entry, Hit)], limit: usize, offset: UtcOffset, footers: &Footers) -> Page {
+fn found_page(
+    found: &[(Entry, String)],
+    limit: usize,
+    offset: UtcOffset,
+    footers: &Footers,
+) -> Page {
     let mut text = String::new();
     let mut chars = 0;
     let mut shown: Vec<u64> = Vec::new();
@@ -208,7 +213,7 @@ fn found_page(found: &[(Entry, Hit)], limit: usize, offset: UtcOffset, footers: 
             entry.seq,
             entry.at.local_minute(offset),
             entry.said_by(),
-            snippet(&hit.text, hit.at, hit.len)
+            hit
         );
         let size = line.chars().count();
         if !shown.is_empty() && chars + size > PAGE {
@@ -294,20 +299,29 @@ fn read(entries: &[Entry], limit: usize, offset: UtcOffset, footers: &Footers) -
     }
 }
 
-fn hit(text: &str, words: &[String]) -> Option<Hit> {
+fn hit(text: &str, words: &[String]) -> Option<String> {
     let text = collapse(text);
     let (folded, origin) = fold(&text);
-    let mut first: Option<(usize, usize)> = None;
+    let mut first = None;
+    let mut longest = "";
     for word in words {
-        let byte = folded.find(word.as_str())?;
-        let at = origin[folded[..byte].chars().count()];
-        let len = word.chars().count();
-        if first.is_none_or(|(earliest, _)| at < earliest) {
-            first = Some((at, len));
+        let (start, matched) = folded.match_indices(word.as_str()).next()?;
+        let start_char = folded[..start].chars().count();
+        let end_char = start_char + matched.chars().count() - 1;
+        let range = origin[start_char]..origin[end_char] + 1;
+        if first.as_ref().is_none_or(|(byte, _)| start < *byte) {
+            first = Some((start, range));
+        }
+        if word.chars().count() > longest.chars().count() {
+            longest = word;
         }
     }
-    let (at, len) = first?;
-    Some(Hit { text, at, len })
+    let (_, first) = first?;
+    let (start, matched) = folded.rmatch_indices(longest).next()?;
+    let start_char = folded[..start].chars().count();
+    let end_char = start_char + matched.chars().count() - 1;
+    let last = origin[start_char]..origin[end_char] + 1;
+    Some(snippet(&text, first, last))
 }
 
 fn collapse(text: &str) -> String {
@@ -327,20 +341,38 @@ fn fold(text: &str) -> (String, Vec<usize>) {
     (folded, origin)
 }
 
-fn snippet(text: &str, at: usize, len: usize) -> String {
+fn snippet(text: &str, first: std::ops::Range<usize>, last: std::ops::Range<usize>) -> String {
     let chars: Vec<char> = text.chars().collect();
-    if chars.len() <= 200 {
+    let count = chars.len();
+    if count <= 200 {
         return text.to_string();
     }
-    let before = 200usize.saturating_sub(len) / 2;
-    let start = at.saturating_sub(before).min(chars.len() - 200);
-    let end = start + 200;
-    let mut out = String::new();
-    if start > 0 {
-        out.push('…');
+    let start = |hit: &std::ops::Range<usize>, width: usize| {
+        hit.start
+            .saturating_sub(width.saturating_sub(hit.len()) / 2)
+            .min(count - width)
+    };
+    let full = start(&first, 200);
+    let mut keep = vec![false; count];
+    if last.end <= full + 200 || first.len() > 100 || last.len() > 100 {
+        keep[full..full + 200].fill(true);
+    } else {
+        for at in [start(&first, 100), start(&last, 100)] {
+            keep[at..at + 100].fill(true);
+        }
     }
-    out.extend(&chars[start..end]);
-    if end < chars.len() {
+    let mut out = String::new();
+    let mut skipped = false;
+    for (keep, c) in keep.into_iter().zip(chars) {
+        if keep {
+            if skipped {
+                out.push('…');
+            }
+            out.push(c);
+        }
+        skipped = !keep;
+    }
+    if skipped {
         out.push('…');
     }
     out

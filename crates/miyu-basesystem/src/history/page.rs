@@ -1,6 +1,8 @@
 //! 一页怎么写（`internal/blueprint/tools/history.md`「怎么走」第 4、5 条，施工 6-4）：「找」一条一行，新的在前；「读」照
 //! 先后，一条头一行、下面是原文。整页最多 [`PAGE`] 个字，和 `shell` 一样。
 
+use std::ops::Range;
+
 use miyu_kernel::template::Template;
 use miyu_kernel::time::UtcOffset;
 
@@ -32,7 +34,7 @@ pub(super) struct Page {
     pub(super) total: usize,
 }
 
-/// 「找」：`found` 是命中的最新几条（一页可能放得下的都在，施工 V-45 边读边扔），照先后；每条带着摘出来的一段（[`snippet`]）。
+/// 「找」：`found` 是命中的最新几条（一页可能放得下的都在，施工 V-45 边读边扔），照先后；每条带着摘出来的一段（[`excerpt`]）。
 /// `total` 是一共命中几条。新的在前，一页最多 `limit` 条。
 pub(super) fn found(
     found: &[(Entry, String)],
@@ -143,32 +145,29 @@ pub(super) fn read(
     }
 }
 
-/// 一条命中的：空白收过的原文、第一处命中从第几个字起、命中的词多少个字。
-pub(super) struct Hit {
-    pub(super) text: String,
-    pub(super) at: usize,
-    pub(super) len: usize,
-}
-
-/// `text` 里每个词（已经转成小写）都有的，交回第一处命中；不分大小写，照原样比，中文不分词。比之前连着的空白
-/// （换行也算）收成一个空格。
-///
-/// 每一条都要比（施工 V-45 量的大会话里一次两万多条），所以不另攒「小写的每个字来自原文第几个字」的整张表（一个字 8 字节）：
-/// 只在找到的那一处现数（[`origin`]），原文全是 ASCII 的转小写一字对一字，直接就是。
-pub(super) fn hit(text: &str, words: &[String]) -> Option<Hit> {
+/// 匹配所有词时返回原文摘录。词不分大小写，中文不分词。第一处命中和最长词的最后一处命中相隔很远时，分别摘出
+/// 前后两段。长清单开头可能交代要找什么，实际的值在后面的记录里。
+pub(super) fn excerpt(text: &str, words: &[String]) -> Option<String> {
     let text = collapse(text);
     let folded = fold(&text);
-    let mut first: Option<(usize, usize)> = None;
+    let mut first = None;
+    let (mut longest, mut longest_chars) = ("", 0);
     for word in words {
         let byte = folded.find(word.as_str())?;
-        let at = origin(&text, byte);
-        let len = word.chars().count();
-        if first.is_none_or(|(earliest, _)| at < earliest) {
-            first = Some((at, len));
+        if first.is_none_or(|(start, _)| byte < start) {
+            first = Some((byte, word.len()));
+        }
+        let chars = word.chars().count();
+        if chars > longest_chars {
+            longest = word;
+            longest_chars = chars;
         }
     }
-    let (at, len) = first?;
-    Some(Hit { text, at, len })
+    let (byte, len) = first?;
+    let span = |byte, len: usize| origin(&text, byte)..origin(&text, byte + len - 1) + 1;
+    let first = span(byte, len);
+    let last = span(folded.rfind(longest)?, longest.len());
+    Some(snippet(&text, &first, &last))
 }
 
 /// 连着的空白收成一个空格，头尾的去掉。
@@ -210,27 +209,50 @@ fn origin(text: &str, byte: usize) -> usize {
     text.chars().count()
 }
 
-/// 摘第 `at` 个字起、长 `len` 个字的命中前后一段，一共最多 [`SNIPPET`] 个字；前后截掉了的写 `…`。照字的位置切原文，不把整段
-/// 拆成一个个字另存（施工 V-45：每一条命中都要摘）。
-pub(super) fn snippet(text: &str, at: usize, len: usize) -> String {
+/// 将命中安在窗口中间，靠近头尾时把空余留给另一边。
+fn window(count: usize, hit: &Range<usize>, room: usize) -> Range<usize> {
+    let before = room.saturating_sub(hit.len()) / 2;
+    let start = hit.start.saturating_sub(before).min(count - room);
+    start..start + room
+}
+
+/// 照字的位置切原文，省略处用同一个省略号。单处命中的摘录沿用原来的窗口。
+fn snippet(text: &str, first: &Range<usize>, last: &Range<usize>) -> String {
     let count = text.chars().count();
     if count <= SNIPPET {
         return text.to_string();
     }
-    let before = SNIPPET.saturating_sub(len) / 2;
-    let start = at.saturating_sub(before).min(count - SNIPPET);
-    let end = start + SNIPPET;
+    let full = window(count, first, SNIPPET);
+    let half = SNIPPET / 2;
+    let mut start = window(count, first, half);
+    let end = window(count, last, half);
+    let (left, right) = if last.end <= full.end || first.len() > half || last.len() > half {
+        (full, None)
+    } else if start.end >= end.start {
+        start.end = end.end;
+        (start, None)
+    } else {
+        (start, Some(end))
+    };
+    let ascii = text.is_ascii();
     let byte = |k: usize| {
+        if ascii {
+            return k;
+        }
         text.char_indices()
             .nth(k)
             .map_or(text.len(), |(byte, _)| byte)
     };
-    let mut out = String::with_capacity(SNIPPET * 4 + 6);
-    if start > 0 {
-        out.push('…');
+    let mut out = String::with_capacity(SNIPPET * 4 + 9);
+    let mut cursor = 0;
+    for range in std::iter::once(left).chain(right) {
+        if range.start > cursor {
+            out.push('…');
+        }
+        out.push_str(&text[byte(range.start)..byte(range.end)]);
+        cursor = range.end;
     }
-    out.push_str(&text[byte(start)..byte(end)]);
-    if end < count {
+    if cursor < count {
         out.push('…');
     }
     out

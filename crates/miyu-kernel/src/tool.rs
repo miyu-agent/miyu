@@ -19,6 +19,18 @@ pub const SKILL_SEARCH: &str = "skill_search";
 /// 一次查询返回的条数上限，组目录时也用它估算一次查询的代价。
 pub const SKILL_RESULTS: usize = 5;
 
+/// 目录和压缩清单里可以直接写入括号的短字段名（施工 LL-6）。
+/// 只约束提示，工具真正接受的字段仍由各自的参数格式决定。
+#[must_use]
+pub fn brief_argument(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= 32
+        && bytes
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
 /// 能交给模型的一条技能摘要（施工 LL-2）。没有技能正文和权限。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SkillSummary {

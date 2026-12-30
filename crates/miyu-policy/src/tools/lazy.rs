@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use miyu_kernel::tool::{PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE, PLUGIN_SEARCH};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{LazyGroup, RawJson, Snapshot, ToolEntry, ToolSpec, split};
 use serde::{Deserialize, Serialize};
@@ -134,6 +134,11 @@ impl Directory {
         for spec in face.iter().filter(|spec| names.contains(&spec.name)) {
             description.push('\n');
             description.push_str(&spec.name);
+            if let Some(name) = single_string_argument(&spec.parameters) {
+                description.push('(');
+                description.push_str(&name);
+                description.push(')');
+            }
             if !spec.description.is_empty() {
                 description.push(' ');
                 description.push_str(&spec.description);
@@ -160,6 +165,46 @@ impl Directory {
         face.extend(self.entries.iter().cloned());
         deferred
     }
+}
+
+/// 只提示能直接构造的单字段对象，遇到额外约束仍需要查原声明。
+fn single_string_argument(parameters: &RawJson) -> Option<String> {
+    let schema: Value = serde_json::from_str(parameters.get()).ok()?;
+    let object = schema.as_object()?;
+    if schema["type"] != "object"
+        || !object.keys().all(|key| {
+            matches!(
+                key.as_str(),
+                "type"
+                    | "properties"
+                    | "required"
+                    | "additionalProperties"
+                    | "description"
+                    | "title"
+            )
+        })
+        || object
+            .get("additionalProperties")
+            .is_some_and(|value| !value.is_boolean())
+    {
+        return None;
+    }
+    let [name] = schema["required"].as_array()?.as_slice() else {
+        return None;
+    };
+    let name = name.as_str()?;
+    let properties = schema["properties"].as_object()?;
+    let argument = properties.get(name)?.as_object()?;
+    if properties.len() != 1
+        || !argument.get("type").is_some_and(|value| value == "string")
+        || !argument
+            .keys()
+            .all(|key| matches!(key.as_str(), "type" | "description" | "title"))
+        || !miyu_kernel::tool::brief_argument(name)
+    {
+        return None;
+    }
+    Some(name.into())
 }
 
 /// 两种协议和兼容入口共用查询参数。说明没有目录内容。
