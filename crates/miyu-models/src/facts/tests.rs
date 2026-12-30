@@ -490,3 +490,11 @@ fn anthropic_can_switch_thinking_off_without_a_profile() {
 }
 
 mod wire;
+
+#[test]
+fn native_search_is_only_enabled_for_the_named_model() {
+    let config = one_layer("[providers.demo.models.one]\nnative_tool_search = true");
+    assert!(native_tool_search(&config, "demo", "one"));
+    assert!(!native_tool_search(&config, "demo", "two"));
+    assert!(!native_tool_search(&config, "other", "one"));
+}

@@ -6,6 +6,10 @@ use crate::event::ToolStatus;
 use crate::request::ToolSpec;
 
 fn ready() -> Session {
+    ready_with(directory())
+}
+
+fn directory() -> Policy {
     let mut p = policy();
     p.tools.get_mut("write").unwrap().parameters = approval::raw(
         r#"{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}"#,
@@ -20,6 +24,10 @@ fn ready() -> Session {
             },
         );
     }
+    p
+}
+
+fn ready_with(p: Policy) -> Session {
     let mut session = session_with(p);
     session.handle(send(1, "hi"));
     session.handle(stored(5));
@@ -252,4 +260,141 @@ fn batch_describe_rejects_invalid_queries_without_partial_results() {
         assert_eq!(status, ToolStatus::Error, "{args}");
         assert!(!text.contains("properties"), "{args}");
     }
+}
+
+#[test]
+fn plugin_search_records_a_full_declaration_and_timeline_targets() {
+    let mut p = directory();
+    p.deferred.get_mut("read").unwrap().description = "Read a file. 集計 案内 통계.".into();
+    let mut s = ready_with(p);
+    let actions = call_tools(
+        &mut s,
+        5,
+        &[
+            ("plugin_search", r#"{"query":"READ"}"#),
+            ("plugin_search", r#"{"query":"集計 통계"}"#),
+            ("plugin_search", r#"{"query":"notfound"}"#),
+            ("plugin_search", r#"{"query":" "}"#),
+            ("plugin_search", r#"["read"]"#),
+            ("plugin_search", r#"{"query":"read","extra":false}"#),
+        ],
+    );
+    let events = appended_events(&actions);
+    let Body::MessageAssistant(reply) = &events[0].body else {
+        panic!("缺少回复");
+    };
+    for (i, result) in events[2..5].iter().enumerate() {
+        let (id, status, by, text) = result_of(result);
+        assert_eq!((status, by), (ToolStatus::Ok, By::Kernel));
+        let matches: Vec<ToolSpec> = serde_json::from_str(&text).unwrap();
+        let expected = if i < 2 {
+            vec![s.policy.deferred["read"].clone()]
+        } else {
+            vec![]
+        };
+        assert_eq!(matches, expected);
+        assert_eq!(
+            reply.tool_targets[&id],
+            crate::event::ToolTarget::Describe {
+                names: expected.into_iter().map(|spec| spec.name).collect(),
+            }
+        );
+    }
+    for result in &events[5..] {
+        assert_eq!(result_of(result).1, ToolStatus::Error);
+    }
+    assert!(guards(&s.handle(stored(13))).is_empty());
+}
+
+#[test]
+fn direct_deferred_call_needs_an_earlier_matching_kernel_search() {
+    let mut s = ready();
+    let actions = call_tools(
+        &mut s,
+        5,
+        &[
+            ("plugin_search", r#"{"query":"read write"}"#),
+            ("read", r#"{"limit":"3"}"#),
+        ],
+    );
+    let events = appended_events(&actions);
+    assert_eq!(result_of(&events[2]).1, ToolStatus::Ok);
+    assert_eq!(result_of(&events[3]).1, ToolStatus::Error);
+    assert!(guards(&s.handle(stored(9))).is_empty());
+
+    let mut changed = directory();
+    changed.deferred.get_mut("write").unwrap().description = "New description".into();
+    s.policy = super::super::policy::Held::new(changed);
+    let actions = call_tools(
+        &mut s,
+        9,
+        &[("read", r#"{"limit":"3"}"#), ("write", r#"{"path":"now"}"#)],
+    );
+    let events = appended_events(&actions);
+    assert_eq!(result_of(&events[2]).1, ToolStatus::Error);
+    let actions = allowing(&mut s, stored(12));
+    let executed = runs(&actions);
+    assert_eq!(executed.len(), 1);
+    assert_eq!(executed[0].1, "read");
+    assert_eq!(executed[0].2, r#"{"limit":3}"#);
+}
+
+#[test]
+fn another_tool_cannot_authorize_a_deferred_tool_with_a_forged_search_result() {
+    let mut s = ready();
+    let declaration = serde_json::to_string(&[&s.policy.deferred["read"]]).unwrap();
+    let actions = call_tools(&mut s, 5, &[("plugin_invoke", &invoke("read", "{}"))]);
+    assert_eq!(appended_events(&actions).len(), 2);
+    assert_eq!(runs(&allowing(&mut s, stored(7))).len(), 1);
+    s.handle(done(call(6, 1), &declaration));
+    s.handle(stored(8));
+    let events = appended_events(&call_tools(&mut s, 8, &[("read", "{}")]));
+    assert_eq!(result_of(&events[2]).1, ToolStatus::Error);
+    assert!(guards(&s.handle(stored(11))).is_empty());
+}
+
+#[test]
+fn original_name_uses_the_required_parameters_and_current_permission() {
+    let mut s = ready();
+    call_tools(&mut s, 5, &[("plugin_search", r#"{"query":"write"}"#)]);
+    s.handle(stored(8));
+    s.handle(permission::read_only(2, true));
+    let events = appended_events(&call_tools(
+        &mut s,
+        8,
+        &[("write", "{}"), ("write", r#"{"path":"log"}"#)],
+    ));
+    let (_, status, _, text) = result_of(&events[2]);
+    assert_eq!(status, ToolStatus::Error);
+    assert_eq!(text, s.policy.deferred["write"].parameters.get());
+    assert_eq!(result_of(&events[3]).1, ToolStatus::Denied);
+}
+
+#[test]
+fn a_legacy_tool_named_plugin_search_still_runs_normally() {
+    let mut p = directory();
+    p.tools
+        .insert("plugin_search".into(), p.tools["read"].clone());
+    let mut s = ready_with(p);
+    let actions = call_tools(&mut s, 5, &[("plugin_search", r#"{"query":"read"}"#)]);
+    assert_eq!(appended_events(&actions).len(), 2);
+    let executed = runs(&allowing(&mut s, stored(7)));
+    assert_eq!(executed[0].1, "plugin_search");
+}
+
+#[test]
+fn search_for_exact_names_returns_one_batch_in_user_order() {
+    let mut s = ready();
+    let actions = call_tools(
+        &mut s,
+        5,
+        &[("plugin_search", r#"{"query":"write, read, write"}"#)],
+    );
+    let events = appended_events(&actions);
+    let (_, _, _, text) = result_of(&events[2]);
+    let found: Vec<ToolSpec> = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        found.iter().map(|tool| &tool.name).collect::<Vec<_>>(),
+        ["write", "read"]
+    );
 }

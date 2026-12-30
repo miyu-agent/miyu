@@ -298,6 +298,10 @@
         "name": "Tool calls",
         "description": "Whether this model can call tools."
       },
+      "providers.<id>.models.<model>.native_tool_search": {
+        "name": "Native tool search",
+        "description": "Enable only for models that support client-side tool search in Responses or Anthropic Messages."
+      },
       "providers.<id>.models.<model>.reasoning": {
         "name": "Thinking effort levels",
         "description": "Which thinking effort levels this model offers."

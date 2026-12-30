@@ -252,8 +252,8 @@ impl ModelPort for Route {
         self.search.offered()
     }
 
-    fn declare(&self, hosted: Vec<String>) {
-        self.search.declare(hosted);
+    fn declare(&self, snapshot: &miyu_policy::Snapshot) {
+        self.search.update(snapshot);
     }
 
     fn model(&self) -> Model {
@@ -419,7 +419,7 @@ impl Route {
         let ready = routes.ready(config, &picked.choice, texts, None, effort.as_deref())?;
         Ok(send::Chosen {
             thread: Arc::clone(&self.thread),
-            ready: self.search.declared_on(ready),
+            ready: self.search.declared_on(ready, main),
             blobs: self.blobs.clone(),
             memo: main.then(|| Arc::clone(&self.memo)),
             tried: send::Tried {

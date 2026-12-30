@@ -369,6 +369,17 @@ fn price(
     }))
 }
 
+/// 当前模型明确启用了原生工具检索（设计 25 W13）。兼容站即使同名也不能借用这项能力。
+pub fn native_tool_search(resolved: &Resolved, provider: &str, model: &str) -> bool {
+    Written {
+        resolved,
+        provider,
+        model,
+    }
+    .bool(&["native_tool_search"])
+    .is_some_and(|(enabled, _)| enabled)
+}
+
 /// 手写的那几格：`providers.<供应商>.models."<模型>".…` 的最终值和它在哪一行。
 struct Written<'a> {
     resolved: &'a Resolved,

@@ -12,7 +12,7 @@
 
 mod summary;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
 use miyu_kernel::accumulate::{Delta, Kind};
@@ -20,6 +20,7 @@ use miyu_kernel::event::{CallError, ErrorClass, Usage};
 use serde::Serialize;
 use serde_json::Value;
 
+use super::discovery::{self, FunctionId};
 use super::hosted;
 use super::phase;
 use super::private;
@@ -32,6 +33,8 @@ use crate::sse::{Event, Sse};
 #[derive(Debug, Clone, Default)]
 pub struct Decoder {
     sse: Sse,
+    /// 已交给内核的客户端检索调用。
+    searches: BTreeSet<String>,
     /// 线上的 `output_index` → 这一块：认得的有，不认的没有。
     blocks: BTreeMap<u64, Option<Opened>>,
     /// 被同一个 `output_index` 上新加的一项顶掉的块（施工 FX-20）：收尾时照样收。
@@ -256,6 +259,14 @@ impl Decoder {
                     push(out, opened, text("delta"));
                 }
             }
+            "response.output_item.done" if value["item"]["type"] == discovery::ITEM => {
+                if let Some(deltas) =
+                    discovery::settled(&value["item"], self.next, &mut self.searches)
+                {
+                    self.next += 1;
+                    out.extend(deltas);
+                }
+            }
             "response.output_item.done" => self.item_done(&value, data, out),
             "response.completed" | "response.incomplete" => {
                 self.usage = value.pointer("/response/usage").and_then(usage);
@@ -342,8 +353,9 @@ impl Decoder {
             if kind == ItemKind::FunctionCall && !field("call_id").is_empty() {
                 out.push(Delta::Private {
                     index,
-                    private: private(&CallIdOnly {
+                    private: private(&FunctionId {
                         call_id: field("call_id"),
+                        namespace: item["namespace"].as_str(),
                     }),
                 });
             }
@@ -473,12 +485,6 @@ fn push(out: &mut Vec<Delta>, opened: &mut Opened, text: &str) {
             text: text.to_string(),
         });
     }
-}
-
-/// 工具调用的私有数据。
-#[derive(Serialize)]
-struct CallIdOnly<'a> {
-    call_id: &'a str,
 }
 
 /// 思考的私有数据：`id` 在前。

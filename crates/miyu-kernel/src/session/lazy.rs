@@ -8,8 +8,11 @@ use serde_json::Value;
 use super::Session;
 use crate::block::ToolCall;
 use crate::tool::{
-    PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE, SKILL_RESULTS, SKILL_SEARCH, SkillSummary, Worded,
+    PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE, PLUGIN_SEARCH, SKILL_RESULTS, SKILL_SEARCH,
+    SkillSummary, Worded,
 };
+
+pub(super) mod search;
 
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
@@ -140,6 +143,11 @@ impl Session {
                 .map_err(|_| invalid())?;
                 Ok(Target::Description(Worded { text, said: None }))
             }
+            PLUGIN_SEARCH if !self.policy.tools.contains_key(PLUGIN_SEARCH) => {
+                let found = search::lookup(directory, &call.args).ok_or_else(invalid)?;
+                let text = serde_json::to_string(&found).map_err(|_| invalid())?;
+                Ok(Target::Description(Worded { text, said: None }))
+            }
             PLUGIN_INVOKE => {
                 // serde 也会照字段顺序从数组读结构，入口只接受对象。
                 if !call.args.trim_start().starts_with('{') {
@@ -149,32 +157,49 @@ impl Session {
                 let spec = directory
                     .get(&invocation.name)
                     .ok_or_else(|| texts.unknown(&invocation.name))?;
-                let object: serde_json::Map<String, Value> =
-                    serde_json::from_str(&invocation.arguments_json)
-                        .map_err(|_| texts.not_an_object(&invocation.name))?;
-                // 缺必填项时直接给回这件工具的格式，下一步就能补齐。
-                let schema: Value =
-                    serde_json::from_str(spec.parameters.get()).map_err(|_| invalid())?;
-                if schema["required"].as_array().is_some_and(|keys| {
-                    keys.iter()
-                        .filter_map(Value::as_str)
-                        .any(|key| !object.contains_key(key))
-                }) {
-                    return Err(Worded {
-                        text: spec.parameters.get().into(),
-                        said: None,
-                    });
-                }
+                self.validate_deferred_args(spec, &invocation.arguments_json)?;
                 Ok(Target::Invoke(invocation))
             }
-            name if directory.contains_key(name) => Err(texts.unknown(name)),
+            name if directory.contains_key(name) => {
+                let spec = &directory[name];
+                if !search::previously_returned(&self.history, call, spec) {
+                    return Err(texts.unknown(name));
+                }
+                self.validate_deferred_args(spec, &call.args)?;
+                Ok(Target::Direct)
+            }
             _ => Ok(Target::Direct),
         }
     }
 
+    /// 先查原始参数对象和顶层必填项，再走原有的参数修正和权限链。
+    fn validate_deferred_args(
+        &self,
+        spec: &crate::request::ToolSpec,
+        args: &str,
+    ) -> Result<(), Worded> {
+        let invalid = || self.policy.tool_texts.not_an_object(&spec.name);
+        let object: serde_json::Map<String, Value> =
+            serde_json::from_str(args).map_err(|_| invalid())?;
+        let schema: Value = serde_json::from_str(spec.parameters.get()).map_err(|_| invalid())?;
+        if schema["required"].as_array().is_some_and(|keys| {
+            keys.iter()
+                .filter_map(Value::as_str)
+                .any(|key| !object.contains_key(key))
+        }) {
+            return Err(Worded {
+                text: spec.parameters.get().into(),
+                said: None,
+            });
+        }
+        Ok(())
+    }
+
     /// 通知使用实际名字和修正前的参数。查询和被入口拦下的调用不通知（设计 25 W11）。
     pub fn tool_for_after<'a>(&self, call: &'a ToolCall) -> Option<(Cow<'a, str>, Cow<'a, str>)> {
-        if (!self.policy.deferred.is_empty() && call.name == PLUGIN_DESCRIBE)
+        if (!self.policy.deferred.is_empty()
+            && (call.name == PLUGIN_DESCRIBE
+                || (call.name == PLUGIN_SEARCH && !self.policy.tools.contains_key(PLUGIN_SEARCH))))
             || (!self.policy.skill_search.is_empty() && call.name == SKILL_SEARCH)
         {
             return None;

@@ -6,6 +6,8 @@
 
 pub mod shape;
 
+/// 按意图查找可见工具的入口（设计 25 W13）。
+pub const PLUGIN_SEARCH: &str = "plugin_search";
 /// 按需查询工具格式的入口（设计 25 W11）。
 pub const PLUGIN_DESCRIBE: &str = "plugin_describe";
 /// 单次查询最多给出八件工具的参数，限制一次追加进历史的格式数量（施工 LL-3）。

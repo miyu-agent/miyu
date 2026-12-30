@@ -151,6 +151,14 @@ pub fn sent_names(tools: &[ToolEntry]) -> Vec<String> {
 }
 
 impl Snapshot {
+    /// 发请求时要声明的供应商侧工具名（设计 72）。
+    pub fn hosted_tools(&self) -> Vec<String> {
+        self.provider_search
+            .as_ref()
+            .map(crate::SearchPin::names)
+            .unwrap_or_default()
+    }
+
     /// 已经冻结的工具面照发出的顺序列名字，旧会话不重新决定是否合并。
     pub fn sent_names(&self) -> Vec<String> {
         let mut sent = names(&self.tools, self.lazy.as_ref());

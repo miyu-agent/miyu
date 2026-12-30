@@ -298,6 +298,10 @@
         "name": "ツール呼び出し",
         "description": "このモデルがツールを呼べるかどうか。"
       },
+      "providers.<id>.models.<model>.native_tool_search": {
+        "name": "ネイティブツール検索",
+        "description": "Responses または Anthropic Messages のクライアント側ツール検索に対応するモデルでのみ有効にします。"
+      },
       "providers.<id>.models.<model>.reasoning": {
         "name": "思考の程度の段階",
         "description": "このモデルの思考の程度の段階。"

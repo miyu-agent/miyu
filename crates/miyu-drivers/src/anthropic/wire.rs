@@ -5,10 +5,12 @@
 
 use miyu_kernel::block::Block;
 use miyu_kernel::raw::RawJson;
-use miyu_kernel::request::{Message, Request};
+use miyu_kernel::request::{Message, Request, ToolSpec};
+use miyu_kernel::tool::{PLUGIN_DESCRIBE, PLUGIN_INVOKE, PLUGIN_SEARCH};
 use serde::Serialize;
 use serde_json::value::RawValue;
 
+use crate::Discovery;
 use crate::fragments::Inline;
 
 /// 一条线上的消息：`user` 或者 `assistant`，内容一块一块的。
@@ -62,6 +64,11 @@ pub(super) enum Part {
         /// 参数：原文是一个 JSON 对象的原样，别的是 `{}`。
         input: Box<RawValue>,
     },
+    /// 客户端检索找到的工具，服务端按当前声明展开（施工 LL-4）。
+    ToolReference {
+        /// 声明里的工具名。
+        tool_name: String,
+    },
     /// 一次调用的结果。
     ToolResult {
         /// 对应的那次调用的编号。
@@ -111,30 +118,59 @@ pub(super) struct Tool<'a> {
     description: &'a str,
     /// 参数格式原样照抄。
     input_schema: &'a RawJson,
+    /// 只有按需工具才写这一格。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    defer_loading: bool,
 }
 
-/// 工具面：没有工具、历史里也没有工具调用的不发；历史里有调用的，没有工具也发一个空的（这一家要带着调用的请求有
-/// `tools`，「怎么走：编码」第 8 条）。
-pub(super) fn tools(request: &Request) -> Option<Vec<Tool<'_>>> {
-    if !listed(request) {
+impl<'a> Tool<'a> {
+    fn new(tool: &'a ToolSpec, defer_loading: bool) -> Self {
+        Self {
+            name: &tool.name,
+            description: &tool.description,
+            input_schema: &tool.parameters,
+            defer_loading,
+        }
+    }
+}
+
+/// 只有没有工具且历史没有调用时不发工具面。原生检索声明排在即时工具后面，其后的按需候选按名字排。
+pub(super) fn tools<'a>(
+    request: &'a Request,
+    discovery: Option<&'a Discovery>,
+) -> Option<Vec<Tool<'a>>> {
+    if !listed(request, discovery) {
         return None;
     }
-    Some(
-        request
-            .tools
-            .iter()
-            .map(|tool| Tool {
-                name: &tool.name,
-                description: &tool.description,
-                input_schema: &tool.parameters,
-            })
-            .collect(),
-    )
+    let mut tools: Vec<_> = request
+        .tools
+        .iter()
+        .filter(|tool| {
+            discovery.is_none()
+                || !matches!(
+                    tool.name.as_str(),
+                    PLUGIN_DESCRIBE | PLUGIN_INVOKE | PLUGIN_SEARCH
+                )
+        })
+        .map(|tool| Tool::new(tool, false))
+        .collect();
+    if let Some(discovery) = discovery {
+        tools.push(Tool::new(&discovery.entry, false));
+        let mut deferred: Vec<_> = discovery.tools.iter().collect();
+        deferred.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+        tools.extend(deferred.into_iter().map(|tool| Tool::new(tool, true)));
+    }
+    Some(tools)
 }
 
-/// 发不发工具面（[`tools`] 的条件）：有工具，或者历史里有工具调用。
-pub(super) fn listed(request: &Request) -> bool {
-    !request.tools.is_empty() || calls_tools(request)
+/// 最后一件可打点的声明。按需声明不能带缓存点。
+pub(super) fn last_eager(tools: Option<&[Tool<'_>]>) -> Option<usize> {
+    tools?.iter().rposition(|tool| !tool.defer_loading)
+}
+
+/// 有工具或历史里有调用就要发工具面。
+pub(super) fn listed(request: &Request, discovery: Option<&Discovery>) -> bool {
+    discovery.is_some() || !request.tools.is_empty() || calls_tools(request)
 }
 
 /// 历史里有没有工具调用。

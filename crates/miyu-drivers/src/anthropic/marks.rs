@@ -70,18 +70,18 @@ impl Shape for Written {
     }
 }
 
-/// 照请求、工具面有几件、写好的消息算打点；`tail` 是最后一块是接上的那一句（施工 RT-1）。
+/// 照请求、最后一件可打点的工具、写好的消息算打点；`tail` 是最后一块是接上的那一句（施工 RT-1）。
 pub(super) fn place(
     request: &Request,
-    tools: Option<usize>,
+    tool: Option<usize>,
     written: &impl Shape,
     tail: bool,
 ) -> Marks {
     let mut marks = Marks::default();
     if !request.system.is_empty() {
         marks.system = true;
-    } else if let Some(last) = tools.and_then(|tools| tools.checked_sub(1)) {
-        marks.tool = Some(last);
+    } else {
+        marks.tool = tool;
     }
     let last_block = |m: usize| (m, written.blocks(m).saturating_sub(1));
     let previous = (0..written.len())

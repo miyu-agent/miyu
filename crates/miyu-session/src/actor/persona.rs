@@ -153,7 +153,7 @@ impl Actor {
                 self.session.stage_policy(*policy);
                 let Retext { driver, run, guard } = *texts;
                 self.model.retext(driver);
-                self.model.declare(search::names(&snapshot));
+                self.model.declare(&snapshot);
                 self.tools.lettering().set(run, guard);
                 let to = snapshot.persona.clone();
                 if let Some(refresh) = self.persona.as_mut() {

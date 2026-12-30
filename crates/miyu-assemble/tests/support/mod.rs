@@ -15,6 +15,7 @@ mod titled;
 
 pub use anchor::anchored;
 pub use archive::{face_files, files, matches_the_archive, matches_the_archive_with_faces};
+use kept::call;
 pub use sent::{Sent, sent};
 pub use texts::{LINES, SUMMARIZE, VENUE, group_texts, recap, title, vision};
 use texts::{driver_texts, texts};
@@ -24,12 +25,12 @@ use std::collections::BTreeMap;
 
 use miyu_assemble::{DefaultAssembler, Stable};
 use miyu_drivers::openai_chat::{self, Compat, Encoded};
-use miyu_drivers::{Call, Inputs, anthropic, openai_responses};
+use miyu_drivers::{anthropic, openai_responses};
 use miyu_kernel::block::{Block, Text};
 use miyu_kernel::estimate::Flat;
 use miyu_kernel::event::{Body, Event};
 use miyu_kernel::facts::{Environment, FactTemplates};
-use miyu_kernel::id::{CallId, ModelName, Seq};
+use miyu_kernel::id::{CallId, Seq};
 use miyu_kernel::origin::By;
 use miyu_kernel::raw::RawJson;
 use miyu_kernel::request::{Message, Request, ToolSpec};
@@ -286,20 +287,6 @@ fn extends(now: &Request, before: &Request) -> Result<(), String> {
             Ok(())
         }
         _ => Err(format!("第 {} 条消息变了", index + 1)),
-    }
-}
-
-/// 探针的一次调用：模型 `model`、输出上限 `max_output`，别的都不带。
-fn call(model: &str, max_output: Option<u32>) -> Call {
-    Call {
-        model: ModelName::parse(model).expect("模型名合写法"),
-        max_output,
-        inputs: Inputs::default(),
-        effort: None,
-        temperature: None,
-        hosted: Vec::new(),
-        thinks: false,
-        prompt_cache_key: None,
     }
 }
 

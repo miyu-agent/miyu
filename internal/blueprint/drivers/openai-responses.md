@@ -323,3 +323,7 @@ SSE 分帧共用 `sse.rs`。这一家没有 `[DONE]`：说完是 `response.compl
 | `05-内核接口.md` 第七节 | 加「Responses 接口怎么编码、解码」两张表，照这一页 |
 | `crates/miyu-assemble/tests/support` | 探针、随机日志多一张 Responses 的脸 |
 | `internal/construction/施工图.html` | 8-13 那一块 |
+
+### LL-4 客户端检索（设计 25 W13）
+
+原生模式下用 execution 为 client 的 tool_search 取代两个兼容入口。把客户端 tool_search_call 的对象参数交给 plugin_search，保存供应商调用编号和种类。重放时按原调用和历史结果追加 tool_search_output，工具是 defer_loading 的函数。服务端检索不交本地执行。

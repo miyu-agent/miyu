@@ -334,6 +334,10 @@ default = "full"
 # Allowed values: a whole number from 1 to 100000000. Can be set only in the system config. Takes effect next turn.
 # max_output =
 
+# Native tool search: Enable only for models that support client-side tool search in Responses or Anthropic Messages.
+# Allowed values: true or false. Can be set only in the system config. Takes effect next turn.
+# native_tool_search =
+
 # Price multiplier: Prices of this model are multiplied by it, over the one on the provider.
 # Allowed values: a number from 0 to 1000. Can be set only in the system config. Takes effect next turn.
 # price_multiplier =

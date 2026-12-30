@@ -249,7 +249,9 @@ mcp__stats__frequency = true
 
 This keeps the full schema for `summarize` and defers `frequency`. Miyu checks the remaining tools as a group. It sends full declarations if the group has only one or two tools left or if the estimated byte savings would fall short of one lookup.
 
-The directory keeps each tool’s full description. The AI can look up parameters for up to eight tools at once with `plugin_describe`. When it knows the parameters, it can call `plugin_invoke` directly. The timeline lists the tools in a lookup and shows the actual tool’s display name during execution.
+With 64 or more deferred tools, the AI can use `plugin_search` to search by name or keyword. Miyu returns the full descriptions and schemas of up to eight matches. Smaller directories list full descriptions up front. The AI can look up parameters for up to eight tools at once with `plugin_describe`. When it knows the parameters, it can call `plugin_invoke` directly. The timeline lists the tools in a lookup and shows the actual tool’s display name during execution.
+
+For models that support client-side tool search in Responses or Anthropic Messages, set `native_tool_search = true` under `[providers.<provider>.models."<model>"]` in the system configuration. When tools are deferred, Miyu uses the native format and the AI can call matches by their original names. Chat Completions keeps using ordinary functions. Leave this off for gateways with unknown support.
 
 Start by disabling features you do not need in the preset. Extra lookups resend the conversation history and may increase costs in long sessions, even with cache hits.
 

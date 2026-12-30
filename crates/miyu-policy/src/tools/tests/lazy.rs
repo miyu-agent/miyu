@@ -207,3 +207,36 @@ fn a_forced_large_schema_does_not_subsidize_a_costly_group() {
         ]
     );
 }
+
+#[test]
+fn large_catalog_search_keeps_the_front_fixed() {
+    for count in [64, 100, 300] {
+        let snapshot = engineer().with_tools(directory(count));
+        assert_eq!(snapshot.sent_names(), ["plugin_invoke", "plugin_search"]);
+        let policy = snapshot.policy().unwrap();
+        let request = policy.assembler.assemble(&History::default());
+        assert_eq!(policy.deferred.len(), count);
+        let search = &request.tools[1];
+        assert!(!search.description.contains("lookup_"));
+        assert!(search.parameters.get().contains("query"));
+    }
+    let mut collision = directory(100);
+    collision.push(entry("plugin_search", Access::Write, READ_PARAMETERS));
+    assert_eq!(sent_names(&collision).len(), collision.len());
+}
+
+#[test]
+fn native_discovery_is_a_subset_of_the_frozen_visible_face() {
+    let mut tools = directory(40);
+    tools.extend(two());
+    let snapshot = engineer().with_tools(tools);
+    let loaded = Snapshot::from_bytes(&snapshot.to_bytes()).unwrap();
+    let discovery = loaded.discovery().unwrap();
+    assert_eq!(discovery.entry.name, "plugin_search");
+    let policy = loaded.policy().unwrap();
+    assert_eq!(
+        discovery.tools,
+        policy.deferred.into_values().collect::<Vec<_>>()
+    );
+    assert!(loaded.bare().discovery().is_none());
+}

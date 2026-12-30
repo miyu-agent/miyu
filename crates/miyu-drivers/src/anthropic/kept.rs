@@ -7,6 +7,8 @@
 //! - system、工具面：照字、照工具面原样比，一样的用留着的那一截（不带打点），打点照这一次的补；
 //! - 头尾（模型名、输出上限、温度、思考强度）每次照这一次的写。
 
+use std::sync::Arc;
+
 use miyu_kernel::request::{Request, ToolSpec};
 
 use super::marks::{self, Shape};
@@ -15,7 +17,7 @@ use super::wire;
 use super::{EncodeError, Encoded, FAMILY, head, mark, rest};
 use crate::fragments::{Builder, piece};
 use crate::memo::{Setup, Slot};
-use crate::{BlobBytes, Call, DriverTexts, Fragments, Memo};
+use crate::{BlobBytes, Call, Discovery, DriverTexts, Fragments, Memo};
 
 /// anthropic 留着的。
 #[derive(Debug, Default)]
@@ -26,6 +28,8 @@ pub(crate) struct Kept {
     system: Option<(String, Fragments)>,
     /// 工具面原样的一份和每一件写成的那一块（不带打点）。
     tools: Option<(Vec<ToolSpec>, Vec<Fragments>)>,
+    tool_mark: Option<usize>,
+    discovery: Option<Arc<Discovery>>,
 }
 
 /// 编好的一条：角色，和一块一块（能不能打点）。
@@ -94,6 +98,10 @@ pub(super) fn fragments(
         inputs: call.inputs,
         described: &request.described,
     };
+    // 旧结果的引用要和这次声明相符，目录变化后不能留用旧结果。
+    if matches!(&memo.slot, Slot::Anthropic(kept) if kept.discovery != call.discovery) {
+        memo.clear();
+    }
     let reused = memo.reuse(&setup, messages, call, blobs, messages::provider_id);
     let Memo { core, slot } = memo;
     if !matches!(slot, Slot::Anthropic(_)) {
@@ -102,8 +110,10 @@ pub(super) fn fragments(
     let Slot::Anthropic(kept) = slot else {
         unreachable!("刚放进去的就是 anthropic 的")
     };
+    kept.discovery.clone_from(&call.discovery);
     {
-        let writer = Writer::new(request, call, texts, blobs, core.ids());
+        let mut writer = Writer::new(request, call, texts, blobs, core.ids());
+        writer.observe_prefix(&messages[..reused]);
         for message in &messages[reused..] {
             let (role, parts) = writer.one(message)?;
             kept.entries.push(Entry {
@@ -147,19 +157,20 @@ pub(super) fn fragments(
         }
     }
 
-    let listed = wire::listed(request);
+    let listed = wire::listed(request, call.discovery.as_deref());
     if listed
         && kept
             .tools
             .as_ref()
             .is_none_or(|(tools, _)| *tools != request.tools)
     {
-        let tools = wire::tools(request).unwrap_or_default();
+        let tools = wire::tools(request, call.discovery.as_deref()).unwrap_or_default();
+        kept.tool_mark = wire::last_eager(Some(&tools));
         kept.tools = Some((request.tools.clone(), tools.iter().map(piece).collect()));
     }
     let marks = marks::place(
         request,
-        listed.then_some(request.tools.len()),
+        if listed { kept.tool_mark } else { None },
         &layout,
         tail,
     );

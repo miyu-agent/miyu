@@ -5,7 +5,7 @@
 //! - 快照钉着要声明的那几个名字由 actor 交来（[`Held::declare`]）。发请求时这个端点自己给得了的才声明（[`Held::declared_on`]）：
 //!   出错换到了给不了的端点的那一次不声明，免得别家接口收到认不得的工具。
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use miyu_models::facts::facts;
 use miyu_models::pools::Pool;
@@ -17,13 +17,15 @@ use super::Routes;
 use super::base::Ready;
 use crate::config::TurnConfig;
 
-/// 一个会话记着的两样。
+/// 一个会话的供应商能力和快照声明。
 #[derive(Default)]
 pub(super) struct Held {
     /// 回合开始时模型这边给得了的那一份；给不了的、还没开过回合的没有。
     offer: Mutex<Option<ProviderSearch>>,
     /// 快照钉着要声明的供应商侧工具名，照先后。
     declared: Mutex<Vec<String>>,
+    /// 与工具面同时更新，只有启用原生检索的主请求才会用。
+    discovery: Mutex<Option<Arc<miyu_drivers::Discovery>>>,
 }
 
 impl Held {
@@ -41,14 +43,30 @@ impl Held {
         })
     }
 
-    /// 换快照了、载入了：要声明的换成 `hosted`。
-    pub(super) fn declare(&self, hosted: Vec<String>) {
+    /// 一次换好快照里固定的两类声明。
+    pub(super) fn update(&self, snapshot: &miyu_policy::Snapshot) {
+        self.declare(snapshot.hosted_tools(), snapshot.discovery());
+    }
+
+    /// 记录供应商侧工具和按需目录。
+    pub(super) fn declare(&self, hosted: Vec<String>, discovery: Option<miyu_drivers::Discovery>) {
+        *self
+            .discovery
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = discovery.map(Arc::new);
         *self.declared.lock().unwrap_or_else(PoisonError::into_inner) = hosted;
     }
 
     /// 这一次发给 `ready` 的端点：它给得了的带上要声明的，给不了的照原样。声明了、这一次又没有定思考强度的，照档案写的
     /// 那一档明着写（不明着写，DeepSeek 不会真去搜索）。
-    pub(super) fn declared_on(&self, mut ready: Ready) -> Ready {
+    pub(super) fn declared_on(&self, mut ready: Ready, main: bool) -> Ready {
+        if main && ready.native_search {
+            ready.call.discovery = self
+                .discovery
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+        }
         ready.call.hosted = self.hosted(ready.search.is_some());
         let level = explicit(
             &ready.call.hosted,

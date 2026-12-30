@@ -249,7 +249,9 @@ mcp__stats__frequency = true
 
 这样，`summarize` 始终带着完整参数，`frequency` 单独按需查询，其他工具按组估算。每组剩下一两件或预计节省的声明字节不够抵消一次查询时，这些工具仍然发送完整格式。
 
-目录保留工具的完整说明。AI 可以用 `plugin_describe` 一次查询最多八件工具的参数。知道参数时可以直接用 `plugin_invoke` 调用。时间线会列出查询的工具，执行时显示实际工具的名称。
+按需工具达到 64 件时，AI 可以用 `plugin_search` 按名称或关键词检索。Miyu 每次最多返回八件工具的完整说明和参数。较小的目录直接列出完整说明。AI 可以用 `plugin_describe` 一次查询最多八件工具的参数。知道参数时可以直接用 `plugin_invoke` 调用。时间线会列出查询的工具，执行时显示实际工具的名称。
+
+如果模型明确支持 Responses 或 Anthropic Messages 的客户端工具检索，可以在系统配置的 `[providers.<供应商>.models."<模型>"]` 里设置 `native_tool_search = true`。有按需工具时，Miyu 会改用原生格式，模型可以按原名调用查到的工具。Chat Completions 继续使用普通函数。兼容服务没有说明支持时，保持默认关闭。
 
 建议先用预设关闭不需要的功能。长对话里，额外查询需要再次发送历史，即使命中缓存也可能增加费用。
 

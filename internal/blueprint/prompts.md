@@ -147,6 +147,17 @@ Find skills by name or keywords. Read the matching SKILL.md for instructions.
 Use plugin_invoke for tools below. Look up missing parameters together.
 ```
 
+#### `core/plugin-search.txt`
+
+- 什么时候加进来：按用途查工具时
+- token：7（o200k_base）
+- 为什么加：大目录省略工具名后说明可以用关键词检索（施工 LL-4）
+- 指纹：`79c30cd9`
+
+```text
+Find tools by name or keywords.
+```
+
 #### `core/plugin-invoke.txt`
 
 - 什么时候加进来：合并插件工具时，执行入口

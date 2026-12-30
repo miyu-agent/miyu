@@ -298,6 +298,10 @@
         "name": "工具调用",
         "description": "这个模型能不能调用工具。"
       },
+      "providers.<id>.models.<model>.native_tool_search": {
+        "name": "原生工具检索",
+        "description": "仅在模型支持 Responses 或 Anthropic 的客户端工具检索时打开。"
+      },
       "providers.<id>.models.<model>.reasoning": {
         "name": "可选的思考程度",
         "description": "这个模型的思考程度有哪几级。"

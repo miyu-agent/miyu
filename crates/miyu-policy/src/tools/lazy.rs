@@ -2,11 +2,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use miyu_kernel::tool::{PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE};
+use miyu_kernel::tool::{PLUGIN_BATCH, PLUGIN_DESCRIBE, PLUGIN_INVOKE, PLUGIN_SEARCH};
 use serde_json::json;
 
-use super::{LazyGroup, RawJson, ToolEntry, ToolSpec, split};
+use super::{LazyGroup, RawJson, Snapshot, ToolEntry, ToolSpec, split};
 use serde::{Deserialize, Serialize};
+
+/// 达到八批时试用按意图检索（设计 25 W13）。
+const SEARCH_THRESHOLD: usize = PLUGIN_BATCH * 8;
 
 /// 只有实际折叠的工具才在这里。完整说明和规则仍在原工具面。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,7 +24,10 @@ impl Directory {
         let mut counts = BTreeMap::new();
         let mut individual = BTreeSet::new();
         for tool in tools {
-            if matches!(tool.name.as_str(), PLUGIN_DESCRIBE | PLUGIN_INVOKE) {
+            if matches!(
+                tool.name.as_str(),
+                PLUGIN_DESCRIBE | PLUGIN_INVOKE | PLUGIN_SEARCH
+            ) {
                 return None;
             }
             match &tool.lazy_group {
@@ -87,26 +93,10 @@ impl Directory {
     }
 
     fn new(face: &[ToolSpec], names: BTreeSet<String>) -> Option<Self> {
-        let mut description = include_str!("../../../../resources/core/plugin-describe.txt")
-            .trim_end()
-            .to_string();
-        for spec in face.iter().filter(|spec| names.contains(&spec.name)) {
-            description.push('\n');
-            description.push_str(&spec.name);
-            if !spec.description.is_empty() {
-                description.push(' ');
-                description.push_str(&spec.description);
-            }
-        }
-        let describe = ToolSpec {
-            name: PLUGIN_DESCRIBE.into(),
-            description,
-            parameters: RawJson::of(&json!({
-                "type":"object","properties":{"names":{
-                    "type":"array","items":{"type":"string"},"minItems":1,"maxItems":PLUGIN_BATCH
-                }},
-                "required":["names"],"additionalProperties":false
-            }))?,
+        let describe = if names.len() >= SEARCH_THRESHOLD {
+            search_entry()?
+        } else {
+            Self::listing(face, &names)?
         };
         let invoke = ToolSpec {
             name: PLUGIN_INVOKE.into(),
@@ -124,6 +114,30 @@ impl Directory {
         })
     }
 
+    fn listing(face: &[ToolSpec], names: &BTreeSet<String>) -> Option<ToolSpec> {
+        let mut description = include_str!("../../../../resources/core/plugin-describe.txt")
+            .trim_end()
+            .to_string();
+        for spec in face.iter().filter(|spec| names.contains(&spec.name)) {
+            description.push('\n');
+            description.push_str(&spec.name);
+            if !spec.description.is_empty() {
+                description.push(' ');
+                description.push_str(&spec.description);
+            }
+        }
+        Some(ToolSpec {
+            name: PLUGIN_DESCRIBE.into(),
+            description,
+            parameters: RawJson::of(&json!({
+                "type":"object","properties":{"names":{
+                    "type":"array","items":{"type":"string"},"minItems":1,"maxItems":PLUGIN_BATCH
+                }},
+                "required":["names"],"additionalProperties":false
+            }))?,
+        })
+    }
+
     /// 从发给模型的声明里取出目录中的工具，交给内核。权限规则不动。
     pub(crate) fn project(&self, face: &mut Vec<ToolSpec>) -> BTreeMap<String, ToolSpec> {
         let deferred = face
@@ -132,5 +146,43 @@ impl Directory {
             .collect();
         face.extend(self.entries.iter().cloned());
         deferred
+    }
+}
+
+/// 两种协议和兼容入口共用查询参数。说明没有目录内容。
+fn search_entry() -> Option<ToolSpec> {
+    Some(ToolSpec {
+        name: PLUGIN_SEARCH.into(),
+        description: include_str!("../../../../resources/core/plugin-search.txt")
+            .trim_end()
+            .into(),
+        parameters: RawJson::of(&json!({
+            "type":"object","properties":{"query":{"type":"string"}},
+            "required":["query"],"additionalProperties":false
+        }))?,
+    })
+}
+
+impl Snapshot {
+    /// 只有快照选中的可见工具能交给原生检索。旧快照里有同名工具的也不替换。
+    pub fn discovery(&self) -> Option<miyu_drivers::Discovery> {
+        let directory = self.lazy.as_ref()?;
+        if self.tools.iter().any(|tool| tool.name == PLUGIN_SEARCH) {
+            return None;
+        }
+        let tools: Vec<_> = self
+            .tools
+            .iter()
+            .filter(|tool| !tool.command_only && directory.names.contains(&tool.name))
+            .map(|tool| ToolSpec {
+                name: tool.name.clone(),
+                description: tool.description.clone(),
+                parameters: tool.parameters.clone(),
+            })
+            .collect();
+        (!tools.is_empty()).then_some(miyu_drivers::Discovery {
+            entry: search_entry()?,
+            tools,
+        })
     }
 }

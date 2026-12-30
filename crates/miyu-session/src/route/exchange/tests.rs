@@ -16,6 +16,7 @@ fn call(max_output: Option<u32>) -> Call {
         temperature: None,
         hosted: Vec::new(),
         thinks: false,
+        discovery: None,
         prompt_cache_key: None,
     }
 }

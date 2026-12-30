@@ -78,7 +78,7 @@ fn step(refresh: &mut Refresh, values: &Values, search: &SearchNow) -> bool {
 }
 
 fn declared(snapshot: &Snapshot) -> Vec<String> {
-    super::search::names(snapshot)
+    snapshot.hosted_tools()
 }
 
 #[test]
