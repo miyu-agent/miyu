@@ -183,6 +183,7 @@ The other tables:
 |---|---|---|
 | `[features]` | `<feature id> = true` or `false` | Whether one feature is on |
 | `[software]` | `<package id or group name> = true` or `false` | Whether a whole package or a whole group is on |
+| `[lazy]` | `mcp-<server name> = true` or `<extension package id> = true` | Allow on-demand parameter lookup for this plugin. Set it to `false` to restore full declarations |
 | `[tools]` | `<tool name> = false` | Turns off a single tool within the features that are on. Only `false` can be written |
 | `[limits]` | `unattended_steps = <positive integer>` | The most times a turn can call the model when no one is watching; `500` if not written. It applies to sessions on chat platforms, sessions a schedule starts new, `miyu ask`, and, in a session someone is watching, the turns you did not start (for example turns run by a schedule) |
 
@@ -218,6 +219,19 @@ web-search = false
 ```
 
 After you change the file, new sessions use the new content; a session that is already open switches to it from its next turn. You can use `miyu check` to see whether anything is written wrongly.
+
+### Look up parameters on demand for large plugins
+
+By default, each request includes the full parameter schema of every enabled tool. If you already have an MCP server called `stats` enabled, add this section to a custom preset file.
+
+```toml
+[lazy]
+mcp-stats = true
+```
+
+Miyu keeps full declarations for groups of one or two tools and when the estimated savings would not cover one lookup. Otherwise the model sees a directory, uses `plugin_describe` to look up one tool and calls it with `plugin_invoke`. It can call the tool directly if it knows the arguments. A lookup adds one model request and may increase costs in long conversations.
+
+Each key overrides the setting in the layer below. This option leaves disabled tools off and preserves server startup, permissions and approvals.
 
 ### The master switches on the settings page
 

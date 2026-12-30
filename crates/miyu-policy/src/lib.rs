@@ -90,5 +90,6 @@ pub use snapshot::{
 pub use statics::OffTexts;
 pub use text_file::TextFileTexts;
 pub use title::{TITLE, TitleNumbers, TitleTexts};
+pub use tools::lazy::Directory as ToolDirectory;
 pub use tools::{Choice, RunTexts, ToolEntry, sent_names};
 pub use vision::{ImageDescriptionTexts, VisionTexts};

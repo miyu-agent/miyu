@@ -62,7 +62,7 @@ pub(super) fn prepare(
     let frame = Frame::of(&snapshot.policy().ok()?);
     Some(Prepared {
         system: split(frame.system),
-        offered: miyu_policy::sent_names(&snapshot.tools),
+        offered: snapshot.sent_names(),
         frame,
     })
 }

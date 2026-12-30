@@ -123,6 +123,30 @@ Web search is `deepseek_web_search`: it runs on the provider side and is not in 
 <knowledge>Knowledge bases are turned off.</knowledge>
 ```
 
+### 工具说明
+
+#### `core/plugin-describe.txt`
+
+- 什么时候加进来：合并插件工具时，目录前
+- token：13（o200k_base，不含目录）
+- 为什么加：指明可按名取完整参数，避免把目录摘要当作格式（施工 LL-1）
+- 指纹：`3f31db42`
+
+```text
+Get the full description and parameters of one listed tool by name.
+```
+
+#### `core/plugin-invoke.txt`
+
+- 什么时候加进来：合并插件工具时，执行入口
+- token：24（o200k_base）
+- 为什么加：说明内层参数编码，已知格式时省掉一次查询（施工 LL-1）
+- 指纹：`aa827f76`
+
+```text
+Call a listed tool by name. Encode its arguments as a JSON object string. Use plugin_describe only if needed.
+```
+
 ### 事实 `clicall`（施工 SF-1 第二步起；以前造的快照在 system，核心的几行后面单成一段）
 
 #### `core/clicall.txt`

@@ -1,6 +1,7 @@
 //! 预设（施工 P-2 上，`internal/blueprint/presets.md`，`16-人格与预设.md` 第三节）：`[preset]` 的名字、说明、没列出来的功能开不开，
 //! `[features]` 按功能开关（施工 F-3 上，设计 `30-插件框架.md` 第四节），以前的 `[software]` 按软件包开关照认，`[tools]` 关掉
-//! 单件工具，`[limits]` 没人看着时的步数上限（施工 AE-1）。纯逻辑：进来的是文件里的字，出去的是读好的样子，或者写明第几行错在哪（`read.rs`）。找哪几层、读盘由存储做。
+//! 单件工具，`[limits]` 没人看着时的步数上限（施工 AE-1），`[lazy]` 选按需加载的工具组（施工 LL-1）。纯逻辑：进来的是文件里的字，
+//! 出去的是读好的样子，或者写明第几行错在哪（`read.rs`）。找哪几层、读盘由存储做。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -62,6 +63,8 @@ pub struct PresetFile {
     pub features: BTreeMap<String, bool>,
     /// 以前的写法：软件包（或者和包同编号的功能）的编号到开不开。照认，[`PresetFile::opens_in`]。
     pub software: BTreeMap<String, bool>,
+    /// 按需加载的开关（施工 LL-1，蓝图 `presets.md`）：MCP 服务用 `mcp-<服务名>`，其他提供者用包编号。
+    pub lazy: BTreeMap<String, bool>,
     /// 关掉的单件工具（开着的包里的）。
     pub tools_off: BTreeSet<String>,
     /// 没人看着时一个回合最多请求几次模型（施工 AE-1，`[limits] unattended_steps`，正整数）：几层都没写的照出厂的
@@ -97,8 +100,8 @@ pub struct PresetFile {
 }
 
 impl PresetFile {
-    /// 叠在 `lower` 上面（同名覆盖，16 第四节）：逐格盖，名字、说明写了的整格换掉，`[features]`、`[software]` 逐个键盖，关掉的
-    /// 工具叠在一起。
+    /// 叠在 `lower` 上面（同名覆盖，16 第四节）：逐格盖，名字、说明写了的整格换掉，`[features]`、`[software]`、`[lazy]`
+    /// 逐个键盖，关掉的工具叠在一起。
     #[must_use]
     pub fn over(self, mut lower: PresetFile) -> PresetFile {
         lower.name = self.name.or(lower.name);
@@ -108,6 +111,7 @@ impl PresetFile {
         lower.unlisted = self.unlisted.or(lower.unlisted);
         lower.features.extend(self.features);
         lower.software.extend(self.software);
+        lower.lazy.extend(self.lazy);
         lower.tools_off.extend(self.tools_off);
         lower.unattended_steps = self.unattended_steps.or(lower.unattended_steps);
         lower
@@ -174,11 +178,20 @@ impl PresetFile {
             &self.software,
             &self.tools_off,
         );
-        // 没写 `[features]` 的照以前的几格算（施工 F-3 上）、没写 `[limits]` 的不带它（施工 AE-1）：以前造的快照照旧对得上。
-        let bytes = match (self.features.is_empty(), self.unattended_steps) {
-            (true, None) => serde_json::to_vec(&fields),
-            (false, None) => serde_json::to_vec(&(fields, &self.features)),
-            (_, Some(steps)) => serde_json::to_vec(&(
+        // 没写 `[features]` 的照以前的几格算（施工 F-3 上）、没写 `[limits]` 的不带它（施工 AE-1）：空的 `[lazy]` 也照旧算（施工 LL-1）。
+        let bytes = match (
+            self.lazy.is_empty(),
+            self.features.is_empty(),
+            self.unattended_steps,
+        ) {
+            (false, _, steps) => serde_json::to_vec(&(
+                fields,
+                &self.features,
+                serde_json::json!({"limits": {"unattended_steps": steps}, "lazy": self.lazy}),
+            )),
+            (true, true, None) => serde_json::to_vec(&fields),
+            (true, false, None) => serde_json::to_vec(&(fields, &self.features)),
+            (true, _, Some(steps)) => serde_json::to_vec(&(
                 fields,
                 &self.features,
                 serde_json::json!({"limits": {"unattended_steps": steps}}),

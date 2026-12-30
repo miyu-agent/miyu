@@ -28,6 +28,8 @@ pub struct Policy {
     pub facts: FactTemplates,
     /// 工具面上每件工具的访问类别和参数格式，照名字查。不在这里的名字是模型编的。
     pub tools: BTreeMap<String, ToolRule>,
+    /// 只通过入口查询和执行的工具（设计 25 W11）。规则仍在 tools，脚本的范围不变。
+    pub deferred: BTreeMap<String, crate::request::ToolSpec>,
     /// 一个回合最多请求几次模型；没有就是不限（`02-内核.md` 第六节「工具怎么调、下一步怎么走」）。每一轮都照它。
     pub step_limit: Option<u32>,
     /// 不是人开的回合最多请求几次模型（施工 AE-1）：开这一轮的那一条不是人说的（定时任务、重启接着干、
@@ -280,6 +282,7 @@ impl fmt::Debug for Policy {
         f.debug_struct("Policy")
             .field("facts", &self.facts)
             .field("tools", &self.tools)
+            .field("deferred", &self.deferred.keys())
             .field("step_limit", &self.step_limit)
             .field("auto_step_limit", &self.auto_step_limit)
             .field("tool_texts", &self.tool_texts)

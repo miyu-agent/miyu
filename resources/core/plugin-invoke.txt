@@ -1,0 +1,1 @@
+Call a listed tool by name. Encode its arguments as a JSON object string. Use plugin_describe only if needed.

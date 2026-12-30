@@ -17,6 +17,7 @@ fn entry() -> ToolEntry {
         runs_commands: false,
         command_only: false,
         role: None,
+        lazy_group: None,
         package: None,
     }
 }

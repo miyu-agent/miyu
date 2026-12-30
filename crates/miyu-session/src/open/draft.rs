@@ -258,7 +258,7 @@ async fn previewed(setup: Create<'_>, modeled: bool) -> Result<Context, CreateEr
         Some(layout) => crate::snapshot::pieces(&layout, breakdown.system),
         None => vec![(SystemPart::Other, breakdown.system)],
     };
-    let offered = miyu_policy::sent_names(&snapshot.tools);
+    let offered = snapshot.sent_names();
     Ok(Context {
         breakdown,
         system,

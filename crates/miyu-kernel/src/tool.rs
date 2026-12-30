@@ -5,6 +5,11 @@
 //! 一起跑（看访问类别），参数长什么样（修正畸形参数）。
 
 pub mod shape;
+
+/// 按需查询工具格式的入口（设计 25 W11）。
+pub const PLUGIN_DESCRIBE: &str = "plugin_describe";
+/// 用已知参数调用目录中工具的入口（设计 25 W11）。
+pub const PLUGIN_INVOKE: &str = "plugin_invoke";
 mod subject;
 mod texts;
 

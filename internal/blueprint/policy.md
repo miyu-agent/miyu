@@ -17,6 +17,7 @@
 | `crates/miyu-policy/src/facts.rs` | 快照里事实的模板 `FactTexts`，造成内核的 `FactTemplates`（施工 2-7 补从 `snapshot.rs` 挪出来） |
 | `crates/miyu-policy/src/drivers.rs` | 快照里驱动的几句占位 `DriverPlaceholders`，读成驱动的占位（施工 3-9 四补从 `snapshot.rs` 挪出来） |
 | `crates/miyu-policy/src/tools.rs` | 工具面：排序、拆成两份；执行器替工具写的两句 |
+| `crates/miyu-policy/src/tools/lazy.rs` | 估算请求大小，把目录和入口写进快照（施工 LL-1） |
 | `crates/miyu-policy/src/tools/choice.rs` | 工具面上一件的一个参数照会话开局时的配置填上能选的几个（`ToolEntry::offer`：插 `enum`、说明后面一行一个，一个都没有的拿掉这个参数），照快照读回能选的（`ToolEntry::offered`）；照原样的 JSON 搬，别的字节不动（施工 8-8 补，`subagent` 的 `pool`） |
 | `crates/miyu-policy/src/guard.rs` | 权限策略拒绝时写的三句 |
 | `crates/miyu-policy/src/image_name.rs` | 带名字的图片的三句（施工 3-9 四补） |
@@ -45,6 +46,7 @@
 | `persona` | 字符串 | 人格的编号，就是资源目录 `personas/` 下那一层目录的名字 |
 | `system` | 字符串 | 拼好的 system |
 | `tools` | `ToolEntry` 的列表 | 工具面，照名字排好。一件都没有的不写这一格 |
+| `lazy` | 可选的 `ToolDirectory` | 合并的名字和两个入口的完整声明。只在实际合并时写入，读回时照原样发送 |
 | `core` | `CoreTexts` | 随核心附带的字 |
 | `step_limit` | 整数或 `null` | 一个回合最多请求几次模型，每一轮都照它；`null` 是不限（施工 AE-1，下面「步数上限」）：有人看着的主会话是 `null`，没人看着的主会话照预设 `[limits] unattended_steps`（出厂 500），通用子代理 800 |
 | `auto_step_limit` | 整数 | 不是人开的回合（定时任务、重启接着干、回报叫醒、别的会话和 harness 发来的……）最多请求几次模型，内核取它和 `step_limit` 里小的（施工 AE-1）：主会话照预设 `[limits] unattended_steps`（出厂 500），通用子代理 800。排在 `step_limit` 后面。以前造的快照里没有（那时 `step_limit` 一律是 `null`），不读成不限：照 `attended` 读成出厂的，有人看着的 `(null, 500)`，没人看着的 `(500, 500)`；没有的不写，旧快照字节、哈希不变 |
@@ -58,6 +60,8 @@
 | `memory` | 字符串 | 记忆的范围（施工 R-3 下，`memory.md`「范围」）：`persona`、`off`（`session` 施工 FH-1 去掉，读到的照认不出的），造会话时定（`with_memory`），新造的都写明；排在 `peers` 后面、最后。以前造的快照里没有，读成没有、不写，照 `persona`；认不出的照 `off` |
 
 **`ToolEntry`**：`name`、`description`、`parameters`（参数的 JSON Schema，原样的 JSON）、`access`（`read`、`write`、`execute`、`network`、`outbound`、`venue`（施工 O-31 前）、`install`（施工 F-10 下），不认识的原样留着），照这个先后；`clicall`（施工 M-2：脚本里能调，来处的默认、配置的 `clicall.*` 算好了写进来；预设关了「脚本调工具」的一律假，施工 M-6）是真的才写，以前造的快照读成假，字节不变（以前的会话里脚本一件都调不了，2026-10-20 项目主人定）。`package`（施工 WK-2：这件从哪个软件包来，组工具面时照目录的 `Catalog::package_of` 写进来；回合开始重筛时目录里没了的这件照它认是不是程序升级拿掉的，`providers.md`「目录换代」第 3 条）有才写，不进 tools 数组，以前造的快照读成没有，字节不变。以前造的快照里还可能有 `need_load`（施工 L-1，FL-1 拆了）：读的时候不认，照完整格式发。
+
+工具条目最后的 `lazy_group` 记录预设选中的 MCP 服务或扩展包。没有选中的不写。合并只改变发给模型的工具面，原工具仍按原名保存完整规则。选择和估算见 `kernel/request.md`「插件工具按需加载」（施工 LL-1）。
 
 **`CoreTexts`**，每一格是 `resources/core/` 下一份文件的原文：
 

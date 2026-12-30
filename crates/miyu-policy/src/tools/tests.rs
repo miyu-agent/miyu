@@ -18,6 +18,7 @@ fn entry(name: &str, access: Access, parameters: &str) -> ToolEntry {
         runs_commands: false,
         command_only: false,
         role: None,
+        lazy_group: None,
         package: None,
     }
 }
@@ -334,3 +335,5 @@ fn a_package_is_kept_in_the_snapshot_only_when_there_is_one() {
     let sent = serde_json::to_string(&specs).expect("写得出");
     assert!(!sent.contains("package"), "不发给模型：{sent}");
 }
+
+mod lazy;

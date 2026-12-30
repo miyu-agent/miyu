@@ -33,7 +33,7 @@ impl Actor {
             let context = blocking(move || {
                 let snapshot = &refresh.snapshot;
                 let system = system_of(&refresh, snapshot, breakdown.system);
-                let offered = miyu_policy::sent_names(&snapshot.tools);
+                let offered = snapshot.sent_names();
                 Context {
                     breakdown,
                     system,

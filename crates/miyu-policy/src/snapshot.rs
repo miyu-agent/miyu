@@ -49,6 +49,9 @@ pub struct Snapshot {
     /// 一样，M3 造的会话照旧读得回来、哈希不变。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<ToolEntry>,
+    /// 合并的工具名和两个入口的声明（设计 25 W11），没有时保留原来的字节。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lazy: Option<tools::lazy::Directory>,
     /// 随核心附带的字。
     pub core: CoreTexts,
     /// 一个回合最多请求几次模型，每一轮都照它；没有就是不限（`02-内核.md` 第六节「工具怎么调、下一步怎么走」）。有人看着的
@@ -320,8 +323,13 @@ impl Snapshot {
             private_media: self.private_media()?,
             group: self.group.as_ref().map(GroupChat::texts).transpose()?,
         };
-        // 工具一律全量（施工 FL-1，设计 25 W10）：以前造的快照里登记成要先加载的、冻着先加载的字的，也照完整格式发。
-        let (face, rules) = tools::split(&self.tools)?;
+        // 只有明确选中的新目录才合并。旧快照的 need_load 仍照完整格式发（设计 25 W10、W11）。
+        let (mut face, rules) = tools::split(&self.tools)?;
+        let deferred = self
+            .lazy
+            .as_ref()
+            .map(|directory| directory.project(&mut face))
+            .unwrap_or_default();
         let stable = Stable {
             tools: face,
             system: self.system.clone(),
@@ -341,6 +349,7 @@ impl Snapshot {
             assembler: std::sync::Arc::new(DefaultAssembler::new(stable, texts)),
             facts,
             tools: rules,
+            deferred,
             step_limit: steps.every,
             auto_step_limit: steps.auto,
             tool_texts: self.tool_texts()?,

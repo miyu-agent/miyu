@@ -275,3 +275,45 @@ fn the_background_only_parameter_follows_what_the_tool_declares() {
         ["command", "later", "run_in_background"]
     );
 }
+
+#[test]
+fn lazy_only_marks_visible_provider_tools_and_leaves_commands_alone() {
+    let catalog = catalog()
+        .replacing(
+            "stats",
+            vec![
+                Fake::new("summarize", Access::Read, Act::Echo),
+                Fake::new("frequency", Access::Read, Act::Echo),
+                Fake::commanding("command", Access::Execute, None, Act::Echo),
+                Fake::in_venues(
+                    "elsewhere",
+                    Access::Read,
+                    Venues {
+                        local: false,
+                        private: true,
+                        group: true,
+                    },
+                    Act::Echo,
+                ),
+            ],
+        )
+        .unwrap();
+    let face = scripted_face(
+        &catalog,
+        Some("[lazy]\nstats = true\nbasesystem = true\n[tools]\nfrequency = false"),
+    );
+    assert!(
+        !face
+            .iter()
+            .any(|tool| matches!(&*tool.name, "elsewhere" | "frequency"))
+    );
+    for name in ["read", "command", "summarize"] {
+        let tool = face.iter().find(|tool| tool.name == name).unwrap();
+        assert_eq!(
+            tool.lazy_group.as_deref(),
+            (name == "summarize").then_some("stats")
+        );
+    }
+    let old = scripted_face(&catalog, None);
+    assert!(old.iter().all(|tool| tool.lazy_group.is_none()));
+}

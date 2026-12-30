@@ -56,5 +56,5 @@ impl Actor {
 }
 
 fn offered(snapshot: &Snapshot) -> Vec<String> {
-    miyu_policy::sent_names(&snapshot.tools)
+    snapshot.sent_names()
 }

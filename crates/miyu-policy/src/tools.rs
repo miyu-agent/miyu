@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::snapshot::{BuildError, Snapshot};
 
 pub(crate) mod choice;
+pub(crate) mod lazy;
 
 pub use choice::Choice;
 
@@ -52,6 +53,9 @@ pub struct ToolEntry {
     /// 和以前一样，那些会话照以前的办法留着目录里没了的。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
+    /// 预设选中的提供者工具组。未选中的省略，旧快照不变（设计 25 W11）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lazy_group: Option<String>,
 }
 
 /// 执行器替工具写给模型的几句（施工 4-2）：快照里有、核心的目录里没有的工具；随包卸掉了的工具（施工 F-5 中）；工具执行时
@@ -118,6 +122,7 @@ impl Snapshot {
     #[must_use]
     pub fn with_tools(mut self, mut tools: Vec<ToolEntry>) -> Snapshot {
         tools.sort_by(|one, other| one.name.cmp(&other.name));
+        self.lazy = lazy::Directory::build(&tools);
         self.tools = tools;
         self
     }
@@ -125,9 +130,23 @@ impl Snapshot {
 
 /// 工具面照发出去的先后（名字的字节序）：`session.tools` 照它列（施工 S-T）。不上工具面的不在里面；工具面读不成的是空的。
 pub fn sent_names(tools: &[ToolEntry]) -> Vec<String> {
+    names(tools, lazy::Directory::build(tools).as_ref())
+}
+
+impl Snapshot {
+    /// 已经冻结的工具面照发出的顺序列名字，旧会话不重新决定是否合并。
+    pub fn sent_names(&self) -> Vec<String> {
+        names(&self.tools, self.lazy.as_ref())
+    }
+}
+
+fn names(tools: &[ToolEntry], directory: Option<&lazy::Directory>) -> Vec<String> {
     let Ok((mut face, _)) = split(tools) else {
         return Vec::new();
     };
+    if let Some(directory) = directory {
+        directory.project(&mut face);
+    }
     face.sort_by(|one, other| one.name.cmp(&other.name));
     face.into_iter().map(|spec| spec.name).collect()
 }

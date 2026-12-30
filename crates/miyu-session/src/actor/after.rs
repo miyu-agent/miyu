@@ -38,11 +38,12 @@ impl Actor {
                 Body::MessageAssistant(reply) => {
                     for block in &reply.blocks {
                         if let Block::ToolCall(call) = block
-                            && port.afters(&call.name, access(&call.name).as_deref())
+                            && let Some((name, args)) = self.session.tool_for_after(call)
+                            && port.afters(&name, access(&name).as_deref())
                         {
                             self.afters
                                 .0
-                                .insert(call.call_id, (call.name.clone(), call.args.clone()));
+                                .insert(call.call_id, (name.into_owned(), args.into_owned()));
                         }
                     }
                 }

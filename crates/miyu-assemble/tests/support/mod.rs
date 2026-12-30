@@ -89,6 +89,7 @@ fn policy_with(system: String) -> Policy {
         ]),
         step_limit: Some(3),
         auto_step_limit: None,
+        deferred: Default::default(),
         tool_texts: tool_texts(),
         attended: true,
         resumes: 3,

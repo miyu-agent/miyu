@@ -1,0 +1,1 @@
+Get the full description and parameters of one listed tool by name.

@@ -13,6 +13,7 @@ impl Snapshot {
         self.system.clear();
         self.demos.clear();
         self.tools.clear();
+        self.lazy = None;
         self.compaction = None;
         self.jobs = None;
         self.recap = None;

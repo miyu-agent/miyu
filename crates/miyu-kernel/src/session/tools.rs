@@ -6,6 +6,7 @@
 
 use super::Session;
 use super::action::Action;
+use super::lazy::Target;
 use super::step::{Pending, State, Step};
 use super::turn::{Interjection, Stage};
 use crate::block::{Block, Text, ToolCall};
@@ -61,7 +62,7 @@ impl Session {
                 .as_ref()
                 .map(|interjection| (interjection.by.clone(), interjection.cause.clone()))
         });
-        for call in calls {
+        for mut call in calls {
             if let Some((by, skip_cause)) = &skipping {
                 let text = self.policy.tool_texts.skipped();
                 events.push(self.written_result(
@@ -70,6 +71,27 @@ impl Session {
                     Some(skip_cause.clone()),
                     call.call_id,
                     ToolStatus::Skipped,
+                    text,
+                ));
+                continue;
+            }
+            let answer = match self.resolve_tool(&call) {
+                Ok(Target::Direct) => None,
+                Ok(Target::Invoke(inner)) => {
+                    call.name = inner.name;
+                    call.args = inner.arguments_json;
+                    None
+                }
+                Ok(Target::Description(text)) => Some((ToolStatus::Ok, text)),
+                Err(text) => Some((ToolStatus::Error, text)),
+            };
+            if let Some((status, text)) = answer {
+                events.push(self.written_result(
+                    at,
+                    By::Kernel,
+                    cause.clone(),
+                    call.call_id,
+                    status,
                     text,
                 ));
                 continue;

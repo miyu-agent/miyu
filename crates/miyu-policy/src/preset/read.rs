@@ -1,5 +1,5 @@
 //! 预设文件怎么读（施工 P-2 上；施工 F-3 上从 `preset.rs` 挪出来：那边放不下了）：`[preset]`、`[features]`、`[software]`、
-//! `[tools]`、`[limits]`（施工 AE-1）五张表，写错的报第一处，带代码、第几行。
+//! `[tools]`、`[limits]`（施工 AE-1）、`[lazy]`（施工 LL-1）六张表，写错的报第一处，带代码、第几行。
 
 use miyu_config::phrases::{self, Label, PhraseError};
 use miyu_config::secret::valid_name;
@@ -30,9 +30,9 @@ const UNATTENDED_STEPS: &str = "unattended_steps";
 pub enum Code {
     /// 读不成 TOML。
     Syntax,
-    /// 多了 `[preset]`、`[features]`、`[software]`、`[tools]`、`[limits]` 以外的表。
+    /// 多了 `[preset]`、`[features]`、`[software]`、`[tools]`、`[limits]`、`[lazy]` 以外的表。
     UnknownTable,
-    /// 这五样有一样不是表。
+    /// 上述各项有一样不是表。
     NotATable,
     /// `[preset]`、`[limits]` 里多了别的键。
     UnknownKey,
@@ -44,9 +44,9 @@ pub enum Code {
     EmptyPhrase,
     /// `unlisted` 不是 `on`、`off`。
     BadUnlisted,
-    /// `[software]` 的键不是合写法的软件包编号。
+    /// `[software]`、`[lazy]` 的键不是合写法的软件包编号。
     BadSoftware,
-    /// `[features]`、`[software]` 的值不是开关。
+    /// `[features]`、`[software]`、`[lazy]` 的值不是开关。
     NotBool,
     /// `[tools]` 的键不是工具名的写法。
     BadTool,
@@ -153,6 +153,10 @@ fn read_as(text: &str, shipped: bool) -> Result<PresetFile, Problem> {
                 let switches = reader.switches(key, item, Code::BadSoftware, "a package id")?;
                 file.software.extend(switches);
             }
+            "lazy" => {
+                let switches = reader.switches(key, item, Code::BadSoftware, "a package id")?;
+                file.lazy.extend(switches);
+            }
             "tools" => {
                 for (name, item) in reader.table(key, item)?.iter() {
                     if !tool_name(name) {
@@ -195,8 +199,8 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    /// `[features]`、`[software]`（叫 `key`）：编号照包编号的写法、不合的报 `bad`，值是开关（施工 F-3 上从 `[software]` 那一段
-    /// 抽出来，两张表一个读法）。`what` 是英文那一句里怎么称呼编号。
+    /// `[features]`、`[software]`、`[lazy]`（叫 `key`）：编号照包编号的写法、不合的报 `bad`，值是开关（施工 F-3 上从 `[software]` 那一段
+    /// 抽出来，各表一个读法）。`what` 是英文那一句里怎么称呼编号。
     fn switches(
         &self,
         key: &str,
