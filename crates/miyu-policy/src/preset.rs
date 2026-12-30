@@ -134,6 +134,17 @@ impl PresetFile {
         self.own = features.connected_to(venue);
     }
 
+    /// 在逐件设置没有指定时选择组。手动组独立于调用计数，自动候选跨包合算（设计 25 W12）。
+    pub fn lazy_group(&self, group: String, frequent: bool) -> Option<crate::LazyGroup> {
+        match self.lazy.get(&group) {
+            Some(true) => Some(crate::LazyGroup::Group(group)),
+            None if self.auto_lazy == Some(true) && !frequent => {
+                Some(crate::LazyGroup::Automatic { group })
+            }
+            _ => None,
+        }
+    }
+
     /// 是否允许把大技能目录换成检索入口。
     pub fn search_skills(&self) -> bool {
         self.lazy_skills.or(self.auto_lazy).unwrap_or(false)

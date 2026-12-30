@@ -1,4 +1,4 @@
-//! 预设选中的工具组共用两个固定入口（设计 25 W11）。只在组工具面时决定，回放照快照。
+//! 预设选中的工具组共用两个固定入口（设计 25 W11、W12）。只在组工具面时决定，回放照快照。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -23,6 +23,7 @@ impl Directory {
     pub(super) fn build(tools: &[ToolEntry]) -> Option<Self> {
         let mut counts = BTreeMap::new();
         let mut individual = BTreeSet::new();
+        let mut automatic = BTreeSet::new();
         for tool in tools {
             if matches!(
                 tool.name.as_str(),
@@ -32,36 +33,48 @@ impl Directory {
             }
             match &tool.lazy_group {
                 Some(LazyGroup::Group(group)) => *counts.entry(group).or_insert(0) += 1,
+                Some(LazyGroup::Automatic { .. }) => {
+                    automatic.insert(tool.name.clone());
+                }
                 Some(LazyGroup::Individual {}) => {
                     individual.insert(tool.name.clone());
                 }
                 None => {}
             }
         }
-        let groups = counts.values().any(|&count| count > 2);
-        if !groups && individual.is_empty() {
+        let groups: BTreeSet<_> = tools
+            .iter()
+            .filter_map(|tool| match &tool.lazy_group {
+                Some(LazyGroup::Group(group)) if counts[group] > 2 => Some(tool.name.clone()),
+                _ => None,
+            })
+            .collect();
+        if individual.is_empty() && groups.is_empty() && automatic.len() < 3 {
             return None;
         }
         let (mut face, _) = split(tools).ok()?;
         face.sort_by(|a, b| a.name.cmp(&b.name));
-        let fixed = if individual.is_empty() {
+        let mut selected = if individual.is_empty() {
             None
         } else {
             Some(Self::new(&face, individual)?)
         };
-        if !groups {
-            return fixed;
-        }
-
-        // 单件指定的节省在两边都有，不能让大工具替不划算的组抵消开销。
-        let mut names = BTreeSet::new();
-        for tool in tools {
-            if let Some(LazyGroup::Group(group)) = &tool.lazy_group
-                && counts[group] > 2
-            {
-                names.insert(tool.name.clone());
+        // 手动组按请求和工具结果两次算。自动候选已排除常用工具，再计一次后续请求。
+        for (names, requests) in [(groups, 2), (automatic, 3)] {
+            if names.len() >= 3 {
+                selected = Self::consider(&face, selected, names, requests);
             }
         }
+        selected
+    }
+
+    /// 只比较这次加入的候选，逐件指定和前一步已经节省的字节不能重复计算。
+    fn consider(
+        face: &[ToolSpec],
+        fixed: Option<Self>,
+        mut names: BTreeSet<String>,
+        requests: usize,
+    ) -> Option<Self> {
         let mut largest = 0;
         for spec in face.iter().filter(|spec| names.contains(&spec.name)) {
             largest = largest.max(serde_json::to_vec(spec).ok()?.len());
@@ -69,10 +82,10 @@ impl Directory {
         if let Some(directory) = &fixed {
             names.extend(directory.names.iter().cloned());
         }
-        let directory = Self::new(&face, names)?;
-        let full = Self::bytes(&face, fixed.as_ref())?;
-        let folded = Self::bytes(&face, Some(&directory))?;
-        if 2 * full.saturating_sub(folded) > folded + largest {
+        let directory = Self::new(face, names)?;
+        let full = Self::bytes(face, fixed.as_ref())?;
+        let folded = Self::bytes(face, Some(&directory))?;
+        if requests * full.saturating_sub(folded) > folded + largest {
             Some(directory)
         } else {
             fixed

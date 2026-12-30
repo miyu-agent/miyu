@@ -83,3 +83,22 @@ fn lazy_tool_switches_report_invalid_names_and_values() {
         assert_eq!(problem.detail, detail);
     }
 }
+
+#[test]
+fn only_automatic_candidates_follow_frequency() {
+    use crate::LazyGroup;
+    let file = read("[preset]\nauto_lazy = true\n[lazy]\npick = true\nskip = false").unwrap();
+    for frequent in [true, false] {
+        assert_eq!(
+            file.lazy_group("pick".into(), frequent),
+            Some(LazyGroup::Group("pick".into()))
+        );
+        assert_eq!(file.lazy_group("skip".into(), frequent), None);
+        assert_eq!(
+            file.lazy_group("other".into(), frequent),
+            (!frequent).then(|| LazyGroup::Automatic {
+                group: "other".into()
+            })
+        );
+    }
+}

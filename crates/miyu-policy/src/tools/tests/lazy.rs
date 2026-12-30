@@ -240,3 +240,54 @@ fn native_discovery_is_a_subset_of_the_frozen_visible_face() {
     );
     assert!(loaded.bare().discovery().is_none());
 }
+
+#[test]
+fn automatic_candidates_share_a_budget_and_replay_the_selected_directory() {
+    let mut tools = directory(7);
+    for (i, tool) in tools.iter_mut().enumerate() {
+        tool.lazy_group = Some(LazyGroup::Automatic {
+            group: format!("package-{i}"),
+        });
+    }
+    // 其余工具也占声明空间。两次省下的字节不够多查一次，三次才够。
+    let mut direct = entry("direct", Access::Read, READ_PARAMETERS);
+    direct.description = "x".repeat(7000);
+    tools.push(direct);
+    let mut manual = tools.clone();
+    for tool in &mut manual[..7] {
+        tool.lazy_group = Some(LazyGroup::Group("manual".into()));
+    }
+    assert!(engineer().with_tools(manual).lazy.is_none());
+    let snapshot = engineer().with_tools(tools.clone());
+    let frozen = Snapshot::from_bytes(&snapshot.to_bytes()).unwrap();
+    assert_eq!(frozen.policy().unwrap().deferred.len(), 7);
+    assert_eq!(
+        frozen.sent_names(),
+        ["direct", "plugin_describe", "plugin_invoke"]
+    );
+    tools.reverse();
+    assert_eq!(frozen.to_bytes(), engineer().with_tools(tools).to_bytes());
+}
+
+#[test]
+fn automatic_candidates_cannot_spend_the_savings_from_manual_groups() {
+    let mut tools = directory(40);
+    for tool in &mut tools[..3] {
+        tool.lazy_group = Some(LazyGroup::Automatic {
+            group: "stats".into(),
+        });
+        tool.parameters = serde_json::from_str(READ_PARAMETERS).unwrap();
+    }
+    let snapshot = engineer().with_tools(tools);
+    assert_eq!(snapshot.policy().unwrap().deferred.len(), 37);
+    assert_eq!(
+        snapshot.sent_names(),
+        [
+            "lookup_0",
+            "lookup_1",
+            "lookup_2",
+            "plugin_describe",
+            "plugin_invoke"
+        ]
+    );
+}

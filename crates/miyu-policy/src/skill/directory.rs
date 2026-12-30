@@ -16,7 +16,7 @@ pub struct Directory {
 }
 
 impl Directory {
-    /// 只有省下的目录字节够发两份声明和最大的一页结果才换。小目录和同名冲突照旧。
+    /// 两次请求各扣除检索入口和提示后，净节省要能抵消最大的一页。小目录和同名冲突照旧。
     pub fn build(tools: &[crate::ToolEntry], full: &str, items: Vec<SkillSummary>) -> Option<Self> {
         if items.len() <= SKILL_RESULTS || tools.iter().any(|tool| tool.name == SKILL_SEARCH) {
             return None;
@@ -37,8 +37,9 @@ impl Directory {
         }
         sizes.sort_unstable();
         let page = 1 + sizes.iter().rev().take(SKILL_RESULTS).sum::<usize>();
-        let cost = 2 * serde_json::to_vec(&entry).ok()?.len() + page;
-        (full.len() > cost).then_some(Self { entry, items })
+        let directory = Self { entry, items };
+        let overhead = serde_json::to_vec(&directory.entry).ok()?.len() + directory.notice().len();
+        (2 * full.len().saturating_sub(overhead) > page).then_some(directory)
     }
 
     /// 只给模型条数和入口，不交出名字、说明和路径。

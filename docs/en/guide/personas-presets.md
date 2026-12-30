@@ -230,9 +230,9 @@ If you have many skills and plugins, enable automatic selection in the existing 
 auto_lazy = true
 ```
 
-Miyu considers tool counts and schema sizes. New sessions keep full declarations for tools dispatched at least twice since the core started. The remaining tools follow the size check below. Changes in usage counts alone leave the tools in existing sessions unchanged. Restarting the core resets the counts. Use `[lazy]` to override the choice for individual groups.
+New sessions keep full declarations for tools dispatched at least twice since the core started. Miyu considers the remaining eligible tools together across plugins, even when each plugin provides only one or two tools. It needs at least three candidates. The estimated savings over three requests must exceed the size of one more tool list plus the largest candidate declaration. Changes in usage counts alone leave the tools in existing sessions unchanged. Restarting the core resets the counts. Use `[lazy]` to override the choice for individual groups.
 
-For large skill directories, the AI can use `skill_search` to find up to five matches by name or keyword. It still reads `SKILL.md` for the instructions. Skills that require you to invoke them explicitly stay out of search results. To enable skill search alone, set `lazy_skills = true` under `[preset]`. Set `lazy_skills = false` to keep the full skill list with automatic selection enabled.
+If more than five skills are visible and the savings over two requests cover a page of results, the AI can use `skill_search` to find up to five matches by name or keyword. It still reads `SKILL.md` for the instructions. Skills that require you to invoke them explicitly stay out of search results. To enable skill search alone, set `lazy_skills = true` under `[preset]`. Set `lazy_skills = false` to keep the full skill list with automatic selection enabled.
 
 ### Look up parameters on demand for large plugins
 

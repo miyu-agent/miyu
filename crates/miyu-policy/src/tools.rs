@@ -19,12 +19,17 @@ pub(crate) mod lazy;
 
 pub use choice::Choice;
 
-/// 预设如何选中这件工具（施工 LL-3）。原来的组名仍存字符串，单件指定存空对象。
+/// 预设如何选中这件工具（施工 LL-3、LL-5）。旧快照里的字符串仍按手动组估算。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum LazyGroup {
     /// 按组或自动选择，要比较候选数量和声明大小。
     Group(String),
+    /// 自动候选跨包共用一次估算。保留来源，和手动指定的组区分。
+    Automatic {
+        /// 软件包或 MCP 服务的组名。
+        group: String,
+    },
     /// 人在预设里逐件选中，组里只有这一件也按需查询。
     Individual {},
 }

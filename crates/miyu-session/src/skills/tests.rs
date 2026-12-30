@@ -228,3 +228,15 @@ fn searching_only_includes_visible_skills_and_preserves_small_catalogs() {
     skills[1].head.description = "A new topic".to_owned();
     assert_ne!(listed(&face, &skills, true).search, Some(search));
 }
+
+#[test]
+fn repeated_skill_catalogs_pay_for_one_page_only_when_the_summaries_are_large() {
+    let face = [tool(LEGACY_READ)];
+    for (count, repeats, search) in [(5, 40, false), (6, 1, false), (6, 40, true)] {
+        let skills: Vec<_> = (0..count)
+            .map(|i| skill(&format!("guide-{i}"), &"topic ".repeat(repeats)))
+            .collect();
+        let listed = catalog(&resources(), &face, &skills, true).unwrap();
+        assert_eq!(listed.search.is_some(), search, "{count} × {repeats}");
+    }
+}

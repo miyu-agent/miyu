@@ -389,3 +389,33 @@ fn explicit_lazy_tools_override_groups_and_automatic_selection() {
         );
     }
 }
+
+#[test]
+fn automatic_loading_pools_small_providers_without_overriding_explicit_choices() {
+    let mut providers = catalog();
+    for name in ["first", "second", "third", "manual", "direct"] {
+        providers = providers
+            .replacing(name, vec![Fake::new(name, Access::Read, Act::Echo)])
+            .unwrap();
+    }
+    let mut face = scripted_face(
+        &providers,
+        Some("[preset]\nauto_lazy = true\n[lazy]\nmanual = true\ndirect = false"),
+    );
+    for tool in &mut face {
+        if tool.lazy_group.is_some() {
+            tool.parameters = serde_json::from_str(&format!(
+                r#"{{"type":"object","description":"{}"}}"#,
+                "field ".repeat(300)
+            ))
+            .unwrap();
+        }
+    }
+    let sent = miyu_policy::sent_names(&face);
+    for name in ["first", "second", "third"] {
+        assert!(!sent.iter().any(|n| n == name), "{sent:?}");
+    }
+    for name in ["manual", "direct", "plugin_describe", "plugin_invoke"] {
+        assert!(sent.iter().any(|n| n == name), "{sent:?}");
+    }
+}
