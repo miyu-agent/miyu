@@ -8,7 +8,6 @@
   <a href="https://github.com/miyu-agent/miyu/stargazers"><img src="https://img.shields.io/github/stars/miyu-agent/miyu?style=flat&logo=github&label=Stars" alt="GitHub stars"></a>
   <a href="https://miyu-agent.github.io/"><img src="https://img.shields.io/badge/-%E5%AE%98%E7%BD%91-8a63d2?style=flat&logo=homeassistantcommunitystore&logoColor=white" alt="官网"></a>
   <a href="https://space.bilibili.com/9202840"><img src="https://img.shields.io/badge/-bilibili-00A1D6?style=flat&logo=bilibili&logoColor=white" alt="bilibili"></a>
-  <a href="https://github.com/SHORiN-KiWATA/.github/blob/main/SPONSOR.md"><img src="https://img.shields.io/badge/-%E8%B5%9E%E5%8A%A9-ea4aaa?style=flat&logo=githubsponsors&logoColor=white" alt="赞助"></a>
 </p>
 
 <p align="center">
@@ -70,6 +69,10 @@ Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优�
 
 - [快速上手](docs/zh/guide/quickstart.md)
 - [完整文档](docs/zh/README.md)
+
+## 赞助
+
+我用业余时间自费开发了这个项目，如果觉得不错的话可以到[赞助页](https://github.com/SHORiN-KiWATA/.github/blob/main/SPONSOR.md)赞助一手，你的支持会让它持续更新下去。
 
 ## 许可证
 

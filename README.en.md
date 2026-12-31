@@ -8,7 +8,6 @@
   <a href="https://github.com/miyu-agent/miyu/stargazers"><img src="https://img.shields.io/github/stars/miyu-agent/miyu?style=flat&logo=github&label=Stars" alt="GitHub stars"></a>
   <a href="https://miyu-agent.github.io/"><img src="https://img.shields.io/badge/-Website-8a63d2?style=flat&logo=homeassistantcommunitystore&logoColor=white" alt="Website"></a>
   <a href="https://space.bilibili.com/9202840"><img src="https://img.shields.io/badge/-bilibili-00A1D6?style=flat&logo=bilibili&logoColor=white" alt="bilibili"></a>
-  <a href="https://github.com/SHORiN-KiWATA/.github/blob/main/SPONSOR.md"><img src="https://img.shields.io/badge/-Sponsor-ea4aaa?style=flat&logo=githubsponsors&logoColor=white" alt="Sponsor"></a>
 </p>
 
 <p align="center">
@@ -70,6 +69,10 @@ Read the following articles for a quick look at how to install Miyu and the basi
 
 - [Quick start](docs/en/guide/quickstart.md)
 - [Full documentation](docs/en/README.md)
+
+## Sponsor
+
+I build this project in my spare time and at my own expense. If you like it, you can chip in on the [sponsor page](https://github.com/SHORiN-KiWATA/.github/blob/main/SPONSOR.md). Your support keeps it going.
 
 ## License
 
