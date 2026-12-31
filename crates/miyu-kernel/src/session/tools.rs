@@ -80,6 +80,7 @@ impl Session {
                 ));
                 continue;
             }
+            let discovered = self.policy.deferred.contains_key(&call.name);
             let answer = match self.resolve_tool(&call) {
                 Ok(Target::Direct) => None,
                 Ok(Target::Invoke(inner)) => {
@@ -126,6 +127,7 @@ impl Session {
                     name: call.name,
                     args,
                     access,
+                    discovered,
                     state: State::Waiting,
                     asked: None,
                     questions: Vec::new(),
@@ -234,6 +236,14 @@ impl Session {
             return Vec::new();
         };
         call.state = State::Done;
+        if result.status == ToolStatus::Error && call.discovered && call.access == Access::Read {
+            result.blocks.push(super::lazy::rediscover(
+                &self.policy,
+                &self.history,
+                turn.id,
+                call,
+            ));
+        }
         // 要结束这一轮（施工 4-14）：记下头一件，这一步齐了再结束，同一步别的照常跑完。
         if result.end_turn && result.status == ToolStatus::Ok && step.ending.is_none() {
             step.ending = Some(call_id);

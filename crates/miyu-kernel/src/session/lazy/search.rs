@@ -61,21 +61,42 @@ fn cjk(ch: char) -> bool {
     matches!(ch, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7af}' | '\u{20000}'..='\u{323af}')
 }
 
+/// 只折叠一层英文词尾。短词、编号和中日韩词仍须整词命中（施工 LL-8）。
+fn stem(word: &str) -> &str {
+    if word.len() > 4 && word.bytes().all(|b| b.is_ascii_alphabetic()) {
+        for suffix in ["ures", "ure", "ing", "ed", "s"] {
+            if let Some(root) = word.strip_suffix(suffix)
+                && root.len() >= 4
+            {
+                return root;
+            }
+        }
+    }
+    word
+}
+
+#[derive(Clone, Default)]
+struct Hits {
+    count: u32,
+    direct: bool,
+}
+
 struct Document<'a> {
     spec: &'a ToolSpec,
-    counts: Vec<u32>,
+    counts: Vec<Hits>,
     length: u32,
 }
 
 impl<'a> Document<'a> {
-    fn of(spec: &'a ToolSpec, terms: &BTreeMap<String, usize>) -> Self {
-        let mut counts = vec![0; terms.len()];
+    fn of(spec: &'a ToolSpec, terms: &BTreeMap<&str, usize>, words: &BTreeSet<String>) -> Self {
+        let mut counts = vec![Hits::default(); terms.len()];
         let mut length = 0;
         for text in [&spec.name, &spec.description] {
             tokens(text, |term| {
                 length += 1;
-                if let Some(&i) = terms.get(term) {
-                    counts[i] += 1;
+                if let Some(&i) = terms.get(stem(term)) {
+                    counts[i].count += 1;
+                    counts[i].direct |= words.contains(term);
                 }
             });
         }
@@ -91,8 +112,10 @@ impl<'a> Document<'a> {
         self.counts
             .iter()
             .zip(weights)
-            .map(|(&count, weight)| {
-                let count = f64::from(count);
+            .map(|(hits, weight)| {
+                // 同词干只算一次文档频率，纯词形命中降权。
+                let weight = if hits.direct { *weight } else { weight * 0.5 };
+                let count = f64::from(hits.count);
                 weight * count * (K1 + 1.0) / (count + scale)
             })
             .sum()
@@ -136,10 +159,11 @@ pub(in crate::session) fn lookup<'a>(
     if words.is_empty() {
         return Some(Vec::new());
     }
-    let terms: BTreeMap<_, _> = words.into_iter().zip(0..).collect();
+    let roots: BTreeSet<_> = words.iter().map(|word| stem(word)).collect();
+    let terms: BTreeMap<_, _> = roots.into_iter().zip(0..).collect();
     let documents: Vec<_> = directory
         .values()
-        .map(|spec| Document::of(spec, &terms))
+        .map(|spec| Document::of(spec, &terms, &words))
         .collect();
     let mut total = 0.0;
     let mut number = 0.0;
@@ -147,8 +171,8 @@ pub(in crate::session) fn lookup<'a>(
     for document in &documents {
         total += f64::from(document.length);
         number += 1.0;
-        for (&count, frequency) in document.counts.iter().zip(&mut frequencies) {
-            if count > 0 {
+        for (hits, frequency) in document.counts.iter().zip(&mut frequencies) {
+            if hits.count > 0 {
                 *frequency += 1.0;
             }
         }

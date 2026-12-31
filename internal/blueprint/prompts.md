@@ -923,6 +923,17 @@ The result is cut.
 (no output)
 ```
 
+#### `core/plugin-rediscover.txt`
+
+- 什么时候加进来：检索后按原名调用只读工具出错时
+- token：15（o200k_base，另计可选的查询对象）
+- 为什么加：原生检索漏掉引用工具后模型反复猜编号，提示按字段再查（施工 LL-8）
+- 指纹：`94f5cf1a`
+
+```text
+If the tool doesn't fit, search again by reference field or tool name.
+```
+
 #### `core/tool-results/unknown.txt`
 
 - 什么时候加进来：模型编了没有的工具名

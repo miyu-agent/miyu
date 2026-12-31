@@ -33,6 +33,8 @@ pub(super) struct Pending {
     pub(super) args: String,
     /// 工具的访问类别。
     pub(super) access: Access,
+    /// 检索后按原名执行的工具。兼容入口在派发前已经换成了真实名字，不能从名字反推。
+    pub(super) discovered: bool,
     /// 走到了哪。
     pub(super) state: State,
     /// 请人确认过的：请求里内核要看的两样。没请人确认过就没有。

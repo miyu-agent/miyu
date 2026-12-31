@@ -12,7 +12,10 @@ use crate::tool::{
     SkillSummary, Worded,
 };
 
+mod recovery;
 pub(super) mod search;
+
+pub(super) use recovery::rediscover;
 
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]

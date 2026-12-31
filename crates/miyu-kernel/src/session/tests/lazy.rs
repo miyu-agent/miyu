@@ -398,3 +398,5 @@ fn search_for_exact_names_returns_one_batch_in_user_order() {
         ["write", "read"]
     );
 }
+
+mod recovery;
