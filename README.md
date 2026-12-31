@@ -16,7 +16,7 @@
 
 # Miyu
 
-Miyu 是一个简单易上手，界面简洁美观，极致轻量，性能表现优秀，可扩展可自定义的 Agent Harness（智能体框架）。使用仿 Linux 的设计方式，所有代码由世界前沿 AI 编写。记忆、知识库、子代理、跨会话通讯、Loop、Skills、MCP 等基本功能开箱即用，还可以安装额外的软件包获得各种能力，例如接入通讯平台、语音输入、语音助手等等。
+Miyu 是一个简单易上手，界面简洁美观，性能表现优秀，可扩展可自定义的 Agent Harness（智能体框架）。使用仿 Linux 的设计方式，所有代码由世界前沿 AI 编写。记忆、知识库、子代理、跨会话通讯、Loop、Skills、MCP 等基本功能开箱即用，还可以安装额外的软件包获得各种能力，例如接入通讯平台、语音输入、语音助手等等。
 
 如果你不需要接入 IM 等扩展功能，我更推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
 
@@ -50,7 +50,7 @@ Miyu 是一个简单易上手，界面简洁美观，极致轻量，性能表现
 
 ## 极致性能
 
-Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优于主流 Harness。在此基础上提炼的 `litemiyu` 则在轻量化这方面做到了极致，并且完全没有牺牲使用体验。
+Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优于主流 Harness。同系列的 `litemiyu` 则在轻量化这方面做到了极致，并且完全没有牺牲使用体验。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/perf-light-use-zh-dark.webp">

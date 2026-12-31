@@ -16,7 +16,7 @@
 
 # Miyu
 
-Miyu is an Agent Harness that is simple and easy to pick up, clean and good-looking, extremely lightweight, fast, and extensible and customizable. It is designed the Linux way, and all of its code is written by the world's frontier AI. Memory, knowledge bases, subagents, cross-session messaging, Loop, Skills, MCP and other basic features work out of the box, and you can install extra packages for all kinds of abilities, such as connecting chat platforms, voice input, a voice assistant and more.
+Miyu is an Agent Harness that is simple and easy to pick up, clean and good-looking, fast, and extensible and customizable. It is designed the Linux way, and all of its code is written by the world's frontier AI. Memory, knowledge bases, subagents, cross-session messaging, Loop, Skills, MCP and other basic features work out of the box, and you can install extra packages for all kinds of abilities, such as connecting chat platforms, voice input, a voice assistant and more.
 
 If you do not need extensions such as connecting to IM apps, I would recommend [`litemiyu`](https://github.com/miyu-agent/litemiyu) instead.
 
@@ -50,7 +50,7 @@ If you do not need extensions such as connecting to IM apps, I would recommend [
 
 ## High performance
 
-Miyu beats mainstream harnesses in interaction speed, CPU usage, memory usage, disk overhead and more. `litemiyu`, distilled from it, takes lightness to the extreme without giving up any of the experience.
+Miyu beats mainstream harnesses in interaction speed, CPU usage, memory usage, disk overhead and more. `litemiyu`, from the same family, takes lightness to the extreme without giving up any of the experience.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/perf-light-use-en-dark.webp">
