@@ -57,7 +57,7 @@ Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优�
   <img alt="轻度使用测试结果：14 款 Harness 的内存、CPU 和安装占用" src="assets/perf-light-use-zh-light.webp" width="860">
 </picture>
 
-测试方法和完整数据见 [LiteMiyu 的基准测试说明](https://github.com/miyu-agent/litemiyu/blob/main/docs/zh/guide/benchmark.md)。
+测试方法和完整数据见 [LiteMiyu 的基准测试说明](https://github.com/miyu-agent/litemiyu/blob/main/docs/性能测试.md)。
 
 轻量并不意味着低质量，Miyu 在基准测试中的通过率、Token消耗数据均媲美甚至优于主流 Harness。
 
