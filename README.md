@@ -18,7 +18,7 @@
 
 Miyu 是一个简单易上手，界面简洁美观，性能表现优秀，可扩展可自定义的 Agent Harness（智能体框架）。使用仿 Linux 的设计方式，所有代码由世界前沿 AI 编写。记忆、知识库、子代理、跨会话通讯、Loop、Skills、MCP 等基本功能开箱即用，还可以安装额外的软件包获得各种能力，例如接入通讯平台、语音输入、语音助手等等。
 
-如果你不需要接入 IM 等扩展功能，我更推荐使用 [`litemiyu`](https://github.com/miyu-agent/litemiyu)。
+如果你不需要接入 IM 等扩展功能，我更推荐使用 [`mi`](https://github.com/miyu-agent/mi)。
 
 ## 预览图片
 
@@ -50,14 +50,14 @@ Miyu 是一个简单易上手，界面简洁美观，性能表现优秀，可扩
 
 ## 极致性能
 
-Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优于主流 Harness。同系列的 `litemiyu` 则在轻量化这方面做到了极致，并且完全没有牺牲使用体验。
+Miyu 在交互速度、CPU 占用、内存占用、硬盘开销等方面均优于主流 Harness。同系列的 `mi` 则在轻量化这方面做到了极致，并且完全没有牺牲使用体验。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/perf-light-use-zh-dark.webp">
   <img alt="轻度使用测试结果：14 款 Harness 的内存、CPU 和安装占用" src="assets/perf-light-use-zh-light.webp" width="860">
 </picture>
 
-测试方法和完整数据见 [LiteMiyu 的基准测试说明](https://github.com/miyu-agent/litemiyu/blob/main/docs/性能测试.md)。
+测试方法和完整数据见 [mi 的基准测试说明](https://github.com/miyu-agent/mi/blob/main/docs/性能测试.md)。
 
 轻量并不意味着低质量，Miyu 在基准测试中的通过率、Token消耗数据均媲美甚至优于主流 Harness。
 

@@ -154,7 +154,7 @@ Besides the data root, Miyu also puts files in these places:
 
 The cache directory is shared by the whole computer and does not change with `MIYU_HOME`. On Linux, `XDG_CACHE_HOME` only takes effect if it is an absolute path; on Windows, the cache directory is found from the environment variable `LOCALAPPDATA`. The cache directory holds the model catalog and the providers' icons (`models/`), the terminal UI's crash records and image cache (`tui/`), and scratch space for shell integration (`shellhook/`). All of it can be deleted and is generated again when needed; if the terminal UI crashed and you want to report the problem, keep `tui/crash.log` first.
 
-For details on these places, see [Keeping it running, and servers](service.md), [System tray](heads/applet.md) and [Terminal UI](heads/tui.md#shell-integration). LiteMiyu, the emergency tool, has its own separate directory; for details, see [Rescue](rescue.md).
+For details on these places, see [Keeping it running, and servers](service.md), [System tray](heads/applet.md) and [Terminal UI](heads/tui.md#shell-integration). mi, the emergency tool, has its own separate directory; for details, see [Rescue](rescue.md).
 
 ## Backups
 

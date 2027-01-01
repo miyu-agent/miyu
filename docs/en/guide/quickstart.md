@@ -12,7 +12,7 @@ Miyu comes in the two editions below; choose by how you like to work:
   
   Provides the terminal interface; install this edition if you use Miyu in a terminal.
 
-  >> It is best to have two agents: when one breaks, there is still the other. If you do not need extensions such as connecting to IM apps, I would recommend [`litemiyu`](https://github.com/miyu-agent/litemiyu) instead.
+  >> It is best to have two agents: when one breaks, there is still the other. If you do not need extensions such as connecting to IM apps, I would recommend [`mi`](https://github.com/miyu-agent/mi) instead.
 
 ## Install
 

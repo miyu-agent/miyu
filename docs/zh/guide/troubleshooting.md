@@ -157,7 +157,7 @@ Stop-Process -Id <进程号>
 
 ### 所有界面都打不开
 
-如果核心坏了、所有界面都打不开，就用 `miyu rescue` 进入 LiteMiyu 的应急模式来修复，应急模式不经过核心。LiteMiyu 只有 Linux x86_64 的版本，macOS、Windows 上没有。详细的见 [应急修复](rescue.md)。
+如果核心坏了、所有界面都打不开，就用 `miyu rescue` 进入 mi 的应急模式来修复，应急模式不经过核心。mi 需要单独安装，支持 Linux 和 Apple 芯片的 Mac，没有 Windows 版。详细的见 [应急修复](rescue.md)。
 
 ## 没有配置模型或密钥不对
 
@@ -276,7 +276,7 @@ AI 运行的命令可能被权限设置拦下，或者停在等待确认的状�
 | 只读模式下命令的输出后面跟着 `The sandbox blocks WMI. Commands that need it work outside the sandbox.` | Windows | 这条命令需要用到 WMI，而沙盒里连不上 WMI。 | 切换到开放权限，再让 AI 运行一次，见 [权限和沙盒](permissions.md#三个平台)。 |
 | `无法安装服务：Windows 任务计划无法携带 MIYU_HOME`，下一行是 `提示：取消设置 MIYU_HOME 后重试`；终端界面设置页的 `开机启动核心` 一项显示 `设置了 MIYU_HOME 时，Windows 上不能设为开机启动` | Windows | 任务计划无法携带环境变量。 | 用默认的数据根安装服务；如果要使用其他数据根，就使用系统托盘的 `开机时启动`，见 [数据和备份](data.md#更换数据根的位置)。 |
 | `core.log` 里有 `catalog cache unavailable`，原因写的是 `no LOCALAPPDATA` | Windows | 环境变量 `LOCALAPPDATA` 不存在，或者不是绝对路径，因此算不出缓存目录。 | 把 `LOCALAPPDATA` 设成绝对路径，然后运行 `miyu core stop`，再重新打开 Miyu。 |
-| `未找到 litemiyu`，下一行是 `提示：目前只支持 Linux` | macOS、Windows | LiteMiyu 只有 Linux x86_64 的版本，所以 `miyu rescue` 无法使用。 | 按照这一页上面的「核心无法启动或无法连接」排查，见 [应急修复](rescue.md#其他系统)。 |
+| `未找到 litemiyu`，下一行是 `提示：目前只支持 Linux` | macOS、Windows | 没有安装 mi。它支持 Apple 芯片的 Mac，提示里的「只支持 Linux」已经过时；它没有 Windows 版，所以 `miyu rescue` 在 Windows 上无法使用。 | Apple 芯片的 Mac：[安装 mi](rescue.md#安装-mi) 以后再运行一次。Windows：按照这一页上面的「核心无法启动或无法连接」排查，见 [应急修复](rescue.md#其他系统)。 |
 | `无法升级：没有这种系统的发行包`，下一行是 `提示：发行包只有 Linux x86_64、aarch64，macOS Apple 芯片，Windows x86_64；其他系统到 … 下载源码自行编译` | Intel 芯片的 Mac、ARM 的 Windows 这类系统 | Miyu 没有为这种系统发布发行包。 | 按照提示到发行页下载源码自己编译，见 [安装、升级、卸载](install.md#选择安装方式)。 |
 | `不支持当前系统。` | 取决于软件包，例如 `im` 没有 Linux aarch64 的版本 | 这个软件包没有为你这种系统打包。 | 换到这个软件包支持的系统，或者等它发布这种系统的版本。 |
 | `miyu call … --json '…'` 报 `--json takes one JSON object.`，后面一句是 `Its double quotes were lost on the way, as Windows PowerShell 5.1 does. Pipe the JSON instead: '<json>' \| miyu call <tool> --json -` | Windows | Windows PowerShell 5.1 把参数交给程序时吃掉了参数里的双引号。 | 按照提示改用管道传入：`'<json>' \| miyu call <工具> --json -`，见 [命令行](cli.md)。 |

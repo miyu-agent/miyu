@@ -154,7 +154,7 @@ $env:MIYU_HOME = 'D:\miyu'
 
 缓存目录由整台电脑共用，不会跟着 `MIYU_HOME` 改变。在 Linux 上，`XDG_CACHE_HOME` 必须是绝对路径才有效；在 Windows 上，缓存目录根据环境变量 `LOCALAPPDATA` 查找。缓存目录里存放的是模型目录和各家供应商的图标（`models/`）、终端界面的崩溃记录和图片缓存（`tui/`），以及 shell 集成的暂存（`shellhook/`）。这些都可以删除，需要时会重新生成；如果终端界面崩溃了、需要报告问题，先把 `tui/crash.log` 保留下来。
 
-这几个位置的详细说明可以看 [常驻和服务器](service.md)、[系统托盘](heads/applet.md)、[终端界面](heads/tui.md#shell-集成)。应急用的 LiteMiyu 有自己单独的目录，详细的见 [应急修复](rescue.md)。
+这几个位置的详细说明可以看 [常驻和服务器](service.md)、[系统托盘](heads/applet.md)、[终端界面](heads/tui.md#shell-集成)。应急用的 mi 有自己单独的目录，详细的见 [应急修复](rescue.md)。
 
 ## 备份
 

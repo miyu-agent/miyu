@@ -32,7 +32,7 @@
 | | [`upgrade`](#miyu-upgrade) | 升级 Miyu |
 | | [`core`](#miyu-core) | 启动、停止核心，查看它是否在运行 |
 | 排错 | [`check`](#miyu-check) | 检查手写的文件有没有写错 |
-| | [`rescue`](#miyu-rescue) | 核心出问题时用 LiteMiyu 修复 |
+| | [`rescue`](#miyu-rescue) | 核心出问题时用 mi 修复 |
 | 供脚本使用 | [`call`](#miyu-call) | 在 AI 运行的命令里调用这个会话的工具 |
 | 供编辑器使用 | [`acp`](#miyu-acp) | 让 Zed 这类编辑器把 Miyu 当作 AI 助手 |
 
@@ -733,7 +733,7 @@ miyu check ~/.miyu/root/personas/miyu/prompts/examples.md
 miyu rescue [<参数>…]
 ```
 
-`miyu rescue` 在核心出了问题时，用 LiteMiyu 的应急模式来修复。它不连接核心，而是根据 `models.chat` 填好 `LITEMIYU_RESCUE_*` 环境变量，运行 `litemiyu --rescue`，并把后面的参数原样交给它；已经设置了的变量不会被改动。它依次在 `miyu` 所在的目录、`miyu` 实际所在的目录、`PATH` 里寻找 `litemiyu`。交给 `litemiyu` 的方式和 [软件包加的命令](#软件包加的命令) 相同。
+`miyu rescue` 在核心出了问题时，用 [mi](rescue.md#什么是-mi) 的应急模式来修复。它不连接核心，而是根据 `models.chat` 填好 `LITEMIYU_RESCUE_*` 环境变量，运行 `litemiyu --rescue`，并把后面的参数原样交给它；已经设置了的变量不会被改动。它依次在 `miyu` 所在的目录、`miyu` 实际所在的目录、`PATH` 里寻找 `litemiyu`，这是 mi 保留的旧命令名。交给 `litemiyu` 的方式和 [软件包加的命令](#软件包加的命令) 相同。
 
 例如：
 
@@ -741,9 +741,9 @@ miyu rescue [<参数>…]
 miyu rescue
 ```
 
-LiteMiyu 只有 Linux 版。在 macOS、Windows 上找不到它，会输出 `未找到 litemiyu`，并提示 `目前只支持 Linux`。
+如果找不到 `litemiyu`，会输出 `未找到 litemiyu`：在 Linux 上接着提示安装方法，在 macOS、Windows 上提示 `目前只支持 Linux`。mi 支持 Linux 和 Apple 芯片的 Mac，没有 Windows 版，安装方法见 [安装 mi](rescue.md#安装-mi)。
 
-退出码使用 `litemiyu` 的退出码；找不到 `litemiyu` 时是 `1`。见 [应急修复](rescue.md)。
+退出码使用 mi 的退出码；找不到 `litemiyu` 时是 `1`。见 [应急修复](rescue.md)。
 
 ## miyu acp
 

@@ -32,7 +32,7 @@ Here are all the built-in commands, grouped by purpose:
 | | [`upgrade`](#miyu-upgrade) | Upgrades Miyu |
 | | [`core`](#miyu-core) | Starts and stops the core, and shows whether it is running |
 | Troubleshooting | [`check`](#miyu-check) | Checks hand-written files for mistakes |
-| | [`rescue`](#miyu-rescue) | Fixes the core with LiteMiyu when it has a problem |
+| | [`rescue`](#miyu-rescue) | Fixes the core with mi when it has a problem |
 | For scripts | [`call`](#miyu-call) | Calls this session's tools from a command the AI runs |
 | For editors | [`acp`](#miyu-acp) | Lets editors such as Zed use Miyu as their AI assistant |
 
@@ -733,7 +733,7 @@ For which files it checks and how to read the result, see [Troubleshooting](trou
 miyu rescue [<args>…]
 ```
 
-`miyu rescue` fixes the core with LiteMiyu's rescue mode when the core has a problem. It does not connect to the core; instead it fills in the `LITEMIYU_RESCUE_*` environment variables from `models.chat`, runs `litemiyu --rescue`, and hands it the remaining arguments unchanged; variables that are already set are left alone. It looks for `litemiyu` in the directory `miyu` is in, then in the directory `miyu` actually lives in, and then in `PATH`. It hands over to `litemiyu` in the same way as described in [Commands added by packages](#commands-added-by-packages).
+`miyu rescue` fixes the core with the rescue mode of [mi](rescue.md#what-is-mi) when the core has a problem. It does not connect to the core; instead it fills in the `LITEMIYU_RESCUE_*` environment variables from `models.chat`, runs `litemiyu --rescue`, and hands it the remaining arguments unchanged; variables that are already set are left alone. It looks for `litemiyu` in the directory `miyu` is in, then in the directory `miyu` actually lives in, and then in `PATH`; this is the former command name, which mi keeps. It hands over to `litemiyu` in the same way as described in [Commands added by packages](#commands-added-by-packages).
 
 For example:
 
@@ -741,9 +741,9 @@ For example:
 miyu rescue
 ```
 
-LiteMiyu exists only for Linux. On macOS and Windows it cannot be found, and the command prints `litemiyu not found` with the hint `only Linux is supported for now`.
+If `litemiyu` cannot be found, the command prints `litemiyu not found`, followed on Linux by a hint on how to install it, and on macOS and Windows by the hint `only Linux is supported for now`. mi supports Linux and Macs with Apple silicon and has no Windows version; see [Installing mi](rescue.md#installing-mi).
 
-The exit code is `litemiyu`'s exit code; it is `1` when `litemiyu` cannot be found. See [Rescue](rescue.md).
+The exit code is mi's exit code; it is `1` when `litemiyu` cannot be found. See [Rescue](rescue.md).
 
 ## miyu acp
 

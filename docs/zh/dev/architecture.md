@@ -156,7 +156,7 @@ Miyu 的代码分在组织 `miyu-agent` 下的多个仓库里：
 | `miyu-sdk` | 写扩展用的开发包：Python 的 `miyu_ext.py`、Rust 的 `miyu-ext` | 只使用协议 |
 | `miyu-package-template` | 软件包的模板仓库 | — |
 | `packages` | 官方软件源：收录、签名、索引，以及打包工作流 `pack.yml` | 文件 `miyu-rev` 里写着一个核心的提交，软件源按照它编译 `miyu-index` 来收录、编译 `miyu` 来打包 |
-| `litemiyu` | 单进程的精简 harness，`miyu rescue` 会启动它的应急模式 | 没有代码依赖 |
+| `mi` | 单独的轻量终端 AI Agent，`miyu rescue` 会启动它的应急模式。以前叫 LiteMiyu，命令 `litemiyu` 仍然保留 | 没有代码依赖 |
 | `miyu-scripts-*`、`miyu-skills-*` | 一个仓库是一个脚本包或技能包，名单在 `packages` 的 `official.toml` 里 | 只是文件 |
 
 这些仓库之间的依赖关系如下：
@@ -184,7 +184,7 @@ miyu-sdk ──── miyu-ocr
 
 各个仓库和文档使用的许可证如下：
 
-- 核心仓库自己写的代码和资源使用 AGPL-3.0-or-later。终端、网页、托盘、im、migrate、embed、render、ocr、memes、litemiyu 也使用 AGPL-3.0-or-later。
+- 核心仓库自己写的代码和资源使用 AGPL-3.0-or-later。终端、网页、托盘、im、migrate、embed、render、ocr、memes、mi 也使用 AGPL-3.0-or-later，其中 mi 的核心库 `yujian` 使用 MPL-2.0。
 - 核心仓库的 `docs/zh/dev/`、`docs/en/dev/`、`docs/zh/reference/`、`docs/en/reference/`、`resources/packages/base-authoring/` 使用 Apache-2.0（`LICENSES/Apache-2.0.txt`）；`miyu-sdk` 使用 Apache-2.0；`miyu-package-template` 使用 MIT。
 - 只通过协议和 Miyu 通信的程序是独立的作品：扩展、软件包、脚本、MCP 服务、另外写的头，可以使用任何许可证。
 - 不是仓库自己写的东西沿用各自原来的许可证，原文合并在各个仓库的 `THIRD-PARTY-LICENSES.txt` 里。

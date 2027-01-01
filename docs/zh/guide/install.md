@@ -175,7 +175,7 @@ AUR 上有这几个包：
 
 ### 使用 Homebrew 安装（macOS）
 
-Miyu 的 tap（Homebrew 的第三方软件源）是 `miyu-agent/tap`，和 LiteMiyu 共用同一个。依次运行：
+Miyu 的 tap（Homebrew 的第三方软件源）是 `miyu-agent/tap`，和 mi 共用同一个。依次运行：
 
 ```sh
 brew tap miyu-agent/tap

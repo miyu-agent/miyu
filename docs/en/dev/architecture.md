@@ -156,7 +156,7 @@ Miyu's code is spread across several repositories under the `miyu-agent` organiz
 | `miyu-sdk` | Development kits for writing extensions: `miyu_ext.py` for Python, `miyu-ext` for Rust | Protocol only |
 | `miyu-package-template` | The template repository for packages | — |
 | `packages` | The official package source: listing, signing, indexing, and the packing workflow `pack.yml` | The file `miyu-rev` holds one core commit, and the package source builds `miyu-index` from it for listing and `miyu` for packing |
-| `litemiyu` | A single-process lightweight harness; `miyu rescue` starts it in rescue mode | No code dependency |
+| `mi` | A separate lightweight AI agent for the terminal; `miyu rescue` starts it in rescue mode. Formerly LiteMiyu; the command `litemiyu` is kept | No code dependency |
 | `miyu-scripts-*`, `miyu-skills-*` | Each repository is one script package or skill package; the list is in `official.toml` in `packages` | Just files |
 
 The dependencies between these repositories:
@@ -184,7 +184,7 @@ Each package's release ──── packages/.github/workflows/pack.yml
 
 The licenses used by the repositories and the docs:
 
-- The code and resources written in the core repository itself are under AGPL-3.0-or-later. The terminal, web UI, tray, im, migrate, embed, render, ocr, memes and litemiyu are also under AGPL-3.0-or-later.
+- The code and resources written in the core repository itself are under AGPL-3.0-or-later. The terminal, web UI, tray, im, migrate, embed, render, ocr, memes and mi are also under AGPL-3.0-or-later, except that `yujian`, the core library of mi, is under MPL-2.0.
 - The core repository's `docs/zh/dev/`, `docs/en/dev/`, `docs/zh/reference/`, `docs/en/reference/` and `resources/packages/base-authoring/` are under Apache-2.0 (`LICENSES/Apache-2.0.txt`); `miyu-sdk` is under Apache-2.0; `miyu-package-template` is under MIT.
 - Programs that talk to Miyu only over the protocol are separate works: extensions, packages, scripts, MCP servers and heads written separately can use any license.
 - Anything not written in the repository itself keeps its own original license, and the full texts are collected in each repository's `THIRD-PARTY-LICENSES.txt`.

@@ -175,7 +175,7 @@ These are the packages on the AUR:
 
 ### Installing with Homebrew (macOS)
 
-Miyu's tap (a third-party Homebrew repository) is `miyu-agent/tap`, the same one LiteMiyu uses. Run these in order:
+Miyu's tap (a third-party Homebrew repository) is `miyu-agent/tap`, the same one mi uses. Run these in order:
 
 ```sh
 brew tap miyu-agent/tap
