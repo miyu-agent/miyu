@@ -1,5 +1,3 @@
-<p align="center">🚧 Under construction</p>
-
 <p align="center">
   <img src="assets/miyu-logo.png" alt="Miyu" width="180">
 </p>
