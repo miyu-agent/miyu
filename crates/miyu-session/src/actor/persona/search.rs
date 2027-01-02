@@ -79,12 +79,3 @@ pub(super) fn swapped(
     crate::agents::clicall::redescribe(catalog, &before, &mut face);
     face
 }
-
-/// 快照 `snapshot` 钉着的、发请求时要声明的供应商侧工具名。
-pub(super) fn names(snapshot: &Snapshot) -> Vec<String> {
-    snapshot
-        .provider_search
-        .as_ref()
-        .map(SearchPin::names)
-        .unwrap_or_default()
-}

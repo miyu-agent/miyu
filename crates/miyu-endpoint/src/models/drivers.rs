@@ -50,7 +50,7 @@ impl DriverPort for Drivers {
             return Err("its package is not approved to provide model drivers".to_string());
         }
         match core.extensions.status(&driver.package).state {
-            State::Off => Err("its package is turned off".to_string()),
+            State::Off | State::Dormant => Err("its package is turned off".to_string()),
             State::Stopped(reason) => Err(format!("its extension stopped: {}", reason.as_str())),
             State::Starting { .. } | State::Running { .. } | State::Waiting { .. } => {
                 Ok(Declared {

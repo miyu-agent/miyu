@@ -58,7 +58,7 @@ fn setup_with(
         show_hint: true,
 
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),

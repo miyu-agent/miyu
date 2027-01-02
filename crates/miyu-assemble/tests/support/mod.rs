@@ -1,6 +1,5 @@
 //! 探针和随机日志共用的（`internal/designs/08-上下文投影.md` 第七节「测试门禁」，施工 1-14、2-9 下）。
-//!
-//! 会话由真内核跑出来：执行器替身（`miyu_kernel::testkit`）照剧本回模型、回工具，组装用出厂的那一套。替身发过的每一次请求，连同发它时的情形（[`Sent`]），交给 [`check`] 查五条性质。1-14 那时还没有回合状态机，这里是一个照图纸推日志的假内核；2-9（下）换成了真会话。
+//! 真内核跑会话，执行器替身按剧本回模型和工具，组装用出厂配置。每次请求和发出时的情形（[`Sent`]）交给 [`check`] 查五条性质。
 
 #![allow(dead_code, unused_imports, reason = "几个测试各用其中一部分")]
 
@@ -16,6 +15,7 @@ mod titled;
 
 pub use anchor::anchored;
 pub use archive::{face_files, files, matches_the_archive, matches_the_archive_with_faces};
+use kept::call;
 pub use sent::{Sent, sent};
 pub use texts::{LINES, SUMMARIZE, VENUE, group_texts, recap, title, vision};
 use texts::{driver_texts, texts};
@@ -25,12 +25,12 @@ use std::collections::BTreeMap;
 
 use miyu_assemble::{DefaultAssembler, Stable};
 use miyu_drivers::openai_chat::{self, Compat, Encoded};
-use miyu_drivers::{Call, Inputs, anthropic, openai_responses};
+use miyu_drivers::{anthropic, openai_responses};
 use miyu_kernel::block::{Block, Text};
 use miyu_kernel::estimate::Flat;
 use miyu_kernel::event::{Body, Event};
 use miyu_kernel::facts::{Environment, FactTemplates};
-use miyu_kernel::id::{CallId, ModelName, Seq};
+use miyu_kernel::id::{CallId, Seq};
 use miyu_kernel::origin::By;
 use miyu_kernel::raw::RawJson;
 use miyu_kernel::request::{Message, Request, ToolSpec};
@@ -89,6 +89,8 @@ fn policy_with(system: String) -> Policy {
         ]),
         step_limit: Some(3),
         auto_step_limit: None,
+        deferred: Default::default(),
+        skill_search: Vec::new(),
         tool_texts: tool_texts(),
         attended: true,
         resumes: 3,
@@ -285,20 +287,6 @@ fn extends(now: &Request, before: &Request) -> Result<(), String> {
             Ok(())
         }
         _ => Err(format!("第 {} 条消息变了", index + 1)),
-    }
-}
-
-/// 探针的一次调用：模型 `model`、输出上限 `max_output`，别的都不带。
-fn call(model: &str, max_output: Option<u32>) -> Call {
-    Call {
-        model: ModelName::parse(model).expect("模型名合写法"),
-        max_output,
-        inputs: Inputs::default(),
-        effort: None,
-        temperature: None,
-        hosted: Vec::new(),
-        thinks: false,
-        prompt_cache_key: None,
     }
 }
 

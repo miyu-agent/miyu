@@ -1,0 +1,1 @@
+Call one listed tool. Encode arguments as a JSON object string.

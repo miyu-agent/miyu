@@ -69,3 +69,35 @@ async fn the_unattended_step_limit_is_written_and_read_back() {
     .await;
     assert_eq!(reply["result"]["unattended_steps"], json!(null), "{reply}");
 }
+
+/// 单件工具的按需设置（施工 LL-3）：通用编辑入口保存单件开关，类型写错时保留原文件。
+#[tokio::test]
+async fn a_lazy_tool_switch_is_written_and_validated() {
+    let home = Home::new();
+    let mut client = connected(&home).await;
+    let key = "lazy_tools.mcp__stats__summarize";
+    let reply = set(
+        &mut client,
+        "lazy1",
+        "dev",
+        json!([{"key": key, "value": true}]),
+    )
+    .await;
+    assert_eq!(reply["result"]["preset"], "dev", "{reply}");
+    let expected = "[lazy_tools]\nmcp__stats__summarize = true\n";
+    assert_eq!(mine(&home, "dev").as_deref(), Some(expected));
+    let reopened = connected(&home)
+        .await
+        .call("lazy2", "preset.get", json!({"preset": "dev"}))
+        .await;
+    assert_eq!(reopened["result"]["preset"], "dev", "{reopened}");
+    let reply = set(
+        &mut client,
+        "lazy3",
+        "dev",
+        json!([{"key": key, "value": "false"}]),
+    )
+    .await;
+    assert_eq!(reason(&reply), Some("preset_invalid"), "{reply}");
+    assert_eq!(mine(&home, "dev").as_deref(), Some(expected));
+}

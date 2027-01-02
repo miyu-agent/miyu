@@ -184,7 +184,7 @@ fn a_session_without_a_preset_follows_the_catalog_too() {
         show_hint: true,
 
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),
@@ -335,6 +335,7 @@ fn frozen(name: &str) -> miyu_policy::ToolEntry {
         runs_commands: false,
         command_only: false,
         role: None,
+        lazy_group: None,
         package: None,
     }
 }

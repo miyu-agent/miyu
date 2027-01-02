@@ -123,7 +123,7 @@ fn without_a_persona_a_changed_preset_still_swaps() {
         show_hint: true,
 
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),
@@ -392,4 +392,68 @@ fn a_rebuilt_snapshot_keeps_the_show_line_as_pinned() {
             prompted(&snapshot)
         );
     }
+}
+
+/// 单件按需设置写入或撤去后，下个回合按新预设重新组装声明（施工 LL-3）。
+#[test]
+fn changed_lazy_tools_rebuild_the_face_at_the_next_turn() {
+    let catalog = super::test_support::catalog()
+        .replacing("stats", vec![Fake::new("lookup", Access::Read, Act::Echo)])
+        .unwrap();
+    let (_scratch, root, mut refresh) = setup_in("preset-lazy-tools", "", catalog);
+    assert!(
+        refresh
+            .snapshot
+            .sent_names()
+            .iter()
+            .any(|name| name == "lookup")
+    );
+    write_preset(&root, "[lazy_tools]\nlookup = true\n");
+    let Seen::Swapped(snapshot, ..) = look_now(&refresh) else {
+        panic!("单件设置参与预设指纹");
+    };
+    let sent = snapshot.sent_names();
+    assert!(!sent.iter().any(|name| name == "lookup"));
+    assert!(sent.iter().any(|name| name == "plugin_describe"));
+    refresh.snapshot = snapshot;
+    assert!(
+        matches!(look_now(&refresh), Seen::Same),
+        "没有再改文件就不换"
+    );
+    write_preset(&root, "[lazy_tools]\nlookup = false\n");
+    let Seen::Swapped(snapshot, ..) = look_now(&refresh) else {
+        panic!("关掉按需设置也要换");
+    };
+    let sent = snapshot.sent_names();
+    assert!(sent.iter().any(|name| name == "lookup"));
+    assert!(!sent.iter().any(|name| name == "plugin_describe"));
+}
+
+/// 重连后即便使用频率已变，也不能把已有会话的调用入口换掉。
+#[test]
+fn automatic_selection_survives_reloading_a_session() {
+    let tool = || Fake::new("lookup", Access::Read, Act::Echo);
+    let catalog = super::test_support::catalog()
+        .replacing("stats", vec![tool()])
+        .unwrap();
+    let (_scratch, _root, mut refresh) =
+        setup_in("preset-lazy-pinned", "[preset]\nauto_lazy = true", catalog);
+    let before = refresh
+        .snapshot
+        .tools
+        .iter()
+        .find(|t| t.name == "lookup")
+        .unwrap();
+    assert!(before.lazy_group.is_some());
+    for _ in 0..2 {
+        assert!(
+            refresh
+                .tools
+                .dispatch("lookup", Some(&Access::Read), |_| true)
+                .is_some()
+        );
+    }
+    assert!(refresh.tools.current().frequent("lookup"));
+    refresh.seen = None;
+    assert!(matches!(look_now(&refresh), Seen::Same));
 }

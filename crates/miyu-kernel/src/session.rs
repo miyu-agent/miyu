@@ -26,6 +26,7 @@ mod grants;
 mod input;
 mod interrupt;
 mod jobs;
+mod lazy;
 mod limits;
 mod load;
 mod manual;

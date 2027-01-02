@@ -72,6 +72,26 @@ impl Shelf {
         self.read(|catalog| catalog.gone(name))
     }
 
+    /// 派给会话工具（施工 LL-2）：在同一代里核对访问类别和场所，计一次，再交回这一件。
+    /// 看管的进程重新登记以后，不把先前批准的只读调用交给新登记的写工具。
+    pub fn dispatch(
+        &self,
+        name: &str,
+        access: Option<&miyu_kernel::tool::Access>,
+        allowed: impl FnOnce(&crate::Spec) -> bool,
+    ) -> Option<Arc<dyn Tool>> {
+        self.read(|catalog| {
+            let tool = catalog.get(name)?;
+            if (catalog.provided(name) && access != Some(&tool.spec().access))
+                || !allowed(tool.spec())
+            {
+                return None;
+            }
+            catalog.dispatched(name);
+            Some(tool.clone())
+        })
+    }
+
     /// 照现在的目录换一份：`change` 交回新的就换上、算一代，交回第几代；交回错误的不动。两处同时换的一个接一个，
     /// 后换的照先换的结果改。
     ///

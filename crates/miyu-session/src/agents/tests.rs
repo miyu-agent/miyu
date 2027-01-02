@@ -275,3 +275,147 @@ fn the_background_only_parameter_follows_what_the_tool_declares() {
         ["command", "later", "run_in_background"]
     );
 }
+
+#[test]
+fn lazy_only_marks_visible_provider_tools_and_leaves_commands_alone() {
+    let catalog = catalog()
+        .replacing(
+            "stats",
+            vec![
+                Fake::new("summarize", Access::Read, Act::Echo),
+                Fake::new("frequency", Access::Read, Act::Echo),
+                Fake::commanding("command", Access::Execute, None, Act::Echo),
+                Fake::in_venues(
+                    "elsewhere",
+                    Access::Read,
+                    Venues {
+                        local: false,
+                        private: true,
+                        group: true,
+                    },
+                    Act::Echo,
+                ),
+            ],
+        )
+        .unwrap();
+    let face = scripted_face(
+        &catalog,
+        Some("[lazy]\nstats = true\nbasesystem = true\n[tools]\nfrequency = false"),
+    );
+    assert!(
+        !face
+            .iter()
+            .any(|tool| matches!(&*tool.name, "elsewhere" | "frequency"))
+    );
+    for name in ["read", "command", "summarize"] {
+        let tool = face.iter().find(|tool| tool.name == name).unwrap();
+        assert_eq!(
+            tool.lazy_group,
+            (name == "summarize").then(|| LazyGroup::Group("stats".into()))
+        );
+    }
+    let old = scripted_face(&catalog, None);
+    assert!(old.iter().all(|tool| tool.lazy_group.is_none()));
+}
+
+#[test]
+fn automatic_loading_respects_overrides_and_keeps_builtins_direct() {
+    let catalog = catalog()
+        .replacing(
+            "stats",
+            vec![Fake::new("summarize", Access::Read, Act::Echo)],
+        )
+        .unwrap();
+    for (extra, lazy) in [("", true), ("[lazy]\nstats = false", false)] {
+        let face = scripted_face(
+            &catalog,
+            Some(&format!("[preset]\nauto_lazy = true\n{extra}")),
+        );
+        let marked: Vec<_> = face
+            .iter()
+            .filter(|t| t.lazy_group.is_some())
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(marked, if lazy { vec!["summarize"] } else { vec![] });
+    }
+}
+
+#[test]
+fn explicit_lazy_tools_override_groups_and_automatic_selection() {
+    let catalog = catalog()
+        .replacing(
+            "stats",
+            vec![
+                Fake::new("mcp__stats__summarize", Access::Read, Act::Echo),
+                Fake::new("mcp__stats__frequency", Access::Read, Act::Echo),
+                Fake::new("mcp__stats__excluded", Access::Read, Act::Echo),
+                Fake::commanding("mcp__stats__command", Access::Execute, None, Act::Echo),
+            ],
+        )
+        .unwrap();
+    let disabled = scripted_face(
+        &catalog,
+        Some("[features]\nstats = false\n[lazy_tools]\nmcp__stats__summarize = true"),
+    );
+    assert!(
+        disabled
+            .iter()
+            .all(|tool| !tool.name.starts_with("mcp__stats__"))
+    );
+    for (groups, auto) in [
+        ("[lazy]\nmcp-stats = true", true),
+        ("[lazy]\nmcp-stats = false", true),
+        ("", true),
+        ("", false),
+    ] {
+        let face = scripted_face(
+            &catalog,
+            Some(&format!(
+                "[preset]\nauto_lazy = {auto}\n{groups}\n\
+                 [lazy_tools]\nmcp__stats__summarize = true\nmcp__stats__frequency = false\n\
+                 mcp__stats__excluded = true\nmcp__stats__command = true\nread = true\n\
+                 [tools]\nmcp__stats__excluded = false"
+            )),
+        );
+        assert!(!face.iter().any(|tool| tool.name == "mcp__stats__excluded"));
+        assert_eq!(
+            face.iter()
+                .filter_map(|tool| tool
+                    .lazy_group
+                    .as_ref()
+                    .map(|group| (tool.name.as_str(), group)))
+                .collect::<Vec<_>>(),
+            [("mcp__stats__summarize", &LazyGroup::Individual {})]
+        );
+    }
+}
+
+#[test]
+fn automatic_loading_pools_small_providers_without_overriding_explicit_choices() {
+    let mut providers = catalog();
+    for name in ["first", "second", "third", "manual", "direct"] {
+        providers = providers
+            .replacing(name, vec![Fake::new(name, Access::Read, Act::Echo)])
+            .unwrap();
+    }
+    let mut face = scripted_face(
+        &providers,
+        Some("[preset]\nauto_lazy = true\n[lazy]\nmanual = true\ndirect = false"),
+    );
+    for tool in &mut face {
+        if tool.lazy_group.is_some() {
+            tool.parameters = serde_json::from_str(&format!(
+                r#"{{"type":"object","description":"{}"}}"#,
+                "field ".repeat(300)
+            ))
+            .unwrap();
+        }
+    }
+    let sent = miyu_policy::sent_names(&face);
+    for name in ["first", "second", "third"] {
+        assert!(!sent.iter().any(|n| n == name), "{sent:?}");
+    }
+    for name in ["manual", "direct", "plugin_describe", "plugin_invoke"] {
+        assert!(sent.iter().any(|n| n == name), "{sent:?}");
+    }
+}

@@ -22,6 +22,7 @@ fn server(venues: &[&str]) -> McpServer {
         },
         venues: venues.iter().map(|venue| (*venue).to_string()).collect(),
         timeout_ms: 600_000,
+        idle_seconds: None,
         clicall: true,
         line: None,
     }

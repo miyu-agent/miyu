@@ -1,7 +1,7 @@
 //! 扩展进程（施工 9-4 上，`internal/blueprint/extensions.md`）：核心拉起 `kind = "process"` 的包，经标准输入输出说同一套协议。
 //!
 //! 一个包一格：看管它的任务、任务报上来的状态。开关存在 `extensions.json`，没写的照清单的 `start`（`always` 的开着）。
-//! 核心起来时照开关拉起开着的（[`Core::start_extensions`]），停的时候一起请它们退出（[`Core::stop_extensions`]）；有开着、没停下的，
+//! 核心起来时照开关拉起开着的（[`Core::start_extensions`]，按需扩展缓存有效的等待工具调用），停的时候一起请它们退出（[`Core::stop_extensions`]）；有开着、没停下的，
 //! 核心不算空闲。开、关、重启、只停只起进程（施工 EX-9）经协议（`methods.rs`），一件件办。看管一个包怎么拉起、退避、停下在
 //! `supervise.rs`，标准错误的文件在 `stderr.rs`，这次运行里人叫停了的在 `stops.rs`。
 
@@ -9,6 +9,7 @@ pub(crate) mod afters;
 mod approval;
 pub(crate) mod config;
 pub(crate) mod guards;
+mod idle;
 mod instance;
 pub(crate) mod methods;
 mod offers;
@@ -21,6 +22,7 @@ mod supervise;
 mod table;
 
 pub(crate) use approval::{declared, described, forget as forget_switch, held, named};
+pub(crate) use idle::Lease;
 pub(crate) use instance::Instance;
 pub(crate) use methods::{call, entry, restart_process, set_on, status, write as write_switches};
 pub(crate) use offers::offer;
@@ -57,6 +59,8 @@ struct Slot {
     status: Shared,
     /// 看管它的任务：请它停的开关、它本身。没拉起过、请停了的没有。
     task: Option<(watch::Sender<bool>, JoinHandle<()>)>,
+    /// 按需扩展的唤醒和在用计数（施工 LL-2）。
+    activity: Option<idle::Activity>,
 }
 
 /// 扩展的表：核心一份。
@@ -161,6 +165,7 @@ impl Extensions {
                 changed: self.changed.clone(),
             }),
             task: None,
+            activity: None,
         })
     }
 
@@ -174,7 +179,7 @@ impl Extensions {
 
     /// 拉起 `instance`（清单是 `manifest`）：在跑、在等的不动；程序没找到、协议版本对不上的直接停下。记成停下了的当没在跑：
     /// 看管的任务记完就交回，这时可能还没交回完（自己退了的那一份，等着它的马上要再拉起，施工 IM-1 下）。
-    pub(crate) fn launch(&self, core: &Arc<Core>, instance: &Instance, manifest: &Manifest) {
+    fn launch(&self, core: &Arc<Core>, instance: &Instance, manifest: &Manifest, dormant: bool) {
         let mut slots = self.slots();
         let slot = self.slot(&mut slots, instance);
         if slot
@@ -183,6 +188,12 @@ impl Extensions {
             .is_some_and(|(_, task)| !task.is_finished())
             && !matches!(slot.status.get().state, State::Stopped(_))
         {
+            if !dormant
+                && slot.status.get().state == State::Dormant
+                && let Some(activity) = &slot.activity
+            {
+                activity.wake();
+            }
             return;
         }
         let plan = match plan(core, instance, manifest) {
@@ -195,7 +206,17 @@ impl Extensions {
             }
         };
         // 任务跑起来之前就算在干活：刚拉起的那一瞬间核心不算空闲。
-        slot.status.set(State::Starting { pid: None }, 0);
+        slot.status.set(
+            if dormant {
+                State::Dormant
+            } else {
+                State::Starting { pid: None }
+            },
+            0,
+        );
+        let activity = plan.idle.map(|_| idle::Activity::default());
+        let usage = activity.as_ref().map(idle::Activity::watch);
+        slot.activity = activity;
         let (stop, asked) = watch::channel(false);
         let task = tokio::spawn(supervise::run(
             Arc::downgrade(core),
@@ -203,6 +224,7 @@ impl Extensions {
             Arc::clone(&slot.status),
             asked,
             self.timing,
+            usage,
         ));
         slot.task = Some((stop, task));
     }
@@ -287,8 +309,7 @@ impl Core {
         }
         match approval::unapproved(self, id, manifest).is_empty() {
             true => {
-                crate::provide::restore(self, id);
-                self.launch(id, manifest);
+                self.launch_discovering(id, manifest);
                 // 它带的 MCP 服务跟着起（施工 X-3 下）。
                 self.start_services(id, manifest);
             }
@@ -299,11 +320,21 @@ impl Core {
     /// 拉起包 `id` 那一份：这次运行里人叫停了的不拉起，记成停下 `requested`（施工 EX-9）。人要拉起的（开、`start`、`restart`）
     /// 先抹掉记号再来。
     pub(crate) fn launch(self: &Arc<Self>, id: &str, manifest: &Manifest) {
+        self.launch_in(id, manifest, false);
+    }
+
+    fn launch_discovering(self: &Arc<Self>, id: &str, manifest: &Manifest) {
+        let cached = crate::provide::restore(self, id);
+        self.launch_in(id, manifest, cached && idle_duration(manifest).is_some());
+    }
+
+    fn launch_in(self: &Arc<Self>, id: &str, manifest: &Manifest, dormant: bool) {
         if self.extensions.stops.has(id) {
             self.extensions.hold(id, Reason::Requested);
             return;
         }
-        self.extensions.launch(self, &Instance::of(id), manifest);
+        self.extensions
+            .launch(self, &Instance::of(id), manifest, dormant);
     }
 
     /// 装卸时照清单从 `before` 换到 `now` 跟着拉起、停下扩展（施工 F-5 下，设计 30 第九节）。卸包是删文件以前先换到去掉它
@@ -435,6 +466,7 @@ fn plan(core: &Core, instance: &Instance, manifest: &Manifest) -> Result<supervi
         .unwrap_or_default();
     Ok(supervise::Plan {
         id: instance.label(),
+        idle: idle_duration(manifest),
         instance: instance.clone(),
         launch,
         args,
@@ -443,4 +475,12 @@ fn plan(core: &Core, instance: &Instance, manifest: &Manifest) -> Result<supervi
         package: dir,
         log: stderr::path(core, &instance.label()),
     })
+}
+
+fn idle_duration(manifest: &Manifest) -> Option<std::time::Duration> {
+    manifest
+        .process
+        .as_ref()?
+        .idle_seconds
+        .map(|secs| std::time::Duration::from_secs(u64::from(secs)))
 }

@@ -19,6 +19,7 @@ use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 
 use super::FAMILY;
+use super::discovery::Search;
 use super::hosted;
 use super::wire::{Part, Source, Wire};
 use crate::media::{Media, is_pdf};
@@ -45,7 +46,7 @@ pub(super) fn write(
     blobs: &dyn BlobBytes,
 ) -> Result<Written, EncodeError> {
     let ids = wire_ids(request);
-    let writer = Writer::new(request, call, texts, blobs, &ids);
+    let mut writer = Writer::new(request, call, texts, blobs, &ids);
     let mut written = Written {
         messages: Vec::new(),
         firsts: Vec::new(),
@@ -81,6 +82,7 @@ pub(super) struct Writer<'a> {
     media: Media<'a>,
     /// 内核的调用编号到线上的编号。
     ids: &'a BTreeMap<CallId, String>,
+    search: Option<Search<'a>>,
 }
 
 impl<'a> Writer<'a> {
@@ -101,13 +103,21 @@ impl<'a> Writer<'a> {
                 described: &request.described,
             },
             ids,
+            search: call.discovery.as_deref().map(Search::new),
         }
     }
 }
 
 impl Writer<'_> {
     /// 一条消息写成的角色和块（还没和前后合并；一块都没有的不发）。施工 V-42 起单独拿出来，留着的历史一条一条照它编。
-    pub(super) fn one(&self, message: &Message) -> Result<(&'static str, Vec<Part>), EncodeError> {
+    pub(super) fn one(
+        &mut self,
+        message: &Message,
+    ) -> Result<(&'static str, Vec<Part>), EncodeError> {
+        let found = self
+            .search
+            .as_mut()
+            .is_some_and(|search| search.observe(message));
         Ok(match message {
             Message::User { blocks } => ("user", self.blocks(blocks)?),
             Message::Assistant { blocks } => ("assistant", self.assistant(blocks)),
@@ -115,8 +125,17 @@ impl Writer<'_> {
                 call_id,
                 error,
                 blocks,
-            } => ("user", vec![self.tool(call_id, *error, blocks)?]),
+            } => ("user", vec![self.tool(call_id, *error, blocks, found)?]),
         })
+    }
+
+    /// 先恢复留用历史中的查询编号，再从新消息开始编码。
+    pub(super) fn observe_prefix(&mut self, messages: &[Message]) {
+        if let Some(search) = self.search.as_mut() {
+            for message in messages {
+                search.observe(message);
+            }
+        }
     }
 
     /// user 消息、工具结果里的块：字、图片、文件，一块一块写。
@@ -168,11 +187,30 @@ impl Writer<'_> {
     }
 
     /// 一次调用的结果：一块 `tool_result`，里面照 user 的写法；一块都没有的写「没有输出」那一句。
-    fn tool(&self, call_id: &CallId, error: bool, blocks: &[Block]) -> Result<Part, EncodeError> {
-        let mut content = self.blocks(blocks)?;
-        if content.is_empty() {
-            content.push(Part::text(&self.texts.no_output()));
-        }
+    fn tool(
+        &self,
+        call_id: &CallId,
+        error: bool,
+        blocks: &[Block],
+        found: bool,
+    ) -> Result<Part, EncodeError> {
+        let references = if found && !error {
+            self.search
+                .as_ref()
+                .and_then(|search| search.references(blocks))
+        } else {
+            None
+        };
+        let content = match references {
+            Some(references) => references,
+            None => {
+                let mut parts = self.blocks(blocks)?;
+                if parts.is_empty() {
+                    parts.push(Part::text(&self.texts.no_output()));
+                }
+                parts
+            }
+        };
         Ok(Part::ToolResult {
             tool_use_id: self.id(call_id),
             content,

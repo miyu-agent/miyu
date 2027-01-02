@@ -22,7 +22,7 @@ pub(super) enum Listed {
     /// 旧摆法（快照 `layout` 0）：system 里钉着初版，变了的从尾巴交一份（模块 `skills`）。
     Tail(Option<Injection>),
     /// 施工 SF-1 起：这一刻列出来的那一块（一个都没有、关了的没有）；和快照里的不一样就换快照，由内核比着注入。
-    Now(Option<String>),
+    Now(skills::Listing),
 }
 
 impl Actor {
@@ -46,6 +46,7 @@ impl Actor {
                 refresh.snapshot.tools.clone(),
                 refresh.snapshot.skills.clone(),
                 wanted.zip(refresh.presets.clone()),
+                (refresh.images, refresh.venue.clone()),
                 refresh.snapshot.layout,
             ))
         });
@@ -59,26 +60,35 @@ impl Actor {
             .map(crate::PresetPlaces::switched_off)
             .unwrap_or_default();
         async move {
-            let (watch, external, resources, face, pinned, preset, layout) = asking?;
+            let (watch, external, resources, face, pinned, preset, (images, venue), layout) =
+                asking?;
             let looked = blocking(move || {
-                let file = preset.and_then(|(id, places)| {
-                    let found = places.presets.find(&id).ok()?;
-                    Some(found.file.following(switches).switching_off(off))
-                });
-                let looked = watch.look(&resources, &face, file.as_ref(), &external)?;
+                // 预设暂时读不出来时保留上一次的可见范围，不能把它当成全开。
+                let file = match preset {
+                    Some((id, places)) => {
+                        let Some(file) =
+                            places.file(&id, (images, venue.as_str()), (switches, off))
+                        else {
+                            return Ok(None);
+                        };
+                        Some(file)
+                    }
+                    None => None,
+                };
+                let looked = watch.look(&resources, &face, file.as_ref(), &external, layout)?;
                 let listed = match layout {
                     0 => Listed::Tail(skills::tail(
                         &resources,
-                        looked.listing.as_deref(),
+                        looked.listing.block.as_deref(),
                         pinned.as_deref(),
                         &present,
                     )?),
                     _ => Listed::Now(looked.listing),
                 };
-                Ok((looked.shelves, looked.names, listed))
+                Ok(Some((looked.shelves, looked.names, listed)))
             })
             .await;
-            Some(looked)
+            looked.transpose()
         }
     }
 
@@ -103,17 +113,18 @@ impl Actor {
     /// 目录，从有变无的说一句关闭。一样的、冻住的、换不成的照旧交回 `swapped`。
     pub(super) async fn reskill(
         &mut self,
-        now: Option<String>,
+        now: skills::Listing,
         swapped: Option<ContentHash>,
     ) -> Option<ContentHash> {
         let Some(refresh) = self.persona.as_ref().filter(|refresh| !refresh.frozen) else {
             return swapped;
         };
-        if refresh.snapshot.skills == now {
+        if refresh.snapshot.skills == now.block && refresh.snapshot.skill_search == now.search {
             return swapped;
         }
         let mut new = refresh.snapshot.clone();
-        new.skills = now;
+        new.skills = now.block;
+        new.skill_search = now.search;
         let blobs = refresh.blobs.clone();
         let built = blocking(move || -> Result<_, String> {
             let policy = Box::new(new.policy().map_err(|error| error.to_string())?);

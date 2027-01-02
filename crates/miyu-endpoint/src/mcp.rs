@@ -12,6 +12,7 @@ mod cache;
 mod content;
 pub(crate) mod editing;
 pub(crate) mod home;
+mod idle;
 pub(crate) mod instructions;
 mod launch;
 pub(crate) mod login;
@@ -33,7 +34,6 @@ pub(crate) use skipped::Skipped;
 pub(crate) use switch::{turn_off, turn_on};
 
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -41,7 +41,7 @@ use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use miyu_config::package::{Manifest, McpServer, PackageKind};
+use miyu_config::package::{Manifest, PackageKind};
 use miyu_mcp::Client;
 use miyu_store::packages::Found;
 use miyu_store::scripts::HOME_PACKAGE;
@@ -58,6 +58,10 @@ pub(crate) struct Shared {
     package: String,
     /// 服务名。
     service: String,
+    /// 按需进程这次启用的生命周期（施工 LL-2）。
+    idle: Option<idle::Idle>,
+    /// 按需服务重新列出的工具契约（施工 LL-2）。
+    contracts: idle::Contracts,
     /// 状态。
     status: Mutex<Status>,
     /// 连着的客户端：起着、退避着、停下了的没有，调到的说暂时不可用。
@@ -77,10 +81,12 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
-    fn new(package: &str, service: &str) -> Shared {
+    fn new(package: &str, service: &str, idle: Option<idle::Idle>) -> Shared {
         Shared {
             package: package.to_string(),
             service: service.to_string(),
+            idle,
+            contracts: idle::Contracts::default(),
             status: Mutex::new(Status {
                 state: State::Off,
                 failures: 0,
@@ -260,13 +266,16 @@ impl Servers {
         {
             return Some(*stopped);
         }
+        if states.iter().all(|state| *state == State::Dormant) {
+            return Some(State::Dormant);
+        }
         if let Some(running) = states
             .iter()
             .find(|state| matches!(state, State::Running { .. }))
             .filter(|_| {
                 states
                     .iter()
-                    .all(|state| matches!(state, State::Running { .. }))
+                    .all(|state| matches!(state, State::Running { .. } | State::Dormant))
             })
         {
             return Some(*running);
@@ -275,55 +284,13 @@ impl Servers {
     }
 
     /// 起包 `package` 的服务（清单是 `manifest`）：在跑、在等的不动；被配置里同名的盖住了的不起（施工 F-9 下）。
-    fn launch(&self, core: &Arc<Core>, package: &str, manifest: &Manifest) {
+    fn launch(&self, core: &Arc<Core>, package: &str, manifest: &Manifest, force: bool) {
         let dir = crate::packages::dir_of(core, package);
         for server in &manifest.mcp {
             if !core.home_mcp.covers(&server.name) {
-                self.launch_one(core, package, server, &dir);
+                self.launch_one(core, package, server, &dir, force);
             }
         }
-    }
-
-    /// 起包 `package`（程序照包目录 `dir` 找）的一个服务 `server`：在跑、在等的不动。
-    fn launch_one(&self, core: &Arc<Core>, package: &str, server: &McpServer, dir: &Path) {
-        let mut slots = self.slots();
-        let key = (package.to_string(), server.name.clone());
-        let slot = slots.entry(key).or_insert_with(|| Slot {
-            shared: Arc::new(Shared::new(package, &server.name)),
-            task: None,
-        });
-        if slot
-            .task
-            .as_ref()
-            .is_some_and(|(_, task)| !task.is_finished())
-        {
-            return;
-        }
-        let mut plan = launch::plan(core, package, server, dir);
-        // 照缓存先登记（施工 X-3 下）：服务好以前调到的说暂时不可用；连的时候照记着的时代直接说。没登记的不记（施工 X-37）：
-        // 只说这一次列出来的。
-        if let Some(cache::Remembered {
-            era,
-            tools,
-            instructions,
-            resources,
-        }) = cache::read(core, server)
-        {
-            spec::register(core, package, server, (&tools, resources), &slot.shared);
-            slot.shared.set_instructions(instructions.as_deref());
-            plan.known = Some(era);
-        }
-        // 任务跑起来之前就算在干活：刚起的那一瞬间核心不算空闲。
-        slot.shared.set(core, State::Starting { pid: None }, 0);
-        let (stop, asked) = watch::channel(false);
-        let task = tokio::spawn(supervise::run(
-            Arc::downgrade(core),
-            plan,
-            Arc::clone(&slot.shared),
-            asked,
-            self.timing,
-        ));
-        slot.task = Some((stop, task));
     }
 
     /// 关掉包 `package` 的一个服务 `service`（施工 F-9 下）：请它退出、等它退出，记成关着，工具出目录。
@@ -373,6 +340,9 @@ impl Servers {
 
 /// 请一格的任务停：交回它，等它的一方去等。
 fn ask_to_stop(slot: &mut Slot) -> Option<JoinHandle<()>> {
+    if let Some(idle) = &slot.shared.idle {
+        idle.close();
+    }
     let (stop, task) = slot.task.take()?;
     if stop.send(true).is_err() {
         // 任务自己停下了，没人收：不用管。
@@ -395,7 +365,7 @@ impl Core {
     /// 起包 `id` 带的服务（施工 X-3 下：`bundle` 开了、扩展拉起了都走这里）：在跑、在等的不动。
     pub(crate) fn start_services(self: &Arc<Self>, id: &str, manifest: &Manifest) {
         if !manifest.mcp.is_empty() {
-            self.mcp.launch(self, id, manifest);
+            self.mcp.launch(self, id, manifest, false);
         }
     }
 
@@ -404,7 +374,7 @@ impl Core {
     pub(crate) async fn restart_services(self: &Arc<Self>, id: &str, manifest: &Manifest) {
         if !manifest.mcp.is_empty() {
             self.mcp.halt(self, id).await;
-            self.start_services(id, manifest);
+            self.mcp.launch(self, id, manifest, true);
         }
     }
 

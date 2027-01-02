@@ -260,6 +260,7 @@ impl Projector {
         let Some(id) = self.calls.get(&result.call_id).cloned() else {
             return;
         };
+        let target = self.tool_targets.remove(&result.call_id);
         let state = ToolState::of(&result.status);
         let texts = self.texts.clone();
         let real = self.real_lines(result);
@@ -344,12 +345,10 @@ impl Projector {
         );
         self.touch(&id, |entry| {
             if let Body::Tool(tool) = &mut entry.body {
-                let parsed = estimate::parsed(tool.standard_args.as_deref().unwrap_or(&tool.args));
                 tool.state = state;
-                tool.title = title::of(
-                    &tool.name,
-                    &parsed,
-                    state,
+                tool.title = super::deferred::tool_title(
+                    tool,
+                    target.as_ref(),
                     result.human.as_ref(),
                     &result.display_name,
                     &texts,

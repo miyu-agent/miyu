@@ -291,6 +291,7 @@ async fn ask(
         temperature,
         hosted: Vec::new(),
         thinks: false,
+        discovery: None,
         prompt_cache_key: None,
     };
     let encoded = driver

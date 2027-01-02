@@ -7,6 +7,7 @@
 //! 流，[`Decoder`] 解成内核的四种增量。列模型和 openai-chat 一样（[`crate::openai_chat::parse_models`]）。
 
 mod decode;
+mod discovery;
 mod effort;
 mod hosted;
 mod input;
@@ -88,14 +89,9 @@ pub fn fragments(
         ranges.push(start..body.len());
     }
     body.push(b']');
-    if wire::listed(request, &call.hosted) {
-        let functions = piece(&wire::tools(request));
-        wire::write_tools(
-            &mut body,
-            &functions,
-            !request.tools.is_empty(),
-            &call.hosted,
-        );
+    if wire::listed(request, call) {
+        let functions = wire::tools(request, call.discovery.is_some());
+        wire::write_tools(&mut body, &piece(&functions), !functions.is_empty(), call);
     }
     rest(&mut body, call);
     Ok(Encoded {

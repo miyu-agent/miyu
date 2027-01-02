@@ -346,3 +346,5 @@ fn the_driver_says_its_family_headers_and_model_list() {
         .expect("编码得了");
     assert_eq!(via_driver, encoded(&chat(), None));
 }
+
+mod discovery;

@@ -14,6 +14,7 @@ fn entry(name: &str, command: &[&str]) -> Entry {
         headers: Vec::new(),
         venues: None,
         timeout_ms: None,
+        idle_seconds: None,
         clicall: None,
     }
 }

@@ -229,11 +229,10 @@ impl<'a> Collect<'a> {
                 *full = entries.len() >= self.wanted.limit || *floor > PAGE;
             }
             Gather::Found { hits, floor, total } => {
-                let Some(hit) = page::hit(&entry.text, &self.wanted.words) else {
+                let Some(snippet) = page::excerpt(&entry.text, &self.wanted.words) else {
                     return;
                 };
                 *total += 1;
-                let snippet = page::snippet(&hit.text, hit.at, hit.len);
                 let size = format!("#{} {} : {snippet}\n", entry.seq, head(&entry))
                     .chars()
                     .count();

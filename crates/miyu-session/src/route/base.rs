@@ -75,6 +75,8 @@ pub(super) struct Ready {
     /// 这个端点给得了供应商自己的联网工具（设计 72，施工 DSR-3，`search.rs`）：会话的主请求照它带上快照钉着要声明的。里面
     /// 是档案写的那一档思考强度：声明了、这一次又没有定强度的照它明着写。给不了的没有。
     pub(super) search: Option<String>,
+    /// 本次实际端点和模型是否支持客户端检索（施工 LL-4）。
+    pub(super) native_search: bool,
 }
 
 /// 这一次谁来编、谁来发（施工 MD-2）。
@@ -164,7 +166,16 @@ impl Routes {
             true => self.direct.clone(),
             false => self.client.clone(),
         };
+        use miyu_models::provider::Driver as Protocol;
         Ok(Ready {
+            native_search: matches!(
+                speaking.driver,
+                Protocol::Anthropic | Protocol::OpenAiResponses
+            ) && miyu_models::facts::native_tool_search(
+                &config.resolved,
+                &target.provider.id,
+                &target.model,
+            ),
             client,
             texts: texts.clone(),
             search: miyu_models::provider_search::offered(&speaking, effort.as_deref())
@@ -213,6 +224,7 @@ impl Routes {
                 hosted: Vec::new(),
                 // 有思考档位的会思考（施工 ME-2）：openai-responses 照它没定强度也要加密的思考。
                 thinks: !facts.levels().is_empty(),
+                discovery: None,
                 prompt_cache_key: None,
             },
             learn: Learn {

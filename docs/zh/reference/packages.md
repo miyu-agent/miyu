@@ -212,7 +212,7 @@
 
 - `stop` 请进程退出，等它退出以后，`state` 变成 `stopped`、`reason` 是 `requested`。在核心这一次运行期间，核心不会再自动启动它：它不会因为崩溃而被重新启动，软件包升级以后也不会被启动。软件包仍然开启着，它带的命令、登记的工具、配置都还在，`package.list` 里它的 `status` 是 `stopped`、`enabled` 是 `true`。对已经停止的扩展调用 `stop` 照样成功；对停用着的扩展调用 `stop` 时什么都不做，返回它此刻的样子。
 - `start` 启动它的进程。正在运行、或者正在等待重新启动的扩展不受影响，照样成功。
-- 核心重启以后，核心按开关启动扩展：开启着的扩展照常启动，不管上一次运行时有没有被 `stop` 过。`start`、`restart`、`enable`、`disable` 以及卸载软件包，也都会取消 `stop` 的效果。
+- 核心重启以后，核心按开关启动扩展：上次运行期间的 `stop` 不再生效。有登记缓存的按需扩展会等工具调用再启动。`start`、`restart`、`enable`、`disable` 以及卸载软件包，也都会取消 `stop` 的效果。
 
 **参数**：`status` 没有参数；其他方法的参数是 `package`，`enable` 另外可以带 `approve`。**回应**：`status` 返回 `{"extensions": [...]}`，其他方法返回那一个扩展。每一个扩展的字段如下：
 
@@ -221,7 +221,7 @@
 | `package`、`name` | 编号、名字 |
 | `start` | 清单写的启动时机 |
 | `on` | 开关 |
-| `state` | `off`、`starting`、`running`、`waiting`（失败了，正在等待重新启动）、`stopped` |
+| `state` | `off`、`starting`、`running`、`waiting`（失败了，正在等待重新启动）、`dormant`（已启用，等工具调用）、`stopped` |
 | `failures` | 连续失败了几次 |
 | `pid` | 正在运行的进程号 |
 | `retry_in` | 正在等待时才有：多少毫秒以后重新启动 |
@@ -252,9 +252,11 @@
 
 ## `mcp.list`、`mcp.restart`、`mcp.set`、`mcp.remove`
 
-这几个方法管理系统配置（`config.toml` 的 `[mcp.<名字>]`）里的 MCP 服务。无论是手动修改系统配置，还是用 `mcp.set`、`mcp.remove` 修改，都当场生效：新写的服务启动，修改了的服务停下再启动，删除的服务停下。
+这几个方法管理系统配置（`config.toml` 的 `[mcp.<名字>]`）里的 MCP 服务。无论是手动修改系统配置，还是用 `mcp.set`、`mcp.remove` 修改，都当场生效：新写的和修改了的服务按新配置运行，删除的服务停下。
 
 **`mcp.list`**：没有参数。回应 `{"servers": [...]}`，每一项有 `name`、`command`（网址形式的服务没有这一格，而是 `url`）、`venues`、`state`、`failures`；正在运行的有 `pid`（网址形式的服务没有），正在等待的有 `retry_in`，停下的有 `reason`、`stderr`；覆盖了哪些软件包里的同名服务写在 `covers` 里。知道有哪些工具时另外带 `tools`：这个服务此刻在工具目录里的工具名（`mcp__<服务名>__<工具名>`），启动后列出的、根据目录缓存先登记的都算；声明了资源的服务另外有 `mcp__<服务名>__list_resources`、`mcp__<服务名>__read_resource` 两件工具；还不知道时（从来没有启动过、也没有缓存）没有这一格。这一次列出来、但是没有登记上的工具带在 `skipped: [{"tool", "why"}]` 里（提示词是 `{"prompt", "why"}`），按原名排列：`tool` 是服务那边的原名（没有写名字时为空），`why` 是 `name`（没有写名字）、`parameters`（参数格式不是对象）、`name_taken`（截到 64 个字以后和其他名字冲突，或者其他工具已经叫这个名字）之一；全部都登记上了、或者根据目录缓存先登记还没有列出过时，没有这一格，`miyu check` 根据它报告 `mcp_tool_skipped`。`on` 是这个服务的全局开关（`features.mcp-<服务名>`，见 `feature.set`），没有写时为 `true`。通过浏览器登录过的服务（存着 `mcp.login` 换来的令牌）带 `logged_in: true`，没有登录过的、`mcp.logout` 以后的服务没有这一格：头根据它把「登录」换成「登出」；这一格只表示是否存着令牌，令牌本身不会通过协议交出去。为了编辑时能先填上原来写的内容，回应还带有：`env`（值是字符串，或者 `{"secret": …}`、`{"env": …}`；没有写时没有这一格）、`timeout_ms`（不是默认值时才带），网址形式的服务另外有 `bearer`、`headers`（写法和 `env` 相同）。这几格的内容按原样给出（它们本来就以明文写在系统配置里），头在显示时遮住它们，在编辑框里再给出完整的值；需要隐藏的值应该写成密钥的引用；`command` 是程序加上参数，提交回 `mcp.set` 时要拆成 `command`、`args`。
+
+配置了空闲退出时，回应带 `idle_seconds`。按需服务尚未启动或已空闲退出时，`state` 为 `dormant`，没有 `pid`。手动重启会立即启动一次。
 
 **`mcp.restart`**：参数是 `name`。回应是重启的那一项。**出错**：`unknown_server`。
 
@@ -271,9 +273,10 @@
 | `headers` | 对象 | 其他请求头，值的写法和 `env` 的值相同；`Authorization`、`Mcp-Session-Id`、`MCP-Protocol-Version`、`Mcp-Method`、`Mcp-Name` 留给核心使用；和 `url` 一起使用 |
 | `venues` | 字符串数组 | 给哪种会话使用：`local`、`private`、`group`；不写时只给本机的会话 |
 | `timeout_ms` | 整数 | 一次调用最多等待多久，取值 1000 到 3600000；不写时是 600000 |
+| `idle_seconds` | 整数 | 只和 `command` 一起用，正整数，单位为秒；替换进程服务时省略会保留原值。要取消空闲退出，请从配置文件删掉该键。 |
 | `clicall` | 布尔 | AI 在命令里用 `miyu call` 能不能调用这个服务的工具；不写时保留原来写的值，原来也没有写时可以调用 |
 
-没有提交的格子不写入：整条替换时，原来写着、这一次没有提交的内容也会消失。写入之前按读取服务表的规矩检查，写入方式和 `config.set` 相同（带版本，不覆盖同时进行的手动修改）。回应 `{"name"}`；服务随后按新写的内容更换，状态变化时推送 `mcp.changed`。**出错**：`mcp_invalid`（写错了，`data.problem` 说明哪里不对：`command`、`url` 都没有写，或者两样混着写，也返回这个错误）；`bad_params`（提交了 `args` 但没有提交 `command`）；`server_from_package`（系统配置里没有写这个名字，但是有软件包带着同名的服务：随软件包来的服务不能通过它修改）；`config_file_broken`（系统配置无法读取，或者 `mcp` 写成了放不下服务的样子）；`config_conflict`。
+除上表注明保留的字段外，整条替换时没有提交的字段会被删除。写入之前按读取服务表的规矩检查，写入方式和 `config.set` 相同（带版本，不覆盖同时进行的手动修改）。回应 `{"name"}`；服务随后按新写的内容更换，状态变化时推送 `mcp.changed`。**出错**：`mcp_invalid`（写错了，`data.problem` 说明哪里不对：`command`、`url` 都没有写，或者两样混着写，也返回这个错误）；`bad_params`（提交了 `args` 但没有提交 `command`）；`server_from_package`（系统配置里没有写这个名字，但是有软件包带着同名的服务：随软件包来的服务不能通过它修改）；`config_file_broken`（系统配置无法读取，或者 `mcp` 写成了放不下服务的样子）；`config_conflict`。
 
 **`mcp.remove`**：参数是 `name`。从系统配置里删除这个服务（连同它的子表），回应 `{}`。软件包里被它覆盖的同名服务会按软件包的开关重新启动。**出错**：`unknown_server`；`config_file_broken`；`config_conflict`。
 

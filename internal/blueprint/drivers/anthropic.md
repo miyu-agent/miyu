@@ -392,3 +392,7 @@ AN-1 施工时定的（2026-12-17 施工时照推荐定，写进了正文）：
 | `05-内核接口.md` 第七节 | 加「Anthropic 的消息接口怎么编码、解码」两张表，照这一页 |
 | `crates/miyu-assemble/tests/support` | 探针、随机日志多一张 Anthropic 的脸，去掉打点比前缀 |
 | `internal/construction/施工图.html` | 8-12 那一块 |
+
+### LL-4 客户端检索（设计 25 W13）
+
+原生模式下用 plugin_search 取代两个兼容入口，按名字附上当前可见的按需工具，标 defer_loading。成功检索的 tool_result 写为命中工具的 tool_reference，只能引用当前声明中仍相符的工具。普通结果和错误保持原样。断点按实际工具数计算。

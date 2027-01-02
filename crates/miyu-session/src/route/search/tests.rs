@@ -16,10 +16,10 @@ fn names() -> Vec<String> {
 fn only_an_endpoint_that_offers_it_gets_the_declared_tools() {
     let held = Held::default();
     assert!(held.hosted(true).is_empty(), "没钉的不声明");
-    held.declare(names());
+    held.declare(names(), None);
     assert_eq!(held.hosted(true), names());
     assert!(held.hosted(false).is_empty(), "这个端点给不了的不声明");
-    held.declare(Vec::new());
+    held.declare(Vec::new(), None);
     assert!(held.hosted(true).is_empty(), "换了快照、不钉了的不再声明");
 }
 

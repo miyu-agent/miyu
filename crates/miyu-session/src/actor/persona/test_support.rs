@@ -138,7 +138,7 @@ pub(super) fn setup_in(name: &str, text: &str, tools: Catalog) -> (Scratch, Data
         show_hint: true,
 
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),

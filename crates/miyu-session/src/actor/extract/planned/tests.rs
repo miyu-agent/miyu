@@ -70,7 +70,7 @@ fn assembler(scratch: &Scratch, group: bool) -> Arc<dyn Assembler + Send + Sync>
         foreground: false,
         show_hint: true,
         knowledge: None,
-        skills: None,
+        skills: Default::default(),
         profile: None,
         project: None,
         appended: Default::default(),

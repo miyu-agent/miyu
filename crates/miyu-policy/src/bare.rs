@@ -13,6 +13,7 @@ impl Snapshot {
         self.system.clear();
         self.demos.clear();
         self.tools.clear();
+        self.lazy = None;
         self.compaction = None;
         self.jobs = None;
         self.recap = None;
@@ -26,6 +27,7 @@ impl Snapshot {
         self.foreground = false;
         self.knowledge = None;
         self.skills = None;
+        self.skill_search = None;
         self.profile = None;
         self.project = None;
         self.appended.clear();

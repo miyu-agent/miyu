@@ -123,6 +123,65 @@ Web search is `deepseek_web_search`: it runs on the provider side and is not in 
 <knowledge>Knowledge bases are turned off.</knowledge>
 ```
 
+### 工具说明
+
+#### `core/skill-search.txt`
+
+- 什么时候加进来：只发送技能检索入口时
+- token：16（o200k_base）
+- 为什么加：说明检索的是目录，正文还要读取（施工 LL-2）
+- 指纹：`9ed50d07`
+
+```text
+Find skills by name or keywords. Read the matching SKILL.md for instructions.
+```
+
+#### `core/plugin-describe.txt`
+
+- 什么时候加进来：合并插件工具时，目录前
+- token：14（o200k_base，不含目录）
+- 为什么加：说明可一次查多件工具，避免直接按目录原名调用失败（施工 LL-3）
+- 指纹：`8e466cee`
+
+```text
+Use plugin_invoke for tools below. Look up missing parameters together.
+```
+
+#### `core/plugin-search.txt`
+
+- 什么时候加进来：按用途查工具时
+- token：7（o200k_base）
+- 为什么加：大目录省略工具名后说明可以用关键词检索（施工 LL-4）
+- 指纹：`79c30cd9`
+
+```text
+Find tools by name or keywords.
+```
+
+#### `core/plugin-invoke.txt`
+
+- 什么时候加进来：合并插件工具时，执行入口
+- token：13（o200k_base）
+- 为什么加：指明每次调用一件工具，参数写成 JSON 字符串（施工 LL-3）
+- 指纹：`f4b95253`
+
+```text
+Call one listed tool. Encode arguments as a JSON object string.
+```
+
+### 技能目录
+
+#### `core/skills/search.txt`
+
+- 什么时候加进来：用检索代替完整技能目录时
+- token：9（o200k_base，未替换）
+- 为什么加：目录变大时避免错误告知技能都已关闭（施工 LL-2）
+- 指纹：`04c5854f`
+
+```text
+{count} skills available via skill_search.
+```
+
 ### 事实 `clicall`（施工 SF-1 第二步起；以前造的快照在 system，核心的几行后面单成一段）
 
 #### `core/clicall.txt`
@@ -862,6 +921,17 @@ The result is cut.
 
 ```text
 (no output)
+```
+
+#### `core/plugin-rediscover.txt`
+
+- 什么时候加进来：检索后按原名调用只读工具出错时
+- token：15（o200k_base，另计可选的查询对象）
+- 为什么加：原生检索漏掉引用工具后模型反复猜编号，提示按字段再查（施工 LL-8）
+- 指纹：`94f5cf1a`
+
+```text
+If the tool doesn't fit, search again by reference field or tool name.
 ```
 
 #### `core/tool-results/unknown.txt`

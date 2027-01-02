@@ -9,7 +9,7 @@
 use miyu_kernel::assemble::Listed;
 use miyu_kernel::block::Block;
 use miyu_kernel::estimate::BYTES_PER_TOKEN;
-use miyu_kernel::event::{Body, EndReason, Event, ToolResult, ToolStatus};
+use miyu_kernel::event::{Body, EndReason, Event, ToolResult, ToolStatus, ToolTarget};
 use miyu_kernel::history::History;
 use miyu_kernel::id::{CallId, Seq};
 use std::collections::{BTreeMap, BTreeSet};
@@ -139,7 +139,10 @@ impl Writer<'_> {
                             let result = self.results.get(&call.call_id).copied();
                             let at = result.map_or(seq, |(at, _)| at);
                             let failed = result.map_or(String::new(), |(_, result)| failed(result));
-                            self.tool(at, &call.name, &call.args, &failed);
+                            let target = result
+                                .filter(|(_, result)| result.status == ToolStatus::Ok)
+                                .and_then(|_| reply.tool_targets.get(&call.call_id));
+                            self.tool(at, &call.name, &call.args, &failed, target);
                             if let Some((_, result)) = result
                                 && self.answered.contains(&call.call_id)
                             {
@@ -148,7 +151,7 @@ impl Writer<'_> {
                         }
                         Block::HostedTool(tool) => {
                             self.reply(seq, who, &mut said);
-                            self.tool(seq, &tool.name, &tool.args, "");
+                            self.tool(seq, &tool.name, &tool.args, "", None);
                         }
                         Block::Text(text) => said.push(text.text.as_str()),
                         _ => {}
@@ -215,8 +218,22 @@ impl Writer<'_> {
     }
 
     /// 一次工具调用的一行。
-    fn tool(&mut self, seq: Seq, name: &str, args: &str, failed: &str) {
-        let title = title(args);
+    fn tool(
+        &mut self,
+        seq: Seq,
+        name: &str,
+        args: &str,
+        failed: &str,
+        target: Option<&ToolTarget>,
+    ) {
+        let title = match target {
+            Some(ToolTarget::Invoke { name: actual })
+                if name == miyu_kernel::tool::PLUGIN_INVOKE =>
+            {
+                invocation(actual, args).unwrap_or_else(|| title(args))
+            }
+            _ => title(args),
+        };
         let colon = if title.is_empty() { "" } else { ": " };
         self.line(&format!("#{seq} {name}{colon}{title}{failed}\n"));
     }
@@ -302,6 +319,30 @@ fn words(blocks: &[Block]) -> String {
         text.push_str(&piece);
     }
     text
+}
+
+/// 只给内核认过且成功的调用补上字段名。值、嵌套内容和工具输出都不进标题。
+/// 放不下整组字段时只留名字，避免看起来像一份完整的参数表。
+fn invocation(actual: &str, args: &str) -> Option<String> {
+    let outer: serde_json::Value = serde_json::from_str(args).ok()?;
+    if outer["name"] != actual || actual != short(actual) {
+        return None;
+    }
+    let inner: serde_json::Value = serde_json::from_str(outer["arguments_json"].as_str()?).ok()?;
+    let fields = inner.as_object()?;
+    if fields.is_empty() || fields.len() > TITLE / 2 {
+        return None;
+    }
+    let mut keys = fields.keys().map(String::as_str).collect::<Vec<_>>();
+    if !keys
+        .iter()
+        .all(|key| miyu_kernel::tool::brief_argument(key))
+    {
+        return None;
+    }
+    keys.sort_unstable();
+    let title = format!("{actual}({})", keys.join(","));
+    (title.len() <= TITLE).then_some(title)
 }
 
 /// 一次调用的标题：参数里头一个说得出它在干什么的，只要第一行；都没有的照参数的原文。

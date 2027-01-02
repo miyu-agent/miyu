@@ -15,8 +15,24 @@ use serde::{Deserialize, Serialize};
 use crate::snapshot::{BuildError, Snapshot};
 
 pub(crate) mod choice;
+pub(crate) mod lazy;
 
 pub use choice::Choice;
+
+/// 预设如何选中这件工具（施工 LL-3、LL-5）。旧快照里的字符串仍按手动组估算。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum LazyGroup {
+    /// 按组或自动选择，要比较候选数量和声明大小。
+    Group(String),
+    /// 自动候选跨包共用一次估算。保留来源，和手动指定的组区分。
+    Automatic {
+        /// 软件包或 MCP 服务的组名。
+        group: String,
+    },
+    /// 人在预设里逐件选中，组里只有这一件也按需查询。
+    Individual {},
+}
 
 /// 工具面上的一件：名字、说明、参数格式、访问类别，照这个先后写进快照。说明和参数格式原样进 tools
 /// 数组，一个字节不改。
@@ -52,6 +68,16 @@ pub struct ToolEntry {
     /// 和以前一样，那些会话照以前的办法留着目录里没了的。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
+    /// 预设选中的提供者工具组。未选中的省略，旧快照不变（设计 25 W11）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lazy_group: Option<LazyGroup>,
+}
+
+impl ToolEntry {
+    /// 提供者的普通工具才能合并。命令通道和有特殊职能的工具始终保留原入口（设计 25 W11）。
+    pub fn can_defer(&self) -> bool {
+        self.role.is_none() && !self.command_only && !self.runs_commands
+    }
 }
 
 /// 执行器替工具写给模型的几句（施工 4-2）：快照里有、核心的目录里没有的工具；随包卸掉了的工具（施工 F-5 中）；工具执行时
@@ -118,6 +144,7 @@ impl Snapshot {
     #[must_use]
     pub fn with_tools(mut self, mut tools: Vec<ToolEntry>) -> Snapshot {
         tools.sort_by(|one, other| one.name.cmp(&other.name));
+        self.lazy = lazy::Directory::build(&tools);
         self.tools = tools;
         self
     }
@@ -125,9 +152,36 @@ impl Snapshot {
 
 /// 工具面照发出去的先后（名字的字节序）：`session.tools` 照它列（施工 S-T）。不上工具面的不在里面；工具面读不成的是空的。
 pub fn sent_names(tools: &[ToolEntry]) -> Vec<String> {
+    names(tools, lazy::Directory::build(tools).as_ref())
+}
+
+impl Snapshot {
+    /// 发请求时要声明的供应商侧工具名（设计 72）。
+    pub fn hosted_tools(&self) -> Vec<String> {
+        self.provider_search
+            .as_ref()
+            .map(crate::SearchPin::names)
+            .unwrap_or_default()
+    }
+
+    /// 已经冻结的工具面照发出的顺序列名字，旧会话不重新决定是否合并。
+    pub fn sent_names(&self) -> Vec<String> {
+        let mut sent = names(&self.tools, self.lazy.as_ref());
+        if let Some(index) = &self.skill_search {
+            sent.push(index.entry.name.clone());
+            sent.sort_unstable();
+        }
+        sent
+    }
+}
+
+fn names(tools: &[ToolEntry], directory: Option<&lazy::Directory>) -> Vec<String> {
     let Ok((mut face, _)) = split(tools) else {
         return Vec::new();
     };
+    if let Some(directory) = directory {
+        directory.project(&mut face);
+    }
     face.sort_by(|one, other| one.name.cmp(&other.name));
     face.into_iter().map(|spec| spec.name).collect()
 }

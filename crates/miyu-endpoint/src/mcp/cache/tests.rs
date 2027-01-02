@@ -13,6 +13,7 @@ fn server(command: &[&str], env: Vec<(String, EnvValue)>) -> McpServer {
         },
         venues: vec!["local".to_string()],
         timeout_ms: 600_000,
+        idle_seconds: None,
         clicall: true,
         line: None,
     }
@@ -27,6 +28,7 @@ fn written(dir: &Path, server: &McpServer, tools: Vec<Value>) -> PathBuf {
         tools,
         instructions: Some("Use fetch for pages.".to_string()),
         resources: true,
+        tools_only: false,
     };
     let path = dir.join("web.json");
     std::fs::write(&path, serde_json::to_vec(&cached).unwrap()).unwrap();
@@ -64,7 +66,9 @@ fn a_cache_is_used_only_while_the_command_and_env_are_the_same() {
         tools,
         instructions,
         resources,
+        tools_only,
     } = read_at(&path, &old).expect("一样的用");
+    assert!(!tools_only);
     assert!(resources, "声明了资源跟着记（施工 X-41）");
     assert_eq!(era, Era::Legacy("2025-11-25".to_string()));
     assert_eq!(

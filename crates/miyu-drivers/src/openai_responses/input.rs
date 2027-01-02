@@ -8,7 +8,7 @@
 //! - tool：`function_call_output`，内容照 user 的写法，图、PDF 放在里面；一个字都没有的写「没有输出」那一句。出错的标记
 //!   不发：这一家的结果没有这一格。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
 use miyu_kernel::block::{Block, File, Image, Reasoning, ToolCall};
@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 
 use super::wire::{Content, Item, OutputText, Part, RoleMessage, Summary, Typed};
-use super::{FAMILY, phase};
+use super::{FAMILY, discovery, phase};
 use crate::fragments::Inline;
 use crate::media::{Media, is_pdf, join, join_hosted};
 use crate::{BlobBytes, Call, DriverTexts, EncodeError};
@@ -31,7 +31,8 @@ pub(super) fn write(
     blobs: &dyn BlobBytes,
 ) -> Result<Vec<Item>, EncodeError> {
     let ids = wire_ids(request);
-    let writer = Writer::new(request, call, texts, blobs, &ids);
+    let searches = call.discovery.as_ref().map(|_| discovery::calls(request));
+    let writer = Writer::new(request, call, texts, blobs, &ids, searches.as_ref());
     let mut items = Vec::new();
     for message in &request.messages {
         writer.one(message, &mut items)?;
@@ -45,6 +46,7 @@ pub(super) struct Writer<'a> {
     media: Media<'a>,
     /// 内核的调用编号到线上的编号。
     ids: &'a BTreeMap<CallId, String>,
+    searches: Option<&'a BTreeSet<CallId>>,
 }
 
 impl<'a> Writer<'a> {
@@ -55,6 +57,7 @@ impl<'a> Writer<'a> {
         texts: &'a DriverTexts,
         blobs: &'a dyn BlobBytes,
         ids: &'a BTreeMap<CallId, String>,
+        searches: Option<&'a BTreeSet<CallId>>,
     ) -> Writer<'a> {
         Writer {
             call,
@@ -64,6 +67,7 @@ impl<'a> Writer<'a> {
                 described: &request.described,
             },
             ids,
+            searches,
         }
     }
 }
@@ -78,8 +82,21 @@ impl Writer<'_> {
             })),
             Message::Assistant { blocks } => self.assistant(blocks, items),
             Message::Tool {
-                call_id, blocks, ..
+                call_id,
+                blocks,
+                error,
             } => {
+                if self
+                    .searches
+                    .is_some_and(|searches| searches.contains(call_id))
+                {
+                    items.push(Item::Typed(discovery::output(
+                        self.id(call_id),
+                        blocks,
+                        *error,
+                    )));
+                    return Ok(());
+                }
                 let output = match self.content(blocks)? {
                     Content::Text(text) if text.is_empty() => {
                         Content::Text(self.media.texts.no_output())
@@ -148,11 +165,7 @@ impl Writer<'_> {
                 },
                 Block::ToolCall(call) => {
                     called = true;
-                    Typed::FunctionCall {
-                        call_id: self.id(&call.call_id),
-                        name: call.name.clone(),
-                        arguments: arguments(&call.args),
-                    }
+                    self.tool(call)
                 }
                 Block::Image(_) | Block::File(_) | Block::Path(_) | Block::Unknown(_) => continue,
             };
@@ -160,6 +173,29 @@ impl Writer<'_> {
             items.push(Item::Typed(item));
         }
         flush(&mut text, pending.flatten(), items);
+    }
+
+    fn tool(&self, call: &ToolCall) -> Typed {
+        let id = self.id(&call.call_id);
+        if self
+            .searches
+            .is_some_and(|searches| searches.contains(&call.call_id))
+            && let Some(search) = discovery::call(call, id.clone())
+        {
+            return search;
+        }
+        let namespace = self
+            .call
+            .discovery
+            .as_ref()
+            .and_then(|_| provider_call(call))
+            .and_then(|found| found.namespace);
+        Typed::FunctionCall {
+            call_id: id,
+            name: call.name.clone(),
+            arguments: arguments(&call.args),
+            namespace,
+        }
     }
 
     /// 能看图时的一张图：data URL；带名字的前后各一段标签，标签照字拼。
@@ -314,15 +350,19 @@ pub(super) fn wire_ids(request: &Request) -> BTreeMap<CallId, String> {
 
 /// 私有数据里自己家的调用编号：`{"call_id":"…"}`。
 pub(super) fn provider_id(call: &ToolCall) -> Option<String> {
-    #[derive(Deserialize)]
-    struct Id {
-        call_id: String,
-    }
+    provider_call(call).map(|found| found.call_id)
+}
+
+#[derive(Deserialize)]
+struct ProviderCall {
+    call_id: String,
+    namespace: Option<String>,
+}
+
+fn provider_call(call: &ToolCall) -> Option<ProviderCall> {
     let private = call
         .private
         .as_ref()
         .filter(|private| private.driver.as_str() == FAMILY)?;
-    serde_json::from_str::<Id>(private.data.get())
-        .ok()
-        .map(|found| found.call_id)
+    serde_json::from_str(private.data.get()).ok()
 }

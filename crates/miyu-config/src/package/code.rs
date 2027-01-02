@@ -37,6 +37,8 @@ pub enum Code {
     BadProgram,
     /// `start` 不是 `manual`、`always`。
     BadStart,
+    /// 按需启动的时长或能力组合不合规（施工 LL-2）。
+    BadProcessIdle,
     /// `opens` 里的页名写法不对。
     BadPage,
     /// `pages_dir` 不是包文件夹里的相对目录（施工 G-15 起相对包文件夹）。
@@ -184,6 +186,7 @@ impl Code {
             Code::BadCommandName => "bad_command_name",
             Code::BadProgram => "bad_program",
             Code::BadStart => "bad_start",
+            Code::BadProcessIdle => "bad_process_idle",
             Code::BadPage => "bad_page",
             Code::BadPagesDir => "bad_pages_dir",
             Code::CommandTaken => "command_taken",
@@ -248,7 +251,7 @@ impl Code {
     }
 
     /// 全部代码：给人看的字的门禁照它查三种语言都有。
-    pub const ALL: [Code; 75] = [
+    pub const ALL: [Code; 76] = [
         Code::Syntax,
         Code::UnknownTable,
         Code::NotATable,
@@ -266,6 +269,7 @@ impl Code {
         Code::BadCommandName,
         Code::BadProgram,
         Code::BadStart,
+        Code::BadProcessIdle,
         Code::BadPage,
         Code::BadPagesDir,
         Code::CommandTaken,

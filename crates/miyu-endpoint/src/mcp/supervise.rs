@@ -35,6 +35,8 @@ enum Ended {
     /// 网址的服务跑起来以后会话过期了（施工 X-32 上）：不算失败、不退避，马上重连、从认时代重来。没跑起来就过期的照
     /// [`Ended::Failed`] 算，一直回 `404` 的服务不会原地打转。
     Expired,
+    /// 按需进程空闲后正常退出，等下一个调用。
+    Dormant,
 }
 
 /// 看管服务 `plan.server`，直到停下，或者 `asked` 来了（请它退出、等它退出以后交回，状态由叫停的一方记）。核心没了的也交回。
@@ -44,11 +46,22 @@ pub(super) async fn run(
     shared: Arc<Shared>,
     mut asked: watch::Receiver<bool>,
     timing: Timing,
+    mut dormant: bool,
 ) {
     let mut failures = 0;
     // 照哪个时代说：先照缓存记着的，连上一次以后照认出来的（施工 X-3 下）。
     let mut known = plan.known.clone();
     loop {
+        if dormant {
+            let Some(idle) = &shared.idle else {
+                return;
+            };
+            tokio::select! {
+                biased;
+                _ = asked.changed() => return,
+                wake = idle.wake() => if !wake { return; },
+            }
+        }
         let ended = once(
             &core, &plan, &shared, &mut asked, &timing, failures, &mut known,
         )
@@ -56,8 +69,17 @@ pub(super) async fn run(
         let Some(owner) = core.upgrade() else {
             return;
         };
+        dormant = matches!(ended, Ended::Dormant);
+        if dormant {
+            failures = 0;
+            shared.set(&owner, State::Dormant, 0);
+            continue;
+        }
+        if let Some(idle) = &shared.idle {
+            idle.failed();
+        }
         let ready_at = match ended {
-            Ended::Asked | Ended::Gone => return,
+            Ended::Asked | Ended::Gone | Ended::Dormant => return,
             Ended::Expired => {
                 tracing::info!(target: TARGET, service = plan.server.name.as_str(), "mcp session expired");
                 continue;
@@ -93,7 +115,11 @@ pub(super) async fn run(
         );
         drop(owner);
         tokio::select! {
-            () = tokio::time::sleep(after) => {}
+            () = tokio::time::sleep(after) => {
+                if let Some(idle) = &shared.idle {
+                    idle.loading();
+                }
+            }
             _ = asked.changed() => return,
         }
     }
@@ -110,7 +136,12 @@ async fn once(
     known: &mut Option<miyu_mcp::Era>,
 ) -> Ended {
     let service = plan.server.name.as_str();
-    let (mut running, pid, output, input) = match start(core, plan).await {
+    let started = tokio::select! {
+        biased;
+        _ = asked.changed() => return Ended::Asked,
+        started = start(core, plan) => started,
+    };
+    let (mut running, pid, output, input) = match started {
         Ok(started) => started,
         Err(ended) => return ended,
     };
@@ -145,10 +176,19 @@ async fn once(
     };
     *known = Some(client.era().clone());
     let mut changes = client.changes();
-    if !list(core, plan, shared, &client).await {
+    let listed = tokio::select! {
+        biased;
+        _ = asked.changed() => None,
+        listed = list(core, plan, shared, &client) => Some(listed),
+    };
+    if listed != Some(true) {
         drop(client);
         running.finish(timing.grace, service).await;
-        return Ended::Failed(None);
+        return if listed.is_none() {
+            Ended::Asked
+        } else {
+            Ended::Failed(None)
+        };
     }
     let ready_at = Instant::now();
     {
@@ -159,30 +199,51 @@ async fn once(
         shared.set_login(None);
         tracing::info!(target: TARGET, service, pid = ?pid, era = ?client.era(), "mcp ready");
         shared.set(&owner, State::Running { pid }, failures);
+        if let Some(idle) = &shared.idle {
+            idle.ready(Arc::clone(&client));
+        }
     }
-    let stopping = loop {
+    let can_sleep = !client.offers_prompts() && !client.offers_resources() && shared.has_tools();
+    let idle_exit = async {
+        if can_sleep && let (Some(idle), Some(seconds)) = (&shared.idle, plan.server.idle_seconds) {
+            idle.expire(Duration::from_secs(seconds.get())).await;
+        } else {
+            std::future::pending().await
+        }
+    };
+    tokio::pin!(idle_exit);
+    let (stopping, sleeping) = loop {
         tokio::select! {
-            () = client.closed() => break false,
-            _ = asked.changed() => break true,
+            biased;
+            _ = asked.changed() => break (true, false),
+            () = idle_exit.as_mut() => break (false, true),
+            () = client.closed() => break (false, false),
             changed = changes.changed() => {
                 if changed.is_err() || !list(core, plan, shared, &client).await {
-                    break false;
+                    break (false, false);
                 }
             }
             // 目录过期以后有人要用它（施工 X-3 下，`ttlMs`）。
             () = shared.relist.notified() => {
                 if !list(core, plan, shared, &client).await {
-                    break false;
+                    break (false, false);
                 }
             }
         }
     };
     shared.connect(None);
+    if !sleeping && let Some(idle) = &shared.idle {
+        idle.failed();
+    }
     drop(client);
     let status = running.finish(timing.grace, service).await;
     if stopping {
         tracing::info!(target: TARGET, service, status = status.as_str(), "mcp exited");
         return Ended::Asked;
+    }
+    if sleeping {
+        tracing::info!(target: TARGET, service, status = status.as_str(), "mcp dormant");
+        return Ended::Dormant;
     }
     if running.expired() {
         return Ended::Expired;
@@ -345,6 +406,7 @@ async fn list(core: &Weak<Core>, plan: &Plan, shared: &Arc<Shared>, client: &Cli
         (&listed.tools, client.offers_resources()),
         shared,
     ));
+    shared.update_contracts(&listed.tools);
     // 提示词跟着工具一起列（施工 X-39）：撞名的同样进没登记的那一份。
     let wait = super::prompts::wait(plan.server.timeout_ms);
     skipped.extend(super::prompts::list(shared, client, wait).await);
@@ -361,6 +423,7 @@ async fn list(core: &Weak<Core>, plan: &Plan, shared: &Arc<Shared>, client: &Cli
             &listed.tools,
             client.instructions(),
             client.offers_resources(),
+            client.offers_prompts(),
         ),
     );
     true

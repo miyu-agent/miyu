@@ -4,6 +4,7 @@ mod support;
 
 mod blank_text;
 mod deadline;
+mod deferred;
 mod denied;
 mod doing;
 mod forged;

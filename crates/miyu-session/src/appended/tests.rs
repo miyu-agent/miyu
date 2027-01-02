@@ -22,6 +22,7 @@ fn face(names: &[&str]) -> Vec<ToolEntry> {
             runs_commands: false,
             command_only: false,
             role: None,
+            lazy_group: None,
             package: None,
         })
         .collect()

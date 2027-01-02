@@ -126,6 +126,7 @@ pub(crate) fn pick(names: &BTreeMap<String, String>, language: &str) -> Option<S
 /// 说法的编号，都在内核那一份的 `view/` 下面。
 pub(crate) mod keys {
     pub const PREPARE: &str = "core/view/prepare";
+    pub const TOOL_DESCRIBE: &str = "core/view/tool-describe";
     pub const ON_SESSION: &str = "core/view/on-session";
     pub const PARENT: &str = "core/view/parent";
     pub const THOUGHT_FOR: &str = "core/view/summary/thought-for";

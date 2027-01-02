@@ -1,6 +1,5 @@
-//! 会话中途技能列表变了（施工 X-11 下，`internal/blueprint/skills.md`「定了的」第 2 条）：回合开始照这一刻装了的软件包、数据根、
-//! 会话的预设再找一遍，放开只读的文件夹换成这一份；列出来的和她最后看到的不一样的，在这一轮的尾巴上交一份新的完整列表
-//! （`context.injected`，模块 [`MODULE`]），system 里那一块不改，前缀缓存不掉（旧版 Miyu、dsh 都这样）。
+//! 回合开始时刷新技能（施工 X-11、SF-1、LL-2）。按当前安装情况、目录和预设重算可读路径、技能列表和检索表。
+//! 旧布局的列表变化通过回合尾巴注入，保留原来的 system。
 
 use std::path::PathBuf;
 
@@ -15,7 +14,7 @@ use miyu_store::resources::{ResourceRoot, SourceError};
 use miyu_store::root::DataRoot;
 use miyu_store::skills::{External, external};
 
-use super::{find, listing, opened, shelves};
+use super::{Listing, catalog, find, opened, shelves};
 use crate::open::Installed;
 
 /// 技能那一块的模块编号和类别：`present` 里照它认出她最后看到的那一份。
@@ -37,7 +36,7 @@ pub(crate) struct Watch {
 pub(crate) struct Looked {
     pub(crate) shelves: Vec<PathBuf>,
     pub(crate) names: super::Names,
-    pub(crate) listing: Option<String>,
+    pub(crate) listing: Listing,
 }
 
 impl Watch {
@@ -57,12 +56,18 @@ impl Watch {
         face: &[ToolEntry],
         preset: Option<&PresetFile>,
         external: &[External],
+        layout: u8,
     ) -> Result<Looked, SourceError> {
         let found = opened(find(&(self.installed)(), &self.root, external), preset);
         Ok(Looked {
             shelves: shelves(&found),
             names: super::names(&found),
-            listing: listing(resources, face, &found)?,
+            listing: catalog(
+                resources,
+                face,
+                &found,
+                layout > 0 && preset.is_some_and(PresetFile::search_skills),
+            )?,
         })
     }
 }

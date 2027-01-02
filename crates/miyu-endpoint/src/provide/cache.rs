@@ -4,10 +4,11 @@
 //! 登记不上的记一行 `WARN`，等扩展自己登记。
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use miyu_store::generated;
 
-use super::{ProvideParams, register};
+use super::{ProvideParams, is_idle, register};
 use crate::Core;
 
 const TARGET: &str = "miyu::endpoint";
@@ -39,7 +40,15 @@ pub(crate) fn restore(core: &std::sync::Arc<Core>, package: &str) -> bool {
     let restored = serde_json::from_slice::<ProvideParams>(&text)
         .map_err(|error| error.to_string())
         .and_then(|params| {
-            register(core, package, params.tools).map_err(|refusal| format!("{refusal:?}"))
+            let contract = if is_idle(core, package) {
+                Some(Arc::from(
+                    serde_json::to_vec(&params).map_err(|error| error.to_string())?,
+                ))
+            } else {
+                None
+            };
+            register(core, package, params.tools, contract.as_ref())
+                .map_err(|refusal| format!("{refusal:?}"))
         });
     match restored {
         Ok(count) => {

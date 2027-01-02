@@ -30,7 +30,7 @@ pub(super) const PACKAGE: &[&str] = &[
 pub(super) const COMMAND: &[&str] = &["name", "program", "about", "args"];
 
 /// `[process]`。
-pub(super) const PROCESS: &[&str] = &["args", "start", "capabilities"];
+pub(super) const PROCESS: &[&str] = &["args", "start", "capabilities", "idle_seconds"];
 
 /// `[ui]`：界面包。
 pub(super) const UI: &[&str] = &["opens", "pages_dir"];
@@ -116,7 +116,7 @@ pub(super) const STATUS_WORDS: &[&str] = &["zh", "en", "ja", "tiers"];
 pub(super) const STATUS_TIER: &[&str] = &["after", "zh", "en", "ja"];
 
 /// 一个 MCP 服务除了名字的几格：清单的 `[[mcp]]`、系统配置里的服务都是这几格。
-pub(super) const MCP_SERVER: [&str; 8] = [
+pub(super) const MCP_SERVER: [&str; 9] = [
     "command",
     "env",
     "url",
@@ -125,10 +125,11 @@ pub(super) const MCP_SERVER: [&str; 8] = [
     "venues",
     "timeout_ms",
     "clicall",
+    "idle_seconds",
 ];
 
 /// `[[mcp]]`：名字加 [`MCP_SERVER`]。
-pub(super) const MCP: [&str; 9] = [
+pub(super) const MCP: [&str; 10] = [
     "name",
     MCP_SERVER[0],
     MCP_SERVER[1],
@@ -138,6 +139,7 @@ pub(super) const MCP: [&str; 9] = [
     MCP_SERVER[5],
     MCP_SERVER[6],
     MCP_SERVER[7],
+    MCP_SERVER[8],
 ];
 
 /// `[[slash]]`。

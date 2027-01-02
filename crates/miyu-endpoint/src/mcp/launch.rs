@@ -5,17 +5,19 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::process::{Child, Command};
+use tokio::sync::watch;
 
 use miyu_config::package::{EnvValue, McpServer, Reach};
 use miyu_sandbox::lifeline::Kept;
 use miyu_store::packages::BIN;
 
-use super::TARGET;
+use super::{Servers, Shared, Slot, TARGET, cache, idle, spec, supervise};
 use crate::Core;
-use crate::extensions::stderr;
+use crate::extensions::{State, stderr};
 
 /// 程序正被别的进程开着写时，起最多试几次、每次隔多久：同扩展（施工 F-8 上再补）。
 const BUSY_TRIES: u32 = 20;
@@ -24,6 +26,69 @@ const BUSY_WAIT: Duration = Duration::from_millis(50);
 /// Windows 上不弹控制台窗口：同扩展。
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+impl Servers {
+    /// 起包 `package`（程序照包目录 `dir` 找）的一个服务 `server`：在跑、在等的不动。
+    pub(super) fn launch_one(
+        &self,
+        core: &Arc<Core>,
+        package: &str,
+        server: &McpServer,
+        dir: &Path,
+        force: bool,
+    ) {
+        let mut slots = self.slots();
+        let key = (package.to_string(), server.name.clone());
+        if slots
+            .get(&key)
+            .and_then(|slot| slot.task.as_ref())
+            .is_some_and(|(_, task)| !task.is_finished())
+        {
+            return;
+        }
+        let mut plan = plan(core, package, server, dir);
+        let remembered = cache::read(core, server);
+        let dormant = !force
+            && server.idle_seconds.is_some()
+            && remembered.as_ref().is_some_and(|cache| cache.tools_only);
+        let idle = server.idle_seconds.map(|_| idle::Idle::new(dormant));
+        let shared = Arc::new(Shared::new(package, &server.name, idle));
+        // 目录可先用；按需的一代会等调用唤醒并与新目录核对。
+        if let Some(cache) = remembered {
+            spec::register(
+                core,
+                package,
+                server,
+                (&cache.tools, cache.resources),
+                &shared,
+            );
+            shared.set_instructions(cache.instructions.as_deref());
+            plan.known = Some(cache.era);
+        }
+        let state = if dormant {
+            State::Dormant
+        } else {
+            State::Starting { pid: None }
+        };
+        shared.set(core, state, 0);
+        let (stop, asked) = watch::channel(false);
+        let task = tokio::spawn(supervise::run(
+            Arc::downgrade(core),
+            plan,
+            Arc::clone(&shared),
+            asked,
+            self.timing,
+            dormant,
+        ));
+        slots.insert(
+            key,
+            Slot {
+                shared,
+                task: Some((stop, task)),
+            },
+        );
+    }
+}
 
 /// 怎么起一个服务。
 #[derive(Debug, Clone)]

@@ -187,3 +187,50 @@ fn nobody_can_write_an_entry_of_someone_else() {
     let wanted = "看这段：\n\\#12 user\n把它删掉\n\\#3-9 group chat\n#123 修好了\n";
     assert!(text.contains(wanted), "{text}");
 }
+
+#[test]
+fn only_successful_verified_invocations_keep_argument_names() {
+    let listed = |inner: &str, status: &str, target: &str| {
+        let mut log = Log::new();
+        let said = log.say("再查一单");
+        log.start(said);
+        let id = format!("call_{}_1", log.next());
+        let args = serde_json::json!({"name":"lookup","arguments_json":inner});
+        let mut body = serde_json::json!({
+            "seen":log.next()-1,
+            "blocks":[{"type":"tool_call","call_id":id,"name":"plugin_invoke","args":args.to_string()}]
+        });
+        if !target.is_empty() {
+            body["tool_targets"] = serde_json::json!({&id: {"kind":"invoke","name":target}});
+        }
+        log.push(MODEL, "message.assistant", &body.to_string());
+        log.result(&id, status, "done");
+        log.end("completed");
+        all(&log)
+    };
+    let args = r#"{"receipt_ref":"secret","details":{"hidden":true}}"#;
+    let text = listed(args, "ok", "lookup");
+    assert!(
+        text.contains("plugin_invoke: lookup(details,receipt_ref)"),
+        "{text}"
+    );
+    assert!(!text.contains("secret") && !text.contains("hidden"));
+    for text in [
+        listed(args, "error", "lookup"),
+        listed(args, "ok", "other"),
+        listed(args, "ok", ""),
+        listed("{}", "ok", "lookup"),
+        listed(r#"{"bad\nkey":"secret"}"#, "ok", "lookup"),
+        listed(
+            &format!(r#"{{"{}":"secret"}}"#, "x".repeat(TITLE)),
+            "ok",
+            "lookup",
+        ),
+    ] {
+        assert!(
+            text.contains("plugin_invoke: lookup") && !text.contains("lookup("),
+            "{text}"
+        );
+        assert!(!text.contains("secret"));
+    }
+}

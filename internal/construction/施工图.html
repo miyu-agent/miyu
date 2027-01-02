@@ -1457,6 +1457,8 @@ a.step:hover{border-color:var(--primary)}
         <li><a class="step done" href="#sIM1zx1"><span class="n">IM-1 中下一</span>每人一份的后台页<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sIM1zx2"><span class="n">IM-1 中下二</span>包推给开着页面的人<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sIM1zx3"><span class="n">IM-1 中下三</span>命令、搜索、挂接点照人转<span class="st">✓</span></a></li>
+        <li><a class="step done" href="#sLL2"><span class="n">LL-2</span>按需发现和启动<span class="st">✓</span></a></li>
+        <li><a class="step done" href="#sLL1"><span class="n">LL-1</span>插件工具按需加载<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sFL1s"><span class="n">FL-1 上</span>工具一律全量<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sFL1x"><span class="n">FL-1 下</span>拆掉整套懒加载<span class="st">✓</span></a></li>
         <li><a class="step done" href="#sIM1zx4"><span class="n">IM-1 中下四</span>扩展状态照人报<span class="st">✓</span></a></li>
@@ -55622,6 +55624,101 @@ section class="sheet" id="sM-1" aria-labelledby="h-sM1">
       </ul>
     </div>
   </div>
+</section>
+
+<section class="sheet" id="sLL8" aria-labelledby="h-sLL8">
+  <div class="sheet-head"><h2 id="h-sLL8"><span class="no">LL-8</span>检索与失败恢复</h2><span class="pill">待日常验证</span></div>
+  <p class="purpose">少漏掉不同词形的工具，出错后能重新查找。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile new"><span class="nm">检索</span><span class="rl">相近词形按较低权重计分</span></div>
+      <div class="tile new"><span class="nm">恢复</span><span class="rl">按引用字段提示再查，调用仍经过校验</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-8-检索与失败恢复.md</code></figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sLL7" aria-labelledby="h-sLL7">
+  <div class="sheet-head"><h2 id="h-sLL7"><span class="no">LL-7</span>日常工具开销</h2><span class="pill">待日常验证</span></div>
+  <p class="purpose">减少反复发送的长说明和简单工具的额外查询。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile new"><span class="nm">比较</span><span class="rl">按一页查询结果估算开销</span></div>
+      <div class="tile new"><span class="nm">检索</span><span class="rl">简单只读工具保留名字和参数名</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-7-日常工具开销.md</code></figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sLL6" aria-labelledby="h-sLL6">
+  <div class="sheet-head"><h2 id="h-sLL6"><span class="no">LL-6</span>压缩后找回原文和工具参数</h2><span class="pill">待日常验证</span></div>
+  <p class="purpose">用原来的摘录和标题预算，少走一次查询。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile new"><span class="nm">目录</span><span class="rl">列出简单工具的必填字段名</span></div>
+      <div class="tile new"><span class="nm">清单</span><span class="rl">成功的按需调用留下字段名</span></div>
+      <div class="tile new"><span class="nm">找词</span><span class="rl">同一条里能看到相距较远的命中</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-6-压缩后找回原文和工具参数.md</code></figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sLL5" aria-labelledby="h-sLL5">
+  <div class="sheet-head"><h2 id="h-sLL5"><span class="no">LL-5</span>自动合并小插件</h2><span class="pill">待日常验证</span></div>
+  <p class="purpose">不常用的工具可以跨包共用查询入口。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile"><span class="nm">筛选</span><span class="rl">先按权限和预设筛选，保留手动设置</span></div>
+      <div class="tile new"><span class="nm">估算</span><span class="rl">比较重复发送和查询一次的声明大小</span></div>
+      <div class="tile"><span class="nm">回放</span><span class="rl">查询结果只追加到历史</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-5-自动合并小插件.md</code>，设计 25 W12 贡献者提案。</figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sLL4" aria-labelledby="h-sLL4">
+  <div class="sheet-head"><h2 id="h-sLL4"><span class="no">LL-4</span>按意图查工具</h2><span class="pill">待日常验证</span></div>
+  <p class="purpose">只查预设允许的工具，比较长会话里多走几轮的费用。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile"><span class="nm">声明</span><span class="rl">按模型设置选用原生检索或普通函数</span></div>
+      <div class="tile new"><span class="nm">检索</span><span class="rl">按名字和说明匹配，一次返回至多八件</span></div>
+      <div class="tile"><span class="nm">回放</span><span class="rl">保留当时的结果，执行依当前权限</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-4-按意图查工具.md</code>，设计 25 W13 贡献者提案。</figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sLL3" aria-labelledby="h-sLL3">
+  <div class="sheet-head"><h2 id="h-sLL3"><span class="no">LL-3</span>逐件选择和批量查询</h2><span class="pill">待日常验证</span></div>
+  <p class="purpose">保留常用工具的声明，在一次查询里拿到其他工具的参数格式。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile"><span class="nm">选择</span><span class="rl">逐件指定优先于整组和自动选择</span></div>
+      <div class="tile new"><span class="nm">查询</span><span class="rl">目录保留完整说明，每次最多查八件</span></div>
+      <div class="tile"><span class="nm">时间线</span><span class="rl">列出查询目标，执行时显示实际工具名</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-3-逐件选择和批量查询.md</code>，设计 25 W11 贡献者提案。</figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sLL2" aria-labelledby="h-sLL2">
+  <div class="sheet-head"><h2 id="h-sLL2"><span class="no">LL-2</span>按需发现和启动</h2><span class="pill done">已完成</span></div>
+  <p class="purpose">预设可以自动选择按需加载。纯工具进程可以空闲退出，收到调用再启动。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile"><span class="nm">筛选</span><span class="rl">保留常用工具，估算剩余声明大小</span></div>
+      <div class="tile new"><span class="nm">技能检索</span><span class="rl">查名字和说明，读文件才取正文</span></div>
+      <div class="tile"><span class="nm">执行</span><span class="rl">有缓存时等调用唤醒，空闲退出</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-2-按需发现和启动.md</code>，设计 25 W12。</figcaption>
+  </figure>
+</section>
+<section class="sheet" id="sLL1" aria-labelledby="h-sLL1">
+  <div class="sheet-head"><h2 id="h-sLL1"><span class="no">LL-1</span>插件工具按需加载</h2><span class="pill done">已完成</span></div>
+  <p class="purpose">预设选择按需加载的插件。小目录保留完整声明，大目录按需查参数。</p>
+  <figure class="frame">
+    <div class="drawing">
+      <div class="tile"><span class="nm">筛选</span><span class="rl">场所、预设和工具开关照旧</span></div>
+      <div class="tile new"><span class="nm">固定目录</span><span class="rl">按名查询格式，已知参数可直接执行</span></div>
+      <div class="tile"><span class="nm">执行</span><span class="rl">还原原工具名和参数，照原规则确认和调度</span></div>
+    </div>
+    <figcaption>施工单 <code>internal/construction/LL-1-插件工具按需加载.md</code>，设计 25 W11。</figcaption>
+  </figure>
 </section>
 
 <section class="sheet" id="sFL1s" aria-labelledby="h-sFL1s">

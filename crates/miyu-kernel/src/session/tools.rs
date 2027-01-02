@@ -6,6 +6,7 @@
 
 use super::Session;
 use super::action::Action;
+use super::lazy::Target;
 use super::step::{Pending, State, Step};
 use super::turn::{Interjection, Stage};
 use crate::block::{Block, Text, ToolCall};
@@ -44,6 +45,11 @@ pub(super) fn run_tool(call: &Pending, round: &Round, permission: &Permission) -
 }
 
 impl Session {
+    /// 本轮实际用来批准调用的访问类别，执行器派出前用它核对新登记的工具（施工 LL-2）。
+    pub fn tool_access(&self, name: &str) -> Option<&Access> {
+        self.policy.tools.get(name).map(|rule| &rule.access)
+    }
+
     /// 回复里的工具调用，先查：工具面上没有这个名字、参数不是 JSON 对象的，当场记一条出错的
     /// 结果；只读生效时写文件的，当场记一条被拒绝的结果；`by` 都是内核。别的修正好参数，等回复
     /// 落了盘再派。都拦下了的，这一步当场就齐了。返回当场记下的事件。
@@ -61,7 +67,7 @@ impl Session {
                 .as_ref()
                 .map(|interjection| (interjection.by.clone(), interjection.cause.clone()))
         });
-        for call in calls {
+        for mut call in calls {
             if let Some((by, skip_cause)) = &skipping {
                 let text = self.policy.tool_texts.skipped();
                 events.push(self.written_result(
@@ -70,6 +76,28 @@ impl Session {
                     Some(skip_cause.clone()),
                     call.call_id,
                     ToolStatus::Skipped,
+                    text,
+                ));
+                continue;
+            }
+            let discovered = self.policy.deferred.contains_key(&call.name);
+            let answer = match self.resolve_tool(&call) {
+                Ok(Target::Direct) => None,
+                Ok(Target::Invoke(inner)) => {
+                    call.name = inner.name;
+                    call.args = inner.arguments_json;
+                    None
+                }
+                Ok(Target::Description(text)) => Some((ToolStatus::Ok, text)),
+                Err(text) => Some((ToolStatus::Error, text)),
+            };
+            if let Some((status, text)) = answer {
+                events.push(self.written_result(
+                    at,
+                    By::Kernel,
+                    cause.clone(),
+                    call.call_id,
+                    status,
                     text,
                 ));
                 continue;
@@ -99,6 +127,7 @@ impl Session {
                     name: call.name,
                     args,
                     access,
+                    discovered,
                     state: State::Waiting,
                     asked: None,
                     questions: Vec::new(),
@@ -207,6 +236,14 @@ impl Session {
             return Vec::new();
         };
         call.state = State::Done;
+        if result.status == ToolStatus::Error && call.discovered && call.access == Access::Read {
+            result.blocks.push(super::lazy::rediscover(
+                &self.policy,
+                &self.history,
+                turn.id,
+                call,
+            ));
+        }
         // 要结束这一轮（施工 4-14）：记下头一件，这一步齐了再结束，同一步别的照常跑完。
         if result.end_turn && result.status == ToolStatus::Ok && step.ending.is_none() {
             step.ending = Some(call_id);

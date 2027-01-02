@@ -13,6 +13,7 @@ fn server(name: &str, command: &[&str], line: usize) -> McpServer {
         },
         venues: vec!["local".to_string()],
         timeout_ms: 600_000,
+        idle_seconds: None,
         clicall: true,
         line: Some(line),
     }
@@ -27,6 +28,7 @@ fn only_the_line_may_differ() {
         &a,
         &McpServer {
             timeout_ms: 1_000,
+            idle_seconds: None,
             ..a.clone()
         }
     ));

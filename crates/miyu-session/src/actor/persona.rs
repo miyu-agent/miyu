@@ -153,7 +153,7 @@ impl Actor {
                 self.session.stage_policy(*policy);
                 let Retext { driver, run, guard } = *texts;
                 self.model.retext(driver);
-                self.model.declare(search::names(&snapshot));
+                self.model.declare(&snapshot);
                 self.tools.lettering().set(run, guard);
                 let to = snapshot.persona.clone();
                 if let Some(refresh) = self.persona.as_mut() {
@@ -373,8 +373,8 @@ fn look(
         knowledge: listing,
         // 无工具的没有技能那一块（施工 P-16 下）：没有 `read`，列出来也读不了。
         skills: match &preset {
-            Preset::NoTools { .. } => None,
-            _ => old.skills.clone(),
+            Preset::NoTools { .. } => Default::default(),
+            _ => crate::skills::Listing::pinned(old),
         },
         // 「关于你」造会话时钉下（施工 P-9）：换人格、换预设照旧，不重读配置。
         profile: old.profile.clone(),

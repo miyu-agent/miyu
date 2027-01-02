@@ -140,6 +140,13 @@ miyu_config::settings! {
             applies: next_turn,
             ui: { page: "models", group: "providers", control: toggle },
         },
+        /// 端点明确支持原生的客户端工具检索（施工 LL-4）。兼容端点默认用普通函数。
+        native_tool_search: Option<bool> = none {
+            kind: bool,
+            layers: [System],
+            applies: next_turn,
+            ui: { page: "models", group: "providers", control: toggle },
+        },
         /// 思考强度有哪几档（施工 8-7）：盖过目录的；`none`、`disabled` 读成 `off`（施工 8-18，[`crate::effort`]）。
         reasoning: Option<Vec<String>> = none {
             kind: texts [32],

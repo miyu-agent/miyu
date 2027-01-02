@@ -17,6 +17,7 @@ fn url_server(bearer: Option<&str>, headers: &[(&str, &str)]) -> McpServer {
         },
         venues: vec!["local".to_string()],
         timeout_ms: 600_000,
+        idle_seconds: None,
         clicall: true,
         line: None,
     }

@@ -296,6 +296,7 @@ miyu_config::settings! {
 | `providers.<id>.models.<model>.max_output` | 整数 1 到 100000000 | 没有：照模型资料 | 系统 | 不能写 | `next_turn`（施工 8-10 起：开着的会话下一个回合开始时用上） | 8-7 |
 | `providers.<id>.models.<model>.inputs` | 选项 `text`、`image`、`pdf`、`audio`、`video` 的列表 | 没有：照模型资料 | 系统 | 不能写 | `next_turn` | 8-7（音频、视频 8-27） |
 | `providers.<id>.models.<model>.tools` | 开关 | 没有：照模型资料 | 系统 | 不能写 | `next_turn` | 8-7 |
+| `providers.<id>.models.<model>.native_tool_search` | 开关 | 没有时关闭 | 系统 | 不能写 | `next_turn` | LL-4 |
 | `providers.<id>.models.<model>.reasoning` | 文字的列表，每个最多 32 个字符 | 没有：照模型资料 | 系统 | 不能写 | `next_turn` | 8-7 |
 | `providers.<id>.models.<model>.effort` | 文字，最多 32 个字符：这个模型的一档（`models.md`「怎么走」第十一条） | 没有：请求里不带，照供应商的默认 | 系统 | 不能写 | `next_turn` | 8-18 |
 | `providers.<id>.models.<model>.temperature` | 小数 0 到 2 | 没有：请求里不带，照供应商的默认 | 系统 | 不能写 | `next_turn` | 8-22 |
@@ -1329,6 +1330,10 @@ default = "full"
 # 最大输出：这个模型一次最多输出多少 token。
 # 取值：1 到 100000000 之间的整数。只能在系统配置中设置。下一轮生效。
 # max_output =
+
+# 原生工具检索：仅在模型支持 Responses 或 Anthropic 的客户端工具检索时打开。
+# 取值：true 或 false。只能在系统配置中设置。下一轮生效。
+# native_tool_search =
 
 # 倍率：这个模型的价格乘以这个倍率，优先于供应商上填写的倍率。
 # 取值：0 到 1000 之间的数。只能在系统配置中设置。下一轮生效。

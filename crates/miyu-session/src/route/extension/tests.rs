@@ -200,6 +200,7 @@ fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
             temperature: None,
             hosted: Vec::new(),
             thinks: false,
+            discovery: None,
             prompt_cache_key: None,
         },
         idle,
@@ -216,6 +217,7 @@ fn ready(fake: &Arc<Fake>, idle: Duration) -> Ready {
         tariff: None,
         placeholders: Vec::new(),
         search: None,
+        native_search: false,
     }
 }
 

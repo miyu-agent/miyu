@@ -65,6 +65,7 @@ The table below explains each field you can write for an MCP server:
 | `env` | Environment variables for the server. Write secrets as `{ secret = "<name>" }` (store them with `miyu provider login` or the settings screen); don't put the values in the manifest. |
 | `venues` | One or more of `local`, `private` and `group`, meaning local sessions, private chats on chat platforms, and groups. When it isn't written, only local sessions get the server. |
 | `timeout_ms` | How long one call may take, in milliseconds, from 1000 to 3600000. When it isn't written, it is 600000. |
+| `idle_seconds` | Positive integer in seconds for `command` servers. Omit it to keep the server running. |
 | `clicall` | Whether the AI can call this server's tools with `miyu call` from a script it runs in a command. When it isn't written, the AI can. If the server writes or sends things, write `false`. |
 
 ## What the AI sees
@@ -80,6 +81,8 @@ The table below explains each field you can write for an MCP server:
 - **Resources** (`resources`): material your server makes available (files, documents, table schemas…), one URI each, or URI templates such as `file:///logs/{day}.txt`. A server that declares `resources` gives the AI two more tools: `mcp__<server>__list_resources` lists resources and templates a page at a time, and `mcp__<server>__read_resource` reads one resource by its URI. Text comes back to the AI as is, images are taken the same way as images from tools, and other binary content is reduced to one line with its type and size. These two tools follow the server's switch, venues and `clicall`; if your server has its own tool with the same name, your tool is used. A server with only resources and no tools can be connected too.
 
 ## While running
+
+A tool-only server with `idle_seconds` exits after that long with no pending or running calls. Its tools stay in the catalog. The next permitted call starts the process and refreshes the catalog. The call is rejected if the original tool name, access class, or parameter schema has changed. A trusted tool-only catalog allows the core to defer starting the server. Without a cache, the core starts it once to discover tools. Servers that declare prompts or resources stay running.
 
 - The server's working directory is `~/.miyu/var/lib/mcp/<server>/`, which is also given to it as `MIYU_STATE_DIR`; the server runs outside the sandbox. Its stderr goes to `~/.miyu/var/log/mcp/<server>.stderr`; when the server won't start, look there first.
 - A server that fails to start or crashes is retried with backoff, and stopped after 5 failures in a row. The `Packages` page shows the reason and the last lines of stderr, and restarting the server there tries again.

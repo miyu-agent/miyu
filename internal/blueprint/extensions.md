@@ -2,7 +2,7 @@
 
 ### 是什么
 
-核心拉起带 `[process]` 的软件包（施工 F-8 上补起清单不写种类）（第一个是通讯平台的桥），经标准输入输出说同一套协议（`05-内核接口.md` 第四节、I2）。开关存在核心里：开着的常驻，核心重启时照开关拉起；崩了退避重启，连续失败停下、说明原因；随核心退出（第九节）。
+核心拉起带 `[process]` 的软件包（施工 F-8 上补起清单不写种类）（第一个是通讯平台的桥），经标准输入输出说同一套协议（`05-内核接口.md` 第四节、I2）。开关存在核心里：开着的默认常驻，核心重启时照开关拉起（纯工具扩展可选「按需启动」）；崩了退避重启，连续失败停下、说明原因；随核心退出（第九节）。
 
 状态：图纸，施工 9-4（上）（2026-10-08 主会话；方向是施工方案第三节 9-4 那一行和 `05-内核接口.md` 第四、九节；桥那一头的形状和通讯平台的会话对过）。能力的声明和审批施工 9-4（下上）做了（2026-10-08，项目主人照推荐定：在开的那一下批）；把包自己的配置交给它随 9-4（下下）。状态的推送随 9-4（补）（2026-10-08 主会话，两个头的设置页要的）。
 
@@ -49,7 +49,7 @@
 | 方法 | 参数 | 回应 |
 |---|---|---|
 | `extension.status` | 无 | `{"extensions": [<一个>…]}`，照编号排，只列读成了的 `process` 包。 |
-| `extension.enable` | `{"package", "approve"?}` | `<一个>`：要的能力还有没批的，`approve`（能力名的列表）要盖住它们，批了记下（见「能力」）；开着、记下来、没在跑的拉起 |
+| `extension.enable` | `{"package", "approve"?}` | `<一个>`：要的能力还有没批的，`approve`（能力名的列表）要盖住它们，批了记下（见「能力」）；开着、记下来、没在跑的拉起（按需扩展见「按需启动」） |
 | `extension.disable` | `{"package"}` | `<一个>`：关了、记下来、在跑的请它退出 |
 | `extension.restart` | `{"package"}` | `<一个>`：请它退出、重新拉起，连续失败从零数；关着的拒绝 `extension_off`，还有没批的能力拒绝 `needs_approval` |
 | `extension.stop` | `{"package"}` | `<一个>`（施工 EX-9）：只停进程，开关不动。请它退出、等它退出，记成 `stopped`、`requested`，这次运行里不再拉起（「怎么走」第 10 条）；停着的再停照收；关着的什么都不做，照样回那一项 |
@@ -65,7 +65,7 @@
 | `package`、`name` | 都有 | 编号；名字照连接的语言挑（同 `package.list`） |
 | `start` | 都有 | `manual`、`always` |
 | `on` | 都有 | 开关 |
-| `state` | 都有 | `off`（关着）、`starting`（拉起了、还没握手）、`running`（握了手）、`waiting`（退避中，等着下一次）、`stopped`（不再拉起，看 `reason`） |
+| `state` | 都有 | `off`（关着）、`dormant`（开着，等工具调用）、`starting`（拉起了、还没握手）、`running`（握了手）、`waiting`（退避中，等着下一次）、`stopped`（不再拉起，看 `reason`） |
 | `pid` | `running`，起来了的 `starting` | 进程号 |
 | `failures` | 都有 | 连续失败了几次 |
 | `retry_in` | `waiting` | 还有几毫秒拉起 |
@@ -205,7 +205,15 @@
    - 查：`id` 写法同包的编号，不能和装了的功能（`scripts::features`，去掉这个包上一次交的）撞、一份里不能重；工具必须是这个包登记过的（照核心的工具目录）。不对的 `bad_params`（`field` 是 `features`），什么都不换。
    - 怎么生效见 `presets.md`「扩展交的功能」；`preset.get` 照交了的列（名字、说明照连接的语言挑）。
    - 只有核心拉起的扩展能调（`Anyone`，别的连接 `not_an_extension`），不另要能力。
-10. **只停、只起进程**（施工 EX-9，项目主人 2026-12-03 定「停止进程和禁用是两回事」，照 `systemctl stop`、`start`）：`extension.stop` 记下这个包叫停了（`stops.rs`，只在内存里），请它退出、等它退出（同「退出」那一条），记成停下 `requested`。开关不动：包的命令（命令行照开关的文件认）、它登记的工具、配置、带的 MCP 服务都照旧在，`package.list` 的 `enabled` 照旧是 `true`、`status` 是 `stopped`。这次运行里自动的路都不拉起它：崩了的看管任务叫停时已经停了；装上、升级以后照开关拉起（`Core::launch`，「装卸」那一条）见了记号只记成停下 `requested`；核心空闲照常（停下的不拦）。这些抹掉记号：`extension.start`、`extension.restart`、`package.restart`、`driver.check`（人要它跑）；`extension.enable`、`package.enable`（开就是要它跑）；`extension.disable`、`package.disable`（停用盖过叫停，状态是关着）；卸成了（升级是先照去掉它的清单换一遍再装上，那一下不算）。核心重启记号就没了，照开关来：开着的照常拉起。
+10. **只停、只起进程**（施工 EX-9，项目主人 2026-12-03 定「停止进程和禁用是两回事」，照 `systemctl stop`、`start`）：`extension.stop` 记下这个包叫停了（`stops.rs`，只在内存里），请它退出、等它退出（同「退出」那一条），记成停下 `requested`。开关不动：包的命令（命令行照开关的文件认）、它登记的工具、配置、带的 MCP 服务都照旧在，`package.list` 的 `enabled` 照旧是 `true`、`status` 是 `stopped`。这次运行里自动的路都不拉起它：崩了的看管任务叫停时已经停了；装上、升级以后照开关拉起（`Core::launch`，「装卸」那一条）见了记号只记成停下 `requested`；核心空闲照常（停下的不拦）。这些抹掉记号：`extension.start`、`extension.restart`、`package.restart`、`driver.check`（人要它跑）；`extension.enable`、`package.enable`（开就是要它启用，按需扩展按「按需启动」走）；`extension.disable`、`package.disable`（停用盖过叫停，状态是关着）；卸成了（升级是先照去掉它的清单换一遍再装上，那一下不算）。核心重启记号就没了，照开关来：开着的照常拉起。
+
+### 按需启动（施工 LL-2）
+
+`[process] idle_seconds` 只给可随时重新启动的纯工具扩展。清单仍用原来的开关和能力审批。开着且登记缓存可用的先恢复完整工具目录、记为 `dormant`，到工具执行才启动。缓存缺失或无效时先启动发现。显式 `extension.start`、`extension.restart` 仍立即起进程；`extension.stop` 和停用后，工具调用不唤醒。休眠的扩展不阻止核心空闲。
+
+同包的并发调用共用一次进程启动。调用持有使用凭据直到完成或取消，待就绪须等当前连接的 `provide`。核心仍按原工具规格检查权限；缓存和当前登记不一致时不往该连接发旧调用，下一轮使用新登记。等待有时限，缺少连接回暂时不可用。
+
+握手后无工具调用、或最后一个调用结束后经过所填秒数，核心按现有退出流程关掉进程，再把状态记为 `dormant`。空闲退出不算失败，也不撤工具目录；意外退出沿用失败和退避处理。退出期间的新调用等进程收完再唤醒。
 
 ### 出错
 
@@ -224,6 +232,7 @@
 | `crates/miyu-endpoint/src/extensions/stderr/tests.rs` | 一行行追加；读管道的照换行切、一直不换行的满 64 KiB 切、最后的半行也写，满了换一份、只留一份（施工 AUD-8）；最后 20 行、最多 4 KiB、截了半截的那一行不要 |
 | `crates/miyu-endpoint/tests/extension_stderr.rs`（施工 AUD-8，审计 M-7） | 扩展一口气往标准错误写 24 MiB 再退出：盘上一共不过 20 MiB、正在写的和换下的两份，停下的带最后一行 |
 | `crates/miyu/tests/crash_kept.rs`（施工 XH-1） | 真的 `miyu core` 拉起测试扩展（`child:<路径>` 起一个睡着的子进程，`miyu-test-extension/spawn.rs`；再 `hang`），硬杀核心，扩展和它的子进程都没了（三个平台）；Unix 上两个在共用的看门的组里 |
+| `crates/miyu-endpoint/tests/extension_idle.rs`（施工 LL-2） | 真进程发现登记、有缓存不启动、并发唤醒、退出、叫停、旧登记拒绝执行。 |
 | `crates/miyu-endpoint/tests/extensions.rs` | 真核心、真进程（测试用的小程序 `miyu-test-extension`，`crates/miyu-endpoint/src/bin/`，三个平台一样，拷在测试程序旁边）：`manual` 的开了才拉起、工作目录、握手不出示凭据、扩展调 `extension.*` 被拒、标准错误进日志、开关的文件；`always` 的不用开、新核心照开关拉起、随核心退出；有开着的核心不空闲；退出码 1 停下带标准错误的最后几行；别的退出连续 5 次停下；不握手也算失败；关了标准输入不退的到时杀掉；`restart` 换一个新进程、关着的拒绝；程序没找到、协议版本对不上、界面包、没有的包、参数不对；拉起的环境里 `MIYU_HOME`、`MIYU_RESOURCES` 是核心的数据根、资源目录（施工 O-18），`MIYU_APP_DIR`（和旧名 `MIYU_PACKAGE_DIR`）是这个包的文件夹，自己装的指数据根里的那一份（施工 S-6 上）；设计 55 第四节那几格都建好、指到它自己的 `<编号>/`，短命暂存拉起前清（施工 FH-3下）。夹具（测试用的扩展、装清单、造核心、等状态）在 `tests/support/extensions.rs` |
 | `crates/miyu-endpoint/tests/feature_offer.rs`、`crates/miyu-policy/src/features/tests.rs`（施工 IM-6） | 交以前工具归包的功能、开着；交了以后归交的功能、预设没列它的关着，开着的会话下一个回合工具面换掉；工具不是自己的、编号撞了包的功能回 `bad_params`；预设菜单列它、归这个包、名字照语言挑，全部功能开着；整份换掉、空的全撤 |
 | `crates/miyu-endpoint/tests/ports.rs`、`src/reverse/tests.rs`（施工 IM-5） | 端口登记：同一个连接登记两次照收，别人登记着的 `port_taken` 不说是谁，放开了的别人能登记，`0` 是 `bad_params`，放别人的不动；人看整张表、头的连接登记回 `not_an_extension`；扩展停了它登记的放开、没人接手的也不列；写的那一头没了的连接算断 |

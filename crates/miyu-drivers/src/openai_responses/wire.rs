@@ -4,7 +4,8 @@
 
 use miyu_kernel::block::Block;
 use miyu_kernel::raw::RawJson;
-use miyu_kernel::request::{Message, Request};
+use miyu_kernel::request::{Message, Request, ToolSpec};
+use miyu_kernel::tool::{PLUGIN_DESCRIBE, PLUGIN_INVOKE, PLUGIN_SEARCH};
 use serde::Serialize;
 
 use crate::Fragments;
@@ -59,6 +60,23 @@ pub(super) enum Typed {
         name: String,
         /// 参数原文：一个字符串。
         arguments: String,
+        /// 检索后模型能附工具所在的命名空间。
+        #[serde(skip_serializing_if = "Option::is_none")]
+        namespace: Option<String>,
+    },
+    /// 客户端检索的历史调用，参数是 JSON 对象。
+    ToolSearchCall {
+        call_id: String,
+        execution: &'static str,
+        status: &'static str,
+        arguments: serde_json::Map<String, serde_json::Value>,
+    },
+    /// 客户端检索的历史结果。调用编号照原调用，声明照历史。
+    ToolSearchOutput {
+        call_id: String,
+        execution: &'static str,
+        status: &'static str,
+        tools: Vec<DeferredTool>,
     },
     /// 一次调用的结果。
     FunctionCallOutput {
@@ -139,6 +157,38 @@ pub(super) struct Tool<'a> {
     strict: bool,
 }
 
+/// 客户端检索结果里的函数。
+#[derive(Debug, Serialize)]
+pub(super) struct DeferredTool {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    #[serde(flatten)]
+    spec: ToolSpec,
+    strict: bool,
+    defer_loading: bool,
+}
+
+impl DeferredTool {
+    pub(super) fn new(spec: ToolSpec) -> Self {
+        Self {
+            kind: "function",
+            spec,
+            strict: false,
+            defer_loading: true,
+        }
+    }
+}
+
+/// 工具面上的原生客户端检索声明。
+#[derive(Serialize)]
+struct SearchTool<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    execution: &'static str,
+    description: &'a str,
+    parameters: &'a RawJson,
+}
+
 /// 供应商那边的一件工具声明（设计 72，施工 DSR-3）：只有种类，`{"type":<名字>}`。
 #[derive(Debug, Serialize)]
 struct HostedTool<'a> {
@@ -148,10 +198,17 @@ struct HostedTool<'a> {
 }
 
 /// 函数工具那一截：照统一的请求的先后，没有工具的是空的。
-pub(super) fn tools(request: &Request) -> Vec<Tool<'_>> {
+pub(super) fn tools(request: &Request, native: bool) -> Vec<Tool<'_>> {
     request
         .tools
         .iter()
+        .filter(|tool| {
+            !native
+                || !matches!(
+                    tool.name.as_str(),
+                    PLUGIN_DESCRIBE | PLUGIN_INVOKE | PLUGIN_SEARCH
+                )
+        })
         .map(|tool| Tool {
             kind: "function",
             name: &tool.name,
@@ -164,8 +221,11 @@ pub(super) fn tools(request: &Request) -> Vec<Tool<'_>> {
 
 /// 发不发工具面：有工具、历史里有工具调用，或者这一次要接供应商那边的工具声明（`hosted` 不是空的）。都没有的不发；
 /// 历史里有调用的，没有工具也发一个空的。
-pub(super) fn listed(request: &Request, hosted: &[String]) -> bool {
-    !request.tools.is_empty() || calls_tools(request) || !hosted.is_empty()
+pub(super) fn listed(request: &Request, call: &crate::Call) -> bool {
+    !request.tools.is_empty()
+        || calls_tools(request)
+        || !call.hosted.is_empty()
+        || call.discovery.is_some()
 }
 
 /// 写 `,"tools":` 和工具面：`functions` 是函数工具那一截编好的 `[…]`（整份编码当场编，留着的历史用留着的那一份），`hosted`
@@ -175,17 +235,28 @@ pub(super) fn write_tools(
     body: &mut Builder,
     functions: &Fragments,
     any_function: bool,
-    hosted: &[String],
+    call: &crate::Call,
 ) {
     body.extend_from_slice(b",\"tools\":");
     body.append(functions);
-    if hosted.is_empty() {
+    if call.hosted.is_empty() && call.discovery.is_none() {
         return;
     }
     // 工具面里没有图片、文件，`[…]` 的最后一个字节一定是字 `]`。
     body.pop();
-    for (index, name) in hosted.iter().enumerate() {
-        if any_function || index > 0 {
+    if let Some(discovery) = &call.discovery {
+        if any_function {
+            body.push(b',');
+        }
+        body.json(&SearchTool {
+            kind: "tool_search",
+            execution: "client",
+            description: &discovery.entry.description,
+            parameters: &discovery.entry.parameters,
+        });
+    }
+    for (index, name) in call.hosted.iter().enumerate() {
+        if any_function || call.discovery.is_some() || index > 0 {
             body.push(b',');
         }
         body.json(&HostedTool { kind: name });

@@ -26,8 +26,25 @@ pub struct Process {
     pub args: Vec<String>,
     /// 什么时候拉起。
     pub start: Start,
+    /// 空闲多少秒后退出（施工 LL-2）：只有纯工具扩展可写。
+    pub idle_seconds: Option<u32>,
     /// 要哪些扩展能力（施工 9-4 下上）：照 [`Capability::ALL`] 的先后，不重复；没写的是空的。
     pub capabilities: Vec<Capability>,
+}
+
+/// 清单允许按需休眠的只有纯工具扩展（施工 LL-2）。
+pub(super) fn allows_idle(capabilities: &[Capability]) -> bool {
+    capabilities.contains(&Capability::Tools)
+        && capabilities.iter().all(|capability| {
+            matches!(
+                capability,
+                Capability::Tools
+                    | Capability::ToolsCommands
+                    | Capability::Network
+                    | Capability::FsRead
+                    | Capability::FsWrite
+            )
+        })
 }
 
 /// 什么时候拉起。

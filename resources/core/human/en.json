@@ -298,6 +298,10 @@
         "name": "Tool calls",
         "description": "Whether this model can call tools."
       },
+      "providers.<id>.models.<model>.native_tool_search": {
+        "name": "Native tool search",
+        "description": "Enable only for models that support client-side tool search in Responses or Anthropic Messages."
+      },
       "providers.<id>.models.<model>.reasoning": {
         "name": "Thinking effort levels",
         "description": "Which thinking effort levels this model offers."
@@ -648,6 +652,7 @@
     "package-problems/empty_phrase": "{detail} must be non-empty text",
     "package-problems/bad_command_name": "{detail} must start with a lowercase letter and use only lowercase letters, digits and -",
     "package-problems/bad_program": "{detail} must be a program name without a path",
+    "package-problems/bad_process_idle": "{detail} requires a positive integer and a tool-only extension",
     "package-problems/bad_start": "{detail} must be manual or always",
     "package-problems/bad_page": "{detail} must list page names in lowercase letters, digits, - and _",
     "package-problems/bad_pages_dir": "{detail} must be a relative directory inside the package directory, without .. or a leading /",
@@ -898,6 +903,7 @@
     "config/bad-format": "{key} must be {expected}, not {got}",
     "config/out-of-range": "{key} must be between {min} and {max}, not {got}",
     "config/bad-segment": "{name} in {key} is not a valid name: {expected}",
+    "view/tool-describe": "Look up tool parameters",
     "view/prepare": "Preparing {name}",
     "view/on-session": "session {id}",
     "view/parent": "parent session",

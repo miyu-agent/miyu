@@ -1,6 +1,7 @@
 //! 预设（施工 P-2 上，`internal/blueprint/presets.md`，`16-人格与预设.md` 第三节）：`[preset]` 的名字、说明、没列出来的功能开不开，
 //! `[features]` 按功能开关（施工 F-3 上，设计 `30-插件框架.md` 第四节），以前的 `[software]` 按软件包开关照认，`[tools]` 关掉
-//! 单件工具，`[limits]` 没人看着时的步数上限（施工 AE-1）。纯逻辑：进来的是文件里的字，出去的是读好的样子，或者写明第几行错在哪（`read.rs`）。找哪几层、读盘由存储做。
+//! 单件工具，`[limits]` 没人看着时的步数上限（施工 AE-1），`[lazy]`、`[lazy_tools]` 按组和按件选择按需加载（施工 LL-1、LL-3）。
+//! 进来的是文件里的字，出去的是读好的样子，或者写明第几行错在哪（`read.rs`）。找哪几层、读盘由存储做。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -62,6 +63,14 @@ pub struct PresetFile {
     pub features: BTreeMap<String, bool>,
     /// 以前的写法：软件包（或者和包同编号的功能）的编号到开不开。照认，[`PresetFile::opens_in`]。
     pub software: BTreeMap<String, bool>,
+    /// 按需加载的开关（施工 LL-1，蓝图 `presets.md`）：MCP 服务用 `mcp-<服务名>`，其他提供者用包编号。
+    pub lazy: BTreeMap<String, bool>,
+    /// 按完整工具名单独选择按需加载（施工 LL-3，蓝图 `presets.md`）。逐件设置优先于组和自动选择。
+    pub lazy_tools: BTreeMap<String, bool>,
+    /// 自动选择工具和技能的按需加载方式（施工 LL-2），没写时继承。
+    pub auto_lazy: Option<bool>,
+    /// 单独决定是否检索大技能目录，没写时跟随自动选择。
+    pub lazy_skills: Option<bool>,
     /// 关掉的单件工具（开着的包里的）。
     pub tools_off: BTreeSet<String>,
     /// 没人看着时一个回合最多请求几次模型（施工 AE-1，`[limits] unattended_steps`，正整数）：几层都没写的照出厂的
@@ -97,8 +106,8 @@ pub struct PresetFile {
 }
 
 impl PresetFile {
-    /// 叠在 `lower` 上面（同名覆盖，16 第四节）：逐格盖，名字、说明写了的整格换掉，`[features]`、`[software]` 逐个键盖，关掉的
-    /// 工具叠在一起。
+    /// 叠在 `lower` 上面（同名覆盖，16 第四节）：逐格盖，名字、说明写了的整格换掉，`[features]`、`[software]`、`[lazy]`、`[lazy_tools]`
+    /// 逐个键盖，关掉的工具叠在一起。
     #[must_use]
     pub fn over(self, mut lower: PresetFile) -> PresetFile {
         lower.name = self.name.or(lower.name);
@@ -108,6 +117,10 @@ impl PresetFile {
         lower.unlisted = self.unlisted.or(lower.unlisted);
         lower.features.extend(self.features);
         lower.software.extend(self.software);
+        lower.lazy.extend(self.lazy);
+        lower.lazy_tools.extend(self.lazy_tools);
+        lower.auto_lazy = self.auto_lazy.or(lower.auto_lazy);
+        lower.lazy_skills = self.lazy_skills.or(lower.lazy_skills);
         lower.tools_off.extend(self.tools_off);
         lower.unattended_steps = self.unattended_steps.or(lower.unattended_steps);
         lower
@@ -119,6 +132,22 @@ impl PresetFile {
             self.withheld = features.image_packages().clone();
         }
         self.own = features.connected_to(venue);
+    }
+
+    /// 在逐件设置没有指定时选择组。手动组独立于调用计数，自动候选跨包合算（设计 25 W12）。
+    pub fn lazy_group(&self, group: String, frequent: bool) -> Option<crate::LazyGroup> {
+        match self.lazy.get(&group) {
+            Some(true) => Some(crate::LazyGroup::Group(group)),
+            None if self.auto_lazy == Some(true) && !frequent => {
+                Some(crate::LazyGroup::Automatic { group })
+            }
+            _ => None,
+        }
+    }
+
+    /// 是否允许把大技能目录换成检索入口。
+    pub fn search_skills(&self) -> bool {
+        self.lazy_skills.or(self.auto_lazy).unwrap_or(false)
     }
 
     /// 没列出来的软件开不开：几层都没写的是开。功能全开是默认，`[tools]` 里只关一两件的写法也是建在「其余都开」上的。
@@ -174,17 +203,39 @@ impl PresetFile {
             &self.software,
             &self.tools_off,
         );
-        // 没写 `[features]` 的照以前的几格算（施工 F-3 上）、没写 `[limits]` 的不带它（施工 AE-1）：以前造的快照照旧对得上。
-        let bytes = match (self.features.is_empty(), self.unattended_steps) {
-            (true, None) => serde_json::to_vec(&fields),
-            (false, None) => serde_json::to_vec(&(fields, &self.features)),
-            (_, Some(steps)) => serde_json::to_vec(&(
+        // 没写 `[features]` 的照以前的几格算（施工 F-3 上）、没写 `[limits]` 的不带它（施工 AE-1）：空的 `[lazy]` 也照旧算（施工 LL-1）。
+        let bytes = match (
+            self.lazy.is_empty(),
+            self.features.is_empty(),
+            self.unattended_steps,
+        ) {
+            (false, _, steps) => serde_json::to_vec(&(
+                fields,
+                &self.features,
+                serde_json::json!({"limits": {"unattended_steps": steps}, "lazy": self.lazy}),
+            )),
+            (true, true, None) => serde_json::to_vec(&fields),
+            (true, false, None) => serde_json::to_vec(&(fields, &self.features)),
+            (true, _, Some(steps)) => serde_json::to_vec(&(
                 fields,
                 &self.features,
                 serde_json::json!({"limits": {"unattended_steps": steps}}),
             )),
         };
-        ContentHash::of(&bytes.expect("预设的几格写得成 JSON"))
+        let mut bytes = bytes.expect("预设的几格写得成 JSON");
+        // 新开关只在写过时追加，保留旧预设和 LL-1 的全部指纹。
+        if self.auto_lazy.is_some() || self.lazy_skills.is_some() {
+            bytes.extend([self.auto_lazy, self.lazy_skills].map(|v| match v {
+                None => 0,
+                Some(false) => 1,
+                Some(true) => 2,
+            }));
+        }
+        // 和旧指纹输入分开。空表表示没有单件设置，沿用旧输入。
+        if !self.lazy_tools.is_empty() {
+            bytes.extend(serde_json::to_vec(&self.lazy_tools).expect("单件工具开关写得成 JSON"));
+        }
+        ContentHash::of(&bytes)
     }
 }
 

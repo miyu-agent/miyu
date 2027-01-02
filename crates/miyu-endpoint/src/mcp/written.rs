@@ -39,6 +39,8 @@ pub(super) struct Entry {
     pub(super) venues: Option<Vec<String>>,
     /// 一次调用等多久；没交的不写。
     pub(super) timeout_ms: Option<i64>,
+    /// 纯工具进程空闲多久退出，秒（施工 LL-2）。
+    pub(super) idle_seconds: Option<i64>,
     /// 脚本里能调（施工 M-2）；没交的不写，照读服务表时的默认。
     pub(super) clicall: Option<bool>,
 }
@@ -75,6 +77,9 @@ pub(super) fn block(entry: &Entry) -> Option<String> {
     }
     if let Some(ms) = entry.timeout_ms {
         lines.push(format!("timeout_ms = {ms}"));
+    }
+    if let Some(seconds) = entry.idle_seconds {
+        lines.push(format!("idle_seconds = {seconds}"));
     }
     if let Some(clicall) = entry.clicall {
         lines.push(format!("clicall = {clicall}"));
@@ -117,14 +122,12 @@ fn literal(value: &Json) -> Option<String> {
     })
 }
 
-/// 字 `text` 里服务 `name` 写了脚本里不能调（`clicall = false`，施工 M-2）：网页的编辑页还不认这一格，`mcp.set` 没交它的
-/// 时候照原来写的留着，编辑一次别的格不会把它丢了。
-pub(super) fn kept_clicall(text: &str, name: &str) -> Option<bool> {
-    let (servers, _) = configured_mcp(text);
-    servers
+/// 原来的服务；旧界面没交的开关照这一份留着。
+pub(super) fn previous(text: &str, name: &str) -> Option<McpServer> {
+    configured_mcp(text)
+        .0
         .into_iter()
-        .find(|server| server.name == name && !server.clicall)
-        .map(|_| false)
+        .find(|server| server.name == name)
 }
 
 /// 字 `text` 里写没写服务 `name`（写错了的也算写了）；`mcp` 写成了放不下的样子的是空的。

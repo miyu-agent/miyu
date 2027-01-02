@@ -16,7 +16,7 @@ use tokio::time::Instant;
 
 use miyu_sandbox::lifeline::Kept;
 
-use super::{Reason, Shared, State, TARGET, stderr};
+use super::{Reason, Shared, State, TARGET, idle::UseWatch, stderr};
 use crate::Core;
 use crate::connection::serve_spawned;
 
@@ -65,6 +65,8 @@ impl Default for Timing {
 pub(super) struct Plan {
     /// 运行日志里写的：包的编号（[`super::Instance::label`]）。
     pub(super) id: String,
+    /// 纯工具扩展的空闲时限（施工 LL-2）。
+    pub(super) idle: Option<Duration>,
     /// 哪一份（施工 IM-1 中）：连进来时照它认是谁。
     pub(super) instance: super::Instance,
     /// 怎么起程序：包的 `bin/` 里的、`miyu` 旁边的，Windows 上照 `#!` 起的是解释器加脚本（施工 X-34）。
@@ -128,10 +130,22 @@ pub(super) async fn run(
     shared: Shared,
     mut asked: watch::Receiver<bool>,
     timing: Timing,
+    mut usage: Option<UseWatch>,
 ) {
     let id = plan.id.as_str();
     let mut failures = 0;
     loop {
+        if shared.get().state == State::Dormant
+            && let Some(usage) = &mut usage
+        {
+            tokio::select! {
+                biased;
+                _ = asked.changed() => return,
+                () = usage.until_woken() => {}
+            }
+            set(&shared, State::Starting { pid: None }, 0);
+            usage.reopen();
+        }
         let Some(owner) = core.upgrade() else {
             return;
         };
@@ -167,7 +181,9 @@ pub(super) async fn run(
             pid,
             failures,
         };
-        let (stopping, ready_at) = watched.serve(serving, shook, &mut asked).await;
+        let (exit, ready_at) = watched
+            .serve(serving, shook, &mut asked, usage.as_mut().zip(plan.idle))
+            .await;
         let (status, killed) = finish(&mut child, timing.grace).await;
         // 标准错误读完了再记状态：停下的带最后几行照文件给（施工 AUD-8）。
         pump.drained().await;
@@ -176,8 +192,13 @@ pub(super) async fn run(
             killed,
         );
         let said = status.map_or_else(|| "unknown".to_string(), |status| status.to_string());
-        if stopping {
+        if exit != Exit::Lost {
             tracing::info!(target: TARGET, package = id, status = said.as_str(), "extension exited");
+            if exit == Exit::Idle {
+                failures = 0;
+                set(&shared, State::Dormant, 0);
+                continue;
+            }
             return;
         }
         tracing::warn!(target: TARGET, package = id, status = said.as_str(), "extension exited");
@@ -210,6 +231,13 @@ pub(super) async fn run(
     }
 }
 
+#[derive(PartialEq, Eq)]
+enum Exit {
+    Lost,
+    Requested,
+    Idle,
+}
+
 /// 一次拉起，连着的这一段。
 struct Watched<'a> {
     shared: &'a Shared,
@@ -219,20 +247,21 @@ struct Watched<'a> {
 }
 
 impl Watched<'_> {
-    /// 等连接断了，或者请它退出；握成了记成在跑。交回是不是请它退出的、什么时候握成的。交回时连接已经丢下了：它的标准输入
+    /// 等连接断了、请它退出或空闲到点。握成了记成在跑。交回退出原因和握成的时间。交回时连接已经丢下了：它的标准输入
     /// 关了。
     async fn serve(
         &self,
         serving: impl Future<Output = ()>,
         mut shook: oneshot::Receiver<()>,
         asked: &mut watch::Receiver<bool>,
-    ) -> (bool, Option<Instant>) {
+        mut idle: Option<(&mut UseWatch, Duration)>,
+    ) -> (Exit, Option<Instant>) {
         tokio::pin!(serving);
         let mut ready_at = None;
         let mut listening = true;
         loop {
             tokio::select! {
-                () = &mut serving => return (false, ready_at),
+                () = &mut serving => return (Exit::Lost, ready_at),
                 done = &mut shook, if listening => {
                     listening = false;
                     if done.is_ok() {
@@ -241,9 +270,19 @@ impl Watched<'_> {
                         set(self.shared, State::Running { pid: Some(self.pid) }, self.failures);
                     }
                 }
-                _ = asked.changed() => return (true, ready_at),
+                _ = asked.changed() => return (Exit::Requested, ready_at),
+                () = wait_idle(ready_at, &mut idle), if ready_at.is_some() && idle.is_some() => {
+                    return (Exit::Idle, ready_at);
+                }
             }
         }
+    }
+}
+
+/// 未握手或没设时限时保持原来的常驻行为。
+async fn wait_idle(ready_at: Option<Instant>, idle: &mut Option<(&mut UseWatch, Duration)>) {
+    if let (Some(since), Some((uses, timeout))) = (ready_at, idle) {
+        uses.until_idle(since, *timeout).await;
     }
 }
 

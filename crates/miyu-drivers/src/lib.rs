@@ -53,6 +53,15 @@ use miyu_kernel::accumulate::Delta;
 use miyu_kernel::event::{CallError, Usage};
 use miyu_kernel::id::{ContentHash, ModelName};
 
+/// 快照中能按需检索的工具，只有显式支持原生检索的会话请求才携带（设计 25 W13）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Discovery {
+    /// 用来取代兼容入口的查询声明。
+    pub entry: miyu_kernel::request::ToolSpec,
+    /// 当前可见的候选，按名字排列。
+    pub tools: Vec<miyu_kernel::request::ToolSpec>,
+}
+
 /// 一次调用要定的：发给哪个模型、输出的上限、模型能收哪些输入、思考强度、温度（施工 8-22）、供应商那边的工具声明（施工 DSR-3）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
@@ -78,6 +87,8 @@ pub struct Call {
     /// 资料交，有思考档位的是真的。只有 openai-responses 认它：没定强度时也要加密的思考（`include`），好原样回传；不发
     /// `reasoning`，发给不会思考的模型会报错。openai-chat、anthropic 不认，有没有都编出同样的字节。
     pub thinks: bool,
+    /// 此次请求的原生工具检索目录。没有时沿用普通函数（施工 LL-4）。
+    pub discovery: Option<std::sync::Arc<Discovery>>,
     /// 缓存键（施工 RCA-1、RCA-2）：只有 openai-responses 认它，写成请求体末尾的 `prompt_cache_key`。路由给会话的请求填会话标识，
     /// 一次性调用、`provider.test` 没有。openai-chat、anthropic 不认。
     pub prompt_cache_key: Option<String>,

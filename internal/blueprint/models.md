@@ -1841,3 +1841,7 @@ PH-3 施工时照推荐定的（设计定的是三格、缺值整条不发、非
 | SM-1 跟着改的几页 | 会话各记模型和思考强度：`protocol.md`（`session.configure` 多 `effort`、`subscribe` 的 `effort.from` 多 `session`、`model.changed`）、`kernel/events-bodies.md`（`session.policy_changed` 的 `effort`）、`kernel/events.md`（`model.changed` 的 `effort.from`）、`kernel/session.md`（`SetEffort`、「换思考强度」）、`session/actor.md`（`ForSession.effort`、`ModelPort::turn` 多 `effort`）、参考文档 `docs/zh/reference/` 两份（`session.configure`、`subscribe`），样本 `session.policy_changed.jsonl` 加一条、`model.changed.jsonl` 第二条的 `from` 改 `session`。SM-1 都改了 | SM-1 |
 | 8-17 跟着改的几页 | 替看不了图的模型看图：`kernel/events.md`（种类表、24 种）、`kernel/events-bodies.md`（`image.described`）、样本 `image.described.jsonl`；`kernel/request.md`（`Request.described`、渲染表、「替它看的图」一段、`Assembler::describe`）；`kernel/session.md`（`Limits.blind`、`Describe`、`Described`、阶段 `Looking`、「替它看图」一节）；`drivers/openai-chat.md`（第 9 条、`DriverTexts`）；`session/actor.md`（端口的 `describe`、`Back::Described`）；`policy.md`、`store/resources.md`（快照的 `core.vision`、`core.drivers.image_description`，资源的五份）；`log.md`（`image not described`）；`26-提示词.md` 第十节登记五份、`prompts.md` 重新生成；请求形状探针多一张脸（`internal/designs/samples/probe/vision/`） | 8-17 |
 | 终端界面、网页两个演示 | 合进 main 以后各发一条：开发端点改成 `xtask dev-home`，协议多的方法和推送 | 8-6、8-10 |
+
+### LL-4 原生检索（设计 25 W13）
+
+模型设置 `native_tool_search` 默认关。只在本次实际使用的内置 Responses 或 Anthropic 模型明确开启、快照有按需目录时用原生格式。Chat 和其他驱动沿用兼容入口。池按实际端点分别判断。

@@ -1,8 +1,5 @@
-//! 她用得上的技能（施工 X-10 上，`internal/blueprint/skills.md`「技能」第 2、3 条）：找、system 里列出来的那一块、权限策略单独
-//! 放开只读的文件夹。
-//!
-//! 造会话时照这一刻装了的软件包和数据根里的找（`miyu_store::skills`），拼好的一块钉进快照，会话中途不改（列表变了的走
-//! 回合尾巴，施工 X-11）；放开只读的文件夹造会话、载入时各找一次。碰磁盘的在阻塞线程里做。
+//! 会话可用的技能和放开只读的目录（蓝图 `skills.md`）。造会话和回合开始时在阻塞线程里找。
+//! 快照保存完整列表或检索入口和可见摘要（施工 LL-2），旧版布局仍从回合尾巴交变更。
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -71,22 +68,65 @@ pub(crate) fn opened(found: Vec<Skill>, preset: Option<&PresetFile>) -> Vec<Skil
         .collect()
 }
 
+/// 技能事实和可选检索目录一起换，不能只比较给模型看的条数（施工 LL-2）。
+#[derive(Default)]
+pub(crate) struct Listing {
+    pub(crate) block: Option<String>,
+    pub(crate) search: Option<miyu_policy::skill::Directory>,
+}
+
+impl Listing {
+    /// 重拼其他部分时沿用原来的目录，回合开始另行刷新。
+    pub(crate) fn pinned(snapshot: &miyu_policy::Snapshot) -> Self {
+        Self {
+            block: snapshot.skills.clone(),
+            search: snapshot.skill_search.clone(),
+        }
+    }
+}
+
+/// 预设明确允许检索才考虑替换原文。读文件的权限和技能正文不在检索入口处理。
+pub(crate) fn catalog(
+    resources: &ResourceRoot,
+    face: &[ToolEntry],
+    skills: &[Skill],
+    search: bool,
+) -> Result<Listing, SourceError> {
+    let visible: Vec<_> = skills.iter().filter(|s| s.head.model_invocable).collect();
+    let block = render(resources, face, &visible)?;
+    if search && let Some(full) = &block {
+        let items = visible
+            .iter()
+            .map(|skill| miyu_kernel::tool::SkillSummary {
+                name: skill.head.name.clone(),
+                description: skill.head.description.clone(),
+                path: path_text(&skill.file),
+            })
+            .collect();
+        if let Some(directory) = miyu_policy::skill::Directory::build(face, full, items) {
+            return Ok(Listing {
+                block: Some(directory.notice()),
+                search: Some(directory),
+            });
+        }
+    }
+    Ok(Listing {
+        block,
+        search: None,
+    })
+}
+
 /// 她的 system 里列出来的那一块（`skills.md`「技能」第 2 条）：头一行，一个技能一行（名字、说明、`SKILL.md` 的路径），字从
 /// 资源目录的 `core/skills/` 读，三格照模板转义。工具面 `face` 上没有 `read` 的、一个技能都没有的没有这一块；只许人点名用的（施工 PT-2 下）不列。
 ///
 /// # Errors
 ///
 /// 哪一份字读不出来、写法不对：安装坏了，照随核心附带的字读不出来报。
-pub(crate) fn listing(
+fn render(
     resources: &ResourceRoot,
     face: &[ToolEntry],
-    skills: &[Skill],
+    skills: &[&Skill],
 ) -> Result<Option<String>, SourceError> {
-    // 只许人点名用的不列（施工 PT-2 下，`disable-model-invocation`）：她自己不该挑它。
-    let skills: Vec<&Skill> = skills
-        .iter()
-        .filter(|skill| skill.head.model_invocable)
-        .collect();
     if skills.is_empty() || !reads_files(face) {
         return Ok(None);
     }

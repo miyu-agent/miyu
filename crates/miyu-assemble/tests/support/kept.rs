@@ -43,7 +43,7 @@ pub fn kept_matches(requests: &[(Seq, Request)]) {
 }
 
 /// 发给 `model` 的一次调用：看不了图、读不了 PDF，没有思考强度、温度。
-fn call(model: &str, max_output: Option<u32>) -> Call {
+pub(super) fn call(model: &str, max_output: Option<u32>) -> Call {
     Call {
         model: ModelName::parse(model).expect("模型名合写法"),
         max_output,
@@ -52,6 +52,7 @@ fn call(model: &str, max_output: Option<u32>) -> Call {
         temperature: None,
         hosted: Vec::new(),
         thinks: false,
+        discovery: None,
         prompt_cache_key: None,
     }
 }

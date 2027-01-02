@@ -57,7 +57,7 @@ pub struct Request {
 
 /// 工具面上的一件工具：名字、说明、参数格式。存根也是这三样，只是说明短、参数宽松
 /// （`25-工具加载.md`）。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, Hash)]
 pub struct ToolSpec {
     /// 工具名，英文，稳定不变（`05-内核接口.md` 第六节）。
     pub name: String,

@@ -1,0 +1,1 @@
+{count} skills available via skill_search.

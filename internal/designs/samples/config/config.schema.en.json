@@ -931,6 +931,11 @@
                   "title": "Max output",
                   "type": "integer"
                 },
+                "native_tool_search": {
+                  "description": "Enable only for models that support client-side tool search in Responses or Anthropic Messages. Allowed values: true or false. Can be set only in the system config. Takes effect next turn.",
+                  "title": "Native tool search",
+                  "type": "boolean"
+                },
                 "price": {
                   "properties": {
                     "cache_read": {

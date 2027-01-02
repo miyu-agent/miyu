@@ -37,6 +37,7 @@ impl Actor {
             at,
             Dispatch {
                 call_id,
+                access: self.session.tool_access(&name).cloned(),
                 name,
                 args,
                 cwd,

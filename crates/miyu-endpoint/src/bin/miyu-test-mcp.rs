@@ -4,6 +4,7 @@
 //! 参数，照先后：
 //!
 //! - `legacy`：演旧时代（`server/discover` 回「没有这个方法」，等 `initialize` 握手）；不写的是新时代；
+//! - `write-echo-if:<路径>`：启动时该文件存在就把 echo 标成可写。
 //! - `record:<路径>`：收到的每一行原样追加进这个文件，读到头了再记一行 `eof`；
 //! - `changed`：第一次列完以后说一次工具变了，再列时多一件 `later`；
 //! - `ttl:<毫秒>`：列的结果带 `ttlMs`（新时代），再列时多一件 `later`；
@@ -66,6 +67,7 @@ fn main() {
     let mut no_tools = false;
     let mut clash = false;
     let mut steps = false;
+    let mut write_echo = false;
     for arg in std::env::args().skip(1) {
         if arg == "legacy" {
             legacy = true;
@@ -76,6 +78,8 @@ fn main() {
                 .open(path)
                 .expect("开得了记的文件");
             record = Some(file);
+        } else if let Some(path) = arg.strip_prefix("write-echo-if:") {
+            write_echo = std::path::Path::new(path).exists();
         } else if arg == "changed" {
             changed = true;
         } else if arg == "odd" {
@@ -149,6 +153,11 @@ fn main() {
                     names.push("later");
                 }
                 let mut tools: Vec<Value> = names.iter().map(|name| tool(name)).collect();
+                if write_echo
+                    && let Some(echo) = tools.iter_mut().find(|tool| tool["name"] == "echo")
+                {
+                    echo["annotations"]["readOnlyHint"] = json!(false);
+                }
                 if odd {
                     tools.extend(odd_tools());
                 }

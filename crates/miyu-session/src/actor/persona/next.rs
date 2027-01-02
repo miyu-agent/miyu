@@ -16,7 +16,7 @@ impl Actor {
             super::super::answer(reply, Vec::new());
             return;
         };
-        if refresh.snapshot.bare {
+        if !super::follows_files(&refresh) {
             super::super::answer(reply, offered(&refresh.snapshot));
             return;
         }
@@ -38,16 +38,34 @@ impl Actor {
         // 装箱再交给 tokio（施工 LW-21）：没装箱的 future 在交进任务的路上要在栈上拷好几份。
         tokio::spawn(Box::pin(async move {
             let tools = blocking(move || {
-                match look(
+                let mut snapshot = match look(
                     &refresh,
                     &values,
                     &now,
                     (asked, project, wanted, edited, false),
                     None,
                 ) {
-                    Seen::Swapped(snapshot, ..) => offered(&snapshot),
-                    _ => offered(&refresh.snapshot),
+                    Seen::Swapped(snapshot, ..) => snapshot,
+                    _ => refresh.snapshot.clone(),
+                };
+                if let Some(watch) = &refresh.skills
+                    && let Some(pin) = &snapshot.preset
+                    && let Some(places) = &refresh.presets
+                    && let Some(file) = places.file(
+                        &pin.id, (refresh.images, refresh.venue.as_str()),
+                        (crate::switches::of(&values), places.switched_off()),
+                    )
+                {
+                    if file.search_skills() {
+                        match watch.look(&refresh.resources, &snapshot.tools, Some(&file), &watch.external(&values), snapshot.layout) {
+                            Ok(looked) => snapshot.skill_search = looked.listing.search,
+                            Err(error) => tracing::warn!(target: crate::TARGET, error = %error, "skills not looked at"),
+                        }
+                    } else {
+                        snapshot.skill_search = None;
+                    }
                 }
+                offered(&snapshot)
             })
             .await;
             super::super::answer(reply, tools);
@@ -56,5 +74,5 @@ impl Actor {
 }
 
 fn offered(snapshot: &Snapshot) -> Vec<String> {
-    miyu_policy::sent_names(&snapshot.tools)
+    snapshot.sent_names()
 }

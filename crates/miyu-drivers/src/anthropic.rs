@@ -8,6 +8,7 @@
 //! 这一家的写法只有一套，没有开关；思考的开关是接口自带的 `thinking`（`anthropic/effort.rs`）。
 
 mod decode;
+mod discovery;
 mod effort;
 mod hosted;
 mod kept;
@@ -88,8 +89,8 @@ pub fn fragments(
     let (request, tail) = crate::tail::tailed(request, false);
     let request = &*request;
     let written = messages::write(request, call, texts, blobs)?;
-    let tools = wire::tools(request);
-    let marks = marks::place(request, tools.as_ref().map(Vec::len), &written, tail);
+    let tools = wire::tools(request, call.discovery.as_deref());
+    let marks = marks::place(request, wire::last_eager(tools.as_deref()), &written, tail);
     let mut body = head(call);
     if !request.system.is_empty() {
         body.extend_from_slice(b",\"system\":[");

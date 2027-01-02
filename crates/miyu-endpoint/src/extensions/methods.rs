@@ -108,10 +108,9 @@ pub(crate) async fn turn_on(
     approval::approve(core, (id, manifest), approve, &mut switches)?;
     switches.on.insert(id.to_string(), true);
     write(core, id, &switches, version.as_deref())?;
-    crate::provide::restore(core, id);
-    // 开就是要它跑：这次运行里叫停过的照样拉起（施工 EX-9）。
+    // 开也会抹掉这次运行里叫停的记号（施工 EX-9）。
     core.extensions.stops.clear(id);
-    core.launch(id, manifest);
+    core.launch_discovering(id, manifest);
     // 它带的 MCP 服务跟着起（施工 X-3 下）。
     core.start_services(id, manifest);
     core.extensions.notify(id);
@@ -312,6 +311,9 @@ pub(crate) fn details(item: &mut Value, state: State, stderr_file: &Path) {
                 item["stderr"] = json!(tail);
             }
         }
-        State::Starting { pid: None } | State::Running { pid: None } | State::Off => {}
+        State::Starting { pid: None }
+        | State::Running { pid: None }
+        | State::Off
+        | State::Dormant => {}
     }
 }

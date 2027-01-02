@@ -101,6 +101,7 @@ fn the_registered_list_is_well_formed() {
             "providers.<id>.models.<model>.max_output",
             "providers.<id>.models.<model>.inputs",
             "providers.<id>.models.<model>.tools",
+            "providers.<id>.models.<model>.native_tool_search",
             "providers.<id>.models.<model>.reasoning",
             "providers.<id>.models.<model>.effort",
             "providers.<id>.models.<model>.temperature",

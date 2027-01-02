@@ -181,8 +181,8 @@ pub trait ModelPort: Send + Sync {
         None
     }
 
-    /// 换快照了、载入了（设计 72）：要声明的供应商侧工具换成 `hosted`，发给满足条件的端点时接在 `tools` 末尾。
-    fn declare(&self, _hosted: Vec<String>) {}
+    /// 换快照或载入时更新供应商侧工具和按需目录，各自只发给支持的端点（设计 72、25 W13）。
+    fn declare(&self, _snapshot: &miyu_policy::Snapshot) {}
 
     /// 替看不了图的模型看图（施工 8-17，`internal/blueprint/models.md`「怎么走」第十三条第 4 条）：照这一轮的配置 `config` 把
     /// `request` 经一次性入口发给会话钉的看图模型（施工 VM-1，回合开始交的），没钉的发给 `models.vision`，说完了交给 `sight`。马上返回，在别的任务里发，带上当前的 span。没有一次性

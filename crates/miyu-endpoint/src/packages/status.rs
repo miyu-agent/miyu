@@ -152,7 +152,7 @@ fn data_problem(found: &Found, path: &str) -> Option<Data> {
     (!object).then_some(Data::NotJson)
 }
 
-/// `status`：`program_missing`、`off`、`running`、`starting`、`stopped`、`ready` 之一。`removed` 是出厂的包卸掉了。`bundle`
+/// `status`：`program_missing`、`off`、`dormant`、`running`、`starting`、`stopped`、`ready` 之一。`removed` 是出厂的包卸掉了。`bundle`
 /// 开着的照它带的服务合起来算（[`crate::mcp::Servers::state`]）。
 pub(crate) fn status(
     core: &Core,
@@ -192,6 +192,7 @@ pub(crate) fn status(
 fn of_state(state: State) -> &'static str {
     match state {
         State::Off => "off",
+        State::Dormant => "dormant",
         State::Starting { .. } | State::Waiting { .. } => "starting",
         State::Running { .. } => "running",
         State::Stopped(_) => "stopped",

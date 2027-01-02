@@ -931,6 +931,11 @@
                   "title": "最大输出",
                   "type": "integer"
                 },
+                "native_tool_search": {
+                  "description": "仅在模型支持 Responses 或 Anthropic 的客户端工具检索时打开。取值：true 或 false。只能在系统配置中设置。下一轮生效。",
+                  "title": "原生工具检索",
+                  "type": "boolean"
+                },
                 "price": {
                   "properties": {
                     "cache_read": {

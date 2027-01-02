@@ -298,6 +298,10 @@
         "name": "工具调用",
         "description": "这个模型能不能调用工具。"
       },
+      "providers.<id>.models.<model>.native_tool_search": {
+        "name": "原生工具检索",
+        "description": "仅在模型支持 Responses 或 Anthropic 的客户端工具检索时打开。"
+      },
       "providers.<id>.models.<model>.reasoning": {
         "name": "可选的思考程度",
         "description": "这个模型的思考程度有哪几级。"
@@ -644,6 +648,7 @@
     "package-problems/empty_phrase": "{detail} 不能为空",
     "package-problems/bad_command_name": "{detail} 必须以小写字母开头，只能包含小写字母、数字和 -",
     "package-problems/bad_program": "{detail} 只能是程序名，不能带路径",
+    "package-problems/bad_process_idle": "{detail} 需要填写正整数，且仅适用于纯工具扩展",
     "package-problems/bad_start": "{detail} 只能是 manual 或 always",
     "package-problems/bad_page": "{detail} 中的页名只能包含小写字母、数字、- 和 _",
     "package-problems/bad_pages_dir": "{detail} 必须是包目录中的相对目录，不能包含 ..，也不能以 / 开头",
@@ -893,6 +898,7 @@
     "config/bad-format": "{key} 必须是 {expected}，当前为 {got}",
     "config/out-of-range": "{key} 必须在 {min} 到 {max} 之间，当前为 {got}",
     "config/bad-segment": "{key} 中的 {name} 不是有效的名称：{expected}",
+    "view/tool-describe": "查询工具参数",
     "view/prepare": "准备{name}",
     "view/on-session": "会话 {id}",
     "view/parent": "父会话",
